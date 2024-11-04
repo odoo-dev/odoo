@@ -448,6 +448,12 @@ class BaseModel(metaclass=MetaModel):
 
     .. seealso:: :class:`TransientModel`
     """
+    _depends_on_uid: bool = False
+    """ Whether the records depend on the current user.
+
+    Computed stored fields and constraints are then evaluated in the current
+    environment instead of the transaction's default environment.
+    """
 
     _name: str = None                   #: the model name (in dot-notation, module namespace)
     _description: str | None = None     #: the model's informal name
@@ -1340,7 +1346,8 @@ class BaseModel(metaclass=MetaModel):
             return
         # run constrains just as sudoed computed-stored fields
         # see Field.compute_value()
-        records = self.sudo()
+        records = self if self._depends_on_uid else self.with_env(self.env.transaction.default_env)
+        records = records.sudo()
         field_names = set(field_names)
         excluded_names = set(excluded_names)
         for check in methods:
@@ -6794,6 +6801,7 @@ class BaseModel(metaclass=MetaModel):
         # do not force recomputation on new records; those will be
         # recomputed by accessing the field on the records
         records = self.browse(tuple(id_ for id_ in ids if id_))
+        assert field.store, "only computed-stored fields can be recomputed"
         field.recompute(records)
 
     #

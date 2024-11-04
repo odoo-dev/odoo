@@ -2097,6 +2097,15 @@ class Field[T, C]:
     def compute_value(self, records: BaseModel) -> None:
         """ Invoke the compute method on ``records``; the results are in cache. """
         env = records.env
+        # stored fields should not depend on context, but we have some that do;
+        # keep the current env for models whose records depend on the user
+        if (
+            self.store
+            and not records._depends_on_uid
+            and self not in records.pool.field_depends_context
+        ):
+            env = env.transaction.default_env
+            records = records.with_env(env)
         if self.compute_sudo:
             records = records.sudo()
         fields = records.pool.field_computed[self]

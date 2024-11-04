@@ -18,6 +18,7 @@ class TransientModel(Model):
     _register: bool = False     # not visible in ORM registry, meant to be python-inherited only
     _abstract = False           # not abstract
     _transient = True           # transient
+    _depends_on_uid = True      # records belong to the current user
 
     # default values for _transient_vacuum()
     _transient_max_count = lazy_classproperty(lambda _: int(config.get('osv_memory_count_limit')))
