@@ -46,7 +46,8 @@ class Environment(Mapping[str, "BaseModel"]):
     - :attr:`cr`: the current database cursor (for database queries);
     - :attr:`uid`: the current user id (for access rights checks);
     - :attr:`context`: the current context dictionary (arbitrary metadata);
-    - :attr:`su`: whether in superuser mode.
+    - :attr:`su`: whether in superuser mode;
+    - :attr:`groups`: the groups of the user, possibly overridden.
 
     It provides access to the registry by implementing a mapping from model
     names to models. It also holds a cache for records, and a data
@@ -58,8 +59,9 @@ class Environment(Mapping[str, "BaseModel"]):
     context: frozendict
     su: bool
     transaction: Transaction
+    _all_group_ids: frozenset[int] | None
 
-    def __new__(cls, cr: Cursor, uid: int, context: dict, su: bool = False):
+    def __new__(cls, cr: Cursor, uid: int, context: dict, su: bool = False, group_ids: frozenset[int] | None = None):
         assert isinstance(cr, Cursor)
         if uid == SUPERUSER_ID:
             su = True
@@ -76,14 +78,16 @@ class Environment(Mapping[str, "BaseModel"]):
 
         else:
             # if env already exists, return it
-            env = transaction.lookup_env(uid, context, su)
+            env = transaction.lookup_env(uid, context, su, group_ids)
             if env is not None:
                 return env
 
         # otherwise create environment, and add it in the set
+        assert group_ids is None or isinstance(group_ids, frozenset)
         self = object.__new__(cls)
         self.cr, self.uid, self.su = cr, uid, su
         self.context = frozendict(context)
+        self._all_group_ids = group_ids
         self.transaction = transaction
         transaction.add_env(self)
         return self
@@ -129,6 +133,7 @@ class Environment(Mapping[str, "BaseModel"]):
         user: IdType | BaseModel | None = None,
         context: dict | None = None,
         su: bool | None = None,
+        group_ids: Collection[int] | SENTINEL | None = SENTINEL,
     ) -> Environment:
         """ Return an environment based on ``self`` with modified parameters.
 
@@ -137,6 +142,9 @@ class Environment(Mapping[str, "BaseModel"]):
         :type user: int or :class:`res.users record<~odoo.addons.base.models.res_users.ResUsers>`
         :param dict context: optional context dictionary to change the current context
         :param bool su: optional boolean to change the superuser mode
+        :param group_ids: optional group ids that replace the user's groups
+            (implied groups are added); ``None`` restores the user's groups;
+            by default, the current groups are kept unless the user changes
         :returns: environment with specified args (new or existing one)
         """
         cr = self.cr if cr is None else cr
@@ -144,7 +152,14 @@ class Environment(Mapping[str, "BaseModel"]):
         if context is None:
             context = clean_context(self.context) if su and not self.su else self.context
         su = (user is None and self.su) if su is None else su
-        return Environment(cr, uid, context, su)
+        if group_ids is SENTINEL:
+            # keep the groups override, unless the user changes
+            group_ids = self._all_group_ids if uid == self.uid else None
+        elif group_ids is not None:
+            group_ids = frozenset(group_ids)
+            group_definitions = self['res.groups']._get_group_definitions()
+            group_ids = group_ids.union(group_definitions.get_superset_ids(group_ids))
+        return Environment(cr, uid, context, su, group_ids)
 
     @typing.overload
     def ref(self, xml_id: str, raise_if_not_found: typing.Literal[True] = True) -> BaseModel:
@@ -317,6 +332,10 @@ class Environment(Mapping[str, "BaseModel"]):
 
     @property
     def groups(self) -> BaseModel:
+        """ Return the groups of the environment: the user's groups, unless
+        they were overridden when creating the environment. """
+        if self._all_group_ids is not None:
+            return self['res.groups'].browse(sorted(self._all_group_ids))
         if self.uid:
             return self['res.groups'].browse(self.user._get_group_ids())
         return self['res.groups']
@@ -646,12 +665,12 @@ class Transaction:
             if env := ref():
                 yield env
 
-    def lookup_env(self, uid: int, context: dict, su: bool) -> Environment | None:
+    def lookup_env(self, uid: int, context: dict, su: bool, group_ids: frozenset[int] | None) -> Environment | None:
         """ Return the environment that matches the given parameters, or ``None`` if not found. """
         recent_envs = self._recent_envs
         # Look up in recently accessed environments first
         for env_index, env in enumerate(recent_envs):
-            if env.uid == uid and env.su == su and env.context == context:
+            if env.uid == uid and env.su == su and env.context == context and env._all_group_ids == group_ids:
                 # move env first for faster access next time
                 if env_index > 0:
                     del recent_envs[env_index]
@@ -667,7 +686,7 @@ class Transaction:
             env = ref()
             if env is None:
                 continue
-            if env.uid == uid and env.su == su and env.context == context:
+            if env.uid == uid and env.su == su and env.context == context and env._all_group_ids == group_ids:
                 # add to recent envs for faster access next time
                 recent_envs.appendleft(env)
                 if len(recent_envs) > ENVS_SIZE * 2:

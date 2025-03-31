@@ -357,3 +357,95 @@ class TestHasGroup(TransactionCase):
         user2 = self.env['res.users'].new({'partner_id': self.test_user.partner_id.id}, origin=self.test_user)
         self.assertEqual(user2.has_group(self.group0), True)
         self.assertEqual(user2.has_group(self.group1), False)
+
+
+@tagged('at_install', '-post_install')
+class TestEnvGroups(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.grp_internal = cls.env.ref('base.group_user')
+        cls.grp_system = cls.env.ref('base.group_system')
+        cls.grp_erp_manager = cls.env.ref('base.group_erp_manager')
+        cls.user = cls.env['res.users'].create({
+            'login': 'test_env_groups',
+            'name': "Test Env Groups",
+            'group_ids': [Command.set(cls.grp_internal.ids)],
+        })
+        cls.Param = cls.env['ir.config_parameter'].with_user(cls.user)
+
+    def test_with_group_adds(self):
+        Param = self.Param.with_group('base.group_system')
+        self.assertIsNot(Param.env, self.Param.env)
+        self.assertIn(self.grp_system, Param.env.groups)
+        self.assertIn(self.grp_erp_manager, Param.env.groups, "implied groups are added")
+        self.assertIn(self.grp_internal, Param.env.groups, "current groups are kept")
+        self.assertTrue(Param.env.user.has_group('base.group_system'))
+        # the original environment is unaffected
+        self.assertNotIn(self.grp_system, self.Param.env.groups)
+        self.assertFalse(self.Param.env.user.has_group('base.group_system'))
+        self.assertFalse(self.user.has_group('base.group_system'))
+
+    def test_with_group_arguments(self):
+        Param = self.Param.with_group('base.group_system')
+        self.assertIs(self.Param.with_group(self.grp_system).env, Param.env)
+        self.assertIs(self.Param.with_group(self.grp_system.id).env, Param.env)
+        with self.assertRaises(ValueError):
+            self.Param.with_group('base.nonexistent_group')
+
+    def test_with_group_existing(self):
+        Param = self.Param.with_group('base.group_user')
+        self.assertIs(Param, self.Param)
+        Param = self.Param.with_group('base.group_system')
+        self.assertIs(Param.with_group('base.group_erp_manager'), Param)
+
+    def test_env_kept(self):
+        Param = self.Param.with_group('base.group_system')
+        for env in (
+            Param.sudo().env,
+            Param.sudo().sudo(False).env,
+            Param.with_context(foo=1).env,
+            Param.with_company(self.env.company).env,
+            Param.env(cr=Param.env.cr),
+        ):
+            self.assertEqual(env._all_group_ids, Param.env._all_group_ids)
+            self.assertIn(self.grp_system, env.groups)
+
+    def test_env_dropped_on_user_change(self):
+        Param = self.Param.with_group('base.group_system')
+        self.assertIs(Param.with_user(self.user).env, Param.env, "same user")
+        env = Param.with_user(self.env.ref('base.user_admin')).env
+        self.assertIsNone(env._all_group_ids)
+        env = Param.with_user(self.user).with_user(self.env.ref('base.user_admin')).with_user(self.user).env
+        self.assertIs(env, self.Param.env)
+
+    def test_env_replace(self):
+        env = self.Param.env
+        empty_env = env(group_ids=[])
+        self.assertFalse(empty_env.groups)
+        self.assertFalse(empty_env.user.has_group('base.group_user'))
+
+        system_env = env(group_ids=self.grp_system.ids)
+        self.assertEqual(system_env.groups, self.grp_system | self.grp_system.all_implied_ids)
+        self.assertIs(env(group_ids=self.grp_system.ids), system_env)
+
+        # replace by the user's groups: still an override
+        internal_env = system_env(group_ids=self.grp_internal.ids)
+        self.assertIsNot(internal_env, env)
+        self.assertEqual(internal_env.groups, env.groups)
+        # None restores the user's groups
+        self.assertIs(system_env(group_ids=None), env)
+        self.assertIs(empty_env(group_ids=None), env)
+
+    def test_access(self):
+        self.assertFalse(self.Param.has_access('write'))
+        Param = self.Param.with_group('base.group_system')
+        self.assertTrue(Param.has_access('write'))
+        Param.set_str('test_env_groups.key', 'value')
+        self.assertEqual(Param.get_str('test_env_groups.key'), 'value')
+        # the access cache is not shared
+        self.assertFalse(self.Param.has_access('write'))
+        with self.assertRaises(AccessError):
+            self.Param.search([]).check_access('read')
+        # removing groups also removes access
+        self.assertFalse(Param.env(group_ids=[])['res.partner'].has_access('read'))

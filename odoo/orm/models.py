@@ -3626,7 +3626,7 @@ class BaseModel(metaclass=MetaModel):
 
         IrAccess = self.env['ir.access']
         # include False in user groups to catch global rules
-        group_ids = {*self.env.user._get_group_ids(), False}
+        group_ids = {*self.env.groups._ids, False}
         # some domains have been pre-evaluated, evaluate only if needed
         eval_context = None
         for access in IrAccess._get_all_access().get(self._name, ()):
@@ -5698,6 +5698,29 @@ class BaseModel(metaclass=MetaModel):
         allowed_company_ids.insert(0, company_id)
 
         return self.with_context(allowed_company_ids=allowed_company_ids)
+
+    @typing.final
+    @api.private
+    def with_group(self, group: BaseModel | IdType | str) -> Self:
+        """ Return a new version of this recordset attached to an environment
+        where the given group (and the groups it implies) is added to the
+        current groups.
+
+        :param group: a ``res.groups`` record, its id, or its fully qualified
+            external id
+        :raise ValueError: if the group does not exist
+        """
+        env = self.env
+        if isinstance(group, str):
+            group_id = env['res.groups']._get_group_definitions().get_id(group)
+        else:
+            group_id = int(group)
+        if not group_id:
+            raise ValueError(f"Unknown group {group!r}")
+        group_ids = env.groups._ids
+        if group_id in group_ids:
+            return self
+        return self.with_env(env(group_ids=[*group_ids, group_id]))
 
     @typing.final
     @api.private

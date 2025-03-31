@@ -306,6 +306,7 @@ class IrAccess(models.Model):
 
     def _get_access_context(self) -> Iterator:
         """ Return the context values that the evaluation of the access domain depends on. """
+        yield self.env._all_group_ids
         yield tuple(self.env.context.get('allowed_company_ids', ()))
 
     def _eval_context(self):
