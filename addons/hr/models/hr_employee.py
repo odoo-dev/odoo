@@ -893,8 +893,7 @@ class HrEmployee(models.Model):
         on inherited fields still uses ``current_version_id``
         (:meth:`_compute_sql_version_id`).
         """
-        context_version_id = self.env.context.get('version_id', False)
-        context_version = self.env['hr.version'].browse(context_version_id).exists() if context_version_id else self.env['hr.version']
+        context_version = self.env['hr.version'].browse(self.env.context.get('version_id', False))
         allowed_company_ids = self.env.context.get('allowed_company_ids')
         today = fields.Date.context_today(self)
 
