@@ -23,18 +23,6 @@ class PaymentCommon(BaseCommon):
         cls.currency_euro = cls._enable_currency('EUR')
         cls.currency_usd = cls._enable_currency('USD')
 
-        cls.country_belgium = cls.quick_ref('base.be')
-        cls.country_france = cls.quick_ref('base.fr')
-        cls.europe = cls.quick_ref('base.europe')
-
-        cls.admin_user = cls.quick_ref('base.user_admin')
-        cls.internal_user = cls._create_new_internal_user()
-        cls.portal_user = cls._create_new_portal_user()
-        cls.public_user = cls.quick_ref('base.public_user')
-
-        cls.admin_partner = cls.admin_user.partner_id
-        cls.internal_partner = cls.internal_user.partner_id
-        cls.portal_partner = cls.portal_user.partner_id
         cls.default_partner = cls.env['res.partner'].create({
             'name': 'Norbert Buyer',
             'lang': 'en_US',
@@ -44,7 +32,7 @@ class PaymentCommon(BaseCommon):
             'phone': '0032 12 34 56 78',
             'city': 'Sin City',
             'zip': '1000',
-            'country_id': cls.country_belgium.id,
+            'country_id': cls.quick_ref('base.be').id,
         })
 
         # Create a dummy provider to allow basic tests without any specific provider implementation
@@ -140,14 +128,6 @@ class PaymentCommon(BaseCommon):
     @classmethod
     def _get_provider_domain(cls, code, **kwargs):
         return [('code', '=', code)]
-
-    @classmethod
-    def _prepare_user(cls, user, group_xmlid):
-        user.group_ids = [Command.link(cls.env.ref(group_xmlid).id)]
-        # Flush and invalidate the cache to allow checking access rights.
-        user.flush_recordset()
-        user.invalidate_recordset()
-        return user
 
     def _create_transaction(self, flow, sudo=True, **values):
         default_values = {
