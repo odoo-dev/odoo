@@ -7,15 +7,13 @@ import lxml.html
 from odoo.fields import Command
 from odoo.tests import tagged
 
-from odoo.addons.base.tests.common import HttpCaseWithUserDemo
-from odoo.addons.website.tests.common import HttpCaseWithWebsiteUser
 from odoo.addons.website_sale.tests.common import WebsiteSaleCommon
 
 _logger = logging.getLogger(__name__)
 
 
 @tagged('post_install', '-at_install')
-class TestSaleProcess(HttpCaseWithUserDemo, WebsiteSaleCommon, HttpCaseWithWebsiteUser):
+class TestSaleProcess(WebsiteSaleCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -187,7 +185,7 @@ class TestSaleProcess(HttpCaseWithUserDemo, WebsiteSaleCommon, HttpCaseWithWebsi
             'sale_ok': True,
             'is_published': True,
         })
-        self.start_tour("/shop", 'shop_repair_product', login=None)
+        self.start_tour("/shop", 'shop_repair_product')
 
     def test_checkout_with_rewrite(self):
         # check that checkout page can be open with step rewritten
@@ -228,5 +226,4 @@ class TestSaleProcess(HttpCaseWithUserDemo, WebsiteSaleCommon, HttpCaseWithWebsi
         self.start_tour(
             '/shop',
             'website_sale.update_billing_shipping_address',
-            login='website_user',
         )

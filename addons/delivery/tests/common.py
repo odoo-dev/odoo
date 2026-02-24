@@ -10,7 +10,7 @@ class DeliveryCommon(SaleCommon):
         super().setUpClass()
 
         cls.env['delivery.carrier'].search([]).action_archive()
-        cls.delivery_categ = cls.env.ref('delivery.product_category_deliveries')
+        cls.delivery_categ = cls.quick_ref('delivery.product_category_deliveries')
 
         product = cls._prepare_carrier_product()
         cls.free_delivery = cls._prepare_carrier(product, fixed_price=0.0)
