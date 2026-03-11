@@ -26,7 +26,7 @@ import { user } from "@web/core/user";
  */
 
 /**
- * @typedef {Object} MessageRouteParams Specific overrides for the RPC route metadata.
+ * @typedef {Object} MessageRouteParams Specific overrides for the RPC route metadata usually provided by the caller component.
  */
 
 export class Thread extends Record {
@@ -511,8 +511,9 @@ export class Thread extends Record {
     /**
      * @param {Object} [options]
      * @param {import("@mail/utils/common/list_loader").ListLoaderEpoch} [options.epoch="older"]
+     * @param {MessageRouteParams} [options.routeParams]
      */
-    async fetchMoreMessages({ epoch = LIST_LOADER_EPOCH.OLDER } = {}) {
+    async fetchMoreMessages({ epoch = LIST_LOADER_EPOCH.OLDER, routeParams = {} } = {}) {
         if (
             this.status === "loading" ||
             (epoch === LIST_LOADER_EPOCH.OLDER && !this.loadOlder) ||
@@ -522,7 +523,10 @@ export class Thread extends Record {
         }
         let messages;
         try {
-            messages = await this.messagesLoader.load(epoch, { limit: this.moreFetchLimit });
+            messages = await this.messagesLoader.load(epoch, {
+                limit: this.moreFetchLimit,
+                params: { routeParams },
+            });
         } catch {
             return;
         }
@@ -635,10 +639,6 @@ export class Thread extends Record {
         if (this.channel) {
             return "/discuss/channel/messages";
         }
-        return this.fetchRouteChatter;
-    }
-
-    get fetchRouteChatter() {
         return "/mail/thread/messages";
     }
 

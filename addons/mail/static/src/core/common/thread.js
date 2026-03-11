@@ -124,7 +124,9 @@ export class Thread extends Component {
                     (await this.loadOlderState.readVisibility()) &&
                     this.shouldTriggerLoadOnVisible
                 ) {
-                    this.props.thread.fetchMoreMessages();
+                    this.props.thread.fetchMoreMessages({
+                        routeParams: this.messageFetchRouteParams,
+                    });
                 }
             },
             { ready: false }
@@ -132,7 +134,10 @@ export class Thread extends Component {
         const loadNewerIfVisible = async () => {
             await this.scroll.waitForIdle();
             if ((await this.loadNewerState.readVisibility()) && this.shouldTriggerLoadOnVisible) {
-                this.props.thread.fetchMoreMessages({ epoch: LIST_LOADER_EPOCH.NEWER });
+                this.props.thread.fetchMoreMessages({
+                    epoch: LIST_LOADER_EPOCH.NEWER,
+                    routeParams: this.messageFetchRouteParams,
+                });
             }
         };
         this.loadNewerState = useVisible(this.present, loadNewerIfVisible, { ready: false });
@@ -312,7 +317,7 @@ export class Thread extends Component {
         useBus(this.env.bus, "MAIL:RELOAD-THREAD", ({ detail }) => {
             const { model, id } = this.props.thread;
             if (detail.model === model && detail.id === id) {
-                this.props.thread.fetchNewMessages();
+                this.props.thread.fetchNewMessages({ routeParams: this.messageFetchRouteParams });
             }
         });
         useOnChange(
@@ -370,8 +375,12 @@ export class Thread extends Component {
      */
     onScrollTargetReached(_target) {}
 
+    get messageFetchRouteParams() {
+        return this.env.messageFetchRouteParams;
+    }
+
     fetchInitialMessages() {
-        this.props.thread.fetchInitialMessages();
+        this.props.thread.fetchInitialMessages({ routeParams: this.messageFetchRouteParams });
     }
 
     get viewportEl() {
@@ -399,7 +408,7 @@ export class Thread extends Component {
         if (this.messageHighlight?.highlightedMessageId()) {
             return;
         }
-        this.props.thread.fetchMoreMessages();
+        this.props.thread.fetchMoreMessages({ routeParams: this.messageFetchRouteParams });
     }
 
     get shouldTriggerLoadOnVisible() {
@@ -467,7 +476,7 @@ export class Thread extends Component {
         this.state.isJumpingToPresent = true;
         this.messageHighlight?.clear();
         if (!immediate || this.props.thread.loadNewer) {
-            await this.props.thread.loadAround();
+            await this.props.thread.loadAround({ routeParams: this.messageFetchRouteParams });
         }
         this.scroll.cancelReveal();
         this.props.thread.scrollTop = immediate ? "bottom" : "bottom-smooth";
