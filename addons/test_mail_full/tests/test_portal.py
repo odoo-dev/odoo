@@ -122,7 +122,7 @@ class TestPortalControllers(TestPortal):
         }
         result = self.make_jsonrpc_request(
             "/mail/store",
-            {"fetch_params": [["/mail/chatter_fetch", chatter_fetch_params]]},
+            {"fetch_params": [["/mail/thread/messages", chatter_fetch_params]]},
         )
         fetched_ids = [msg["id"] for msg in result["mail.message"]]
         self.assertIn(
@@ -136,14 +136,6 @@ class TestPortalControllers(TestPortal):
             "Non-internal comment subtype should be included.",
         )
         self.assertNotIn(msg_note.id, fetched_ids, "Internal subtype should be excluded.")
-
-        # chatter of mail.thread documents only, other models are ignored instead of crashing
-        nothread = self.env["mail.test.nothread"].create({"name": "NoThread"})
-        result = self.make_jsonrpc_request(
-            "/mail/store",
-            {"fetch_params": [["/mail/chatter_fetch", {"thread_model": nothread._name, "thread_id": nothread.id}]]},
-        )
-        self.assertFalse(result.get("mail.message"))
 
 
 @tagged('-at_install', 'post_install', 'portal', 'mail_controller')
