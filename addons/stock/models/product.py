@@ -42,7 +42,8 @@ SERIAL_PREFIX_FORMAT_HELP_TEXT = """
 
 
 class ProductProduct(models.Model):
-    _inherit = "product.product"
+    _name = 'product.product'
+    _inherit = ['product.product', 'barcode.uniqueness.mixin']
 
     stock_quant_ids = fields.One2many('stock.quant', 'product_id') # used to compute quantities
     stock_move_ids = fields.One2many('stock.move', 'product_id') # used to compute quantities
@@ -1400,3 +1401,8 @@ class UomUom(models.Model):
         else:
             computed_qty = self._compute_quantity(qty, procurement_uom, rounding_method='HALF-UP')
         return (computed_qty, procurement_uom)
+
+
+class ProductUom(models.Model):
+    _name = 'product.uom'
+    _inherit = ['product.uom', 'barcode.uniqueness.mixin']
