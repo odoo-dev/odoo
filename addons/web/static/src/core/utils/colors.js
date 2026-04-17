@@ -402,7 +402,12 @@ export function extractGradientData(gradient) {
     if (!gradient || !isColorGradient(gradient)) {
         return;
     }
-    gradient = standardizeGradient(gradient);
+    gradient = standardizeGradient(gradient).replace(
+        // Computed form of color-mix()
+        /color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/g,
+        (_, r, g, b, alpha = 1) =>
+            `rgba(${[r, g, b].map((c) => Math.round(c * 255)).join(", ")}, ${alpha})`
+    );
     const data = { colors: [] };
     const colors = [
         ...gradient.matchAll(
