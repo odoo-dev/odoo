@@ -96,6 +96,7 @@
             <menuitem id="menu_automation" name="Automation">
                 <menuitem id="menu_ir_cron_act" action="ir_cron_act" sequence="2"/>
                 <menuitem id="ir_cron_trigger_menu" action="ir_cron_trigger_action" sequence="3"/>
+                <menuitem id="ir_job_error_menu" action="ir_job_error_action" sequence="4"/>
             </menuitem>
             <menuitem id="reporting_menuitem" name="Reporting" sequence="15">
                 <menuitem id="paper_format_menuitem" name="Paper Format" action="paper_format_action" sequence="2"/>

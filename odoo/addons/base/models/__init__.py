@@ -15,6 +15,7 @@ from . import ir_attachment
 from . import website
 from . import ir_binary
 from . import ir_cron
+from . import ir_job_error
 from . import ir_filters
 from . import ir_default
 from . import ir_exports
