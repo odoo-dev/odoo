@@ -23,6 +23,7 @@ from werkzeug.utils import redirect
 
 from odoo.tools import consteq, json_default
 from odoo.tools.api_key import is_readonly_api_key
+from odoo.tools.misc import Callbacks
 
 from . import request
 from ._facade import (  # noqa: F401
@@ -116,6 +117,7 @@ class Request:
         self.future_response = FutureResponse()
         self.dispatcher = HttpDispatcher(self)  # until we match
         self.geoip = GeoIP(httprequest.remote_addr or '')
+        self.post_request_callbacks = Callbacks()
 
         # set by serve_db
         self.registry: Registry | None = None
