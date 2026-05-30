@@ -7,6 +7,7 @@ ir_attachment_res_access_write,write res_model,ir.attachment,base.group_user,cud
 access_ir_cron_group_cron,ir_cron group_cron,ir.cron,base.group_system,crud,
 access_ir_cron_progress_group_cron,ir_cron_progress group_cron,ir.cron.progress,base.group_system,crud,
 access_ir_cron_trigger_group_cron,ir_cron_trigger group_cron,ir.cron.trigger,base.group_system,crud,
+access_ir_job_error_group_system,ir_job_error group_system,ir.job.error,base.group_system,crud,
 access_ir_exports_group_system,ir_exports group_system,ir.exports,base.group_allow_export,crud,
 access_ir_exports_line_group_system,ir_exports_line group_system,ir.exports.line,base.group_user,crud,
 access_ir_model_group_erp_manager,ir_model group_erp_manager,ir.model,base.group_erp_manager,crud,
