@@ -239,7 +239,13 @@ class MailMail(models.Model):
         if email_ids:
             domain &= Domain('id', 'in', email_ids)
             batch_size = batch_size * 10 if len(email_ids) > 1 else 0
-        api.process.cron_implementation(self, '_send', search_domain=domain, search_limit=batch_size, compute_remaining=not email_ids)
+        api.process.run_cron(
+            self, '_send',
+            search_domain=domain,
+            search_limit=batch_size,
+            search_order='id',
+            compute_remaining=domain.is_true(),
+        )
 
     def _postprocess_sent_message(self, success_pids, success_emails, failure_reason=False, failure_type=None):
         """Perform any post-processing necessary after sending ``mail``
@@ -693,12 +699,8 @@ class MailMail(models.Model):
         """
         # send immediately on same cursor when testing as we don't want
         # to actually commit during tests
-        if modules.module.current_test:
-            api.process.run_try_now(self, '_send', use_savepoit=False)
-            return
-
         _context = self.env.context  # XXX what??? we used to depend on context!
-        return api.process.run_post_request(self, '_send', max_execution_time=60)
+        return api.process.after_request(self, '_send', max_execution_time=60)
 
     def send(self, auto_commit=False, raise_exception=False, post_send_callback=None):
         """ Sends the selected emails immediately, ignoring their current
@@ -723,12 +725,12 @@ class MailMail(models.Model):
                 records = self.browse(batch[-1])
                 records.write({'state': 'outgoing', 'scheduled_date': False})
                 # XXX nah, should commit after each message
-                api.process.run_try_now(records, '_send', use_savepoit=not auto_commit)
+                api.process.run_try_now(records, '_send', raise_on_error=auto_commit)
                 if auto_commit:
                     self.env.cr.commit()
         else:
             self.write({'state': 'outgoing', 'scheduled_date': False})
-            api.process.run_try_now(self, '_send', use_savepoit=not auto_commit)
+            api.process.run_try_now(self, '_send', raise_on_error=auto_commit)
             if auto_commit:
                 self.env.cr.commit()
 
@@ -754,46 +756,66 @@ class MailMail(models.Model):
         }
 
     _send_cron_id = 'mail.ir_cron_mail_scheduler_action'
-    _send_order = 'id'
-    # XXX _send_batch_group = ...  # group mails together, or just use order?
-
-    def _send_precondition(self):
-        return Domain('state', '=', 'outgoing') & (
+    _send_precondition = (
+        Domain('state', '=', 'outgoing') & (
             Domain('scheduled_date', '=', False)
             | Domain('scheduled_date', '<=', 'now'),
         )
+    )
 
-    def _send_resource(self, old_resource=None) -> 'SmtpSessionX':  # XXX resource must be private?
-        if isinstance(old_resource, SmtpSessionX) and old_resource.can_handle(self):
-            return old_resource
-        session = SmtpSessionX(self)
-        if not session.ready:
-            return None
-        mail_server = session.mail_server_id
-        if not self._filter_mail_mail_servers(mail_server):
-            raise UserError(_('Unauthorized server for some of the sending mails.'))
-        if mail_server.owner_user_id:
-            # Throttle the sending that use personal mail servers
-            # XXX need to find other mail items to update in batch
-            if not self._split_by_delayed_batch(mail_server):
-                session.close()
-                return None
-
-        return session
+    def _send_order(self):
+        batches = defaultdict(list)
+        for mail_server_id, alias_domain_id, email_from, ids in self._split_by_mail_configuration():
+            batches[mail_server_id, alias_domain_id, email_from].extend(ids)
+            # XXX filter
+            if not mail._filter_mail_mail_servers(mail_server):
+                raise UserError(self.env._('Unauthorized server for some of the sending mails.'))
+            IrMailServer = send_resource.IrMailServer
+            if mail_server.owner_user_id:
+                # Throttle the sending that use personal mail servers
+                mails = mails._split_by_delayed_batch(mail_server)
+        index = dict(zip(batches, range(len(batches))))
+        lookup = {
+            id_: key
+            for key, ids in batches.items()
+            if (index := index[key]) is not None
+            for id_ in ids
+        }
+        return self.browse(sorted(lookup, key=lookup.__get__))
 
     def _send_error_handler(self, exception):
         raise exception  # handled in _send, but should be moved here to persist the info
 
     def _send(self, alias_domain_id=False):
-        send_resource: SmtpSessionX = api.process.check(self, '_send')
+        mail = self.ensure_one()
+        for mail_server_id, mail_alias_domain_id, email_from, _ids in self._split_by_mail_configuration():
+            if alias_domain_id is not None and alias_domain_id != mail_alias_domain_id:
+                raise ValueError("Alias domain does not match")
+            alias_domain_id = mail_alias_domain_id
+            resource_key = (mail_server_id, mail_alias_domain_id, email_from)
+            break
+        else:
+            raise RuntimeError('unreachable')
+        send_resource: SmtpSessionX | None = api.process.resource(self, '_send', key=resource_key)
+        if send_resource is None:
+            send_resource = SmtpSessionX(self.env, *resource_key)
+            api.process.resource(self, '_send', key=resource_key, set_resource=send_resource)
+        mail_server = send_resource.mail_server_id
+        if not mail._filter_mail_mail_servers(mail_server):
+            raise UserError(self.env._('Unauthorized server for some of the sending mails.'))
         IrMailServer = send_resource.IrMailServer
+        if mail_server.owner_user_id:
+            # Throttle the sending that use personal mail servers
+            mails = mails._split_by_delayed_batch(mail_server)
+            if not mails:
+                continue
 
         if not send_resource.ready or IrMailServer._disable_send():
             # throttled or
             # during testing skip sending e-mails unless monkeypatched
             return True
         try:
-            send_resource.open()
+            send_resource.open()  # XXX connection failure marks the mails!
         except Exception as exc:  # noqa: BLE001
             self.write({'state': 'exception', 'failure_reason': tools.exception_to_unicode(exc)})
             self._postprocess_sent_message(success_pids=[], success_emails=[], failure_type="mail_smtp")
@@ -810,7 +832,6 @@ class MailMail(models.Model):
             success_emails = []
             failure_reason = None
             failure_type = None
-            mail = self
             try:
                 no_recipients = (not (mail.email_to or '').strip() and not mail.recipient_ids
                                  and not (mail.email_cc or '').strip() and not mail.recipient_cc_ids)
@@ -1023,45 +1044,27 @@ class MailMail(models.Model):
 
 
 class SmtpSessionX:
-    def __init__(self, mail: MailMail):
-        assert mail._name == MailMail._name
-        self.env = mail.env
-        for data in mail._split_by_mail_configuration():
-            self.mail_server_id, self.alias_domain_id, self.email_from, _ids = data
-            break
-        else:
-            self.mail_server_id = self.alias_domain_id = self.email_from = False
+    def __init__(self, env, mail_server_id, alias_domain_id, email_from):
+        self.mail_server = env['ir.mail_server'].browse(mail_server_id)
+        self.mail_server_id = mail_server_id
+        self.alias_domain_id = alias_domain_id
+        self.email_from = email_from
         self.smtp_session = None
         self.first_mail = True
 
-    def can_handle(self, mail: MailMail):
-        assert mail._name == MailMail._name
-        self.first_mail = False
-        if not self.ready:
-            return False
-        res = False
-        for mail_server_id, alias_domain_id, email_from, _ids in mail._split_by_mail_configuration():
-            if res:
-                return False  # more than one batch
-            res = mail_server_id == self.mail_server_id and alias_domain_id == self.alias_domain_id and email_from == self.email_from
-            if res and mail_server_id.owner_stuff_throttle_XXX and not mail_server_id.try_lock_for_update(allow_referencing=True):
-                return False  # server locked
-        return res
-
     @property
     def ready(self):
-        # XXX Check lock on mail server?
-        return self.smtp_session or self.first_mail
+        return self.mail_server.try_lock_for_update() and (self.smtp_session or self.first_mail)
 
-    def open(self):
-        if self.smtp_session is None:
-            try:
-                self.smtp_session = self.env['ir.mail_server']._connect__(mail_server_id=self.mail_server_id, smtp_from=self.smtp_from)
-            except Exception as exc:  # noqa: BLE001
-                raise MailDeliveryException(_('Unable to connect to SMTP Server'), exc)
-        return self.smtp_session
+    def __enter__(self):
+        if self.smtp_session is not None:
+            raise RuntimeError('already connected')
+        try:
+            self.smtp_session = self.mail_server._connect__(mail_server_id=self.mail_server_id, smtp_from=self.smtp_from)
+        except Exception as exc:  # noqa: BLE001
+            raise MailDeliveryException(self.env._('Unable to connect to SMTP Server'), exc)
 
-    def close(self):
+    def __exit__(self, exc_type, exc, tb):
         if smtp_session := self.smtp_session:
             self.smtp_session = None
             try:
