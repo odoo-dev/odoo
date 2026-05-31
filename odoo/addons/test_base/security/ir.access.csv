@@ -250,3 +250,4 @@ access_test_orm_unlink_cascade_line,access_test_orm_unlink_cascade_line,test_orm
 access_test_orm_unlink_null_line,access_test_orm_unlink_null_line,test_orm.unlink.null,base.group_user,crud,
 access_test_orm_unlink_computed,access_test_orm_unlink_computed,test_orm.unlink.computed,base.group_user,crud,
 access_test_orm_unlink_computed_line,access_test_orm_unlink_computed_line,test_orm.unlink.computed.line,base.group_user,crud,
+access_test_orm_async,test_orm_async,test_orm.async,base.group_user,crud,

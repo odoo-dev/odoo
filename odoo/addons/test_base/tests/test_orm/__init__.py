@@ -28,6 +28,7 @@ from . import (
     test_one2many,
     test_parent_store,
     test_performance,
+    test_process_jobs,
     test_prefetch,
     test_properties,
     test_query,
