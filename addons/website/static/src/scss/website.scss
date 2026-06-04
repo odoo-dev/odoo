@@ -394,6 +394,29 @@ h1, h2, h3, h4, h5, h6,
     }
 }
 
+@each $-color in ('primary', 'secondary') {
+    $-has-gradient: false;
+    @for $index from 1 through 5 {
+        $-has-gradient: $-has-gradient or o-website-value('o-cc#{$index}-btn-#{$-color}-gradient');
+    }
+    @if $-has-gradient {
+        /* Inherited, so that the closest preset wins when presets are nested. */
+        @for $index from 1 through 5 {
+            .o_cc#{$index} {
+                --o-btn-#{$-color}-gradient: #{o-website-value('o-cc#{$index}-btn-#{$-color}-gradient') or none};
+            }
+        }
+        .o_cc .btn-fill-#{$-color} {
+            background-image: var(--o-btn-#{$-color}-gradient);
+        }
+        @if not o-website-value('btn-#{$-color}-outline') {
+            .o_cc .btn-#{$-color} {
+                background-image: var(--o-btn-#{$-color}-gradient);
+            }
+        }
+    }
+}
+
 #wrapwrap {
     @if o-website-value('body-image') {
         @include body-image-bg-style();
