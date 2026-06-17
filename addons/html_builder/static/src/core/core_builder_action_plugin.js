@@ -5,9 +5,11 @@ import {
     applyNeededCss,
     areCssValuesEqual,
     normalizeColor,
+    normalizeGradientThemeVars,
 } from "@html_builder/utils/utils_css";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { getValueFromVar } from "@html_builder/utils/utils";
+import { isColorGradient } from "@web/core/utils/colors";
 
 /** @typedef {import("@html_builder/core/builder_action").ActionParams} ActionParams */
 /** @typedef {import("@html_builder/core/builder_action").ActionValue} ActionValue */
@@ -311,6 +313,9 @@ export class StyleAction extends BuilderAction {
         return currentValue === value;
     }
     apply({ editingElement, params = {}, value }) {
+        if (isColorGradient(value)) {
+            value = normalizeGradientThemeVars(value);
+        }
         // Disable all transitions for the duration of the method as many
         // comparisons will be done on the element to know if applying a
         // property has an effect or not. Also, changing a css property via the

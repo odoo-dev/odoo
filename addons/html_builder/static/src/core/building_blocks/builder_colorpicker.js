@@ -1,4 +1,4 @@
-import { getAllUsedColors } from "@html_builder/utils/utils_css";
+import { getAllUsedColors, oColorToBuilderVars } from "@html_builder/utils/utils_css";
 import {
     DEFAULT_COLORS,
     DEFAULT_THEME_COLOR_VARS,
@@ -53,11 +53,16 @@ function useColorPickerBuilderComponent(props) {
             getAllActions()[0];
         const { actionId, actionParam } = actionWithGetValue;
         const actionValue = getAction(actionId).getValue({ editingElement, params: actionParam });
+        // Normalize gradient theme vars (var(--o-color-N)) back to the builder's
+        // hb-cp-* display format so the selected color matches preset gradient buttons.
+        const selectedColor = isColorGradient(actionValue)
+            ? oColorToBuilderVars(actionValue)
+            : actionValue;
         return {
             // defaultTab is the tab to open if the user has not done a selection yet.
             // If the user has already selected a color, the tab of the last selection is opened
             defaultTab: props.selectedTab,
-            selectedColor: actionValue || props.defaultColor,
+            selectedColor: selectedColor || props.defaultColor,
             selectedColorCombination: env.editor.shared.color.getColorCombination(
                 editingElement,
                 actionParam

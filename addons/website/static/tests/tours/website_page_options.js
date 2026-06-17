@@ -250,8 +250,9 @@ registry.category("web_tour.tours").add("website_page_breadcrumb", {
         ...clickOnSnippet(breadcrumb),
         ...openBackgroundColorPicker("Background Color", "Gradient"),
         {
-            content: "Apply the first gradient option to the breadcrumb background",
-            trigger: ".o_colorpicker_gradient_section button.o_gradient_color_button",
+            content: "Apply a gradient option to the breadcrumb background",
+            trigger:
+                ".o_colorpicker_gradient_section button.o_gradient_color_button[data-color='linear-gradient(135deg, rgb(255, 204, 51) 0%, rgb(226, 51, 255) 100%)']",
             async run({ click }) {
                 selectedGradient = this.anchor.dataset.color;
                 await click();

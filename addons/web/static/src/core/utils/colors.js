@@ -10,7 +10,9 @@ export function applyOpacityToGradient(gradient, opacity = 100) {
     if (opacity === 100) {
         return gradient;
     }
-    return gradient.replace(/rgb\(([^)]+)\)/g, `rgba($1, ${opacity / 100.0})`);
+    return gradient
+        .replace(/rgb\(([^)]+)\)/g, `rgba($1, ${opacity / 100.0})`)
+        .replace(/var\([^)]+\)/g, `color-mix(in srgb, $& ${opacity}%, transparent)`);
 }
 /**
  * Converts RGB color components to HSL components.

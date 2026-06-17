@@ -70,8 +70,14 @@ export class GradientPicker extends Component {
     }
 
     setGradientFromString(gradient) {
-        const data = extractGradientData(gradient);
-        if (!data) {
+        // Resolve var() and color-mix() so that the color stops can be parsed.
+        const el = document.createElement("div");
+        el.style.backgroundImage = gradient;
+        document.body.append(el);
+        const data = extractGradientData(getComputedStyle(el).backgroundImage);
+        el.remove();
+        // Without parsable colors (e.g. unresolved CSS vars), keep existing ones.
+        if (!data?.colors.length) {
             return;
         }
         this.colors.splice(0, this.colors.length, ...data.colors);
