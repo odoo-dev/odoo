@@ -14,9 +14,9 @@ export const DEFAULT_GRADIENT_COLORS = [
     "linear-gradient(135deg, rgb(47, 128, 237) 0%, rgb(178, 255, 218) 100%)",
     "linear-gradient(135deg, rgb(203, 94, 238) 0%, rgb(75, 225, 236) 100%)",
     "linear-gradient(135deg, rgb(214, 255, 127) 0%, rgb(0, 179, 204) 100%)",
-    "linear-gradient(135deg, rgb(255, 222, 69) 0%, rgb(69, 33, 0) 100%)",
     "linear-gradient(135deg, rgb(222, 222, 222) 0%, rgb(69, 69, 69) 100%)",
     "linear-gradient(135deg, rgb(255, 222, 202) 0%, rgb(202, 115, 69) 100%)",
+    "linear-gradient(135deg, rgb(255, 222, 69) 0%, rgb(69, 33, 0) 100%)",
 ];
 
 const MAX_USED_GRADIENTS_TO_SHOW = 4;
@@ -39,6 +39,7 @@ export class ColorPickerGradientTab extends Component {
         selectedColor: t.string().optional(),
         currentColorPreview: t.string().optional(),
         currentCustomColor: t.string().optional(),
+        cssVarColorPrefix: t.string().optional(),
         getUsedCustomColors: t.function().optional(),
     });
 
@@ -47,7 +48,15 @@ export class ColorPickerGradientTab extends Component {
 
     setup() {
         this.isColorGradient = isColorGradient;
-        this.DEFAULT_GRADIENTS_WITH_OPACITY = DEFAULT_GRADIENT_COLORS.map((gradient) =>
+        const prefix = this.props.cssVarColorPrefix;
+        // Only the builder exposes the theme palette.
+        const defaultGradients = prefix
+            ? [
+                  `linear-gradient(135deg, var(--${prefix}primary) 0%, var(--${prefix}secondary) 100%)`,
+                  ...DEFAULT_GRADIENT_COLORS.slice(0, -1),
+              ]
+            : DEFAULT_GRADIENT_COLORS;
+        this.DEFAULT_GRADIENTS_WITH_OPACITY = defaultGradients.map((gradient) =>
             applyOpacityToGradient(gradient, this.props.defaultOpacity)
         );
         let wasOpen = false;

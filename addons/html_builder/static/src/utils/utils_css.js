@@ -350,6 +350,7 @@ export function applyNeededCss(
 const builderStylesheet = new CSSStyleSheet();
 export function setBuilderCSSVariables(htmlStyle) {
     const styles = [];
+    const oColorStyles = [];
     for (const style of EDITOR_COLOR_CSS_VARIABLES) {
         let value = getCSSVariableValue(style, htmlStyle);
         if (value.startsWith("'") && value.endsWith("'")) {
@@ -357,11 +358,27 @@ export function setBuilderCSSVariables(htmlStyle) {
             value = value.substring(1, value.length - 1);
         }
         styles.push(`--hb-cp-${style}: ${value};`);
+        // Inline styles use var(--o-color-N): an empty value would blank it out.
+        if (value && /^o-color-\d+$/.test(style)) {
+            oColorStyles.push(`--${style}: ${value};`);
+        }
     }
-    builderStylesheet.replaceSync(`html { ${styles.join(" ")} }`);
+    // `:root` is needed to override the bundle's palette.
+    let cssText = `html { ${styles.join(" ")} }`;
+    if (oColorStyles.length) {
+        cssText += ` :root { ${oColorStyles.join(" ")} }`;
+    }
+    builderStylesheet.replaceSync(cssText);
     if (!window.top.document.adoptedStyleSheets.find((style) => style === builderStylesheet)) {
         window.top.document.adoptedStyleSheets.push(builderStylesheet);
     }
+}
+
+export function removeBuilderCSSVariables() {
+    const topDocument = window.top.document;
+    topDocument.adoptedStyleSheets = topDocument.adoptedStyleSheets.filter(
+        (style) => style !== builderStylesheet
+    );
 }
 
 export function parseBoxShadow(value) {
@@ -435,4 +452,28 @@ export function getAllUsedColors(el, noTransparency = false) {
         }
     }
     return usedCustomColors;
+}
+
+const BUILDER_VARIABLE_TO_O_COLOR = {
+    primary: "o-color-1",
+    secondary: "o-color-2",
+};
+
+const O_COLOR_TO_BUILDER_VARIABLE = Object.fromEntries(
+    Object.entries(BUILDER_VARIABLE_TO_O_COLOR).map(([k, v]) => [v, k])
+);
+
+// `--hb-cp-*` variables only exist in the builder, they must not be saved.
+export function normalizeGradientThemeVars(gradient) {
+    return gradient.replace(/var\(--hb-cp-([a-zA-Z0-9-_]+)\)/g, (match, varName) => {
+        const mapped = BUILDER_VARIABLE_TO_O_COLOR[varName];
+        return mapped ? `var(--${mapped})` : match;
+    });
+}
+
+export function oColorToBuilderVars(gradient) {
+    return gradient.replace(/var\(--o-color-(\d+)\)/g, (match, n) => {
+        const varName = O_COLOR_TO_BUILDER_VARIABLE[`o-color-${n}`];
+        return varName ? `var(--hb-cp-${varName})` : match;
+    });
 }

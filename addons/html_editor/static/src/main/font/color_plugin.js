@@ -184,7 +184,10 @@ export class ColorPlugin extends Plugin {
 
     getElementColors(el) {
         const elStyle = getComputedStyle(el);
-        const backgroundImage = elStyle.backgroundImage;
+        // Unlike the computed style, the inline one keeps the CSS variables.
+        const rawBgImage = el.style.backgroundImage;
+        const rawGradient = backgroundImageCssToParts(rawBgImage).gradient;
+        const backgroundImage = isColorGradient(rawGradient) ? rawBgImage : elStyle.backgroundImage;
         const gradient = backgroundImageCssToParts(backgroundImage).gradient;
         const hasGradient = isColorGradient(gradient);
         const hasTextGradientClass = el.classList.contains("text-gradient");

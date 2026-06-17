@@ -26,7 +26,7 @@ import { InvisibleElementsPanel } from "@html_builder/sidebar/invisible_elements
 import { BlockTab } from "@html_builder/sidebar/block_tab";
 import { CustomizeTab } from "@html_builder/sidebar/customize_tab";
 import { useSnippets } from "@html_builder/snippets/snippet_service";
-import { setBuilderCSSVariables } from "@html_builder/utils/utils_css";
+import { removeBuilderCSSVariables, setBuilderCSSVariables } from "@html_builder/utils/utils_css";
 import { TextTruncateTooltipPlugin } from "@web/core/tooltip/text_truncate_tooltip_plugin";
 import { withSequence } from "@html_editor/utils/resource";
 import { getHtmlStyle } from "@html_editor/utils/formatting";
@@ -295,6 +295,7 @@ export class Builder extends Component {
         });
         onWillUnmount(() => {
             this.editableEl.removeEventListener("dragstart", this.onDragStart);
+            removeBuilderCSSVariables();
         });
     }
     async triggerDomUpdated() {

@@ -100,7 +100,9 @@ test("BuilderColorPicker with action “customizeWebsiteColor” is correctly di
     expect.step("set gradient");
     await contains("button.o_we_color_preview").click();
     await contains("button.gradient-tab").click();
-    await contains("button.o_gradient_color_button").click();
+    await contains(
+        "button.o_gradient_color_button[data-color='linear-gradient(135deg, rgb(255, 204, 51) 0%, rgb(226, 51, 255) 100%)']"
+    ).click();
     // Should wait for 3 ticks (debounced): customizeWebsiteColors, customizeWebsiteVariables, reloadBundles
     await def.promise;
     expect.verifySteps([
@@ -217,7 +219,7 @@ test("Undo and redo restore the previous theme color and the color set over it",
     await pickColor("theme", "[data-color='o_cc4']");
 
     // Theme color over a gradient set over a theme color.
-    await pickColor("gradient", ".o_gradient_color_button");
+    await pickColor("gradient", `.o_gradient_color_button[data-color='${gradientColor}']`);
     await pickColor("theme", "[data-color='o_cc2']");
     await clickHistoryButton("undo");
     expectColors("4", "", gradientColor);

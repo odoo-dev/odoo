@@ -66,3 +66,18 @@ test("radial size buttons have decorative images", async () => {
     expect(".o_radial_size_row button img").toHaveCount(4);
     expect(".o_radial_size_row button img:not([alt=''])").toHaveCount(0);
 });
+
+test("theme gradient is only available in the builder", async () => {
+    const props = {
+        state: { selectedColor: "", defaultTab: "gradient" },
+        applyColor() {},
+        enabledTabs: ["gradient"],
+    };
+    await mountWithCleanup(ColorPicker, { props });
+    expect(".o_gradient_color_button").toHaveCount(8);
+    expect(".o_gradient_color_button[data-color*='var(']").toHaveCount(0);
+
+    await mountWithCleanup(ColorPicker, { props: { ...props, cssVarColorPrefix: "xyz-" } });
+    expect(".o_gradient_color_button").toHaveCount(16);
+    expect(".o_gradient_color_button[data-color*='var(--xyz-primary)']").toHaveCount(1);
+});

@@ -70,8 +70,13 @@ export class GradientPicker extends Component {
     }
 
     setGradientFromString(gradient) {
-        const data = extractGradientData(gradient);
-        if (!data) {
+        // The computed style resolves var() and color-mix().
+        const el = document.createElement("div");
+        el.style.backgroundImage = gradient;
+        document.body.append(el);
+        const data = extractGradientData(getComputedStyle(el).backgroundImage);
+        el.remove();
+        if (!data?.colors.length) {
             return;
         }
         this.colors.splice(0, this.colors.length, ...data.colors);

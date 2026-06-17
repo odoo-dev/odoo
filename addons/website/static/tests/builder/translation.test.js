@@ -136,6 +136,19 @@ test("add text in translate mode do not split", async () => {
     expect(":iframe .s_allow_columns p").toHaveCount(1);
 });
 
+test("theme gradient on a translated text uses the website palette", async () => {
+    const { getEditor } = await setupSidebarBuilderForTranslation({
+        websiteContent: getTranslateEditable({ inWrap: "Hello" }),
+    });
+    const editor = getEditor();
+    const spanEl = editor.editable.querySelector("span");
+    const gradient =
+        "linear-gradient(135deg, var(--hb-cp-primary) 0%, var(--hb-cp-secondary) 100%)";
+    editor.shared.color.colorElement(spanEl, gradient, "color");
+    expect(spanEl.getAttribute("style")).toInclude("var(--o-color-1)");
+    expect(spanEl.getAttribute("style")).not.toInclude("--hb-cp-");
+});
+
 test("only have translation editors on deepest nodes", async () => {
     await setupSidebarBuilderForTranslation({
         websiteContent: getTranslateEditable({
