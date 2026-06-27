@@ -1,44 +1,30 @@
 
 .o_wslides_fs_main {
+    --o-wslides-color-dark: #13161b;
+    --o-wslides-color-light: #22262c;
+    --o-wslides-color-lighter: #2b313a;
+    --o-wslides-color-lightest: #363d48;
+
     position: absolute;
     inset: 0;
     z-index: calc(var(--o-zindex-website-header) + 1);
-    background-image: linear-gradient(120deg, var(--o-wslides-color-dark2), var(--o-wslides-color-dark3));
+    background: var(--o-wslides-color-dark);
 
     .o_wslides_slide_fs_header {
-        background-image: linear-gradient(-6deg, var(--o-wslides-color-dark1), var(--o-wslides-color-dark2));
+        background: var(--o-wslides-color-light);
         height: 50px;
-
-        > div > a {
-            background-color: color-mix(in srgb, var(--o-wslides-color-dark3) 50%, transparent);
-            color: rgba(255, 255, 255, 0.8);
-            text-decoration: none!important;
-
-            &:hover, &:focus, &.focus {
-                color: white;
-            }
-
-            + a {
-                margin-left: 1px;
-            }
-
-            &:hover {
-                background-color: color-mix(in srgb, var(--o-wslides-color-dark3) 20%, transparent);
-            }
-
-            &.active{
-                background-color: var(--o-wslides-color-dark1);
-                color: #fff;
-            }
-        }
     }
 
     .o_wslides_fs_player, .o_wslides_fs_sidebar, .o_wslides_fs_sidebar_content {
         transition: all .2s ease-in;
     }
 
+    .o_wslides_fs_toggle_sidebar {
+       background: var(--o-wslides-color-lighter);
+    }
+
     .o_wslides_fs_sidebar {
-        background-image: linear-gradient(160deg, var(--o-wslides-color-dark1), var(--o-wslides-color-dark2));
+        background: var(--o-wslides-color-lighter);
         position: relative;
         z-index: var(--o-bs-zindex-fixed);
 
@@ -86,21 +72,19 @@
             }
         }
 
-        .o_wslides_fs_sidebar_section {
-            background-color: color-mix(in srgb, var(--o-wslides-color-dark3) 30%, transparent);
-            margin-bottom: 1px;
+        .o_wslides_channel_completion_progressbar,
+        .o_wslides_fs_sidebar_section > .o_wslides_lesson_aside_list_link,
+        .o_wslides_lesson_aside_list_links {
+            color: rgba(255, 255, 255, 0.8);
         }
 
         .o_wslides_fs_sidebar_section_slides li {
             color: rgba(255, 255, 255, 0.8);
 
-            &.active {
-                box-shadow: inset 2px 0 0 var(--primary);
-                background-color: color-mix(in srgb, var(--o-wslides-color-dark3) 50%, transparent);
-
-                &, a {
-                    color: white;
-                }
+            &.active > .o_wslides_lesson_aside_list_link {
+                background-color: var(--primary-bg-subtle);
+                color: var(--primary-text-emphasis);
+                border-radius: var(--border-radius);
             }
 
             .o_wslides_sidebar_content {
