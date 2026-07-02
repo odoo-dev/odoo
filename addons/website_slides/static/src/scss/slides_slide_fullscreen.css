@@ -123,10 +123,41 @@
     }
 
     .o_wslides_js_lesson_quiz_question {
-        .list-group-item  {
-            input:checked + i[data-icon="circle"] {
-                color: var(--primary) !important;
+        .o_wslides_quiz_answer {
+            background-color: var(--o-wslides-color-lighter);
+            border: var(--o-bs-border-width) solid transparent;
+            color: rgba(255, 255, 255, 0.8);
+            cursor: pointer;
+
+            &:hover {
+                background-color: var(--o-wslides-color-lightest);
             }
+
+            &:has(input:checked) {
+                background-color: color-mix(in srgb, var(--primary) 40%, transparent);
+                color: white;
+            }
+
+            &:focus-within {
+                outline: 2px solid var(--primary);
+                outline-offset: -2px;
+            }
+
+            &.o_wslides_quiz_answer_correct {
+                background-color: color-mix(in srgb, var(--success) 25%, transparent);
+                color: white;
+            }
+
+            &.o_wslides_quiz_answer_incorrect {
+                background-color: color-mix(in srgb, var(--danger) 25%, transparent);
+                color: white;
+            }
+        }
+
+        .o_wslides_quiz_answer_info {
+            background-color: var(--o-wslides-color-lighter);
+            border-color: transparent;
+            color: rgba(255, 255, 255, 0.8);
         }
 
         &.disabled {
@@ -134,8 +165,12 @@
             pointer-events: none;
         }
 
-        &.completed-disabled{
+        &.completed-disabled {
             pointer-events: none;
+
+            .o_wslides_quiz_answer {
+                cursor: default;
+            }
         }
     }
 
