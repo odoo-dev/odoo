@@ -1,237 +1,3 @@
-/* Retrive the tab's height by summ its properties */
-$owprofile-tabs-height: calc(#{$nav-link-padding-y * 2} + #{$font-size-base} * var(--body-line-height));
-
-/* Overal page bg-color: Blend it 'over' the color chosen by the user
-   ($body-bg), rather than force it replacing the variable's value. */
-$owprofile-color-bg: mix($body-bg, #efeff4);
-
-.o_wprofile_body {
-    background-color: $owprofile-color-bg;
-}
-
-.o_wprofile_gradient {
-    background-image: linear-gradient(120deg, #875A7B, darken(#875A7B, 10%));
-}
-
-.o_wprofile_pict {
-    width: 100%;
-    height: 100%;
-    padding-top: 30%;
-    background-size: cover;
-    background-position: center;
-
-    @media (min-width: 768px) {
-        padding-top: 70%;
-        border: 1px solid darken(#875A7B, 10%);
-        border-bottom-width: 0;
-    }
-}
-
-.o_wprofile_header {
-    @media (min-width: 768px) {
-        &:before {
-            content: "";
-            position: absolute;
-            bottom: 0;
-            inset-inline: 0;
-            height: $owprofile-tabs-height;
-            background: rgba(0, 0, 0, 0.2);
-        }
-
-        > .container > .row > :last-child {
-            margin-bottom: calc((var(--body-line-height) - #{$line-height-base}) * #{$font-size-base});
-        }
-    }
-}
-
-.o_wprofile_sidebar {
-    border: 1px solid var(--o-border-color);
-
-    @media (min-width: 768px) {
-        border-top-width: 0;
-    }
-}
-
-.o_wprofile_nav_tabs {
-    @media (min-width: 768px) {
-        margin-top: calc(#{$owprofile-tabs-height} * -1);
-        border-bottom: 0;
-
-        .nav-link {
-            border-radius: 0;
-            border-width: 0 1px;
-            line-height: var(--body-line-height);
-            color: rgba(255, 255, 255, 0.8);
-
-            &:hover, &:focus, &.focus {
-                color: white;
-            }
-
-            & {
-                border-color: transparent;
-            }
-    
-            &:hover {
-                border-color: transparent;
-                background: #3d2938;
-            }
-
-            &.active {
-                color: color-contrast($owprofile-color-bg);
-                background: $owprofile-color-bg;
-                border-color: $owprofile-color-bg;
-            }
-        }
-    }
-
-    @media (max-width: 575.98px) {
-        overflow-x: auto;
-        overflow-y: hidden;
-
-        li {
-            white-space: nowrap;
-        }
-    }
-}
-
-.o_wprofile_tabs_content {
-    @media (max-width: 767.98px) {
-        background-color: $nav-tabs-link-active-bg;
-        padding:0 calc(var(--o-bs-grid-gutter-width) * 0.5);
-    }
-
-    @media (max-width: 575.98px) {
-        margin: 0 calc(var(--o-bs-grid-gutter-width) * -0.5);
-    }
-}
-
-/* Progress Circle */
-.o_wprofile_progress_circle {
-    position: relative;
-    max-width: 300px;
-
-    svg.o_pc_circular_chart {
-        /* Allow hover effect on svg paths in order to display bootstrap tooltip,
-           by pushing the circular chart above the next rank info. */
-        z-index: 1;
-        position: relative;
-        display: block;
-        max-width: 100%;
-
-        .o_pc_circle_bg, .o_pc_circle {
-            fill: none;
-            stroke-width: 1.5px;
-            stroke-linecap: round;
-        }
-
-        .o_pc_circle_bg {
-            stroke: rgba(0, 0, 0, 0.1);
-        }
-
-        .o_pc_circle {
-            animation: progress 1s ease-out forwards;
-        }
-
-        #gradient {
-            --o-pc-color-stop-1: hsl(from var(--primary) h s calc(l + 10));
-            --o-pc-color-stop-2: var(--primary);
-        }
-    }
-
-    .o_pc_overlay {
-        position: absolute;
-        inset: 0;
-        h4 {
-            width: 60%;
-            /* only apply ellipsis when in non-edit mode, that way the editor can see the full value */
-            &:not(.o_savable) {
-                @include o-text-overflow();
-            }
-            margin-bottom: 0 !important;
-        }
-
-        small.text-center {
-            line-height: 100%;
-        }
-    }
-
-    @keyframes progress {
-        0% {
-            stroke-dasharray: 0 100;
-        }
-    }
-}
-
-/* All Users Page */
-.o_wprofile_all_users_nav {
-    border-width: 1px 0;
-
-    &, .o_wprofile_course_nav_search, .o_wprofile_all_users_nav_btn {
-        background-color: rgba(255, 255, 255, 0.05);
-        border-color: rgba(255, 255, 255, 0.1);
-        border-style: solid;
-    }
-
-    .o_wprofile_course_nav_search, .o_wprofile_all_users_nav_btn {
-        border-width: 0 1px;
-    }
-
-    .o_wprofile_all_users_nav_btn {
-        @media (min-width: 768px) {
-            color: white;
-            margin-top: -1px;
-            border-radius: 0;
-            min-height: 35px;
-
-            &:hover, &:focus, &.focus {
-                color: var(--gray-800);
-            }
-
-            &:hover {
-                background-color: white;
-            }
-        }
-    }
-
-    .o_wprofile_all_users_nav_btn_container {
-        @media (max-width: 767.98px) {
-            ~ .o_wprofile_user_profile_sub_nav_mobile_col {
-                padding-left: 0;
-            }
-
-            .o_wprofile_all_users_nav_btn {
-                color: white;
-                border-radius: var(--o-bs-btn-border-radius);
-                background-color: rgba(0, 0, 0, 0.25);
-
-                &:hover, &:focus, &.focus {
-                    color: white;
-                }
-            }
-        }
-    }
-
-    .breadcrumb-item.active a, .breadcrumb-item a:hover {
-        color: white;
-    }
-
-    .breadcrumb-item a, .breadcrumb-item + .breadcrumb-item::before, .o_wprofile_course_nav_search input::placeholder {
-        color: rgba(255, 255, 255, 0.8);
-    }
-}
-
-.o_wprofile_top3_card_footer div {
-    border-color: var(--o-border-color);
-    border-style: solid;
-    border-width: 1px 0;
-    margin-top: -1px;
-
-    + div {
-        border-left-width: 1px;
-        margin-left: -1px;
-    }
-}
-
 .o_wprofile_pager {
     li.page-item {
         a.page-link {
@@ -241,14 +7,15 @@ $owprofile-color-bg: mix($body-bg, #efeff4);
             transition-duration: .3s;
 
             &:hover {
+                background: transparent;
                 color: var(--primary);
             }
         }
 
-        &.active {
-            a.page-link {
-                color: var(--white);
-            }
+        &.active a.page-link {
+            background: transparent;
+            color: var(--primary);
+            font-weight: $font-weight-bold;
         }
 
         &.o_wprofile_pager_arrow a {
@@ -269,33 +36,9 @@ $owprofile-color-bg: mix($body-bg, #efeff4);
     }
 }
 
-.wprofile_badge_img {
-    height: 2.5em;
-}
-
-
-/* Other stuffs */
 .country_flag {
     display: inline-block;
     margin-left: 2px;
     max-height: 13px;
     width: auto !important;
-}
-
-/* Tools */
-.o_wprofile_pointer {
-    cursor: pointer;
-}
-
-/* Own profile border */
-.o_wprofile_border_focus {
-    border-left: 4px solid var(--secondary);
-}
-
-/* Edition mode */
-.editor_enable {
-    /* Allow to edit rank picture in edit mode */
-    .o_wprofile_progress_circle .o_pc_overlay {
-        z-index: initial;
-    }
 }
