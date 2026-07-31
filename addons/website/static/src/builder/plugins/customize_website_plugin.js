@@ -29,6 +29,7 @@ export const NO_IMAGE_SELECTION = Symbol.for("NoImageSelection");
 export class CustomizeWebsitePlugin extends Plugin {
     static id = "customizeWebsite";
     static dependencies = [
+        "backgroundShapeOption",
         "builderActions",
         "savePlugin",
         "edit_interaction",
@@ -45,6 +46,7 @@ export class CustomizeWebsitePlugin extends Plugin {
         "toggleTemplate",
         "withCustomHistory",
         "populateCache",
+        "refreshPaletteShapes",
         "loadConfigKey",
         "getConfigKey",
         "getWebsiteVariableValue",
@@ -296,6 +298,37 @@ export class CustomizeWebsitePlugin extends Plugin {
         });
         this.config.extraPreviewDocument?.dispatchEvent(new Event("bundles_reloaded"));
         this.dependencies.edit_interaction.restartInteractions();
+    }
+
+    // -------------------------------------------------------------------------
+    // Refreshes the background shapes whose color is a palette variable after a
+    // palette change.
+    // -------------------------------------------------------------------------
+    refreshPaletteShapes() {
+        const isPaletteColor = (color) => /^o-color-[1-5]$/.test(color);
+        const style = getHtmlStyle(this.document);
+        const { getShapeData, getShapeSrc } = this.dependencies.backgroundShapeOption;
+        for (const sectionEl of this.document.querySelectorAll("[data-oe-shape-data]")) {
+            const shapeEl = sectionEl.querySelector(":scope > .o_we_shape");
+            if (!shapeEl?.style.backgroundImage) {
+                continue;
+            }
+            const shapeData = getShapeData(sectionEl);
+            const colorEntries = Object.entries(shapeData.colors || {});
+            if (!colorEntries.some(([, color]) => isPaletteColor(color))) {
+                continue;
+            }
+            const colors = Object.fromEntries(
+                colorEntries.map(([key, color]) => [
+                    key,
+                    isPaletteColor(color) ? getCSSVariableValue(color, style) || color : color,
+                ])
+            );
+            shapeEl.style.setProperty(
+                "background-image",
+                `url("${getShapeSrc({ ...shapeData, colors })}")`
+            );
+        }
     }
 
     // -------------------------------------------------------------------------
