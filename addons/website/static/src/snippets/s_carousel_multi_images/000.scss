@@ -1,0 +1,9 @@
+.s_carousel_multi_images_wrapper:not([data-vcss]) {
+    &.o_full_screen_height, &.o_three_quarter_height {
+        @extend %carousel_screen_height;
+    }
+
+    .s_carousel_multi_images {
+        @extend %s_carousel_variants;
+    }
+}

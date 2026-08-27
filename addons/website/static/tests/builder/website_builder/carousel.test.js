@@ -190,3 +190,15 @@ test("Test carousel item height matches configured section height", async () => 
         margin: 1,
     });
 });
+
+test("Slides of the multiple images carousel match the section height", async () => {
+    await setupWebsiteBuilderWithSnippet("s_carousel_multi_images", { loadIframeBundles: true });
+    await contains(":iframe .s_carousel_multi_images").click();
+
+    const carouselItemEl = queryFirst(":iframe .carousel-item");
+    const iframeHeight = carouselItemEl.ownerDocument.defaultView.innerHeight;
+    await contains("button[data-action-param='o_full_screen_height']").click();
+    expect(carouselItemEl.getBoundingClientRect().height).toBeCloseTo(iframeHeight, {
+        margin: 1,
+    });
+});
