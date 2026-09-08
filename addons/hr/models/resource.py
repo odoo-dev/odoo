@@ -20,12 +20,12 @@ class ResourceResource(models.Model):
     tz = fields.Selection(compute='_compute_tz', inverse='_inverse_tz', store=True, readonly=False)
 
     department_id = fields.Many2one('hr.department', compute='_compute_department_id', compute_sudo=True)
-    work_location_id = fields.Many2one(related='employee_id.work_location_id')
-    work_email = fields.Char(related='employee_id.work_email')
-    work_phone = fields.Char(related='employee_id.work_phone')
-    show_hr_icon_display = fields.Boolean(related='employee_id.show_hr_icon_display')
-    hr_icon_display = fields.Selection(related='employee_id.hr_icon_display')
-    employee_skill_ids = fields.One2many(related='employee_id.employee_skill_ids')
+    work_location_id = fields.Many2one(related='employee_id.work_location_id', related_sudo=True)
+    work_email = fields.Char(related='employee_id.work_email', related_sudo=True)
+    work_phone = fields.Char(related='employee_id.work_phone', related_sudo=True)
+    show_hr_icon_display = fields.Boolean(related='employee_id.show_hr_icon_display', related_sudo=True)
+    hr_icon_display = fields.Selection(related='employee_id.hr_icon_display', related_sudo=True)
+    employee_skill_ids = fields.One2many(related='employee_id.employee_skill_ids', related_sudo=True)
     calendar_id = fields.Many2one(compute='_compute_calendar_id', inverse='_inverse_calendar_id', store=True, readonly=False)
 
     def _access_domain(self, operation):
