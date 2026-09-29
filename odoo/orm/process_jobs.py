@@ -60,11 +60,13 @@ class ProcessingState[M: BaseModel]:
 
         self.allow_referencing = bool(getattr(model, process_name + '_allow_referencing', True))
         sorter = getattr(model, process_name + '_order', None) or (lambda x: x)
-        if isinstance(sorter, str):
+        if sorter is None:
+            sorter = lambda x: x  # ruff: ignore[lambda-assignment]
+        elif isinstance(sorter, str):
             order_spec = sorter
             sorter = lambda recs: recs.sorted(order_spec)  # ruff:ignore[lambda-assignment]
         else:
-            assert sorter is None or callable(sorter), f"the sorter is not a function {sorter}"
+            assert callable(sorter), f"the sorter is not a function {sorter}"
         self.record_sorter: Callable[[M], M] = sorter
 
         # context manager variables
