@@ -43,7 +43,7 @@ class PosConfig(models.Model):
         res = True
 
         preserve_current_advanced = 'manager_employee_ids' not in vals
-        pos_manager_group = self.sudo()._get_group_pos_manager()
+        pos_manager_group = self.env.ref('point_of_sale.group_pos_manager').sudo()
         for config in self:
             config_vals = dict(vals, manager_employee_ids=list(vals.get('manager_employee_ids', [])))
             group_users = pos_manager_group.with_company(config.company_id).user_ids.filtered(
