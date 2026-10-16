@@ -2659,3 +2659,70 @@ class TestPackagePropagation(TestPackingCommon):
         self.assertRecordValues(package_type.sequence_id, [{'code': 'CBOX', 'prefix': 'CBOX'}])
         package_type.sequence_code = 'CUSTBOX'
         self.assertRecordValues(package_type.sequence_id, [{'code': 'CUSTBOX', 'prefix': 'CUSTBOX'}])
+
+
+@tagged('post_install', '-at_install')
+class TestPackingMaxWeight(TestPackingCommon):
+    _test_user_groups = (
+        'product.group_product_manager',  # FIXME: use base.group_user
+        'stock.group_stock_manager',
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.warehouse_1.delivery_steps = 'ship_only'
+        cls.picking_type_out.set_package_type = True
+        cls.productA.weight = 1
+        cls.pack_type_box.write({'base_weight': 1, 'max_weight': 5})
+        cls.env['stock.quant']._update_available_quantity(cls.productA, cls.stock_location, 50)
+
+    def _create_delivery(self, quantity):
+        delivery = self.env['stock.picking'].create({
+            'picking_type_id': self.picking_type_out.id,
+            'location_id': self.stock_location.id,
+            'location_dest_id': self.customer_location.id,
+            'move_ids': [Command.create({
+                'product_id': self.productA.id,
+                'product_uom_qty': quantity,
+                'location_id': self.stock_location.id,
+                'location_dest_id': self.customer_location.id,
+            })],
+        })
+        delivery.action_confirm()
+        return delivery
+
+    def test_put_in_pack_wizard_overweight(self):
+        """ 6 x 1kg of content above the 5kg of a box: the wizard warns, but the content can still be packed. """
+        delivery = self._create_delivery(6)
+        wizard = Form.from_action(self.env, delivery.action_put_in_pack())
+        with self.assertLogs('odoo.tests.form.onchange', 'WARNING') as logs:
+            wizard.package_type_id = self.pack_type_box
+        self.assertIn("Package Too Heavy!", logs.output[0])
+        wizard.save().action_put_in_pack()
+        self.assertEqual(delivery.move_line_ids.result_package_id.package_type_id, self.pack_type_box)
+
+    def test_put_in_pack_wizard_within_max_weight(self):
+        delivery = self._create_delivery(5)
+        wizard = Form.from_action(self.env, delivery.action_put_in_pack())
+        with self.assertNoLogs('odoo.tests.form.onchange', 'WARNING'):
+            wizard.package_type_id = self.pack_type_box
+
+    def test_put_in_pack_wizard_without_set_package_type(self):
+        self.picking_type_out.set_package_type = False
+        delivery = self._create_delivery(6)
+        delivery.move_ids.picked = True
+        wizard = Form(self.env['stock.put.in.pack'].with_context(default_move_line_ids=delivery.move_line_ids.ids))
+        with self.assertNoLogs('odoo.tests.form.onchange', 'WARNING'):
+            wizard.package_type_id = self.pack_type_box
+
+    def test_detailed_operations_overweight(self):
+        """ Editing a packed line in the detailed operations warns once its package is too heavy. """
+        delivery = self._create_delivery(6)
+        delivery.move_line_ids.quantity = 3
+        delivery.action_put_in_pack(package_type_id=self.pack_type_box.id)
+        move_form = Form(delivery.move_ids, view='stock.view_stock_move_operations')
+        with move_form.move_line_ids.edit(0) as line, self.assertNoLogs('odoo.tests.form.onchange', 'WARNING'):
+            line.quantity = 5
+        with move_form.move_line_ids.edit(0) as line, self.assertLogs('odoo.tests.form.onchange', 'WARNING'):
+            line.quantity = 6
