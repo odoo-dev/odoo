@@ -6,6 +6,7 @@ import logging
 import re
 from datetime import timedelta
 
+<<<<<<< 4d1bdf56ce516289b223a72e530b192ab89746e0
 import psycopg2
 import werkzeug
 from markupsafe import Markup
@@ -14,6 +15,16 @@ from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools import SQL, email_normalize, float_repr, format_amount, format_date, is_html_empty
+||||||| 33c21e0d021619d4c8fa6faf2cd1e523d77acaf8
+=======
+import werkzeug
+from markupsafe import Markup
+
+from odoo import Command, _, api, fields, models
+from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
+from odoo.fields import Domain
+from odoo.tools import clean_context, email_normalize, float_repr, float_round, format_amount, format_date, is_html_empty
+>>>>>>> 24c89762887ddf20d8bb416bfdf31dd9af2a03f9
 
 _logger = logging.getLogger(__name__)
 
@@ -471,8 +482,59 @@ class HrExpense(models.Model):
                 continue
 
             if expense.is_multiple_currency:
+<<<<<<< 4d1bdf56ce516289b223a72e530b192ab89746e0
                 expense.total_amount = expense.company_currency_id.round(expense.total_amount_currency * expense.currency_rate)
             else:
+||||||| 33c21e0d021619d4c8fa6faf2cd1e523d77acaf8
+                # We want the default odoo rate when the following change:
+                # - the currency of the expense
+                # - the total amount in foreign currency
+                # - the date of the expense
+                # - the company of the expense
+                # otherwise total_amount is kept
+                if (
+                        expense.currency_id == expense._origin.currency_id
+                        and expense.total_amount_currency == expense._origin.total_amount_currency
+                        and expense.date == expense._origin.date
+                        and expense.company_id == expense._origin.company_id
+                ):
+                    continue
+                base_line = expense._prepare_base_line_for_taxes_computation(
+                    price_unit=expense.total_amount_currency * expense._get_default_currency_rate(fields.Date.context_today(expense)),
+                    quantity=1.0,
+                    currency_id=expense.company_currency_id,
+                    rate=1.0,
+                )
+                AccountTax._add_tax_details_in_base_line(base_line, expense.company_id)
+                AccountTax._round_base_lines_tax_details([base_line], expense.company_id)
+                expense.total_amount = base_line['tax_details']['total_included_currency']
+            else:  # Mono-currency case computation shortcut
+=======
+                # We want the default odoo rate when the following change:
+                # - the currency of the expense
+                # - the total amount in foreign currency
+                # - the date of the expense
+                # - the company of the expense
+                # otherwise total_amount is kept
+                if (
+                        expense.currency_id == expense._origin.currency_id
+                        and expense.total_amount_currency == expense._origin.total_amount_currency
+                        and expense.date == expense._origin.date
+                        and expense.company_id == expense._origin.company_id
+                ):
+                    expense.total_amount = expense._origin.total_amount
+                    continue
+                base_line = expense._prepare_base_line_for_taxes_computation(
+                    price_unit=expense.total_amount_currency * expense._get_default_currency_rate(fields.Date.context_today(expense)),
+                    quantity=1.0,
+                    currency_id=expense.company_currency_id,
+                    rate=1.0,
+                )
+                AccountTax._add_tax_details_in_base_line(base_line, expense.company_id)
+                AccountTax._round_base_lines_tax_details([base_line], expense.company_id)
+                expense.total_amount = base_line['tax_details']['total_included_currency']
+            else:  # Mono-currency case computation shortcut
+>>>>>>> 24c89762887ddf20d8bb416bfdf31dd9af2a03f9
                 expense.total_amount = expense.total_amount_currency
 
     def _inverse_total_amount(self):
