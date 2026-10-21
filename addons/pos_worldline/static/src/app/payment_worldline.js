@@ -51,7 +51,7 @@ export class PaymentWorldline extends PaymentInterface {
     }
 
     _isPending(paymentLine) {
-        return !paymentLine.isDone() && paymentLine.getPaymentStatus() !== "retry";
+        return !paymentLine.isDone() && paymentLine.payment_status !== "retry";
     }
 
     async sendPaymentRequest(line) {
@@ -76,7 +76,7 @@ export class PaymentWorldline extends PaymentInterface {
             // Stored in uiState so it is persisted in IndexedDB and the transaction
             // can still be cancelled after a page refresh.
             paymentLine.uiState.worldlineExchangeId = data.exchange_id;
-            paymentLine.setPaymentStatus("waitingCard");
+            paymentLine.payment_status = "waiting_card";
             return this._trackTransaction(paymentLine);
         } catch (error) {
             this._showWorldlineError(error);
