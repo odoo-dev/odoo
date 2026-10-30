@@ -8,6 +8,7 @@ import {
     onWillUnmount,
     proxy,
     signal,
+    usePlugin,
     useProps,
 } from "@odoo/owl";
 import { AssetsLoadingError, loadCSS, loadJS } from "@web/core/assets";
@@ -17,6 +18,7 @@ import { RPCError } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 const TILE_ROUTE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 // "latitude, longitude" (or separated by a semicolon), e.g. "50.8503, 4.3517"
@@ -32,7 +34,7 @@ export class LocationPicker extends Component {
     setup() {
         this.orm = useService("orm");
         this.actionService = useService("action");
-        this.notification = useService("notification");
+        this.notification = usePlugin(NotificationPlugin);
 
         const {
             location_res_id: resId,

@@ -32,6 +32,7 @@ import { withSequence } from "@html_editor/utils/resource";
 import { getHtmlStyle } from "@html_editor/utils/formatting";
 import { isVisible } from "@html_builder/utils/utils";
 import { closestElement } from "@html_editor/utils/dom_traversal";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 const TAB_TRANSITION_FALLBACK_DELAY = 400;
 
@@ -105,7 +106,7 @@ export class Builder extends Component {
         });
         this.orm = useService("orm");
         this.ui = useService("ui");
-        this.notification = useService("notification");
+        this.notification = usePlugin(NotificationPlugin);
 
         this.snippetModel = useSnippets(this.props.snippetsName);
 

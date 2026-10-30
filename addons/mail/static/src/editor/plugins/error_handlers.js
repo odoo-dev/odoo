@@ -1,3 +1,4 @@
+import { usePlugin } from "@odoo/owl";
 import {
     AggregateEmailImageError,
     EmailImageError,
@@ -5,7 +6,7 @@ import {
 import { UncaughtPromiseError } from "@web/core/errors/error_plugin";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
-import { useService } from "@web/core/utils/hooks";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 /**
  * @param {OdooEnv} env
@@ -17,7 +18,7 @@ export function emailImageErrorHandler(env, error, originalError) {
     if (!(error instanceof UncaughtPromiseError)) {
         return false;
     }
-    const notification = useService("notification");
+    const notification = usePlugin(NotificationPlugin);
     if (
         originalError instanceof EmailImageError ||
         originalError instanceof AggregateEmailImageError

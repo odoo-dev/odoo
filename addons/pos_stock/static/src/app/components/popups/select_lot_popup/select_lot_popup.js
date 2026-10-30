@@ -1,9 +1,9 @@
-import { Component, onMounted, proxy, signal, t, useProps, useScope } from "@odoo/owl";
+import { Component, onMounted, proxy, signal, t, usePlugin, useProps, useScope } from "@odoo/owl";
 import { useAutoFocusToLast } from "@point_of_sale/app/hooks/hooks";
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
-import { useService } from "@web/core/utils/hooks";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 function useDelayedFocus(inputRef) {
     const scope = useScope();
@@ -57,7 +57,7 @@ export class SelectLotPopup extends Component {
                 })),
         });
         useAutoFocusToLast(this.rootRef);
-        this.notification = useService("notification");
+        this.notification = usePlugin(NotificationPlugin);
         this.inputRef = signal.ref();
         useDelayedFocus(this.inputRef);
     }

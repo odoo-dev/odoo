@@ -1,8 +1,8 @@
+import { usePlugin } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { ActionPlugin } from "@web/webclient/actions/action_plugin";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
-import { usePlugin } from "@odoo/owl";
 
 async function doMultiPrint(actionDescr) {
     const action = usePlugin(ActionPlugin);

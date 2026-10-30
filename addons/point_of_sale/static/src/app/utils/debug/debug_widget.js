@@ -6,6 +6,7 @@ import { PosNumberBufferPlugin } from "@point_of_sale/app/plugins/pos_number_buf
 import { usePos } from "@point_of_sale/app/hooks/pos_hook";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { downloadPosLogs, downloadIdbErrors } from "../pretty_console_log";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 export class DebugWidget extends Component {
     static template = "point_of_sale.DebugWidget";
@@ -15,7 +16,7 @@ export class DebugWidget extends Component {
     setup() {
         this.pos = usePos();
         this.barcodeReader = useService("barcode_reader");
-        this.notification = useService("notification");
+        this.notification = usePlugin(NotificationPlugin);
         this.numberBuffer = usePlugin(PosNumberBufferPlugin);
         this.dialog = useService("dialog");
         this.state = proxy({

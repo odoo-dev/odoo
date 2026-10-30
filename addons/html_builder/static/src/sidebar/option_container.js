@@ -1,12 +1,13 @@
 import { getSnippetName, useOptionsSubEnv } from "@html_builder/utils/utils";
-import { computed, signal, t, useListener, useProps } from "@odoo/owl";
+import { computed, signal, t, useListener, useProps, usePlugin } from "@odoo/owl";
 import { user } from "@web/core/user";
 import { unique } from "@web/core/utils/arrays";
 import { uniqueId } from "@web/core/utils/functions";
-import { useAsyncComputed, useService } from "@web/core/utils/hooks";
+import { useAsyncComputed } from "@web/core/utils/hooks";
 import { BaseOptionComponent } from "../core/base_option_component";
 import { useOperation } from "../core/operation_plugin";
 import { useApplyVisibility, useGetItemValue, useVisibilityObserver } from "../core/utils";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 
 export class OptionsContainer extends BaseOptionComponent {
     static template = "html_builder.OptionsContainer";
@@ -54,7 +55,7 @@ export class OptionsContainer extends BaseOptionComponent {
         useOptionsSubEnv(() => [this.props.editingElement]);
         super.setup();
         this.containerId = uniqueId("option-container-");
-        this.notification = useService("notification");
+        this.notification = usePlugin(NotificationPlugin);
         this.getItemValue = useGetItemValue();
         useVisibilityObserver(this.contentRef, useApplyVisibility(this.rootRef));
 
