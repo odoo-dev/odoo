@@ -8,6 +8,7 @@ import { ActionpadWidget } from "@point_of_sale/app/screens/product_screen/actio
 import { BackButton } from "@point_of_sale/app/screens/product_screen/action_pad/back_button/back_button";
 import { InvoiceButton } from "@point_of_sale/app/screens/ticket_screen/invoice_button/invoice_button";
 import { PosNumberBufferPlugin } from "@point_of_sale/app/plugins/pos_number_buffer_plugin";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
 import { CenteredIcon } from "@point_of_sale/app/components/centered_icon/centered_icon";
 import { SearchBar } from "@point_of_sale/app/screens/ticket_screen/search_bar/search_bar";
@@ -85,6 +86,7 @@ export class TicketScreen extends Component {
         this.dialog = this.pos.dialog;
         this.notification = this.pos.notification;
         this.numberBuffer = usePlugin(PosNumberBufferPlugin);
+        this.notification = usePlugin(NotificationPlugin);
         this.doPrint = useTrackedAsync((_selectedSyncedOrder) => this.print(_selectedSyncedOrder));
         this.numberBuffer.use({
             triggerAtInput: (event) => this._onUpdateSelectedOrderline(event),

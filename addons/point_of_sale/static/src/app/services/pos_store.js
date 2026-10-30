@@ -68,6 +68,7 @@ import { PosAlertPlugin } from "../plugins/pos_alert_plugin";
 import { DialogPlugin } from "@web/core/dialog/dialog_plugin";
 import { PosNumberBufferPlugin } from "@point_of_sale/app/plugins/pos_number_buffer_plugin";
 import { DebugModePlugin } from "@web/core/debug_mode_plugin";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { clearLocalStorage } from "../utils/devices_identifier_sequence";
 
 const { DateTime } = luxon;
@@ -94,7 +95,7 @@ export class PosStore extends WithLazyGetterTrap {
         "showSaveOrderButton",
     ];
 
-    static serviceDependencies = ["bus_service", "barcode_reader", "notification", "action"];
+    static serviceDependencies = ["bus_service", "barcode_reader", "action"];
 
     constructor() {
         super({});
@@ -105,7 +106,7 @@ export class PosStore extends WithLazyGetterTrap {
      * @param {import("@web/env").OdooEnv} env
      * @param {import("services").ServiceFactories} services
      */
-    async setup(env, { barcode_reader, notification, bus_service, action }) {
+    async setup(env, { barcode_reader, bus_service, action }) {
         this.data = usePlugin(PosDataPlugin);
         this.alert = usePlugin(PosAlertPlugin);
         this.ticketPrinter = usePlugin(PosTicketPrinterPlugin);
@@ -119,7 +120,7 @@ export class PosStore extends WithLazyGetterTrap {
         this.bus = bus_service;
         this.action = action;
         this.soundEffects = usePlugin(SoundEffectsPlugin);
-        this.notification = notification;
+        this.notification = usePlugin(NotificationPlugin);
         this.pushOrderMutex = new Mutex();
         this.router.popStateCallback = this.handleUrlParams.bind(this);
         this.searchProductDBState = null;
