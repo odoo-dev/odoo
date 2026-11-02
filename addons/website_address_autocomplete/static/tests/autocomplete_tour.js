@@ -1,8 +1,13 @@
 
 import { registry } from "@web/core/registry";
+<<<<<<< HEAD
 
+=======
+>>>>>>> 7941c17a5165 ([FIX] website_address_autocomplete: drop website_sale import in tour)
 
+// No website_sale import: this module does not depend on it.
 registry.category("web_tour.tours").add('autocomplete_tour', {
+<<<<<<< HEAD
     steps: () => {
         const tourUtils = odoo.loader.modules.get("@website_sale/js/tours/tour_utils");
         return [
@@ -10,6 +15,24 @@ registry.category("web_tour.tours").add('autocomplete_tour', {
         tourUtils.goToCart(),
         tourUtils.goToCheckout(),
         { // Actual test
+=======
+    steps: () => [
+        {
+            content: "Add the product to the cart",
+            trigger: '.js_product button[name="add_to_cart"]',
+            run: "click",
+        }, {
+            content: "Go to cart",
+            trigger: "a sup.my_cart_quantity:text(1)",
+            run: "click",
+            expectUnloadPage: true,
+        }, {
+            content: "Checkout your order",
+            trigger: 'a[href^="/shop/checkout"]',
+            run: "click",
+            expectUnloadPage: true,
+        }, { // Actual test
+>>>>>>> 7941c17a5165 ([FIX] website_address_autocomplete: drop website_sale import in tour)
             content: 'Input in Street & Number field',
             trigger: 'input[name="street"]',
             run: "edit This is a test",
