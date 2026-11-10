@@ -1,4 +1,6 @@
 import json
+from urllib.parse import quote
+
 import requests
 
 from odoo import _
@@ -18,6 +20,16 @@ class ETAClient:
 
     def __init__(self, is_production):
         self.is_production = is_production
+        self.session = None
+
+    def __enter__(self):
+        """ Use a single HTTP session for the requests sent inside the `with` block. """
+        self.session = requests.Session()
+        return self
+
+    def __exit__(self, *exc_info):
+        self.session.close()
+        self.session = None
 
     def get_access_token(self, body, headers):
         return self._request(
@@ -25,6 +37,32 @@ class ETAClient:
             '/connect/token',
             'POST',
             body=body,
+            headers=headers,
+        )
+
+    def get_access_token_with_status(self, body, headers):
+        return self._request_with_status(
+            self.token_domain,
+            '/connect/token',
+            'POST',
+            data=body,
+            headers=headers,
+        )
+
+    def search_documents(self, params, headers):
+        return self._request_with_status(
+            self.api_domain,
+            '/api/v1.0/documents/search',
+            'GET',
+            params=params,
+            headers=headers,
+        )
+
+    def get_document_raw(self, uuid, headers):
+        return self._request_with_status(
+            self.api_domain,
+            f'/api/v1.0/documents/{quote(uuid, safe="")}/raw',
+            'GET',
             headers=headers,
         )
 
@@ -123,6 +161,20 @@ class ETAClient:
             )
 
         return response.content
+
+    def _request_with_status(self, domain, url, method, **kwargs):
+        """ Send a request and return a ``(status_code, content)`` tuple.
+        The status code is ``None`` when the ETA portal could not be reached.
+        """
+        try:
+            response = self.session.request(method, domain + url, timeout=20, **kwargs)
+        except (
+            requests.exceptions.MissingSchema,
+            requests.exceptions.ConnectionError,
+            requests.exceptions.Timeout,
+        ):
+            return None, b''
+        return response.status_code, response.content
 
     @staticmethod
     def _parse_error(message):
