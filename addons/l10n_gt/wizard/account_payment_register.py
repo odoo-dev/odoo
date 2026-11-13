@@ -141,8 +141,7 @@ class AccountPaymentRegister(models.TransientModel):
         self.ensure_one()
         AccountTax = self.env['account.tax']
         evaluated_base_line = {**base_line, 'calculate_withholding_taxes': True}
-        AccountTax._add_tax_details_in_base_line(evaluated_base_line, self.company_id)
-        AccountTax._round_base_lines_tax_details([evaluated_base_line], self.company_id)
+        AccountTax._add_tax_details([evaluated_base_line], self.company_id)
         return sum(
             tax_data['tax_amount_currency']
             for tax_data in evaluated_base_line['tax_details']['taxes_data']
