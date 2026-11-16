@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stock tests refactor — progress</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1b1f24;
+    --muted: #5b6471;
+    --border: #e3e6ea;
+    --card: #f8f9fb;
+    --accent: #2f6fed;
+    --kept: #2e7d46;
+    --dropped: #b3472b;
+    --pending-track: #e3e6ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15181c;
+      --fg: #e7eaee;
+      --muted: #9aa4b1;
+      --border: #2a2f36;
+      --card: #1c2025;
+      --accent: #5b8ff9;
+      --kept: #4caf6e;
+      --dropped: #e0684a;
+      --pending-track: #2a2f36;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15181c;
+    --fg: #e7eaee;
+    --muted: #9aa4b1;
+    --border: #2a2f36;
+    --card: #1c2025;
+    --accent: #5b8ff9;
+    --kept: #4caf6e;
+    --dropped: #e0684a;
+    --pending-track: #2a2f36;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 64px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+  h2 { font-size: 16px; margin: 36px 0 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+  }
+  .metric {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .metric .num { font-size: 24px; font-weight: 700; }
+  .metric .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .stack-track {
+    height: 28px;
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+    background: var(--pending-track);
+  }
+  .stack-seg { height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .02em; }
+  .status-done { color: #2e7d46; font-weight: 600; }
+  .status-progress { color: var(--accent); font-weight: 600; }
+  .status-empty { color: var(--muted); }
+  code { background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>stock tests refactor — progress</h1>
+  <p class="subtitle">Branch <code>master-tests-stock-ref-arm</code> · summary only — full rationale for each triage decision lives in <code>00_MASTER_SUMMARY.md</code> and the matching per-archived-file <code>test_*.md</code> log · private scratch view, not published</p>
+
+  <h2>Overview</h2>
+  <div class="card">
+    <div class="metrics-grid">
+      <div class="metric">
+        <div class="num">5 / 30</div>
+        <div class="lbl">archived files fully triaged</div>
+      </div>
+      <div class="metric">
+        <div class="num">295 / 709</div>
+        <div class="lbl">archived tests decided so far</div>
+      </div>
+    </div>
+    <p style="color: var(--muted); font-size: 12.5px; margin: 16px 0 6px;">Of all archived tests that ever existed — kept/ported vs. dropped vs. still untriaged:</p>
+    <div class="stack-track">
+      <div class="stack-seg" style="width: 29.8%; background: var(--kept);" title="Kept / ported — 211">211</div>
+      <div class="stack-seg" style="width: 11.8%; background: var(--dropped);" title="Dropped — 84">84</div>
+    </div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--kept)"></i>Kept / ported (211)</span>
+      <span><i class="swatch" style="background:var(--dropped)"></i>Dropped (84)</span>
+      <span><i class="swatch" style="background:var(--pending-track)"></i>Not yet triaged (414)</span>
+    </div>
+  </div>
+
+  <h2>Bucket files</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Test file</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>test_move.py</td><td class="status-progress">In progress — 86 tests, 3 classes</td></tr>
+        <tr><td>test_warehouse_routing.py</td><td class="status-progress">In progress — 22 tests, 3 classes</td></tr>
+        <tr><td>test_transfer_flow.py</td><td class="status-progress">In progress — 41 tests, 2 classes</td></tr>
+        <tr><td>test_scrap.py</td><td class="status-progress">In progress — 10 tests</td></tr>
+        <tr><td>test_packaging.py</td><td class="status-progress">In progress — 3 tests</td></tr>
+        <tr><td>test_reporting.py</td><td class="status-progress">In progress — 6 tests</td></tr>
+        <tr><td>test_lot_serial.py</td><td class="status-progress">In progress — 7 tests</td></tr>
+        <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 20 tests <span style="color:#b5590a">(pending review)</span></td></tr>
+        <tr><td>test_batch_wave.py</td><td class="status-empty">Empty scaffold</td></tr>
+        <tr><td style="text-decoration: line-through; color: var(--muted);">test_multicompany.py</td><td class="status-empty">Deleted — its one test moved to test_warehouse_routing.py</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Local file, not published — open directly from <code>stock_tests_refactor_reports/dashboard.html</code>.
+    For the "why" behind any number here: <code>00_MASTER_SUMMARY.md</code> (overall status/metrics) and,
+    per archived file, <code>test_move.md</code> / <code>test_move2.md</code> /
+    <code>test_stock_return_picking.md</code> / <code>test_inventory.md</code>.
+  </footer>
+</div>
+</body>
+</html>
