@@ -3807,7 +3807,7 @@ class TestStockValuation(TestStockValuationCommon):
         """ With the company in UTC-5, an inventory adjustment at 2026-06-30 20:00
         local time is posted by a closing at June 30, so the next closing has
         nothing left to post. """
-        self.env.company.sudo().tz = 'America/Bogota'  # UTC-5
+        self.env.company.sudo().tz = 'America/Chicago'  # UTC-5 in summer, in the country of the company
         self._use_inventory_location_accounting()
         with freeze_time('2026-07-01 01:00:00'):  # 2026-06-30 20:00 in Bogota
             self.env['stock.quant'].create({
