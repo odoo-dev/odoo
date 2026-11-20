@@ -1,12 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 """ Implementation of "INVENTORY VALUATION TESTS (With valuation layers)" spreadsheet. """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from odoo.fields import Command
 from odoo.addons.mrp_account.tests.common import TestBomPriceCommon
 from odoo import fields
-from odoo.tests import Form, tagged
+from odoo.tests import Form, freeze_time, tagged
 from odoo.tests.common import new_test_user
 
 PRICE = 718.75 - 100  # total price minus glass
@@ -639,11 +639,16 @@ class TestMrpValuationStandard(TestBomPriceCommon):
             'date_start': datetime(2020, 1, 1, 10, 30),
             'date_end': datetime(2020, 1, 1, 11, 30),
         }])
-        workorder.button_finish()
-        mo.button_mark_done()
+        self.env.company.sudo().tz = 'America/New_York'
+        self.env.user.sudo().tz = 'Asia/Tokyo'
+        with freeze_time('2026-01-15 02:00:00'):  # 2026-01-14 21:00 in New York
+            workorder.button_finish()
+            mo.button_mark_done()
 
         # workcenter occupied 10:00 -> 11:30 = 1.5h * 60 = 90 (not 2 * 1h * 60 = 120)
         report = self.env['report.mrp.report_mo_overview'].get_report_values(mo.id)
         self.assertEqual(report['data']['operations']['summary']['mo_cost'], 90)
         labour_je = self.env['account.move'].search([('ref', '=', '%s - Labour' % mo.name)])
         self.assertEqual(sum(labour_je.line_ids.filtered('debit').mapped('debit')), 90)
+        # posted on the day of the company, not on the one of the user
+        self.assertRecordValues(labour_je, [{'state': 'posted', 'date': date(2026, 1, 14)}])

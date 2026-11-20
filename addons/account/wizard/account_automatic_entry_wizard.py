@@ -21,7 +21,7 @@ class AccountAutomaticEntryWizard(models.TransientModel):
     move_data = fields.Text(compute="_compute_move_data") # JSON value of the moves to be created
     preview_move_data = fields.Text(compute="_compute_preview_move_data") # JSON value of the data to be displayed in the previewer
     move_line_ids = fields.Many2many('account.move.line')
-    date = fields.Date(required=True, default=lambda self: fields.Date.context_today(self))
+    date = fields.Date(required=True, compute='_compute_date', store=True, readonly=False, precompute=True)
     company_id = fields.Many2one('res.company', required=True, readonly=True)
     company_currency_id = fields.Many2one('res.currency', related='company_id.currency_id')
     percentage = fields.Float("Percentage", compute='_compute_percentage', readonly=False, store=True, help="Percentage of each line to execute the action on.")
@@ -53,6 +53,11 @@ class AccountAutomaticEntryWizard(models.TransientModel):
     destination_account_id = fields.Many2one(string="To", comodel_name='account.account', help="Account to transfer to.", check_company=True)
     display_currency_helper = fields.Boolean(string="Currency Conversion Helper", compute='_compute_display_currency_helper')
     # Technical field. Used to indicate whether or not to display the currency conversion tooltip. The tooltip informs a currency conversion will be performed with the transfer.
+
+    @api.depends('company_id')
+    def _compute_date(self):
+        for record in self:
+            record.date = record.company_id._get_company_today()
 
     @api.depends('company_id')
     def _compute_expense_accrual_account(self):

@@ -53,7 +53,7 @@ class MrpProduction(models.Model):
             desc = production.env._("%(name)s - Subcontracting", name=production.name)
             account_move = self.env['account.move'].sudo().create({
                 'journal_id': product_accounts['stock_journal'].id,
-                'date': fields.Date.context_today(production),
+                'date': production.company_id._get_company_today(),
                 'ref': desc,
                 'move_type': 'entry',
                 'line_ids': [

@@ -471,7 +471,10 @@ class MrpSubcontractingPurchaseTest(TestAccountSubcontractingFlows):
         po.button_confirm()
         self.assertEqual(po.picking_ids.move_ids.location_id, partner_subcontract_location)
 
+    @freeze_time('2026-01-15 02:00:00')  # 2026-01-14 21:00 in New York
     def test_subcontracting_purchase_bill(self):
+        self.env.company.sudo().tz = 'America/New_York'
+        self.env.user.sudo().tz = 'Asia/Tokyo'
         (self.comp1 | self.comp2 | self.finished).categ_id = self.category_fifo_auto
         self.finished.purchase_method = 'purchase'
         po_form = Form(self.env['purchase.order'])
@@ -487,7 +490,7 @@ class MrpSubcontractingPurchaseTest(TestAccountSubcontractingFlows):
         aml = self.env['account.move.line'].search([('purchase_line_id', '=', po.order_line.id)])
         # add 50 per unit ( 50 x 1 ) = 50 extra valuation
         aml.price_unit = 60
-        aml.move_id.invoice_date = Date.today()
+        aml.move_id.invoice_date = Date.to_date('2026-01-14')
         aml.move_id.action_post()
         bill_amls = self.env['account.move.line'].search([
             ('product_id', 'in', (self.comp1 | self.comp2 | self.finished).ids)
@@ -516,6 +519,9 @@ class MrpSubcontractingPurchaseTest(TestAccountSubcontractingFlows):
             {'account_id': self.account_stock_valuation.id, 'debit': 0, 'credit': 120, 'product_id': self.finished.id},
             {'account_id': self.account_stock_valuation.id, 'debit': 180, 'credit': 0, 'product_id': self.finished.id},
         ])
+        # posted on the day of the company, not on the one of the user
+        extra_move = self.env['mrp.production'].search([('product_id', '=', self.finished.id)]).subcontract_extra_move_id
+        self.assertRecordValues(extra_move, [{'state': 'posted', 'date': Date.to_date('2026-01-14')}])
 
     def test_purchase_and_exchange(self):
         """

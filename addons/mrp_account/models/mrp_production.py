@@ -118,7 +118,7 @@ class MrpProduction(models.Model):
             labour_amounts[production_account] -= workcenter_cost
             account_move = self.env['account.move'].sudo().create({
                 'journal_id': product_accounts['stock_journal'].id,
-                'date': fields.Date.context_today(self),
+                'date': mo.company_id._get_company_today(),
                 'ref': desc,
                 'move_type': 'entry',
                 'line_ids': [(0, 0, {

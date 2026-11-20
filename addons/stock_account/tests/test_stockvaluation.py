@@ -3810,6 +3810,27 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(new_correction.line_ids.stock_move_id, other_company_move)
         self.assertEqual(sorted(new_correction.line_ids.mapped('balance')), [-10, 10])
 
+    def test_accounting_entries_company_day(self):
+        """ The entry of a move and its correction are posted on the day of the
+        company, also when the day of the user is ahead. """
+        self.company.sudo().tz = 'America/New_York'
+        self.env.user.sudo().tz = 'Asia/Tokyo'
+        self._use_inventory_location_accounting()
+        inventory_location = self.env['stock.location'].search([
+            ('company_id', '=', self.company.id),
+            ('usage', '=', 'inventory'),
+        ], limit=1)
+        with freeze_time('2026-01-15 02:00:00'):  # 2026-01-14 21:00 in New York
+            move = self._make_in_move(self.product_standard_auto, 1, unit_cost=10, location_id=inventory_location.id)
+            entry = move.account_move_id
+            self.assertRecordValues(entry, [{'state': 'posted', 'date': date(2026, 1, 14)}])
+
+            self.company.sudo().fiscalyear_lock_date = entry.date
+            move.value = 20
+            move._update_accounting_entries()
+        correction = self.env['account.move'].search([('line_ids.stock_move_id', '=', move.id), ('id', '!=', entry.id)])
+        self.assertRecordValues(correction, [{'state': 'posted'}])
+
     def test_generate_entry_branch_correct_account(self):
         """ When generating entry on a branch and the main company is also selected, the account move is
         linked to the branch

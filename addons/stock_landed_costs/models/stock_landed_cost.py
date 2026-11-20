@@ -31,7 +31,7 @@ class StockLandedCost(models.Model):
         'Name', default=lambda self: _('New'),
         copy=False, readonly=True, tracking=True)
     date = fields.Date(
-        'Date', default=fields.Date.context_today,
+        'Date', default=lambda self: self.env.company._get_company_today(),
         copy=False, required=True, tracking=True)
     target_model = fields.Selection(
         [('picking', 'Transfers')], string="Apply On",

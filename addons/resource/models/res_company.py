@@ -15,6 +15,7 @@ class ResCompany(models.Model):
     tz = fields.Selection(
         _tz_get, string='Timezone',
         compute='_compute_tz', store=True, readonly=False)
+    tz_outside_country = fields.Boolean(compute='_compute_tz_outside_country')
 
     @api.depends('country_id')
     def _compute_tz(self):
@@ -25,6 +26,13 @@ class ResCompany(models.Model):
                 country_timezones = country_tz.get(company.country_id.code, [])
                 if len(country_timezones) == 1:
                     company.tz = country_timezones[0]
+
+    @api.depends('tz', 'country_id')
+    def _compute_tz_outside_country(self):
+        country_tz = _country_timezones()
+        for company in self:
+            country_timezones = country_tz.get(company.country_id.code, [])
+            company.tz_outside_country = bool(company.tz and country_timezones) and company.tz not in country_timezones
 
     @api.model
     def _init_data_resource_calendar(self):
@@ -67,6 +75,13 @@ class ResCompany(models.Model):
         self.ensure_one()
         return self.tz or self.env.user.tz or 'UTC'
 
+    def _get_company_date(self, timestamp):
+        """ Date of the company (see :meth:`_get_company_tz`) at the given UTC
+        ``timestamp``, now if empty. Without company, use the active one.
+        """
+        company = self or self.env.company
+        return fields.Date.context_today(company.with_context(tz=company._get_company_tz()), timestamp)
+
     def _get_company_today(self):
-        """ Today's date in the timezone of the company. """
-        return fields.Date.context_today(self.with_context(tz=self._get_company_tz()))
+        """ Date of the company today. """
+        return self._get_company_date(None)

@@ -1,7 +1,9 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from datetime import date
+
 from odoo.fields import Command
-from odoo.tests import Form, tagged
+from odoo.tests import Form, freeze_time, tagged
 
 from odoo.addons.stock_landed_costs.tests.common import TestStockLandedCostsCommon
 
@@ -35,6 +37,12 @@ class TestStockLandedCosts(TestStockLandedCostsCommon):
         )
         move_line_no_landed = account_move.line_ids.filtered(lambda line: line.product_id == self.product)
         self.assertFalse(move_line_no_landed.is_landed_costs_line, "The landed cost should not be set to True.")
+
+    @freeze_time('2026-01-15 02:00:00')  # 2026-01-14 21:00 in New York
+    def test_landed_cost_date_company_day(self):
+        self.env.company.tz = 'America/New_York'
+        self.env.user.tz = 'Asia/Tokyo'
+        self.assertEqual(self.LandedCost.default_get(['date'])['date'], date(2026, 1, 14))
 
     def test_landed_cost_for_specific_products(self):
         """Ensure that landed costs apply only to the products specified in the "Apply On" field

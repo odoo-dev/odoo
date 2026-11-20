@@ -16,7 +16,7 @@ class AccountPaymentRegister(models.TransientModel):
 
     # == Business fields ==
     payment_date = fields.Date(string="Payment Date", required=True,
-        default=fields.Date.context_today)
+        compute='_compute_payment_date', store=True, readonly=False, precompute=True)
     amount = fields.Monetary(currency_field='currency_id', store=True, readonly=False,
         compute='_compute_amount')
     hide_writeoff_section = fields.Boolean(compute="_compute_hide_writeoff_section")
@@ -479,6 +479,11 @@ class AccountPaymentRegister(models.TransientModel):
 
                 wizard.can_edit_wizard = False
 
+    @api.depends('line_ids')  # company_id is computed from them, but not precomputed
+    def _compute_payment_date(self):
+        for wizard in self:
+            wizard.payment_date = wizard.company_id._get_company_today()
+
     @api.depends('batches', 'amount')
     def _compute_can_group_payments(self):
         for wizard in self:
@@ -800,7 +805,7 @@ class AccountPaymentRegister(models.TransientModel):
                 move._get_unreconciled_payment_epd_discount(),
                 self.currency_id,
                 self.company_id,
-                self.payment_date or fields.Date.context_today(self),
+                self.payment_date or self.company_id._get_company_today(),
             )
             for move in self.line_ids.move_id
         )
