@@ -106,6 +106,7 @@ class TestConfigManager(TransactionCase):
             'test_file': '',
             'test_enable': False,
             'test_tags': None,
+            'test_tz': '',
             'screencasts': '',
             'screenshots': '/tmp/odoo_tests',
 
@@ -228,6 +229,7 @@ class TestConfigManager(TransactionCase):
             'test_file': '',
             'test_enable': False,
             'test_tags': None,
+            'test_tz': '',
             'screencasts': '/tmp/screencasts',
             'screenshots': '/tmp/screenshots',
 
@@ -384,6 +386,7 @@ class TestConfigManager(TransactionCase):
             'test_enable': False,
             'test_file': '',
             'test_tags': None,
+            'test_tz': '',
             'transient_age_limit': 1.0,
             'translate_modules': "['all']",
             'unaccent': False,
@@ -531,6 +534,7 @@ class TestConfigManager(TransactionCase):
             'test_file': '/tmp/file-file',
             'test_enable': True,
             'test_tags': ':TestMantra.test_is_extra_mile_done',
+            'test_tz': '',
             'screencasts': '/tmp/screencasts',
             'screenshots': '/tmp/screenshots',
 
@@ -664,6 +668,7 @@ class TestConfigManager(TransactionCase):
             'test_file': '',
             'test_enable': False,
             'test_tags': None,
+            'test_tz': '',
             'screencasts': '/tmp/screencasts',
             'screenshots': '/tmp/screenshots',
 
