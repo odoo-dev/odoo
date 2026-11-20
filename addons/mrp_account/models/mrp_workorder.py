@@ -39,7 +39,7 @@ class MrpWorkorder(models.Model):
             'category': 'manufacturing_order',
         }
         if self.production_id.state == 'done' and self.production_id.date_finished:
-            values['date'] = fields.Date.context_today(self.production_id, timestamp=self.production_id.date_finished)
+            values['date'] = self.production_id.company_id._get_company_date(self.production_id.date_finished)
         return values
 
     def _create_or_update_analytic_entry(self):

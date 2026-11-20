@@ -2598,8 +2598,8 @@ class TestStockValuation(TestStockValuationCommon):
             expected_values,
         )
 
-        self.env.company.sudo().tz = 'America/Bogota'  # UTC-5
-        with freeze_time('2024-01-11 01:00:00'):  # 2024-01-10 20:00 in Bogota
+        self.env.company.sudo().tz = 'America/New_York'  # UTC-5
+        with freeze_time('2024-01-11 01:00:00'):  # 2024-01-10 20:00 in New York
             self._make_in_move(self.product_standard, 1)
         with freeze_time('2024-01-12 10:00:00'):
             self.assertRecordValues(
@@ -2612,7 +2612,7 @@ class TestStockValuation(TestStockValuationCommon):
         is July 1 for the user and July 2 for the company. The valuation report and
         a closing at July 1 count what happened until the end of the company's
         July 1, and a closing generated at that moment is dated July 2 and posted. """
-        self.env.company.sudo().tz = 'Asia/Tokyo'  # UTC+9
+        self.env.company.sudo().write({'country_id': self.env.ref('base.jp').id, 'tz': 'Asia/Tokyo'})  # UTC+9
         self.env.user.tz = 'Europe/Brussels'
         self._use_inventory_location_accounting()
         product = self.product_standard_auto
@@ -3861,6 +3861,27 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(new_correction.line_ids.stock_move_id, other_company_move)
         self.assertEqual(sorted(new_correction.line_ids.mapped('balance')), [-10, 10])
 
+    def test_accounting_entries_company_day(self):
+        """ The entry of a move and its correction are posted on the day of the
+        company, also when the day of the user is ahead. """
+        self.company.sudo().tz = 'America/New_York'
+        self.env.user.sudo().tz = 'Asia/Tokyo'
+        self._use_inventory_location_accounting()
+        inventory_location = self.env['stock.location'].search([
+            ('company_id', '=', self.company.id),
+            ('usage', '=', 'inventory'),
+        ], limit=1)
+        with freeze_time('2026-01-15 02:00:00'):  # 2026-01-14 21:00 in New York
+            move = self._make_in_move(self.product_standard_auto, 1, unit_cost=10, location_id=inventory_location.id)
+            entry = move.account_move_id
+            self.assertRecordValues(entry, [{'state': 'posted', 'date': date(2026, 1, 14)}])
+
+            self.company.sudo().fiscalyear_lock_date = entry.date
+            move.value = 20
+            move._update_accounting_entries()
+        correction = self.env['account.move'].search([('line_ids.stock_move_id', '=', move.id), ('id', '!=', entry.id)])
+        self.assertRecordValues(correction, [{'state': 'posted'}])
+
     def test_generate_entry_branch_correct_account(self):
         """ When generating entry on a branch and the main company is also selected, the account move is
         linked to the branch
@@ -3973,9 +3994,9 @@ class TestStockValuation(TestStockValuationCommon):
         """ With the company in UTC-5, an inventory adjustment at 2026-06-30 20:00
         local time is posted by a closing at June 30, so the next closing has
         nothing left to post. """
-        self.env.company.sudo().tz = 'America/Bogota'  # UTC-5
+        self.env.company.sudo().tz = 'America/Chicago'  # UTC-5
         self._use_inventory_location_accounting()
-        with freeze_time('2026-07-01 01:00:00'):  # 2026-06-30 20:00 in Bogota
+        with freeze_time('2026-07-01 01:00:00'):  # 2026-06-30 20:00 in Chicago
             self.env['stock.quant'].create({
                 'product_id': self.product_standard.id,
                 'location_id': self.stock_location.id,

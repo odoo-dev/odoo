@@ -29,7 +29,7 @@ class L10n_LatamPaymentMassTransfer(models.TransientModel):
     )
     payment_date = fields.Date(
         string="Payment Date",
-        default=fields.Date.context_today,
+        compute='_compute_payment_date', store=True, readonly=False, precompute=True,
         required=True,
     )
     communication = fields.Char(string="Memo")
@@ -51,6 +51,11 @@ class L10n_LatamPaymentMassTransfer(models.TransientModel):
             if 'check_ids' in fields_list:
                 res['check_ids'] = checks.ids
         return res
+
+    @api.depends('from_journal_id')
+    def _compute_payment_date(self):
+        for wizard in self:
+            wizard.payment_date = wizard.from_journal_id.company_id._get_company_today()
 
     @api.constrains('check_ids', 'from_journal_id')
     def _check_source_journal(self):

@@ -247,7 +247,7 @@ class PosOrderLine(models.Model):
                 from_amount=product_cost,
                 to_currency=line.currency_id,
                 company=line.company_id or self.env.company,
-                date=line.order_id.date_order,
+                date=line.order_id.company_id._get_company_date(line.order_id.date_order),
                 round=False,
             )
             line.is_total_cost_computed = True

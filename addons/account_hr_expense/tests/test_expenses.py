@@ -111,7 +111,7 @@ class TestAccountExpenses(TestAccountExpenseCommon):
 
         self.post_expenses(all_expenses)
         employee_partner_id = self.expense_user_employee.partner_id.id
-        today = date.today()
+        today = self.env.company._get_company_today()
         self.assertRecordValues(expenses_by_employee.account_move_id, [
             {'amount_total': 1600.00, 'ref': 'Employee PA 2*800 + 15%', 'state': 'posted', 'date': today, 'invoice_date': today, 'partner_id': employee_partner_id},
             {'amount_total':  160.00, 'ref': 'Employee PB 160 + 2*15%', 'state': 'posted', 'date': today, 'invoice_date': today, 'partner_id': employee_partner_id},
@@ -448,6 +448,18 @@ class TestAccountExpenses(TestAccountExpenseCommon):
             {'date': fields.Date.from_string('2024-01-12'), 'total_amount':  90.00, 'state': 'paid'},
             {'date': fields.Date.from_string('2024-01-01'), 'total_amount': 350.00, 'state': 'paid'},
         ])
+
+    def test_expense_receipt_company_day(self):
+        """ The receipt of an employee-paid expense is dated on the day of the company, not on the one of the user. """
+        company = self.company_data['company']
+        company.country_id = self.env.ref('base.us')
+        company.tz = 'America/New_York'
+        self.env.user.tz = 'Asia/Tokyo'
+        expense = self.create_expenses({'payment_mode': 'own_account', 'date': '2026-01-10'})
+        with freeze_time('2026-01-15 02:00:00'):  # 2026-01-14 21:00 in New York
+            expense.action_submit()
+            expense.action_approve()
+        self.assertEqual(expense.account_move_id.invoice_date, fields.Date.to_date('2026-01-14'))
 
     def test_corner_case_defaults_values_from_product(self):
         """ As soon as you set a product, the expense name, uom, taxes and account are set according to the product. """

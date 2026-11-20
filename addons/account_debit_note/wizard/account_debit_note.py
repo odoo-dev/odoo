@@ -15,7 +15,7 @@ class AccountDebitNote(models.TransientModel):
 
     move_ids = fields.Many2many('account.move', 'account_move_debit_move', 'debit_id', 'move_id',
                                 domain=[('state', '=', 'posted')])
-    date = fields.Date(string='Debit Note Date', default=fields.Date.context_today, required=True)
+    date = fields.Date(string='Debit Note Date', compute='_compute_date', store=True, readonly=False, precompute=True, required=True)
     reason = fields.Char(string='Reason')
     journal_id = fields.Many2one('account.journal', string='Use Specific Journal',
                                  help='If empty, uses the journal of the journal entry to be debited.')
@@ -39,6 +39,11 @@ class AccountDebitNote(models.TransientModel):
             raise UserError(_("You can make a debit note only for a Customer Invoice, a Customer Credit Note, a Vendor Bill or a Vendor Credit Note."))
         res['move_ids'] = [(6, 0, move_ids.ids)]
         return res
+
+    @api.depends('move_ids')
+    def _compute_date(self):
+        for record in self:
+            record.date = record.move_ids.company_id[:1]._get_company_today()
 
     @api.depends('move_ids')
     def _compute_from_moves(self):

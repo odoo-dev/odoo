@@ -284,7 +284,7 @@ class StockMove(models.Model):
                 'partner_id': partner_id,
                 'journal_id': company.account_stock_journal_id.id,
                 'line_ids': [Command.create(aml_vals) for aml_vals in aml_vals_list],
-                'date': self.env.context.get('force_period_date') or fields.Date.context_today(self),
+                'date': self.env.context.get('force_period_date') or company._get_company_today(),
             })
             moves.account_move_id = account_move.id
             account_move._post()
@@ -387,7 +387,7 @@ class StockMove(models.Model):
             justification = self.env._("Valuation correction following a cost change on: %s", refs)
             correction_move = self.env['account.move'].sudo().with_context(clean_context(self.env.context)).with_company(company).create({
                 'journal_id': company.account_stock_journal_id.id,
-                'date': fields.Date.context_today(self),
+                'date': company._get_company_today(),
                 'ref': justification,
                 'line_ids': [
                     Command.create(line_vals) for line_vals in correction_line_vals

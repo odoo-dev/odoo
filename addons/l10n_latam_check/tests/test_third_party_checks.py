@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from odoo.addons.l10n_latam_check.tests.common import L10nLatamCheckTest
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests.common import tagged
+from odoo.tests.common import freeze_time, tagged
 from odoo import fields, Command
 
 
@@ -466,6 +466,18 @@ class TestThirdChecks(L10nLatamCheckTest):
         }).action_post()
         self.assertFalse(check.current_journal_id, 'The check is not on hand anymore')
         self.assertEqual(check.company_id, branch_b, 'The check should stay on the branch that delivered it')
+
+    @freeze_time('2026-01-15 02:00:00')  # 2026-01-14 23:00 in Buenos Aires
+    def test_check_transfer_company_day(self):
+        """ By default, a transfer is dated on the day of the company of the checks, not on the one of the user. """
+        check = self.create_third_party_check().l10n_latam_new_check_ids
+        check.company_id.country_id = self.env.ref('base.ar')
+        check.company_id.tz = 'America/Argentina/Buenos_Aires'
+        self.env.user.tz = 'Asia/Tokyo'
+        wizard = self.env['l10n_latam.payment.mass.transfer'].with_context(
+            active_model='l10n_latam.check', active_ids=check.ids,
+        ).create({'to_journal_id': self.rejected_check_journal.id})
+        self.assertEqual(wizard.payment_date, fields.Date.to_date('2026-01-14'))
 
     def test_check_transfer_wizard_selection(self):
         """ The wizard refuses to open on a selection that can't be transferred """

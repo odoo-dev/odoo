@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from collections import defaultdict
-from datetime import datetime, time
+from datetime import datetime
 from dateutil.relativedelta import relativedelta
 
 from odoo import fields, models, _, api, Command
@@ -56,7 +56,7 @@ class MrpAccountWipAccounting(models.TransientModel):
             res['mo_ids'] = [Command.set(productions.ids)]
         return res
 
-    date = fields.Date("Date", default=fields.Datetime.now)
+    date = fields.Date("Date", default=lambda self: self.env.company._get_company_today())
     reversal_date = fields.Date(
         "Reversal Date", compute="_compute_reversal_date", required=True,
         store=True, readonly=False)
@@ -137,7 +137,7 @@ class MrpAccountWipAccounting(models.TransientModel):
         for wizard in self:
             # don't update lines when manual (i.e. no applicable MOs) entry
             if not wizard.line_ids or wizard.mo_ids:
-                wizard.line_ids = [Command.clear()] + wizard._get_line_vals(wizard.mo_ids, wizard.date and datetime.combine(wizard.date, time.max))
+                wizard.line_ids = [Command.clear()] + wizard._get_line_vals(wizard.mo_ids, self.env.company._to_datetime_upper_bound(wizard.date))
 
     def confirm(self):
         self.ensure_one()

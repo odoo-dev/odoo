@@ -576,7 +576,7 @@ class HrExpense(models.Model):
 
             if no_bill_expenses:
                 journal = no_bill_expenses[0]._get_default_journal()
-                today = fields.Date.context_today(self)
+                today = no_bill_expenses.company_id._get_company_today()
                 expense_receipt_vals_list = [{
                     **new_receipt_vals,
                     'journal_id': journal.id,
@@ -761,7 +761,7 @@ class HrExpense(models.Model):
         }
         move_vals = {
             **self._prepare_move_vals(),
-            'date': self.date or fields.Date.context_today(self),
+            'date': self.date or self.company_id._get_company_today(),
             'ref': self.name,
             'journal_id': journal.id,
             'partner_id': self.vendor_id.id,
@@ -814,7 +814,7 @@ class HrExpense(models.Model):
 
         move_vals = {
             **self._prepare_move_vals(),
-            'date': self.date or fields.Date.context_today(self),
+            'date': self.date or self.company_id._get_company_today(),
             'ref': self.name,
             'journal_id': self.journal_id.id,
             'partner_id': self.vendor_id.id,
@@ -887,7 +887,7 @@ class HrExpense(models.Model):
 
         # DEBT TRANSFER ENTRY
         debt_transfer_move_vals = {
-            'date': self.date or fields.Date.context_today(self),
+            'date': self.date or self.company_id._get_company_today(),
             'ref': self.name,
             'move_type': 'entry',
             'currency_id': self.currency_id.id,
@@ -938,7 +938,7 @@ class HrExpense(models.Model):
         # PAYMENT MOVE
         payment_move_vals = {
             **self._prepare_move_vals(),
-            'date': self.date or fields.Date.context_today(self),
+            'date': self.date or self.company_id._get_company_today(),
             'ref': self.name,
             'move_type': 'entry',
             'partner_id': employee_partner.id,

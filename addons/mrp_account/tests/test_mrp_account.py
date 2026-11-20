@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from freezegun import freeze_time
 
 from odoo.addons.mrp.tests.common import TestMrpCommon
@@ -700,6 +700,27 @@ class TestMrpAccountWorkorder(TestBomPriceOperationCommon):
             {'account_id': self.account_stock_valuation.id, 'debit': 0.0, 'credit': 0.0},
             {'account_id': self.env.company.account_production_wip_overhead_account_id.id, 'debit': 0.0, 'credit': 0.0},
             {'account_id': self.env.company.account_production_wip_account_id.id, 'debit': 0.0, 'credit': 0.0},
+        ])
+
+    @freeze_time('2026-01-15 02:00:00')  # 2026-01-14 21:00 in New York
+    def test_wip_accounting_company_day(self):
+        """ The entry is dated on the day of the company, and counts the work done until the end of it. """
+        self.env.company.sudo().tz = 'America/New_York'
+        self.env.user.sudo().tz = 'Asia/Tokyo'
+        mo = self._create_mo(self.bom_1, 1)
+        self.env['mrp.workcenter.productivity'].create({
+            'workcenter_id': self.workcenter.id,
+            'workorder_id': mo.workorder_ids[0].id,
+            'date_start': datetime(2026, 1, 15, 0, 30),
+            'date_end': datetime(2026, 1, 15, 1, 30),
+            'loss_id': self.env.ref('mrp.block_reason7').id,
+        })
+        Form(self.env['mrp.account.wip.accounting'].with_context({'active_ids': [mo.id]})).save().confirm()
+        wip_entry, reversal = self.env['account.move'].search([('ref', 'ilike', 'WIP - ' + mo.name)], order='date')
+        # 618.75 of reserved components and 100.0 for the hour of work
+        self.assertRecordValues(wip_entry + reversal, [
+            {'state': 'posted', 'date': date(2026, 1, 14), 'amount_total': 718.75},
+            {'state': 'draft', 'date': date(2026, 1, 15), 'amount_total': 718.75},
         ])
 
     def test_wip_accounting_of_extra_cost(self):

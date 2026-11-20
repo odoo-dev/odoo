@@ -58,7 +58,7 @@ class MrpProduction(models.Model):
 
     def _update_date_finished_analytic_lines(self):
         for production in self:
-            analytic_date = fields.Date.context_today(production, timestamp=production.date_finished)
+            analytic_date = production.company_id._get_company_date(production.date_finished)
             stock_moves = production.move_raw_ids | production.move_finished_ids
             analytic_lines = (
                 stock_moves.analytic_account_line_ids
@@ -118,7 +118,7 @@ class MrpProduction(models.Model):
             labour_amounts[production_account] -= workcenter_cost
             account_move = self.env['account.move'].sudo().create({
                 'journal_id': product_accounts['stock_journal'].id,
-                'date': fields.Date.context_today(self),
+                'date': mo.company_id._get_company_today(),
                 'ref': desc,
                 'move_type': 'entry',
                 'line_ids': [(0, 0, {

@@ -282,7 +282,34 @@ class TestPointOfSaleFlow(CommonPosTest):
             to_invoice=True,
         )
 
-        self.assertEqual(order.account_move.invoice_date_due, (datetime.now() + timedelta(days=30)).date())
+        self.assertEqual(order.account_move.invoice_date_due, self.env.company._get_company_today() + timedelta(days=30))
+
+    @freeze_time('2026-01-15 02:00:00')
+    def test_pos_order_company_day(self):
+        """ The invoice and the currency rate of an order are those of the day of
+        the company, neither the UTC day nor the one of the cashier: 21:00 in New
+        York is 11:00 the next day in Tokyo.
+        """
+        self.env.company.country_id = self.env.ref('base.us')
+        self.env.company.tz = 'America/New_York'
+        self.env.user.tz = 'Asia/Tokyo'
+        order, _ = self.create_backend_pos_order({
+            'order_data': {'partner_id': self.partner_a.id, 'to_invoice': True},
+            'line_data': [{'product_id': self.ten_dollars_no_tax.product_variant_id.id}],
+            'payment_data': [{'payment_method_id': self.bank_payment_method.id}],
+        })
+        self.assertEqual(order.account_move.invoice_date, fields.Date.to_date('2026-01-14'))
+
+        # a rate applies from the day after its date
+        self.setup_other_currency('EUR', rates=[('2026-01-13', 2.0), ('2026-01-14', 4.0)])
+        self.ten_dollars_no_tax.standard_price = 5.0
+        order_eur, _ = self.create_backend_pos_order({
+            'pos_config': self.pos_config_eur,
+            'line_data': [{'product_id': self.ten_dollars_no_tax.product_variant_id.id}],
+        })
+        order_eur.lines._compute_total_cost()
+        self.assertEqual(order_eur.currency_rate, 2.0)
+        self.assertEqual(order_eur.lines.total_cost, 10.0)
 
     def test_order_with_different_payments_and_refund(self):
         """

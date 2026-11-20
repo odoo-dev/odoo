@@ -24,9 +24,6 @@ class AccountAccruedOrdersWizard(models.TransientModel):
         orders = self.env[self.env.context['active_model']].browse(self.env.context['active_ids'])
         return orders and orders[0].company_id.id
 
-    def _get_default_date(self):
-        return date_utils.get_month(fields.Date.context_today(self))[0] - relativedelta(days=1)
-
     accrual_type = fields.Selection(
         string="Accrual Type",
         selection=[
@@ -46,7 +43,7 @@ class AccountAccruedOrdersWizard(models.TransientModel):
         check_company=True,
         string='Journal',
     )
-    date = fields.Date(default=_get_default_date, required=True)
+    date = fields.Date(required=True, compute='_compute_date', store=True, readonly=False, precompute=True)
     reversal_date = fields.Date(
         compute="_compute_reversal_date",
         required=True,
@@ -75,6 +72,12 @@ class AccountAccruedOrdersWizard(models.TransientModel):
             preview_data = json.loads(self.preview_data)
             lines = preview_data.get('groups_vals', [])[0].get('items_vals', [])
             record.display_amount = record.amount or (single_order and not lines)
+
+    @api.depends('company_id')
+    def _compute_date(self):
+        for record in self:
+            today = record.company_id._get_company_today()
+            record.date = date_utils.start_of(today, 'month') - relativedelta(days=1)
 
     @api.depends('date')
     def _compute_reversal_date(self):

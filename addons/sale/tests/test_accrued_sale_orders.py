@@ -2,7 +2,7 @@
 
 from odoo import fields
 from odoo.fields import Command
-from odoo.tests import freeze_time, tagged
+from odoo.tests import Form, freeze_time, tagged
 from odoo.tools.misc import formatLang
 
 from odoo.addons.sale.tests.common import TestSaleCommon
@@ -72,6 +72,21 @@ class TestAccruedSaleOrders(TestSaleCommon):
             .with_context({"active_model": "sale.order", "active_ids": cls.sale_order.ids, 'default_accrual_type': 'invoice_to_be_issued'})
             .create({"account_id": cls.account_expense.id, "date": fields.Date.today()})
         )
+
+    @freeze_time("2022-02-01 02:00:00")  # still January 31 in New York, February 1 in Tokyo
+    def test_default_date_company_of_orders(self):
+        """ The default date is the end of the month before the current one of
+        the company of the orders, also when another company is the active one. """
+        company = self.sale_order.company_id
+        company.tz = "America/New_York"
+        other_company = self.env["res.company"].create({"name": "Tokyo Company", "tz": "Asia/Tokyo"})
+        self.env.user.company_ids += other_company
+        wizard = Form(self.wizard.browse().with_context(
+            **self.wizard.env.context,
+            allowed_company_ids=(other_company + company).ids,
+        ))
+        self.assertEqual(wizard.date, fields.Date.to_date("2021-12-31"))
+        self.assertEqual(wizard.reversal_date, fields.Date.to_date("2022-01-01"))
 
     def test_multi_currency_accrued_order(self):
         # 5 qty of each product billeable
