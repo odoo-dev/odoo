@@ -12,7 +12,6 @@ import {
     useOnChange,
     usePlugin,
     useProps,
-    useScope,
 } from "@odoo/owl";
 
 import { CallPermissionDeniedDialog } from "@mail/discuss/call/common/call_permission_denied_dialog";
@@ -38,6 +37,41 @@ export function useMaybePlugin(pluginType) {
         return usePlugin(pluginType);
     }
     return undefined;
+}
+
+/**
+ * @param {() => HTMLElement} target
+ * @param {string} eventName
+ * @param {Function} handler
+ * @param {boolean|AddEventListenerOptions} [eventParams]
+ */
+export function useLazyExternalListener(target, eventName, handler, eventParams) {
+    let t;
+    onMounted(() => {
+        t = target();
+        if (!t) {
+            return;
+        }
+        t.addEventListener(eventName, handler, eventParams);
+    });
+    onPatched(() => {
+        const t2 = target();
+        if (t !== t2) {
+            if (t) {
+                t.removeEventListener(eventName, handler, eventParams);
+            }
+            if (t2) {
+                t2.addEventListener(eventName, handler, eventParams);
+            }
+            t = t2;
+        }
+    });
+    onWillUnmount(() => {
+        if (!t) {
+            return;
+        }
+        t.removeEventListener(eventName, handler, eventParams);
+    });
 }
 
 export function onExternalClick(ref, cb) {
