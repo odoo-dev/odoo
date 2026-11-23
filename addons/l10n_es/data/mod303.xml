@@ -909,19 +909,6 @@
                         <field name="code">aeat_mod_303_66</field>
                         <field name="aggregation_formula">aeat_mod_303_65.balance/100 * aeat_mod_303_46.balance</field>
                     </record>
-                    <record id="mod_303_casilla_67" model="account.report.line">
-                        <field name="name">[67] Contributions to be compensated from previous periods</field>
-                        <field name="name@es">[67] Cuotas a compensar de periodos anteriores</field>
-                        <field name="code">aeat_mod_303_67</field>
-                        <field name="expression_ids">
-                            <record id="mod_303_casilla_67_balance" model="account.report.expression">
-                                <field name="label">balance</field>
-                                <field name="engine">external</field>
-                                <field name="formula">sum</field>
-                                <field name="subformula">editable;rounding=2</field>
-                            </record>
-                        </field>
-                    </record>
                     <record id="mod_303_casilla_68" model="account.report.line">
                         <field name="name">[68] Result of the annual regularization</field>
                         <field name="name@es">[68] Resultado de la regularización anual</field>
@@ -1055,18 +1042,55 @@
                         <field name="name">[87] Contributions to be compensated from previous periods pending for subsequent periods</field>
                         <field name="name@es">[87] Cuotas a compensar de periodos previos pendientes para periodos posteriores</field>
                         <field name="code">aeat_mod_303_87</field>
-                        <field name="aggregation_formula">aeat_mod_303_110.balance - aeat_mod_303_78.balance</field>
+                        <field name="aggregation_formula" eval="False"/>
+                        <field name="expression_ids">
+                            <record id="mod_303_casilla_87_balance" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">aggregation</field>
+                                <field name="formula">aeat_mod_303_110.balance - aeat_mod_303_78.balance</field>
+                            </record>
+                            <record id="mod_303_casilla_87_carryover" model="account.report.expression">
+                                <field name="label">_carryover_balance</field>
+                                <field name="engine">aggregation</field>
+                                <field name="formula">aeat_mod_303_87.balance</field>
+                                <field name="subformula">if_above(EUR(0))</field>
+                                <field name="carryover_target">aeat_mod_303_110._applied_carryover_balance</field>
+                            </record>
+                        </field>
                     </record>
                     <record id="mod_303_casilla_110" model="account.report.line">
                         <field name="name">[110] Contributions to be compensated pending from previous periods</field>
                         <field name="name@es">[110] Cuotas a compensar pendientes de periodos anteriores</field>
                         <field name="code">aeat_mod_303_110</field>
+                        <!-- children_ids must stay before expression_ids: on update, the existing
+                             mod_303_casilla_110_balance expression has to be moved to the child line
+                             before the new 'balance' expression is created on this line. -->
+                        <field name="children_ids">
+                            <record id="mod_303_casilla_110_manual" model="account.report.line">
+                                <field name="name">Manual adjustment of contributions pending from previous periods</field>
+                                <field name="name@es">Ajuste manual de cuotas pendientes de periodos anteriores</field>
+                                <field name="code">aeat_mod_303_110_manual</field>
+                                <field name="expression_ids">
+                                    <record id="mod_303_casilla_110_balance" model="account.report.expression">
+                                        <field name="label">balance</field>
+                                        <field name="engine">external</field>
+                                        <field name="formula">sum</field>
+                                        <field name="subformula">editable;rounding=2</field>
+                                    </record>
+                                </field>
+                            </record>
+                        </field>
                         <field name="expression_ids">
-                            <record id="mod_303_casilla_110_balance" model="account.report.expression">
-                                <field name="label">balance</field>
+                            <record id="mod_303_casilla_110_applied_carryover" model="account.report.expression">
+                                <field name="label">_applied_carryover_balance</field>
                                 <field name="engine">external</field>
-                                <field name="formula">sum</field>
-                                <field name="subformula">editable;rounding=2</field>
+                                <field name="formula">most_recent</field>
+                                <field name="date_scope">previous_return_period</field>
+                            </record>
+                            <record id="mod_303_casilla_110_total" model="account.report.expression">
+                                <field name="label">balance</field>
+                                <field name="engine">aggregation</field>
+                                <field name="formula">aeat_mod_303_110._applied_carryover_balance + aeat_mod_303_110_manual.balance</field>
                             </record>
                         </field>
                     </record>
