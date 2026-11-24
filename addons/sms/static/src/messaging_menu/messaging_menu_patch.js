@@ -1,4 +1,5 @@
 import { MessagingMenu } from "@mail/core/public_web/messaging_menu/messaging_menu";
+import "@mail/core/web/messaging_menu_patch";
 import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 
