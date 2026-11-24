@@ -645,7 +645,7 @@ services.add(DateTimePickerPlugin);
  * -----------------------------------------------------------------------------
  */
 export const datetimePickerService = {
-    dependencies: ["bottom_sheet", "popover", "ui"],
+    dependencies: ["popover", "ui"],
     start() {
         return usePlugin(DateTimePickerPlugin);
     },
