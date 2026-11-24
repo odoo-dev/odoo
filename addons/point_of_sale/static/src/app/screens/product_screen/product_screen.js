@@ -3,6 +3,7 @@ import { registry } from "@web/core/registry";
 import { useTrackedAsync } from "@point_of_sale/app/hooks/hooks";
 import { useLongPress } from "@point_of_sale/app/hooks/long_press_hook";
 import { useBarcodeReader } from "@point_of_sale/app/hooks/barcode_reader_hook";
+import { localization } from "@web/core/l10n/localization";
 import { _t } from "@web/core/l10n/translation";
 import { usePos } from "@point_of_sale/app/hooks/pos_hook";
 import {
