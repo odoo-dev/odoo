@@ -804,7 +804,7 @@ class AccountJournal(models.Model):
                    without_statement.amount AS unlinked_amount,
                    without_statement.count AS unlinked_count
               FROM account_journal journal
-         LEFT JOIN LATERAL (  -- select latest statement based on the date
+         LEFT JOIN LATERAL (  -- select latest statement based on the index of its first line
                            SELECT id,
                                   first_line_index,
                                   balance_end_real
@@ -812,7 +812,7 @@ class AccountJournal(models.Model):
                             WHERE journal_id = journal.id
                               AND company_id = ANY(%s)
                               AND first_line_index IS NOT NULL
-                         ORDER BY date DESC, id DESC
+                         ORDER BY first_line_index DESC
                             LIMIT 1
                    ) statement ON TRUE
          LEFT JOIN LATERAL (  -- sum all the lines not linked to a statement with a higher index than the last line of the statement
@@ -856,7 +856,12 @@ class AccountJournal(models.Model):
                AND move.state = 'posted'
                AND payment.journal_id = ANY(%s)
                AND payment.company_id = ANY(%s)
-               AND payment.outstanding_account_id = journal.default_account_id
+               AND EXISTS (
+                       SELECT 1
+                         FROM account_move_line line
+                        WHERE line.move_id = move.id
+                          AND line.account_id = journal.default_account_id
+                   )
           GROUP BY move.company_id, move.journal_id, move.currency_id
         """, [self.ids, self.env.companies.ids])
         query_result = group_by_journal(self.env.cr.dictfetchall())

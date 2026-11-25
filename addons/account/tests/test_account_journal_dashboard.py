@@ -275,6 +275,86 @@ class TestAccountJournalDashboard(TestAccountJournalDashboardCommon):
         self.assertEqual(dashboard_data['nb_misc_operations'], 0)
         self.assertEqual(dashboard_data['account_balance'], (bank_journal.currency_id or self.env.company.currency_id).format(100))
 
+    def test_bank_journal_running_balance_ignores_undated_statement(self):
+        """A statement whose lines are all cancelled has no date but keeps its first_line_index.
+        It must not be used as the starting point of the running balance."""
+        bank_journal = self.company_data['default_journal_bank'].copy()
+
+        def create_line(date, amount):
+            return self.env['account.bank.statement.line'].create({
+                'journal_id': bank_journal.id,
+                'date': date,
+                'payment_ref': str(amount),
+                'amount': amount,
+            })
+
+        old_line = create_line('2023-01-26', 53074)
+        old_statement = self.env['account.bank.statement'].create({
+            'name': 'old',
+            'balance_start': 0,
+            'balance_end_real': 53074,
+            'line_ids': [Command.set(old_line.ids)],
+        })
+        create_line('2024-01-01', 1000)  # not in any statement
+        last_line = create_line('2026-10-25', 100)
+        last_statement = self.env['account.bank.statement'].create({
+            'name': 'last',
+            'balance_start': 54074,
+            'balance_end_real': 54174,
+            'line_ids': [Command.set(last_line.ids)],
+        })
+        old_line.move_id.button_draft()
+        old_line.move_id.button_cancel()
+
+        self.env.flush_all()
+        self.assertFalse(old_statement.date)
+        self.assertTrue(old_statement.first_line_index)
+        self.assertEqual(bank_journal.last_statement_id, last_statement)
+        self.assertEqual(bank_journal.current_statement_balance, 54174)
+
+    def test_bank_journal_direct_payments_use_liquidity_line_account(self):
+        """A payment only counts as a direct bank payment when its liquidity line is on the bank account,
+        whatever its outstanding_account_id says."""
+        bank_journal = self.company_data['default_journal_bank'].copy()
+        bank_journal.inbound_payment_method_line_ids[0].payment_account_id = bank_journal.default_account_id
+        outstanding_account = self.env['account.account'].create({
+            'name': 'Outstanding',
+            'code': '512003',
+            'account_type': 'asset_current',
+            'reconcile': True,
+        })
+        payment = self.env['account.payment'].create({
+            'amount': 100,
+            'payment_type': 'inbound',
+            'partner_type': 'customer',
+            'journal_id': bank_journal.id,
+        })
+        payment.action_post()
+        dashboard_data = bank_journal._get_journal_dashboard_data_batched()[bank_journal.id]
+        self.assertEqual(dashboard_data['account_balance'], self.env.company.currency_id.format(100))
+
+        # Move the liquidity line to another account from the journal entry: the payment keeps its outstanding_account_id
+        payment.move_id.button_draft()
+        liquidity_line = payment.move_id.line_ids.filtered(lambda l: l.account_id == bank_journal.default_account_id)
+        liquidity_line.account_id = outstanding_account
+        payment.move_id.action_post()
+        self.assertEqual(payment.outstanding_account_id, bank_journal.default_account_id)
+
+        # Match it, as the bank reconciliation would
+        matching_move = self.env['account.move'].create({
+            'journal_id': self.company_data['default_journal_misc'].id,
+            'line_ids': [
+                Command.create({'account_id': outstanding_account.id, 'credit': 100}),
+                Command.create({'account_id': self.company_data['default_account_assets'].id, 'debit': 100}),
+            ],
+        })
+        matching_move.action_post()
+        (liquidity_line + matching_move.line_ids.filtered(lambda l: l.account_id == outstanding_account)).reconcile()
+        self.assertTrue(payment.is_matched)
+
+        dashboard_data = bank_journal._get_journal_dashboard_data_batched()[bank_journal.id]
+        self.assertEqual(dashboard_data['account_balance'], self.env.company.currency_id.format(0))
+
     def test_bank_journal_different_currency(self):
         """Test that the misc operations amount on the dashboard is correct
         for a bank account in another currency."""
