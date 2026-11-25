@@ -86,7 +86,7 @@ export class Activity extends Component {
     }
 
     onClickAssign(ev) {
-        if (this.assignPopover.isOpen) {
+        if (this.assignPopover.isOpen()) {
             this.assignPopover.close();
             return;
         }
@@ -142,7 +142,7 @@ export class Activity extends Component {
     }
 
     onClickMarkAsDone(ev) {
-        if (this.markDonePopover.isOpen) {
+        if (this.markDonePopover.isOpen()) {
             this.markDonePopover.close();
             return;
         }
@@ -169,7 +169,7 @@ export class Activity extends Component {
             return;
         }
         const target = ev.currentTarget;
-        if (!this.avatarCard.isOpen) {
+        if (!this.avatarCard.isOpen()) {
             this.avatarCard.open(target, {
                 id: this.props.activity().user_id.id,
                 model: "res.users",
