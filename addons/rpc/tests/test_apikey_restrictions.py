@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import json
+import xmlrpc.client
 from datetime import datetime, timedelta
 
 from odoo.tests import common, new_test_user, tagged
@@ -17,12 +18,7 @@ class TestApiKeyRestrictions(common.HttpCase):
         cls.key = cls.env['res.users.apikeys'].with_user(cls.user)._generate(
             'rpc', 'test', datetime.now() + timedelta(days=1),
             group_ids=cls.env.ref('base.group_user').ids,
-            access_vals_list=[{
-                'name': 'restriction on res.partner',
-                'model_id': cls.env['ir.model']._get_id('res.partner'),
-                'operation': 'r',
-                'domain': "[('name', '=', 'Alpha')]",
-            }],
+            access_vals_list=[{'model': 'res.partner', 'operation': 'r', 'domain': "[('name', '=', 'Alpha')]"}],
         )
 
     def test_xmlrpc(self):
@@ -33,7 +29,7 @@ class TestApiKeyRestrictions(common.HttpCase):
 
         self.assertEqual(execute('res.partner', 'search', [('id', 'in', self.partners.ids)]), self.partners[0].ids)
         self.assertFalse(execute('res.users', 'has_group', [self.user.id], 'base.group_system'))
-        with mute_logger('odoo.addons.rpc.controllers.xmlrpc'), self.assertRaises(Exception):
+        with mute_logger('odoo.addons.rpc.controllers.xmlrpc'), self.assertRaises(xmlrpc.client.Fault):
             execute('ir.model', 'search', [], limit=1)
 
     def test_json2(self):

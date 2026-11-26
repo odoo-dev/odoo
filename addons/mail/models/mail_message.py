@@ -555,7 +555,7 @@ class MailMessage(models.Model):
                     comodel_domain_remaining & domain_operation,
                     comodel_domain_remaining & ~domain_operation,
                 )
-                comodel_rule = comodel._access_domain(doc_operation)
+                comodel_rule = comodel._access_domain(doc_operation) & comodel._apikey_access_domain(doc_operation)
                 if comodel_rule.is_false():
                     only_read = False
                     continue
@@ -568,7 +568,7 @@ class MailMessage(models.Model):
                 comodel_domain &= Domain('id', 'in', comodel_res_ids)
             if not (only_read and inverse_field.model_name == res_model_name):
                 # if we only read and we have access
-                comodel_domain &= comodel._access_domain('read')
+                comodel_domain &= comodel._access_domain('read') & comodel._apikey_access_domain('read')
             comodel = comodel.sudo()
             comodel_domain = comodel_domain.optimize_full(comodel)
             query = comodel._search(comodel_domain)

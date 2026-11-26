@@ -3467,13 +3467,11 @@ class BaseModel(metaclass=MetaModel):
                 access = self.env._access_cache[self._name]
                 if isinstance(result := access.get(0), bool):
                     return result
-            # second run: the restrictions of the API key are checked separately
-            result = all(
-                not domain.map_conditions(
-                    lambda cond: cond.optimize_dynamic(self.sudo()) if cond.operator == 'access' else cond,
-                ).is_false()
-                for domain in (self._access_domain(operation), self._apikey_access_domain(operation))
-            )
+            domain = self._access_domain(operation)
+            domain = domain.map_conditions(
+                lambda cond: cond.optimize_dynamic(self.sudo()) if cond.operator == 'access' else cond)
+            # the restrictions of the API key are checked after the user's access
+            result = not domain.is_false() and not self._apikey_access_domain(operation).is_false()
             if operation == 'read':
                 access[0] = result
             return result
@@ -3482,9 +3480,11 @@ class BaseModel(metaclass=MetaModel):
         domain = self._access_domain(operation)
         if domain.is_false():
             return False
-        if not (domain.is_true() or origin == origin.sudo().with_context(active_test=False).filtered_domain(domain)):
+        if not domain.is_true() and origin != origin.sudo().with_context(active_test=False).filtered_domain(domain):
             return False
-        # second run: check the restrictions of the API key
+        # the restrictions of the API key are checked after the user's access
+        if self._apikey_access_domain(operation).is_true():
+            return True
         return origin._filtered_apikey_access(operation) == origin
 
     @typing.final
@@ -3505,6 +3505,8 @@ class BaseModel(metaclass=MetaModel):
                 return self
             domain = self._access_domain(operation)
             origin.__check_access_fill_cache(access, domain)
+            # the cache also takes the restrictions of the API key into account:
+            # only skip it if there are no restrictions at all
             if domain.is_true() and self._apikey_access_domain(operation).is_true():
                 return self
             if domain.is_false():
@@ -3514,15 +3516,16 @@ class BaseModel(metaclass=MetaModel):
             return self.filtered(lambda rec: access[rec._ids[0]])
 
         domain = self._access_domain(operation)
-        if domain.is_false():
+        apikey_domain = self._apikey_access_domain(operation)
+        if domain.is_false() or apikey_domain.is_false():
             return self.browse()
-        if not origin:
+        if not origin or (domain.is_true() and apikey_domain.is_true()):
             return self
         if domain.is_true():
             accessible = origin
         else:
             accessible = origin.sudo().with_context(active_test=False).filtered_domain(domain).with_env(self.env)
-        # second run: filter with the restrictions of the API key
+        # the restrictions of the API key are checked after the user's access
         accessible = accessible._filtered_apikey_access(operation)
         if origin is not self:  # we have some new ids
             accessible_ids = {False, *accessible._ids}
@@ -3576,7 +3579,8 @@ class BaseModel(metaclass=MetaModel):
             records = existing
             accessible = records.filtered_domain(domain)
 
-        # second run: the cache holds the access of the user restricted by the API key
+        # the cache also takes the restrictions of the API key into account
+        # (in the environment of the user, as they do not apply to superuser)
         accessible = accessible.with_env(self.env)._filtered_apikey_access('read')
 
         # Update the cache
@@ -3595,6 +3599,10 @@ class BaseModel(metaclass=MetaModel):
         Return the domain that determines on which records of this model
         the current user is allowed to perform ``operation``.  The domain comes
         from the permissions and restrictions that apply to the current user.
+
+        .. note:: The restrictions of the API key used to authenticate the
+            user are not included, see :meth:`_apikey_access_domain`: code using
+            this domain directly must also apply them.
         """
         from odoo.addons.base.models.ir_access import IN_SELECTION  # noqa: PLC0415
 
@@ -3636,23 +3644,22 @@ class BaseModel(metaclass=MetaModel):
         return Domain.OR(permissions) & Domain.AND(restrictions)
 
     @api.model
-    @api.ormcache('operation', 'self.env._access_context')
     def _apikey_access_domain(self, operation: str) -> Domain:
         """Get the security domain of the API key used to authenticate the
         current user, for the given operation.
 
         The domain combines the restrictions of the key, and does not include
-        the access rights of the user: it is checked in a second run, on top of
+        the access rights of the user: it is checked on top of
         :meth:`_access_domain`.  The groups the key is limited to are already
         taken into account by :meth:`_access_domain`.
         """
-        from odoo.addons.base.models.ir_access import IN_SELECTION  # noqa: PLC0415
-
-        apikey_id = self.env._apikey_id
-        if not apikey_id:
+        # avoid a cache lookup in the common case without a key
+        if not self.env._apikey_id:
             return Domain.TRUE
-        operations = IN_SELECTION[operation]
+        return self.__apikey_access_domain(operation)
 
+    @api.ormcache('operation', 'self.env._access_context')
+    def __apikey_access_domain(self, operation: str) -> Domain:
         # add the restrictions of the key for parent models
         restrictions = []
         if self._check_inherits_access:
@@ -3663,18 +3670,7 @@ class BaseModel(metaclass=MetaModel):
                 if not domain.is_true():
                     restrictions.append(Domain(parent_field_name, 'any', domain))
 
-        IrAccess = self.env['ir.access']
-        # some domains have been pre-evaluated, evaluate only if needed
-        eval_context = None
-        for access in IrAccess._get_apikey_access(apikey_id).get(self._name, ()):
-            if access.operation in operations:
-                domain = access.domain
-                if not isinstance(domain, Domain):
-                    if eval_context is None:
-                        eval_context = IrAccess._eval_context()
-                    domain = Domain(safe_eval(domain, eval_context))
-                restrictions.append(domain)
-
+        restrictions.append(self.env['res.users.apikeys']._get_restriction_domain(self._name, operation))
         return Domain.AND(restrictions)
 
     def _make_access_error_message(self, operation: str, domain: Domain) -> AccessError:
@@ -5131,7 +5127,8 @@ class BaseModel(metaclass=MetaModel):
         if self.env.su or bypass_access:
             sec_domain = Domain.TRUE
         else:
-            # second run: the restrictions of the API key are part of the query
+            # the restrictions of the API key must be part of the query, as
+            # filtering its result would break limit, offset and counts
             sec_domain = self._access_domain('read') & self._apikey_access_domain('read')
             if sec_domain.is_false():
                 self.browse().check_access('read')
