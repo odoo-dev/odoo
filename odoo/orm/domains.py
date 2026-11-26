@@ -2012,7 +2012,7 @@ def _operator_access_rule_domain(condition, model):
         return Domain.TRUE  # the join will restrain the field to a not-null value
 
     comodel = comodel.sudo(False)
-    access_domain = comodel._access_domain(operation)
+    access_domain = comodel._access_domain(operation) & comodel._apikey_access_domain(operation)
     if access_domain.is_false():
         # no access to the comodel for any record
         return Domain.FALSE

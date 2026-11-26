@@ -787,7 +787,9 @@ class IrAttachment(models.Model):
                 ))
                 comodel_domain = Domain('id', 'in', comodel_res_ids) if comodel_res_ids else Domain.TRUE
                 if operation != 'read':
-                    comodel_domain &= comodel._access_domain(operation).optimize_full(comodel.sudo())
+                    comodel_domain &= (
+                        comodel._access_domain(operation) & comodel._apikey_access_domain(operation)
+                    ).optimize_full(comodel.sudo())
                 elif inverse_field and inverse_field.model_name == res_model_name:
                     # reading from an inverse, access rights already checked
                     comodel = comodel.sudo()
@@ -891,7 +893,9 @@ class IrAttachment(models.Model):
         base_domain = domain.map_conditions(lambda c: c if allow_sudo_search(self, c.field_expr) else Domain.TRUE)
         if base_domain == domain:
             domain = Domain.TRUE
-        base_domain &= self._access_domain('read').optimize(self).map_conditions(to_sql)
+        base_domain &= (
+            self._access_domain('read') & self._apikey_access_domain('read')
+        ).optimize(self).map_conditions(to_sql)
         if not allow_sudo_search(self, order):
             query = super()._search(
                 base_domain,
