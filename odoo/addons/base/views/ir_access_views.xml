@@ -10,7 +10,6 @@
                 <field name="name" width="200px"/>
                 <field name="model_id" width="200px"/>
                 <field name="group_id" width="200px"/>
-                <field name="apikey_id" optional="hide" groups="base.group_system"/>
                 <field name="for_create"/>
                 <field name="for_read"/>
                 <field name="for_write"/>
@@ -48,7 +47,6 @@
                         <group>
                             <field name="model_id" readonly="is_standard"/>
                             <field name="group_id" readonly="is_standard" placeholder="Restriction globally applied"/>
-                            <field name="apikey_id" invisible="not apikey_id" groups="base.group_system"/>
                         </group>
                     </group>
                     <notebook>

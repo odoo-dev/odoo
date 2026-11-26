@@ -208,7 +208,7 @@ class Environment(Mapping[str, "BaseModel"]):
     @property
     def _access_context(self) -> tuple:
         """Return the context values used by the access caches."""
-        return (self.uid, *self['ir.access']._get_access_context())
+        return (self.uid, self._apikey_id, *self['ir.access']._get_access_context())
 
     @functools.cached_property
     def _access_cache(self):
@@ -843,11 +843,12 @@ class Transaction:
         for name in _CACHES_BY_KEY.get(cache_name, ()):
             self.ormcaches__[name] = CacheLayer(None)
 
-    def set_apikey(self, apikey_id: int, uid: int) -> None:
+    def set_apikey(self, apikey_id: int | None, uid: int | None = None) -> None:
         """ Restrict the access rights of user ``uid`` with the API key
-        ``apikey_id`` for the rest of the transaction.
+        ``apikey_id`` for the rest of the transaction, or remove the restriction
+        if ``apikey_id`` is ``None``.
         """
-        self.apikey = (apikey_id, uid)
+        self.apikey = (apikey_id, uid) if apikey_id else None
         # the access rights of the environments change
         for env in self.envs:
             env.__dict__.pop('_access_cache', None)

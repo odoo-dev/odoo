@@ -3600,7 +3600,7 @@ class BaseModel(metaclass=MetaModel):
                     restrictions.append(domain)
 
         # add the restrictions of the API key used to authenticate the user
-        restrictions.append(IrAccess._get_apikey_domain(self._name, operation))
+        restrictions.append(self.env['res.users.apikeys']._get_restriction_domain(self._name, operation))
 
         return Domain.OR(permissions) & Domain.AND(restrictions)
 
