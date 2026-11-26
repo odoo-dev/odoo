@@ -6,7 +6,7 @@ from lxml import etree
 from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import Form, new_test_user, tagged
-from odoo.tools import file_open, float_compare
+from odoo.tools import file_open
 
 from odoo.addons.l10n_fr_pdp.tests.common import TestL10nFrPdpCommon
 
@@ -124,6 +124,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         currency=None,
         invoice_date_due=None,
         quantity=1.0,
+        tax_deductibility=None,
     ):
         invoice_date = fields.Date.to_date(invoice_date)
         move = self._create_invoice_one_line(
@@ -140,6 +141,8 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         )
         if name:
             move.name = name
+        if tax_deductibility is not None:
+            move.invoice_line_ids.tax_deductibility = tax_deductibility
         move.action_post()
         if move.is_sale_document(include_receipts=True):
             move.is_move_sent = sent
@@ -3179,32 +3182,29 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.assertTrue(branch.l10n_fr_f10_enable_reporting)
         self.assertTrue(invoice.l10n_fr_pdp_last_flow_id)
 
-    def _get_reverse_charge_repartition_lines(self, template_tax, deductible_percent):
+    def _get_reverse_charge_repartition_lines(self, template_tax):
         tax_lines = template_tax.invoice_repartition_line_ids.filtered(lambda line: line.repartition_type == 'tax')
-        lines = [Command.create({'repartition_type': 'base'})]
-        if deductible_percent:
-            lines.append(Command.create({
-                'repartition_type': 'tax',
-                'factor_percent': deductible_percent,
+        return [
+            Command.create({'repartition_type': 'base'}),
+            Command.create({
+                'tax_part': 'deductible',
                 'account_id': tax_lines.filtered(lambda line: line.factor > 0).account_id.id,
-            }))
-        if deductible_percent < 100.0:
-            # Without account, the non-deductible VAT is added to the purchase cost.
-            lines.append(Command.create({'repartition_type': 'tax', 'factor_percent': 100.0 - deductible_percent}))
-        lines.append(Command.create({
-            'repartition_type': 'tax',
-            'factor_percent': -100.0,
-            'account_id': tax_lines.filtered(lambda line: line.factor < 0).account_id.id,
-        }))
-        return lines
+            }),
+            # The non-deductible VAT, depending on the deductibility of the bill lines, is added to the purchase cost.
+            Command.create({'tax_part': 'non_deductible'}),
+            Command.create({
+                'tax_part': 'reverse',
+                'account_id': tax_lines.filtered(lambda line: line.factor < 0).account_id.id,
+            }),
+        ]
 
-    def _get_reverse_charge_purchase_tax(self, deductible_percent=100.0, tax_exigibility='on_invoice'):
-        """Return a 20% intra-community acquisition tax, self-assessed then deducted for `deductible_percent`."""
+    def _get_reverse_charge_purchase_tax(self, tax_exigibility='on_invoice'):
+        """Return a 20% intra-community acquisition tax, self-assessed then deducted following the deductibility of the lines."""
         template_tax = self.env['account.chart.template'].ref('tva_intra_normale_biens')
-        if not float_compare(deductible_percent, 100.0, precision_digits=2) and tax_exigibility == 'on_invoice':
+        if tax_exigibility == 'on_invoice':
             return template_tax
         return self.env['account.tax'].create({
-            'name': f'20% EU reverse charge, {deductible_percent:g}% deductible ({tax_exigibility})',
+            'name': f'20% EU reverse charge ({tax_exigibility})',
             'amount': 20.0,
             'amount_type': 'percent',
             'type_tax_use': 'purchase',
@@ -3217,17 +3217,18 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
                 self._get_purchase_tax_on_payment().cash_basis_transition_account_id.id
                 if tax_exigibility == 'on_payment' else False
             ),
-            'invoice_repartition_line_ids': self._get_reverse_charge_repartition_lines(template_tax, deductible_percent),
-            'refund_repartition_line_ids': self._get_reverse_charge_repartition_lines(template_tax, deductible_percent),
+            'invoice_repartition_line_ids': self._get_reverse_charge_repartition_lines(template_tax),
+            'refund_repartition_line_ids': self._get_reverse_charge_repartition_lines(template_tax),
         })
 
-    def _create_reverse_charge_vendor_bill(self, tax_ids, amount=1000.0, invoice_date='2025-02-05'):
+    def _create_reverse_charge_vendor_bill(self, tax_ids, amount=1000.0, invoice_date='2025-02-05', tax_deductibility=None):
         return self._create_reporting_move(
             'in_invoice',
             self.b2bi_italian_customer,
             amount=amount,
             invoice_date=invoice_date,
             tax_ids=tax_ids,
+            tax_deductibility=tax_deductibility,
         )
 
     def _find_invoice_node(self, xml, move):
@@ -3246,9 +3247,9 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
     def test_intra_community_acquisition_reports_self_assessed_vat(self):
         """G1.53: the self-assessed VAT is reported once on its base, whatever its deduction (AIFE UC7)."""
-        for deductible_percent in (100.0, 50.0):
-            with self.subTest(deductible_percent=deductible_percent):
-                bill = self._create_reverse_charge_vendor_bill(self._get_reverse_charge_purchase_tax(deductible_percent))
+        for tax_deductibility in (1.0, 0.5):
+            with self.subTest(tax_deductibility=tax_deductibility):
+                bill = self._create_reverse_charge_vendor_bill(self._get_reverse_charge_purchase_tax(), tax_deductibility=tax_deductibility)
                 # The self-assessed VAT is offset in accounting, the supplier is only paid the base.
                 self.assertAlmostEqual(bill.amount_total, 1000.0)
                 self.assertFalse(bill._get_l10n_fr_pdp_errors())

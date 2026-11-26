@@ -1,0 +1,7 @@
+.o_radio_item:has(> .o_vat_regime_prorata) {
+    white-space: nowrap;
+}
+
+.o_vat_regime_prorata {
+    width: 4.5rem;
+}

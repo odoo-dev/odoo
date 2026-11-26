@@ -287,11 +287,11 @@ class TestItEdiExport(TestItEdi):
             'amount_type': 'percent',
             'type_tax_use': 'purchase',
             'invoice_repartition_line_ids': self.repartition_lines(
-                self.RepartitionLine(100, 'base', ('+03', )),
-                self.RepartitionLine(100, 'tax', ('+5v', ))),
+                self.RepartitionLine('base', ('+03', )),
+                self.RepartitionLine('tax', ('+5v', ))),
             'refund_repartition_line_ids': self.repartition_lines(
-                self.RepartitionLine(100, 'base', ('-03', )),
-                self.RepartitionLine(100, 'tax', False))
+                self.RepartitionLine('base', ('-03', )),
+                self.RepartitionLine('tax', False))
         })
         values = {
             'invoice_date': '2022-03-24',

@@ -1486,7 +1486,6 @@ class TestAccountTaxDetailsReport(AccountTestInvoicingCommon):
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'account_id': self.company_data['default_account_tax_sale'].id,
                 }),
@@ -1496,7 +1495,6 @@ class TestAccountTaxDetailsReport(AccountTestInvoicingCommon):
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'account_id': self.company_data['default_account_tax_sale'].id,
                 }),

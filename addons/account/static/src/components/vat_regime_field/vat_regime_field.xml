@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="account.VatRegimeField" t-inherit="web.RadioField" t-inherit-mode="primary">
+        <xpath expr="//label[hasclass('form-check-label')]" position="after">
+            <Field t-if="item[0] === 'partially_subject' and this.value === 'partially_subject'"
+                   name="'tax_deduction_prorata'"
+                   record="this.props.record"
+                   type="'percentage'"
+                   class="'o_vat_regime_prorata d-inline-block ms-2'"/>
+        </xpath>
+    </t>
+
+</templates>

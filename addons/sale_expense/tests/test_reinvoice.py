@@ -464,13 +464,11 @@ class TestReInvoice(TestAccountExpenseCommon, TestSaleCommon):
                     'use_in_tax_closing': False,
                 }),
                 Command.create({
-                    'repartition_type': 'tax',
-                    'factor_percent': 70,
+                    'tax_part': 'non_deductible',
                     'use_in_tax_closing': False,
                 }),
                 Command.create({
-                    'repartition_type': 'tax',
-                    'factor_percent': 30,
+                    'tax_part': 'deductible',
                     'account_id': self.company_data['default_account_tax_purchase'].id,
                     'use_in_tax_closing': True,
                 }),
@@ -481,13 +479,11 @@ class TestReInvoice(TestAccountExpenseCommon, TestSaleCommon):
                     'use_in_tax_closing': False,
                 }),
                 Command.create({
-                    'repartition_type': 'tax',
-                    'factor_percent': 70,
+                    'tax_part': 'non_deductible',
                     'use_in_tax_closing': False,
                 }),
                 Command.create({
-                    'repartition_type': 'tax',
-                    'factor_percent': 30,
+                    'tax_part': 'deductible',
                     'account_id': self.company_data['default_account_tax_purchase'].id,
                     'use_in_tax_closing': True,
                 }),

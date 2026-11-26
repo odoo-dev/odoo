@@ -7,7 +7,7 @@ from dateutil.relativedelta import relativedelta
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import LockError, RedirectWarning, UserError, ValidationError
 from odoo.fields import Domain
-from odoo.tools import SQL, date_utils, format_list
+from odoo.tools import SQL, date_utils, float_repr, format_list, frozendict
 from odoo.tools.mail import is_html_empty
 from odoo.tools.misc import format_date
 
@@ -127,6 +127,13 @@ class ResCompany(models.Model):
     transfer_account_code_prefix = fields.Char(string='Prefix of the transfer accounts')
     account_sale_tax_id = fields.Many2one('account.tax', string="Default Sale Tax", check_company=True)
     account_purchase_tax_id = fields.Many2one('account.tax', string="Default Purchase Tax", check_company=True)
+    tax_deduction_prorata = fields.Float(
+        string="General Deduction Prorata",
+        digits=(16, 4),
+        default=1.0,
+        help="Share of the taxes the company can deduct on the purchases used for both its taxed and exempt activities, "
+             "when partially subject to VAT.",
+    )
     account_purchase_receipt_fiscal_position_id = fields.Many2one('account.fiscal.position', string="Default Purchase Receipt Fiscal Position", check_company=True)
     tax_calculation_rounding_method = fields.Selection([
         ('round_globally', 'Round per Tax'),
@@ -223,11 +230,22 @@ class ResCompany(models.Model):
         compute='_compute_account_enabled_tax_country_ids',
         help="Technical field containing the countries for which this company is using tax-related features"
              "(hence the ones for which l10n modules need to show tax-related fields).")
+    vat_regime = fields.Selection(
+        selection=[
+            ('subject', "Subject"),
+            ('partially_subject', "Partially Subject"),
+            ('not_subject', "Not Subject"),
+        ],
+        string="VAT Regime",
+        compute='_compute_vat_regime', store=True, readonly=False, precompute=True, recursive=True,
+        help="Partially subject to VAT: the company has both taxed and exempt activities (mixed taxpayer). The taxes on "
+             "the purchases used for both are deducted following the general deduction prorata.",
+    )
     vat_disabled = fields.Boolean(
         string="Not Subject to VAT",
         compute='_compute_vat_disabled',
-        inverse='_inverse_vat_disabled',
         store=True,
+        readonly=False,
     )
     vat_disabled_available = fields.Boolean(
         string="'Not Subject to VAT' Available",
@@ -502,15 +520,150 @@ class ResCompany(models.Model):
         for company in self:
             company.vat_disabled_available = 'EU' in company.account_fiscal_country_group_codes or company.country_code == 'CH'
 
-    @api.depends('parent_id')
-    def _compute_vat_disabled(self):
+    @api.depends('parent_id.vat_regime')
+    def _compute_vat_regime(self):
         for company in self:
             if company.parent_id:
-                company.vat_disabled = company.parent_id.vat_disabled
+                company.vat_regime = company.parent_id.vat_regime
+            elif not company.vat_regime:
+                company.vat_regime = 'subject'
+
+    @api.depends('vat_regime')
+    def _compute_vat_disabled(self):
+        for company in self:
+            company.vat_disabled = company.vat_regime == 'not_subject'
+
+    def _get_tax_deduction_prorata(self):
+        """ Get the general deduction prorata of the company, only relevant when partially subject to VAT. """
+        self.ensure_one()
+        return self.tax_deduction_prorata if self.vat_regime == 'partially_subject' else 1.0
+
+    def _get_tax_deduction_prorata_regularization_tags(self, tax_rep, balance):
+        """ Get the tax grids of a journal item regularizing the deducted tax of a repartition line, the deduction being
+        increased (positive balance) or decreased (negative balance). Meant to be overridden by the localizations
+        having specific grids for the regularizations.
+
+        :param tax_rep: The deductible account.tax.repartition.line.
+        :param balance: The balance of the regularization.
+        :return:        An account.account.tag recordset.
+        """
+        self.ensure_one()
+        return tax_rep.tag_ids
+
+    def _get_tax_deduction_prorata_regularization_fields(self):
+        """ Get the fields of the tax journal items kept on the journal items regularizing them with the definitive
+        prorata, besides the repartition line, the account and the analytic distribution. Meant to be overridden
+        (e.g. the vehicle).
+
+        :return: A list of field names of account.move.line (many2one fields).
+        """
+        return []
+
+    def _prepare_tax_deduction_prorata_regularization(self, date_from, date_to, prorata, entry_date, journal):
+        """ Prepare the journal entry regularizing the taxes deducted on the purchases of mixed use between two dates,
+        once the definitive general deduction prorata is known: the taxes of these purchases are computed again with
+        it, the differences being moved between the deductible tax accounts and the expense accounts.
+
+        :param date_from:   The first date of the purchases to regularize.
+        :param date_to:     The last date of the purchases to regularize.
+        :param prorata:     The definitive general deduction prorata (between 0.0 and 1.0).
+        :param entry_date:  The date of the regularization entry.
+        :param journal:     The journal of the regularization entry.
+        :return:            The values to create the journal entry, or None if there is nothing to regularize.
+        """
+        self.ensure_one()
+        AccountTax = self.env['account.tax']
+        moves = self.env['account.move'].search([
+            ('company_id', '=', self.id),
+            ('state', '=', 'posted'),
+            ('date', '>=', date_from),
+            ('date', '<=', date_to),
+            ('move_type', 'in', ('in_invoice', 'in_refund', 'in_receipt', 'entry')),
+            ('tax_deduction_allocation', '=', 'mixed'),
+            ('line_ids.tax_ids.repartition_line_ids.tax_part', '=', 'deductible'),
+        ])
+
+        # Compare the tax journal items with the ones the definitive prorata gives.
+        extra_fields = self._get_tax_deduction_prorata_regularization_fields()
+        differences = defaultdict(float)
+        for move in moves:
+            base_lines, _tax_lines = move.with_context(tax_deduction_prorata=prorata)._get_rounded_base_and_tax_lines(round_from_tax_lines=False)
+            AccountTax._add_accounting_data_in_base_lines_tax_details(base_lines, self, include_caba_tags=move.always_tax_exigible)
+            for tax_line in AccountTax._prepare_tax_lines(base_lines, self)['tax_lines_to_add']:
+                key = (
+                    tax_line['tax_repartition_line_id'],
+                    tax_line['account_id'],
+                    frozendict(tax_line['analytic_distribution'] or {}),
+                    tuple(tax_line.get(fname) or False for fname in extra_fields),
+                )
+                differences[key] += tax_line['balance']
+            for tax_line in move.line_ids.filtered('tax_repartition_line_id'):
+                key = (
+                    tax_line.tax_repartition_line_id.id,
+                    tax_line.account_id.id,
+                    frozendict(tax_line.analytic_distribution or {}),
+                    tuple(tax_line[fname].id for fname in extra_fields),
+                )
+                differences[key] -= tax_line.balance
+
+        currency = self.currency_id
+        line_vals_list = []
+        for (tax_rep_id, account_id, analytic_distribution, extra_values), balance in differences.items():
+            balance = currency.round(balance)
+            if currency.is_zero(balance):
+                continue
+            tax_rep = self.env['account.tax.repartition.line'].browse(tax_rep_id)
+            line_vals = {
+                'name': _("Deduction prorata regularization: %(tax)s", tax=tax_rep.tax_id.name),
+                'account_id': account_id,
+                'balance': balance,
+                'analytic_distribution': dict(analytic_distribution) or False,
+                **dict(zip(extra_fields, extra_values)),
+            }
+            if tax_rep.tax_part == 'deductible':
+                # The deducted tax: part of the tax closing and reported in the tax return.
+                line_vals['tax_repartition_line_id'] = tax_rep.id
+                line_vals['tax_tag_ids'] = [Command.set(self._get_tax_deduction_prorata_regularization_tags(tax_rep, balance).ids)]
+            line_vals_list.append(line_vals)
+        if not line_vals_list:
+            return None
+
+        # The rounding of the tax amounts per part could make the entry unbalanced by a few cents: absorb them in the
+        # biggest cost.
+        imbalance = currency.round(sum(line_vals['balance'] for line_vals in line_vals_list))
+        if not currency.is_zero(imbalance):
+            cost_lines = [line_vals for line_vals in line_vals_list if 'tax_repartition_line_id' not in line_vals] or line_vals_list
+            max(cost_lines, key=lambda line_vals: abs(line_vals['balance']))['balance'] -= imbalance
+
+        return {
+            'move_type': 'entry',
+            'company_id': self.id,
+            'journal_id': journal.id,
+            'date': entry_date,
+            'ref': _(
+                "Deduction prorata regularization from %(date_from)s to %(date_to)s (%(prorata)s%%)",
+                date_from=format_date(self.env, date_from),
+                date_to=format_date(self.env, date_to),
+                prorata=float_repr(prorata * 100, 2),
+            ),
+            'line_ids': [Command.create(line_vals) for line_vals in line_vals_list],
+        }
+
+    def _create_tax_deduction_prorata_regularization(self, date_from, date_to, prorata, entry_date, journal):
+        """ Create the journal entry regularizing the deducted taxes with the definitive prorata (see
+        '_prepare_tax_deduction_prorata_regularization').
+
+        :return: The draft account.move, or an empty recordset if there is nothing to regularize.
+        """
+        move_vals = self._prepare_tax_deduction_prorata_regularization(date_from, date_to, prorata, entry_date, journal)
+        if not move_vals:
+            return self.env['account.move']
+        # The deducted tax journal items have no base line: don't recompute them.
+        return self.env['account.move'].with_context(skip_invoice_sync=True).create(move_vals)
 
     def _inverse_vat_disabled(self):
         """
-        This function does two things:
+        Called when the company becomes (or is no longer) not subject to VAT. This function does two things:
         1. Enables or disables Sales Tax when VAT applicability is changed.
         2. Changes the default sale tax of the company to a tax specified in the localisation.
         Can be overridden by localisations to perform specific actions when VAT is disabled.
@@ -639,6 +792,9 @@ class ResCompany(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            if vals.pop('vat_disabled', False):
+                vals['vat_regime'] = 'not_subject'
         companies = super().create(vals_list)
         for company in companies:
             if root_template := company.parent_ids[0].chart_template:
@@ -893,6 +1049,18 @@ class ResCompany(models.Model):
     def write(self, vals):
         self._validate_locks(vals)
 
+        # 'vat_disabled' is the "not subject to VAT" VAT regime.
+        if 'vat_disabled' in vals:
+            vals = dict(vals)
+            if vals.pop('vat_disabled'):
+                vals['vat_regime'] = 'not_subject'
+            elif 'vat_regime' not in vals:
+                self.filtered(lambda company: company.vat_regime == 'not_subject').write({'vat_regime': 'subject'})
+        if 'vat_regime' in vals:
+            if vals['vat_regime'] == 'not_subject' and not all(self.mapped('vat_disabled_available')):
+                raise UserError(_("Being not subject to VAT is not available in the country of the company."))
+            vat_disabled_before = {company: company.vat_disabled for company in self}
+
         self.env['res.company'].invalidate_model(fnames=[f'user_{field}' for field in LOCK_DATE_FIELDS if field in vals])
 
         if vals.get('fiscalyear_last_day') or vals.get('fiscalyear_last_month'):
@@ -919,6 +1087,9 @@ class ResCompany(models.Model):
         if vals.get('tax_exigibility'):
             # The Cash Basis journal comes archived with the chart, until cash basis is enabled
             self.tax_cash_basis_journal_id.action_unarchive()
+
+        if 'vat_regime' in vals:
+            self.filtered(lambda company: company.vat_disabled != vat_disabled_before[company])._inverse_vat_disabled()
 
         # We revoke all active exceptions affecting the changed lock dates and recreate them (with the updated lock dates)
         changed_soft_lock_fields = [field for field in SOFT_LOCK_DATE_FIELDS if field in vals]

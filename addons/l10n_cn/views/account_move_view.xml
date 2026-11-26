@@ -31,7 +31,7 @@
                     <field name="fapiao" invisible="country_code != 'CN' or move_type not in ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']"/>
                     <field name="l10n_cn_differential_taxation_method" invisible="country_code != 'CN' or move_type not in ['out_invoice', 'out_refund'] or not l10n_cn_vat_differential_taxation" readonly="state != 'draft'"/>
                 </xpath>
-                <xpath expr="//field[@name='tax_ids']" position="after">
+                <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='taxes']" position="after">
                     <button
                         name="action_open_l10n_cn_balance_deduction"
                         type="object"
