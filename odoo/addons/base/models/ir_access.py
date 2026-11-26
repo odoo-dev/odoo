@@ -124,11 +124,6 @@ class IrAccess(models.Model):
         help="Whether this access record applies for operation 'unlink'",
     )
     note = fields.Html(string='Note')
-    apikey_id = fields.Many2one(
-        'res.users.apikeys', string="API Key", ondelete='cascade', index='btree_not_null', readonly=True,
-        help="Restriction specific to this API key: it only applies to requests authenticated with that key, "
-             "on top of the access rights of the key's user.",
-    )
 
     @api.depends('group_id')
     def _compute_kind(self):
@@ -181,12 +176,6 @@ class IrAccess(models.Model):
                 'd' if access.for_unlink else '',
             )) or 'r'
 
-    @api.constrains('apikey_id', 'group_id')
-    def _check_apikey(self):
-        # an API key can only restrict the access rights of its user
-        if any(access.apikey_id and access.group_id for access in self):
-            raise ValidationError(self.env._('Accesses of an API key are restrictions, they cannot have a group.'))
-
     @api.constrains('model_id')
     def _check_model_name(self):
         # Don't allow rules on rules records (this model).
@@ -221,14 +210,6 @@ class IrAccess(models.Model):
                 except Exception as e:  # noqa: BLE001
                     raise ValidationError(self.env._('Invalid domain %(domain)s: %(error)s', domain=access.domain, error=e))
 
-    def init(self):
-        super().init()
-        # res.users.apikeys is not an ordinary model (_auto=False), so the ORM
-        # does not create this foreign key by itself
-        self.pool.add_foreign_key(
-            self._table, 'apikey_id', 'res_users_apikeys', 'id', 'cascade', self, 'base',
-        )
-
     #
     # access cache invalidation
     #
@@ -253,7 +234,6 @@ class IrAccess(models.Model):
         return accesses
 
     def write(self, vals):
-        self._check_apikey_modification()
         # process all pending recomputations with current access rights
         self.env._recompute_all()
         result = super().write(vals)
@@ -262,17 +242,11 @@ class IrAccess(models.Model):
         return result
 
     def unlink(self):
-        self._check_apikey_modification()
         # process all pending recomputations with current access rights
         self.env._recompute_all()
         result = super().unlink()
         self._clear_caches()
         return result
-
-    def _check_apikey_modification(self):
-        # a request authenticated with an API key cannot lift API key restrictions
-        if not self.env.su and self.env._apikey_id and any(access.apikey_id for access in self.sudo()):
-            raise AccessError(self.env._("The restrictions of an API key cannot be modified with an API key."))
 
     def _clear_caches(self):
         """ Invalidate all the caches related to access rights. """
@@ -307,22 +281,9 @@ class IrAccess(models.Model):
 
     @api.ormcache(cache='stable')
     def _get_all_access(self) -> dict[str, tuple[AccessInfo, ...]]:
-        """Return all the active access records as ``AccessInfo`` objects,
-        grouped by model name.  The accesses of API keys are not included, see
-        :meth:`_get_apikey_access`.
-        """
-        return self._group_access_by_model([('active', '=', True), ('apikey_id', '=', False)])
-
-    @api.ormcache('apikey_id', cache='stable')
-    def _get_apikey_access(self, apikey_id: int) -> dict[str, tuple[AccessInfo, ...]]:
-        """Return the active restrictions of the given API key as ``AccessInfo``
-        objects, grouped by model name.
-        """
-        return self._group_access_by_model([('active', '=', True), ('apikey_id', '=', apikey_id)])
-
-    def _group_access_by_model(self, domain) -> dict[str, tuple[AccessInfo, ...]]:
+        """Return all the active access records as ``AccessInfo`` objects, grouped by model name."""
         accesses = self.sudo().search_fetch(
-            domain,
+            [('active', '=', True)],
             ['model_id', 'group_id', 'operation', 'domain'],
             order='id',
         )
@@ -347,8 +308,6 @@ class IrAccess(models.Model):
     def _get_access_context(self) -> Iterator:
         """ Return the context values that the evaluation of the access domain depends on. """
         yield tuple(self.env.context.get('allowed_company_ids', ()))
-        # the groups and restrictions of the API key used to authenticate
-        yield self.env._apikey_id
 
     def _eval_context(self):
         """Returns a dictionary to use as evaluation context for access domains.
@@ -517,6 +476,11 @@ class IrAccess(models.Model):
                     "have access to the proper company to access the record anyhow."
                 )
 
+        if self.env._apikey_id:
+            resolution_info += "\n\n" + self.env._(
+                "Note: the API key used for this request has restricted access rights."
+            )
+
         if self.env.user.has_group('base.group_no_one') and self.env.user._is_internal():
             # this extended AccessError is only displayed in debug mode
             failing_records = '\n'.join(f'- {get_description(record)}' for record in records_sudo)
@@ -557,12 +521,6 @@ class IrAccess(models.Model):
             for access in self._get_all_access().get(model._name, ())
             if access.operation in operations
         ]
-        if apikey_id := self.env._apikey_id:
-            accesses.extend(
-                access
-                for access in self._get_apikey_access(apikey_id).get(model._name, ())
-                if access.operation in operations
-            )
         group_ids = set(self.env.user._get_group_ids())
 
         # first check if the permissions fail for any record (aka if searching
@@ -600,32 +558,12 @@ class Base(models.AbstractModel):
         user.  The restrictions of the key for parent models (``_inherits``) are
         also included by ``super()``, which calls this method on parent models.
         """
-        domain = super()._access_domain(operation)
-        if self.env._apikey_id:
-            domain &= self._apikey_access_domain(operation)
-        return domain
+        # avoid a cache lookup in the common case without a key
+        if not self.env._apikey_id:
+            return super()._access_domain(operation)
+        return self.__apikey_access_domain(operation)
 
-    @api.model
     @api.ormcache('operation', 'self.env._access_context')
-    def _apikey_access_domain(self, operation: str) -> Domain:
-        """ Return the restrictions of the API key used to authenticate the
-        current user for this model and ``operation``, combined with a logical
-        AND.
-        """
-        apikey_id = self.env._apikey_id
-        if not apikey_id:
-            return Domain.TRUE
-        IrAccess = self.env['ir.access']
-        operations = IN_SELECTION[operation]
-        # some domains have been pre-evaluated, evaluate only if needed
-        eval_context = None
-        restrictions = []
-        for access in IrAccess._get_apikey_access(apikey_id).get(self._name, ()):
-            if access.operation in operations:
-                domain = access.domain
-                if not isinstance(domain, Domain):
-                    if eval_context is None:
-                        eval_context = IrAccess._eval_context()
-                    domain = Domain(safe_eval(domain, eval_context))
-                restrictions.append(domain)
-        return Domain.AND(restrictions)
+    def __apikey_access_domain(self, operation: str) -> Domain:
+        domain = super()._access_domain(operation)
+        return domain & self.env['res.users.apikeys']._get_restriction_domain(self._name, operation)

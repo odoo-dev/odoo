@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from __future__ import annotations
 
+import ast
 import collections
 import contextlib
 import datetime
@@ -34,6 +35,8 @@ from odoo.tools import (
 )
 from odoo.tools.date_utils import all_timezones
 from odoo.tools.sql import escape_like_value
+
+from odoo.addons.base.models.ir_access import CRUD_SELECTION, IN_SELECTION
 
 _logger = logging.getLogger(__name__)
 
@@ -337,6 +340,8 @@ class ResUsers(models.Model):
             - enforce: enforce mfa no matter what (not yet implemented)
             - default: delegate to auth_totp
             - skip: skip mfa no matter what
+          - apikey_id: (optional) the API key used to authenticate, when it
+            restricts the access rights of the user
 
           Examples:
 
@@ -384,12 +389,14 @@ class ResUsers(models.Model):
 
         if not interactive:
             # 'rpc' scope does not really exist, we basically require a global key (scope NULL)
-            apikey = self.env['res.users.apikeys']._authenticate_key(scope='rpc', key=credential['password'])
+            Apikeys = self.env['res.users.apikeys']
+            apikey = Apikeys._authenticate_key(scope='rpc', key=credential['password'])
             if apikey and apikey[1] == self.env.uid:
+                apikey_id, _uid = apikey
                 return {
                     'uid': self.env.user.id,
                     'auth_method': 'apikey',
-                    'apikey_id': apikey[0],
+                    'apikey_id': apikey_id if Apikeys._is_restricted(apikey_id) else None,
                     'mfa': 'default',
                 }
 
@@ -942,8 +949,9 @@ class ResUsers(models.Model):
         """Verifies that the given (uid, password) is authorized and
            raise an exception if it is not.
 
-           :return: the id of the API key if ``passwd`` is an API key, which
-               must restrict the transaction (see ``Transaction.set_apikey``)
+           :return: the id of the API key if ``passwd`` is an API key that
+               restricts the access rights of the user, which must then
+               restrict the transaction (see ``Transaction.set_apikey``)
         """
         if not passwd:
             # empty passwords disallowed for obvious security reasons
@@ -955,7 +963,7 @@ class ResUsers(models.Model):
                 raise AccessDenied()
             credential = {'login': user.login, 'password': passwd, 'type': 'password'}
             auth_info = user._check_credentials(credential, {'interactive': False})
-            return auth_info and auth_info.get('apikey_id')
+            return auth_info.get('apikey_id')
 
     def _get_session_token_fields(self):
         return {'id', 'login', 'password', 'active'}
@@ -1235,7 +1243,7 @@ class ResUsers(models.Model):
         # for new record don't fill the ormcache
         return group_id in (self._get_group_ids() if self.id else self.all_group_ids._origin._ids)
 
-    @api.ormcache('self.id', 'self.env._apikey_id')
+    @api.ormcache('self.id', 'self.env._apikey_id if self.id == self.env.uid else None')
     def _get_group_ids(self):
         """ Return ``self``'s group ids (as a tuple).
 
@@ -1647,10 +1655,9 @@ class ResUsersApikeys(models.Model):
              "With groups, the key is limited to these groups (and the groups they imply), "
              "which must be a subset of the groups of its user.",
     )
-    ir_access_ids = fields.One2many(
-        'ir.access', 'apikey_id', string="Restrictions", readonly=True,
-        help="Restrictions added to the ones of the user when the key is used: "
-             "they are combined with the restrictions of the user with a logical AND.",
+    access_ids = fields.One2many(
+        'res.users.apikeys.access', 'apikey_id', string="Restrictions", readonly=True,
+        help="Restrictions added to the ones of the user when the key is used.",
     )
 
     def init(self):
@@ -1678,7 +1685,8 @@ class ResUsersApikeys(models.Model):
             table,
         ))
         # the ORM does not create the many2many tables of non-_auto models
-        self._fields['group_ids'].update_db(self, {})
+        if self._fields['group_ids'].store:
+            self._fields['group_ids'].update_db(self, {})
 
     @check_identity
     def remove(self):
@@ -1703,14 +1711,28 @@ class ResUsersApikeys(models.Model):
 
     def _authenticate_key(self, *, scope, key):
         """ Check an API key, and return the pair ``(apikey_id, uid)`` if it is
-        valid, ``None`` otherwise.  When the key is used to authenticate a
-        request, the transaction must be restricted by the key with
-        ``env.transaction.set_apikey(apikey_id, uid)``.
+        valid, ``None`` otherwise.  A request authenticated with the key must be
+        restricted with :meth:`_restrict_transaction`.
         """
-        return _check_apikey(self.env.cr, scope=scope, key=key, table=self._table)
+        return _authenticate_apikey(self.env.cr, scope=scope, key=key, table=self._table)
 
-    # cache 'groups' is invalidated when the implied groups change
-    @api.ormcache('apikey_id', cache='groups')
+    @api.model
+    def _restrict_transaction(self, apikey_id, uid):
+        """ Restrict the access rights of user ``uid`` with the API key
+        ``apikey_id`` for the rest of the transaction.  Keys without
+        restrictions are ignored, so that they share the caches of their user.
+        """
+        if self._is_restricted(apikey_id):
+            self.env.transaction.set_apikey(apikey_id, uid)
+
+    @api.model
+    def _is_restricted(self, apikey_id):
+        """ Return whether the given API key restricts the access rights of its user. """
+        Access = self.env['res.users.apikeys.access']
+        return self._get_allowed_group_ids(apikey_id) is not None or bool(Access._get_restrictions(apikey_id))
+
+    # the 'default' cache is invalidated when the implied groups change
+    @api.ormcache('apikey_id')
     def _get_allowed_group_ids(self, apikey_id):
         """ Return the ids of the groups that the given API key is limited to
         (including the groups they imply), or ``None`` if the key is not
@@ -1720,6 +1742,26 @@ class ResUsersApikeys(models.Model):
         if not groups:
             return None
         return frozenset(groups.all_implied_ids._ids)
+
+    @api.model
+    def _get_restriction_domain(self, model_name, operation):
+        """ Return the domain restricting ``operation`` on ``model_name`` for
+        the API key used to authenticate the current user, if any.  It combines
+        the restrictions of the key with a logical AND.
+
+        The groups the key is limited to are not part of this domain: they limit
+        the groups of the user, see ``res.users._get_group_ids()``.
+        """
+        apikey_id = self.env._apikey_id
+        if not apikey_id:
+            return Domain.TRUE
+        operations = IN_SELECTION[operation]
+        restrictions = self.env['res.users.apikeys.access']._get_restrictions(apikey_id)
+        return Domain.AND(
+            domain
+            for restriction_operation, domain in restrictions.get(model_name, ())
+            if restriction_operation in operations
+        )
 
     def _check_expiration_date(self, date):
         # To be in a sudoed environment or to be an administrator
@@ -1740,7 +1782,7 @@ class ResUsersApikeys(models.Model):
         for record in self:
             record.readonly = record.index.startswith(api_key.READONLY_PREFIX)
 
-    def _generate(self, scope, name, expiration_date, readonly=False, *, group_ids=(), access_vals_list=()):
+    def _generate(self, scope, name, expiration_date, readonly=False, *, group_ids=(), access_vals_list=(), parent_id=None):
         """Generates an api key.
 
         :param str scope: the scope of the key.
@@ -1749,7 +1791,10 @@ class ResUsersApikeys(models.Model):
         :param bool readonly: whether the generated token be granted read/write or
             read-only accesses.
         :param group_ids: the groups the key is limited to (see field ``group_ids``)
-        :param access_vals_list: values for the key's restrictions (see field ``ir_access_ids``)
+        :param access_vals_list: the key's restrictions (see field ``access_ids``),
+            as dicts with keys ``model`` (model name), ``operation`` and ``domain``
+        :param parent_id: the key the new key is created with, if any: the new
+            key inherits its restrictions
         :returns: the key.
         :rtype: str
 
@@ -1771,7 +1816,7 @@ class ResUsersApikeys(models.Model):
             name, self.env.user.id, scope, expiration_date or None, KEY_CRYPT_CONTEXT.hash(k), k[:INDEX_SIZE]
         ))
         [apikey_id] = self.env.cr.fetchone()
-        self.browse(apikey_id)._set_restrictions(group_ids, access_vals_list)
+        self.browse(apikey_id)._set_restrictions(group_ids, access_vals_list, parent_id or self.env._apikey_id)
 
         ip = request.httprequest.environ['REMOTE_ADDR'] if request else 'n/a'
         _logger.info("%s generated: scope: <%s> for '%s' (#%s) from %s",
@@ -1779,20 +1824,35 @@ class ResUsersApikeys(models.Model):
 
         return k
 
-    def _set_restrictions(self, group_ids, access_vals_list):
+    def _set_restrictions(self, group_ids, access_vals_list, parent_id=None):
         """ Limit the access rights of the new API key ``self``, see fields
-        ``group_ids`` and ``ir_access_ids``.
+        ``group_ids`` and ``access_ids``.
 
-        A key created from a request authenticated with another key inherits the
-        restrictions of the latter: a key cannot create a more powerful key.
+        A key created with another key (``parent_id``) inherits the restrictions
+        of the latter: a key cannot create a more powerful key.
         """
         self.ensure_one()
+        Access = self.env['res.users.apikeys.access']
         groups = self.env['res.groups'].browse(group_ids)
-        access_vals_list = list(access_vals_list)
-        if parent_id := self.env._apikey_id:
-            parent = self.env['res.users.apikeys'].sudo().browse(parent_id)
+        for vals in access_vals_list:
+            # the restrictions are created as superuser: check their domain
+            # with the access rights of the user
+            Access._parse_domain(vals['model'], vals.get('domain') or '[]')
+        access_vals_list = [
+            {
+                'model_id': self.env['ir.model']._get_id(vals['model']),
+                'operation': vals['operation'],
+                'domain': vals.get('domain') or '[]',
+            }
+            for vals in access_vals_list
+        ]
+        if parent_id:
+            parent = self.sudo().browse(parent_id)
             groups = groups or parent.group_ids
-            access_vals_list += parent.ir_access_ids.copy_data()
+            access_vals_list += [
+                {'model_id': access.model_id.id, 'operation': access.operation, 'domain': access.domain}
+                for access in parent.access_ids
+            ]
 
         if groups:
             # the groups of the key must be a subset of the groups of the user,
@@ -1802,12 +1862,9 @@ class ResUsersApikeys(models.Model):
             self.sudo().write({'group_ids': [Command.set(groups.ids)]})
 
         if access_vals_list:
-            # restrictions can only reduce the access rights of the user: create
-            # them as superuser, as the user may not have access to ir.access
-            self.env['ir.access'].sudo().create([
-                {**vals, 'apikey_id': self.id, 'group_id': False}
-                for vals in access_vals_list
-            ])
+            # restrictions can only reduce the access rights of the user, and
+            # nobody can create them directly
+            Access.sudo().create([dict(vals, apikey_id=self.id) for vals in access_vals_list])
 
     def _ensure_can_manage_keys_programmatically(self):
         # Administrators would not be restricted by the ICP check alone,
@@ -1868,10 +1925,11 @@ class ResUsersApikeys(models.Model):
             # This is enforced in _check_credentials by validating scope usage,
             # and the validated scope is then reused when calling _generate.
 
-            uid = self.env['res.users.apikeys']._check_credentials(scope=scope, key=key)
-            if not uid or uid != self.env.uid:
+            apikey = self.env['res.users.apikeys']._authenticate_key(scope=scope, key=key)
+            if not apikey or apikey[1] != self.env.uid:
                 raise AccessDenied(_("The provided API key is invalid or does not belong to the current user."))
-            new_key = self._generate(scope, name, expiration_date, readonly)
+            # the new key inherits the restrictions of the provided key
+            new_key = self._generate(scope, name, expiration_date, readonly, parent_id=apikey[0])
             _logger.info("%s %r generated from %r", self._description, new_key[:INDEX_SIZE], key[:INDEX_SIZE])
 
             return new_key
@@ -1914,6 +1972,97 @@ class ResUsersApikeys(models.Model):
         _logger.info("GC %r delete %d entries", self._name, self.env.cr.rowcount)
 
 
+class ResUsersApikeysAccess(models.Model):
+    """ A restriction of an API key, like an ir.access restriction that only
+    applies to the requests authenticated with the key.  Restrictions cannot be
+    modified: they are created with their key, and deleted with it.
+    """
+    _name = 'res.users.apikeys.access'
+    _description = 'API Key Restriction'
+    _order = 'apikey_id, id'
+    _allow_sudo_commands = False
+
+    apikey_id = fields.Many2one('res.users.apikeys', string="API Key", required=True, readonly=True, index=True, ondelete='cascade')
+    model_id = fields.Many2one('ir.model', string="Model", required=True, readonly=True, ondelete='cascade')
+    operation = fields.Selection(list(CRUD_SELECTION.items()), required=True, readonly=True)
+    domain = fields.Char(
+        required=True, readonly=True, default="[]",
+        help="The key can only perform the operations on the records matching this domain.",
+    )
+
+    def init(self):
+        super().init()
+        # res.users.apikeys is not an ordinary model (_auto=False), so the ORM
+        # does not create this foreign key by itself
+        self.pool.add_foreign_key(self._table, 'apikey_id', 'res_users_apikeys', 'id', 'cascade', self, 'base')
+
+    @api.depends('model_id', 'operation')
+    def _compute_display_name(self):
+        for access in self:
+            access.display_name = f"{access.model_id.name} ({access.operation})"
+
+    @api.constrains('model_id', 'domain')
+    def _check_domain(self):
+        for access in self:
+            self._parse_domain(access.model_id.model, access.domain)
+
+    @api.model
+    def _parse_domain(self, model_name, domain):
+        """ Return the given restriction domain as a :class:`Domain`, or raise a
+        :class:`ValidationError` if it is not allowed.
+
+        Restrictions are written by users, but evaluated as superuser when
+        checking access rights.  Their domain must therefore be a literal (no
+        code), and only use stored fields of the model itself that the user can
+        read (no path through related records): the restriction can then only
+        depend on values the user can read anyway.
+        """
+        model = self.env[model_name]
+        try:
+            result = Domain(ast.literal_eval(domain))
+            result.validate(model.sudo())
+        except (ValueError, SyntaxError, TypeError) as e:
+            raise ValidationError(_("Invalid domain %(domain)s: %(error)s", domain=domain, error=e)) from e
+        for condition in result.iter_conditions():
+            field = model._fields.get(condition.field_expr)
+            if (
+                field is None
+                or not field.store
+                or field.type in ('one2many', 'many2many')
+                or condition.operator in ('any', 'not any', 'any!', 'not any!', 'child_of', 'parent_of', 'access')
+            ):
+                raise ValidationError(_(
+                    "Invalid domain %(domain)s: an API key restriction can only compare stored fields "
+                    "of the model itself, without related records.",
+                    domain=domain,
+                ))
+            if not model.has_field_access(field, 'read'):
+                raise ValidationError(_("You cannot restrict an API key on field %s.", field.name))
+        return result
+
+    @api.ormcache('apikey_id')
+    def _get_restrictions(self, apikey_id):
+        """ Return the restrictions of the given API key, as pairs
+        ``(operation, domain)`` grouped by model name.
+        """
+        accesses = self.sudo().search_fetch(
+            [('apikey_id', '=', apikey_id)], ['model_id', 'operation', 'domain'], order='id',
+        )
+        result = collections.defaultdict(list)
+        for access in accesses:
+            model_name = access.model_id.model
+            if model_name not in self.env.registry:
+                continue
+            try:
+                domain = self._parse_domain(model_name, access.domain).optimize(self.env[model_name])
+            except ValidationError:
+                # fail closed if the domain is no longer valid, e.g. a field was removed
+                _logger.warning("Invalid restriction %s of API key %s", access.id, apikey_id)
+                domain = Domain.FALSE
+            result[model_name].append((access.operation, domain))
+        return frozendict({model_name: tuple(items) for model_name, items in result.items()})
+
+
 def _check_apikey_credentials(cr, *, scope, key, table='res_users_apikeys'):
     """
     Check an API key.
@@ -1925,13 +2074,13 @@ def _check_apikey_credentials(cr, *, scope, key, table='res_users_apikeys'):
     :returns:                         user_id if key is valid, None otherwise
     :rtype: int|None
     """
-    apikey = _check_apikey(cr, scope=scope, key=key, table=table)
+    apikey = _authenticate_apikey(cr, scope=scope, key=key, table=table)
     return apikey[1] if apikey else None
 
 
-def _check_apikey(cr, *, scope, key, table='res_users_apikeys'):
+def _authenticate_apikey(cr, *, scope, key, table='res_users_apikeys'):
     """
-    Check an API key.
+    Check an API key, and return both its id and its user.
 
     :param odoo.sql_db.BaseCursor cr: database cursor
     :param str scope:                 scope of the API key
@@ -2009,7 +2158,7 @@ class ResUsersApikeysDescription(models.TransientModel):
         help="Leave empty to give the key the same access rights as you. "
              "Otherwise the key is limited to these groups (and the groups they imply).",
     )
-    ir_access_ids = fields.One2many(
+    access_ids = fields.One2many(
         'res.users.apikeys.description.access', 'description_id', string="Restrictions",
         help="Restrictions added to your own ones when the key is used.",
     )
@@ -2061,7 +2210,7 @@ class ResUsersApikeysDescription(models.TransientModel):
             self.expiration_date,
             self.readonly,
             group_ids=self.group_ids.ids,
-            access_vals_list=[line._get_access_values() for line in self.ir_access_ids],
+            access_vals_list=[line._get_access_values() for line in self.access_ids],
         )
         scope = description.scope
         base_url = ((request and request.httprequest.url_root) or "<Your URL>").rstrip('/')
@@ -2103,16 +2252,22 @@ class ResUsersApikeysDescriptionAccess(models.TransientModel):
 
     @api.model
     def _selection_model(self):
-        """ Return the models the current user can read. """
-        return sorted(
-            (model_name, f"{model._description or model_name} ({model_name})")
+        """ Return the models the current user can read, by name. """
+        model_names = [
+            model_name
             for model_name, model_class in self.env.registry.items()
             if not (model_class._abstract or model_class._transient)
-            and (model := self.env[model_name]).has_access('read')
+            and self.env[model_name].has_access('read')
+        ]
+        # users cannot read ir.model, but its names are translated
+        models = self.env['ir.model'].sudo().search_fetch([('model', 'in', model_names)], ['model', 'name'])
+        return sorted(
+            ((model.model, f"{model.name} ({model.model})") for model in models),
+            key=lambda item: item[1],
         )
 
     def _get_access_values(self):
-        """ Return the values of the ir.access restriction to create. """
+        """ Return the values of the restriction to create, see ``res.users.apikeys._generate()``. """
         self.ensure_one()
         operation = ''.join(
             letter
@@ -2123,12 +2278,7 @@ class ResUsersApikeysDescriptionAccess(models.TransientModel):
         )
         if not operation:
             raise UserError(_("Select at least one operation for the restriction on %s.", self.model))
-        return {
-            'name': _("API key restriction on %s", self.model),
-            'model_id': self.env['ir.model']._get_id(self.model),
-            'operation': operation,
-            'domain': self.domain,
-        }
+        return {'model': self.model, 'operation': operation, 'domain': self.domain}
 
 
 class ResUsersApikeysShow(models.Model):
