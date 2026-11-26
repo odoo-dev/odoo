@@ -320,6 +320,31 @@ class IrAccess(models.Model):
         """
         return self._group_access_by_model([('active', '=', True), ('apikey_id', '=', apikey_id)])
 
+    def _get_apikey_domain(self, model_name: str, operation: str) -> Domain:
+        """ Return the domain restricting ``operation`` on ``model_name`` for
+        the API key used to authenticate the current user, if any.
+
+        The restrictions of the key are combined with a logical AND.  The groups
+        the key is limited to are not part of this domain: they limit the groups
+        of the user, see ``res.users._get_group_ids()``.
+        """
+        apikey_id = self.env._apikey_id
+        if not apikey_id:
+            return Domain.TRUE
+        operations = IN_SELECTION[operation]
+        # some domains have been pre-evaluated, evaluate only if needed
+        eval_context = None
+        restrictions = []
+        for access in self._get_apikey_access(apikey_id).get(model_name, ()):
+            if access.operation in operations:
+                domain = access.domain
+                if not isinstance(domain, Domain):
+                    if eval_context is None:
+                        eval_context = self._eval_context()
+                    domain = Domain(safe_eval(domain, eval_context))
+                restrictions.append(domain)
+        return Domain.AND(restrictions)
+
     def _group_access_by_model(self, domain) -> dict[str, tuple[AccessInfo, ...]]:
         accesses = self.sudo().search_fetch(
             domain,
