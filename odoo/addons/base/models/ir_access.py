@@ -585,3 +585,47 @@ class IrAccess(models.Model):
         # FIXME: does not take into account parent model domains (_inherits) and
         # overrides of method has_access()
         return self.sudo().browse(access.id for access in accesses if is_failing(access))
+
+
+class Base(models.AbstractModel):
+    _inherit = 'base'
+
+    @api.model
+    def _access_domain(self, operation: str) -> Domain:
+        """ Restrict the access domain of the current user with the
+        restrictions of the API key used to authenticate them, if any.
+
+        The groups the key is limited to are already taken into account by
+        ``super()``, as ``res.users._get_group_ids()`` limits the groups of the
+        user.  The restrictions of the key for parent models (``_inherits``) are
+        also included by ``super()``, which calls this method on parent models.
+        """
+        domain = super()._access_domain(operation)
+        if self.env._apikey_id:
+            domain &= self._apikey_access_domain(operation)
+        return domain
+
+    @api.model
+    @api.ormcache('operation', 'self.env._access_context')
+    def _apikey_access_domain(self, operation: str) -> Domain:
+        """ Return the restrictions of the API key used to authenticate the
+        current user for this model and ``operation``, combined with a logical
+        AND.
+        """
+        apikey_id = self.env._apikey_id
+        if not apikey_id:
+            return Domain.TRUE
+        IrAccess = self.env['ir.access']
+        operations = IN_SELECTION[operation]
+        # some domains have been pre-evaluated, evaluate only if needed
+        eval_context = None
+        restrictions = []
+        for access in IrAccess._get_apikey_access(apikey_id).get(self._name, ()):
+            if access.operation in operations:
+                domain = access.domain
+                if not isinstance(domain, Domain):
+                    if eval_context is None:
+                        eval_context = IrAccess._eval_context()
+                    domain = Domain(safe_eval(domain, eval_context))
+                restrictions.append(domain)
+        return Domain.AND(restrictions)
