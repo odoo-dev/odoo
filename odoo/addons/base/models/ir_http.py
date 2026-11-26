@@ -336,13 +336,16 @@ class IrHttp(models.AbstractModel):
 
         if token := get_http_authorization_bearer_token():
             # 'rpc' scope does not really exist, we basically require a global key (scope NULL)
-            uid = request.env['res.users.apikeys']._check_credentials(scope=routing['bearer_scope'], key=token)
-            if not uid:
+            apikey = request.env['res.users.apikeys']._authenticate_key(scope=routing['bearer_scope'], key=token)
+            if not apikey:
                 e = "Invalid apikey"
                 raise Unauthorized(e, www_authenticate=WWWAuthenticate('bearer'))
+            apikey_id, uid = apikey
             if request.env.uid and request.env.uid != uid:
                 e = "Session user does not match the used apikey."
                 raise AccessDenied(e)
+            # the key restricts the access rights of the user for the rest of the transaction
+            request.env.transaction.set_apikey(apikey_id, uid)
             request.update_env(user=uid)
             request.session.can_save = False  # stateless
             threading.current_thread().req_ident = ('bearer', token[:8])

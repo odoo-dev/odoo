@@ -198,6 +198,14 @@ class Environment(Mapping[str, "BaseModel"]):
         return self.transaction.protected
 
     @property
+    def _apikey_id(self) -> int | None:
+        """Return the id of the API key restricting the current user, if any."""
+        apikey = self.transaction.apikey
+        if apikey and apikey[1] == self.uid:
+            return apikey[0]
+        return None
+
+    @property
     def _access_context(self) -> tuple:
         """Return the context values used by the access caches."""
         return (self.uid, *self['ir.access']._get_access_context())
@@ -582,7 +590,7 @@ class Transaction:
         '_Transaction__file_open_tmp_paths', '_recent_envs',
         '_registry_caches__', '_registry_invalidated', '_registry_sequence',
         '_state_stack__', '_weak_envs', '_wrote__',
-        'access_read', 'default_env',
+        'access_read', 'apikey', 'default_env',
         'field_data', 'field_data_patches', 'field_dirty',
         'ormcaches__', 'protected', 'registry', 'tocompute',
     )
@@ -631,6 +639,9 @@ class Transaction:
         # permission cache for record access by user
         # {access_context: {model_name: {record_id: bool}}}
         self.access_read = defaultdict[tuple, defaultdict[str, dict["IdType", bool]]](lambda: defaultdict(dict))
+        # API key that authenticated the transaction, as a pair (apikey_id, uid):
+        # the access rights of user uid are restricted by that key
+        self.apikey: tuple[int, int] | None = None
         # temporary directories (managed in odoo.tools.file_open_temporary_directory)
         self.__file_open_tmp_paths = []  # type: ignore # noqa: PLE0237
 
@@ -831,6 +842,16 @@ class Transaction:
 
         for name in _CACHES_BY_KEY.get(cache_name, ()):
             self.ormcaches__[name] = CacheLayer(None)
+
+    def set_apikey(self, apikey_id: int, uid: int) -> None:
+        """ Restrict the access rights of user ``uid`` with the API key
+        ``apikey_id`` for the rest of the transaction.
+        """
+        self.apikey = (apikey_id, uid)
+        # the access rights of the environments change
+        for env in self.envs:
+            env.__dict__.pop('_access_cache', None)
+            env.__dict__.pop('_field_access_memo', None)
 
     def invalidate_access_cache(self, model_name: str = '') -> None:
         """ Clear the access cache for record rule checks. """

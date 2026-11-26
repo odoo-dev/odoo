@@ -363,7 +363,51 @@
                             <field name="scope" class="oe_inline" widget="badges_selection" invisible="available_scopes_count == 1"/>
                             <field name="duration" string="Expires" class="oe_inline" widget="badges_selection"/>
                             <field name="readonly" string="Readonly"/>
+                            <field name="group_ids" widget="many2many_tags" options="{'no_create': True}"
+                                placeholder="Same access rights as you"/>
                         </group>
+                        <label for="ir_access_ids"/>
+                        <field name="ir_access_ids">
+                            <list>
+                                <field name="model"/>
+                                <field name="for_create"/>
+                                <field name="for_read"/>
+                                <field name="for_write"/>
+                                <field name="for_unlink"/>
+                                <field name="domain"/>
+                            </list>
+                            <form>
+                                <group>
+                                    <field name="model"/>
+                                </group>
+                                <group>
+                                    <group>
+                                        <field name="for_create"/>
+                                        <field name="for_read"/>
+                                    </group>
+                                    <group>
+                                        <field name="for_write"/>
+                                        <field name="for_unlink"/>
+                                    </group>
+                                </group>
+                                <group>
+                                    <field name="domain" widget="domain" options="{'model': 'model'}" invisible="not model"/>
+                                </group>
+                            </form>
+                        </field>
+                        <div class="alert alert-info mt-3 mb-0" role="note">
+                            <p class="mb-1"><strong>Groups</strong>:
+                                without groups, the key has the same access rights as you.
+                                With groups, the key is limited to these groups (and the groups they imply),
+                                which must be among your own groups: models, records, fields and features
+                                reserved to your other groups are not available with the key.</p>
+                            <p class="mb-1"><strong>Restrictions</strong>:
+                                each restriction limits the selected operations on its model to the records
+                                matching its domain, like the global access restrictions.
+                                They are added to the restrictions that apply to you (logical AND),
+                                so a key never has more access than you.</p>
+                            <p class="mb-0">A key created with a restricted key inherits its restrictions.</p>
+                        </div>
                         <footer>
                             <button name="make_key" type="object" string="Create Key" class="btn-primary" data-hotkey="q"/>
                             <button special="cancel" data-hotkey="x" class="btn-secondary"/>
@@ -552,6 +596,8 @@
                     <field name="name"/>
                     <field name="scope"/>
                     <field name="readonly"/>
+                    <field name="group_ids" widget="many2many_tags"/>
+                    <field name="ir_access_ids" widget="many2many_tags"/>
                     <field name="create_date"/>
                     <button type="object" name="remove" title="Delete API key." icon="delete" icon_class="oi-filled"/>
                 </list>

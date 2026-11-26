@@ -89,7 +89,10 @@ def dispatch(method, params):
     else:
         raise NameError(f"Method not available {method}")  # noqa: TRY301
     with Registry(db).cursor(readonly=is_readonly_api_key(passwd)) as cr:
-        api.Environment(cr, api.SUPERUSER_ID, {})['res.users']._check_uid_passwd(uid, passwd)
+        apikey_id = api.Environment(cr, api.SUPERUSER_ID, {})['res.users']._check_uid_passwd(uid, passwd)
+        if apikey_id:
+            # the key restricts the access rights of the user for the whole call
+            cr.transaction.set_apikey(apikey_id, uid)
         return execute_cr(cr, uid, model, method_, args, kw)
 
 

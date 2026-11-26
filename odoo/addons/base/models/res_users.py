@@ -384,10 +384,12 @@ class ResUsers(models.Model):
 
         if not interactive:
             # 'rpc' scope does not really exist, we basically require a global key (scope NULL)
-            if self.env['res.users.apikeys']._check_credentials(scope='rpc', key=credential['password']) == self.env.uid:
+            apikey = self.env['res.users.apikeys']._authenticate_key(scope='rpc', key=credential['password'])
+            if apikey and apikey[1] == self.env.uid:
                 return {
                     'uid': self.env.user.id,
                     'auth_method': 'apikey',
+                    'apikey_id': apikey[0],
                     'mfa': 'default',
                 }
 
@@ -938,7 +940,11 @@ class ResUsers(models.Model):
     @api.ormcache('uid', 'passwd')
     def _check_uid_passwd(self, uid, passwd):
         """Verifies that the given (uid, password) is authorized and
-           raise an exception if it is not."""
+           raise an exception if it is not.
+
+           :return: the id of the API key if ``passwd`` is an API key, which
+               must restrict the transaction (see ``Transaction.set_apikey``)
+        """
         if not passwd:
             # empty passwords disallowed for obvious security reasons
             raise AccessDenied()
@@ -948,7 +954,8 @@ class ResUsers(models.Model):
             if not user.active:
                 raise AccessDenied()
             credential = {'login': user.login, 'password': passwd, 'type': 'password'}
-            user._check_credentials(credential, {'interactive': False})
+            auth_info = user._check_credentials(credential, {'interactive': False})
+            return auth_info and auth_info.get('apikey_id')
 
     def _get_session_token_fields(self):
         return {'id', 'login', 'password', 'active'}
@@ -1228,13 +1235,23 @@ class ResUsers(models.Model):
         # for new record don't fill the ormcache
         return group_id in (self._get_group_ids() if self.id else self.all_group_ids._origin._ids)
 
-    @api.ormcache('self.id')
+    @api.ormcache('self.id', 'self.env._apikey_id')
     def _get_group_ids(self):
-        """ Return ``self``'s group ids (as a tuple)."""
+        """ Return ``self``'s group ids (as a tuple).
+
+        When the current user is authenticated with an API key limited to some
+        groups, only those groups (and the groups they imply) are kept.  This
+        applies to every group check: access rights, fields, ``has_group()``...
+        """
         self.ensure_one()
         # `with_context({})` because this method is decorated with `@ormcache('self._ids')`,
         # it cannot depend on the context (e.g. `active_test`, `lang`, ...)
-        return self.with_context({}).all_group_ids._ids
+        group_ids = self.with_context({}).all_group_ids._ids
+        if self.id == self.env.uid and (apikey_id := self.env._apikey_id):
+            allowed_ids = self.env['res.users.apikeys']._get_allowed_group_ids(apikey_id)
+            if allowed_ids is not None:
+                group_ids = tuple(group_id for group_id in group_ids if group_id in allowed_ids)
+        return group_ids
 
     def _action_show(self):
         """Directly access the form view"""
@@ -1624,6 +1641,17 @@ class ResUsersApikeys(models.Model):
     index = fields.Char("Identifier", required=True, readonly=True,
         help="First characters of the key, used to identify it (e.g. in the server logs)")
     readonly = fields.Boolean("Readonly", compute='_compute_readonly', readonly=True)
+    group_ids = fields.Many2many(
+        'res.groups', string="Groups", readonly=True,
+        help="Without groups, the key has the same access rights as its user. "
+             "With groups, the key is limited to these groups (and the groups they imply), "
+             "which must be a subset of the groups of its user.",
+    )
+    ir_access_ids = fields.One2many(
+        'ir.access', 'apikey_id', string="Restrictions", readonly=True,
+        help="Restrictions added to the ones of the user when the key is used: "
+             "they are combined with the restrictions of the user with a logical AND.",
+    )
 
     def init(self):
         table = SQL.identifier(self._table)
@@ -1649,6 +1677,8 @@ class ResUsersApikeys(models.Model):
             SQL.identifier(index_name),
             table,
         ))
+        # the ORM does not create the many2many tables of non-_auto models
+        self._fields['group_ids'].update_db(self, {})
 
     @check_identity
     def remove(self):
@@ -1671,6 +1701,26 @@ class ResUsersApikeys(models.Model):
     def _check_credentials(self, *, scope, key):
         return _check_apikey_credentials(self.env.cr, scope=scope, key=key, table=self._table)
 
+    def _authenticate_key(self, *, scope, key):
+        """ Check an API key, and return the pair ``(apikey_id, uid)`` if it is
+        valid, ``None`` otherwise.  When the key is used to authenticate a
+        request, the transaction must be restricted by the key with
+        ``env.transaction.set_apikey(apikey_id, uid)``.
+        """
+        return _check_apikey(self.env.cr, scope=scope, key=key, table=self._table)
+
+    # cache 'groups' is invalidated when the implied groups change
+    @api.ormcache('apikey_id', cache='groups')
+    def _get_allowed_group_ids(self, apikey_id):
+        """ Return the ids of the groups that the given API key is limited to
+        (including the groups they imply), or ``None`` if the key is not
+        limited to some groups.
+        """
+        groups = self.sudo().browse(apikey_id).group_ids
+        if not groups:
+            return None
+        return frozenset(groups.all_implied_ids._ids)
+
     def _check_expiration_date(self, date):
         # To be in a sudoed environment or to be an administrator
         # to create a persistent key (no expiration date) or
@@ -1690,7 +1740,7 @@ class ResUsersApikeys(models.Model):
         for record in self:
             record.readonly = record.index.startswith(api_key.READONLY_PREFIX)
 
-    def _generate(self, scope, name, expiration_date, readonly=False):
+    def _generate(self, scope, name, expiration_date, readonly=False, *, group_ids=(), access_vals_list=()):
         """Generates an api key.
 
         :param str scope: the scope of the key.
@@ -1698,6 +1748,8 @@ class ResUsersApikeys(models.Model):
         :param datetime.datetime expiration_date: the expiration date of the key.
         :param bool readonly: whether the generated token be granted read/write or
             read-only accesses.
+        :param group_ids: the groups the key is limited to (see field ``group_ids``)
+        :param access_vals_list: values for the key's restrictions (see field ``ir_access_ids``)
         :returns: the key.
         :rtype: str
 
@@ -1718,12 +1770,44 @@ class ResUsersApikeys(models.Model):
             SQL.identifier(self._table),
             name, self.env.user.id, scope, expiration_date or None, KEY_CRYPT_CONTEXT.hash(k), k[:INDEX_SIZE]
         ))
+        [apikey_id] = self.env.cr.fetchone()
+        self.browse(apikey_id)._set_restrictions(group_ids, access_vals_list)
 
         ip = request.httprequest.environ['REMOTE_ADDR'] if request else 'n/a'
         _logger.info("%s generated: scope: <%s> for '%s' (#%s) from %s",
             self._description, scope, self.env.user.login, self.env.uid, ip)
 
         return k
+
+    def _set_restrictions(self, group_ids, access_vals_list):
+        """ Limit the access rights of the new API key ``self``, see fields
+        ``group_ids`` and ``ir_access_ids``.
+
+        A key created from a request authenticated with another key inherits the
+        restrictions of the latter: a key cannot create a more powerful key.
+        """
+        self.ensure_one()
+        groups = self.env['res.groups'].browse(group_ids)
+        access_vals_list = list(access_vals_list)
+        if parent_id := self.env._apikey_id:
+            parent = self.env['res.users.apikeys'].sudo().browse(parent_id)
+            groups = groups or parent.group_ids
+            access_vals_list += parent.ir_access_ids.copy_data()
+
+        if groups:
+            # the groups of the key must be a subset of the groups of the user,
+            # which are already limited if the request uses a key
+            if not set(groups._ids) <= set(self.env.user._get_group_ids()):
+                raise ValidationError(_("The groups of an API key must be a subset of the groups of its user."))
+            self.sudo().write({'group_ids': [Command.set(groups.ids)]})
+
+        if access_vals_list:
+            # restrictions can only reduce the access rights of the user: create
+            # them as superuser, as the user may not have access to ir.access
+            self.env['ir.access'].sudo().create([
+                {**vals, 'apikey_id': self.id, 'group_id': False}
+                for vals in access_vals_list
+            ])
 
     def _ensure_can_manage_keys_programmatically(self):
         # Administrators would not be restricted by the ICP check alone,
@@ -1841,10 +1925,25 @@ def _check_apikey_credentials(cr, *, scope, key, table='res_users_apikeys'):
     :returns:                         user_id if key is valid, None otherwise
     :rtype: int|None
     """
+    apikey = _check_apikey(cr, scope=scope, key=key, table=table)
+    return apikey[1] if apikey else None
+
+
+def _check_apikey(cr, *, scope, key, table='res_users_apikeys'):
+    """
+    Check an API key.
+
+    :param odoo.sql_db.BaseCursor cr: database cursor
+    :param str scope:                 scope of the API key
+    :param str key:                   the API key to verify
+    :param str|None table:            optional table name
+    :returns:                         (apikey_id, user_id) if key is valid, None otherwise
+    :rtype: tuple[int, int]|None
+    """
     assert scope and key, "scope and key required"
     index = key[:INDEX_SIZE]
     cr.execute(SQL('''
-        SELECT user_id, key
+        SELECT %(table)s.id, user_id, key
         FROM %(table)s INNER JOIN res_users u ON (u.id = user_id)
         WHERE
             u.active and index = %(index)s
@@ -1855,9 +1954,9 @@ def _check_apikey_credentials(cr, *, scope, key, table='res_users_apikeys'):
             )
     ''',
     index=index, scope=scope, table=SQL.identifier(table)))
-    for user_id, current_key in cr.fetchall():
+    for apikey_id, user_id, current_key in cr.fetchall():
         if key and KEY_CRYPT_CONTEXT.verify(key, current_key):
-            return user_id
+            return apikey_id, user_id
     return None
 
 
@@ -1904,6 +2003,16 @@ class ResUsersApikeysDescription(models.TransientModel):
     )
     expiration_date = fields.Datetime('Expiration Date', compute='_compute_expiration_date', store=True, readonly=False)
     readonly = fields.Boolean("Readonly", help="Whether the generated token be granted read/write or read-only accesses.", default=False)
+    group_ids = fields.Many2many(
+        'res.groups', string="Groups",
+        domain=lambda self: [('id', 'in', self.env.user._get_group_ids())],
+        help="Leave empty to give the key the same access rights as you. "
+             "Otherwise the key is limited to these groups (and the groups they imply).",
+    )
+    ir_access_ids = fields.One2many(
+        'res.users.apikeys.description.access', 'description_id', string="Restrictions",
+        help="Restrictions added to your own ones when the key is used.",
+    )
 
     @api.depends('duration')
     def _compute_expiration_date(self):
@@ -1951,6 +2060,8 @@ class ResUsersApikeysDescription(models.TransientModel):
             description.name,
             self.expiration_date,
             self.readonly,
+            group_ids=self.group_ids.ids,
+            access_vals_list=[line._get_access_values() for line in self.ir_access_ids],
         )
         scope = description.scope
         base_url = ((request and request.httprequest.url_root) or "<Your URL>").rstrip('/')
@@ -1972,6 +2083,52 @@ class ResUsersApikeysDescription(models.TransientModel):
     def check_access_make_key(self):
         if not self.env.user._is_internal():
             raise AccessError(_("Only internal users can create API keys"))
+
+
+class ResUsersApikeysDescriptionAccess(models.TransientModel):
+    _name = 'res.users.apikeys.description.access'
+    _description = 'API Key Restriction'
+
+    description_id = fields.Many2one('res.users.apikeys.description', required=True, ondelete='cascade', index=True)
+    # not a many2one to ir.model, as users cannot read ir.model
+    model = fields.Selection(selection='_selection_model', string="Model", required=True)
+    for_create = fields.Boolean("Create", default=True)
+    for_read = fields.Boolean("Read", default=True)
+    for_write = fields.Boolean("Update", default=True)
+    for_unlink = fields.Boolean("Delete", default=True)
+    domain = fields.Char(
+        default="[]",
+        help="The key can only perform the selected operations on the records matching this domain.",
+    )
+
+    @api.model
+    def _selection_model(self):
+        """ Return the models the current user can read. """
+        return sorted(
+            (model_name, f"{model._description or model_name} ({model_name})")
+            for model_name, model_class in self.env.registry.items()
+            if not (model_class._abstract or model_class._transient)
+            and (model := self.env[model_name]).has_access('read')
+        )
+
+    def _get_access_values(self):
+        """ Return the values of the ir.access restriction to create. """
+        self.ensure_one()
+        operation = ''.join(
+            letter
+            for letter, enabled in (
+                ('c', self.for_create), ('r', self.for_read), ('u', self.for_write), ('d', self.for_unlink),
+            )
+            if enabled
+        )
+        if not operation:
+            raise UserError(_("Select at least one operation for the restriction on %s.", self.model))
+        return {
+            'name': _("API key restriction on %s", self.model),
+            'model_id': self.env['ir.model']._get_id(self.model),
+            'operation': operation,
+            'domain': self.domain,
+        }
 
 
 class ResUsersApikeysShow(models.Model):
