@@ -4,6 +4,7 @@ from odoo.tests import HttpCase, JsonRpcException, tagged
 from odoo.tools import mute_logger
 
 from odoo.addons.base.tests.common import HttpCaseWithUserPortal
+from odoo.addons.portal.tests.common import PortalAttachmentListCase
 from odoo.addons.sale.tests.common import SaleCommon
 
 
@@ -70,7 +71,7 @@ class TestAccessRightsControllers(HttpCase, SaleCommon):
 
 
 @tagged("post_install", "-at_install")
-class TestSalesControllers(HttpCase, SaleCommon):
+class TestSalesControllers(PortalAttachmentListCase, SaleCommon):
     _test_user_groups = (
         'product.group_product_manager',
         'sales_team.group_sale_salesman',
@@ -105,6 +106,27 @@ class TestSalesControllers(HttpCase, SaleCommon):
             req.headers["content-disposition"],
             f"attachment; filename*=UTF-8''Quotation_{portal_so.name}.pdf",
         )
+
+    def test_portal_product_documents(self):
+        """Check the product document previews of a quotation.
+
+        Hidden documents are not listed.
+        """
+        product_tmpl = self.product.product_tmpl_id
+        attachment, hidden_attachment = (
+            self._create_portal_test_png(product_tmpl, name) for name in ('doc.png', 'hidden.png')
+        )
+        self.env['product.document'].create([
+            {'ir_attachment_id': attachment.id, 'attached_on_sale': 'quotation'},
+            {'ir_attachment_id': hidden_attachment.id, 'attached_on_sale': 'hidden'},
+        ])
+
+        portal_so = self.sale_order.copy()
+        portal_so.message_subscribe(self.user_portal.partner_id.ids)
+        for login in (None, self.user_portal.login):
+            with self.subTest(login=login):
+                self.authenticate(login, login)
+                self.assertPortalAttachmentList(portal_so.get_portal_url(), attachment)
 
 
 @tagged("post_install", "-at_install", "mail_flow")

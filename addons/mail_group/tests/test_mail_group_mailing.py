@@ -1,11 +1,12 @@
 from ast import literal_eval
 
 from odoo.addons.mail_group.tests.common import TestMailListCommon
-from odoo.tests.common import HttpCase, tagged, users
+from odoo.addons.portal.tests.common import PortalAttachmentListCase
+from odoo.tests.common import tagged, users
 
 
 @tagged("mail_group", "mail_mail", "post_install", "-at_install")
-class TestMailGroupMailing(TestMailListCommon, HttpCase):
+class TestMailGroupMailing(TestMailListCommon, PortalAttachmentListCase):
 
     @classmethod
     def setUpClass(cls):
@@ -33,3 +34,32 @@ class TestMailGroupMailing(TestMailListCommon, HttpCase):
 
         self.assertEqual(test_group.member_ids, self.test_group_member_4_emp,
                          "Mail Group: people should have been unsubscribed")
+
+    def test_portal_message_attachment_list(self):
+        """Check the attachment previews of group messages on the portal.
+
+        This includes nested replies and the "Reference" section.
+        """
+        message = self.test_group_msg_2_accepted
+        attachment = self._create_portal_test_png(self.test_group)
+        message.attachment_ids = attachment
+        reply = self.env['mail.group.message'].create({
+            'subject': 'Re: Test message accepted',
+            'mail_group_id': self.test_group.id,
+            'group_message_parent_id': message.id,
+            'moderation_status': 'accepted',
+            'email_from': '"Bob" <bob@test.com>',
+        })
+        reply_attachment = self._create_portal_test_png(self.test_group, 'reply.png')
+        reply.attachment_ids = reply_attachment
+
+        slug = self.env['ir.http']._slug
+        group_url = f'/groups/{slug(self.test_group)}'
+        for url, attachments in (
+            (group_url, attachment + reply_attachment),  # reply nested in the thread
+            (f'{group_url}/{slug(message)}', attachment + reply_attachment),  # follow-ups
+            # reference: the parent is shown with its replies
+            (f'{group_url}/{slug(reply)}', reply_attachment + attachment + reply_attachment),
+        ):
+            with self.subTest(url=url):
+                self.assertPortalAttachmentList(url, attachments)

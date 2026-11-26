@@ -1,5 +1,5 @@
 import { AttachmentDeleteDialog } from "@mail/core/common/attachment_delete_dialog";
-import { Gif } from "@mail/core/common/gif";
+import { AttachmentPreview } from "@mail/core/common/attachment_preview";
 import { MessageHighlightPlugin } from "@mail/core/common/message_highlight_plugin";
 import { useSearchHighlight } from "@mail/core/common/message_search_plugin";
 import { propStatic, useMaybePlugin, usePropsPlus } from "@mail/utils/common/hooks";
@@ -17,7 +17,6 @@ import { formatDate, formatDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { UIPlugin } from "@web/core/ui/ui_plugin";
 import { useService } from "@web/core/utils/hooks";
-import { url } from "@web/core/utils/urls";
 
 import { attClassObjectToString } from "@mail/utils/common/format";
 import { useAncestors } from "@mail/core/common/ancestor_plugin";
@@ -43,7 +42,7 @@ class Actions extends Component {
 }
 
 export class AttachmentList extends Component {
-    static components = { Actions, Dropdown, DropdownItem, Gif };
+    static components = { Actions, AttachmentPreview, Dropdown, DropdownItem };
     static template = "mail.AttachmentList";
 
     rootRef = signal.ref();
@@ -85,18 +84,6 @@ export class AttachmentList extends Component {
      */
     isSelected(attachment) {
         return Boolean(this.props.selectedAttachments?.some((selected) => selected.eq(attachment)));
-    }
-
-    /**
-     * @param {import("models").Attachment} attachment
-     */
-    getImageUrl(attachment) {
-        if (attachment.uploading && attachment.tmpUrl) {
-            return attachment.tmpUrl;
-        }
-        return url(attachment.urlRoute, {
-            ...attachment.urlQueryParams,
-        });
     }
 
     /**

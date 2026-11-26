@@ -1,13 +1,13 @@
+import { AttachmentPreviewMixin } from "@mail/core/common/attachment_preview_mixin";
 import { fields, Record } from "@mail/model/export";
 import { assignDefined } from "@mail/utils/common/misc";
 import { generatePdfThumbnail } from "@web/core/utils/pdfjs";
 
-import { FileModelMixin } from "@web/core/file_viewer/file_model";
 import { _t } from "@web/core/l10n/translation";
 import { rpc } from "@web/core/network/rpc";
-import { imageUrl, url } from "@web/core/utils/urls";
+import { url } from "@web/core/utils/urls";
 
-export class Attachment extends FileModelMixin(Record) {
+export class Attachment extends AttachmentPreviewMixin(Record) {
     static _name = "ir.attachment";
     setup() {
         super.setup(...arguments);
@@ -49,31 +49,10 @@ export class Attachment extends FileModelMixin(Record) {
     res_name;
     /** @type {string} */
     res_model;
-    /** @type {string} */
-    thumbnail_access_token;
     message_ids = fields.Many("mail.message", { inverse: "attachment_ids" });
     /** @type {string} */
     ownership_token;
     create_date = fields.Datetime();
-    /** @type {boolean} */
-    has_thumbnail;
-    get thumbnailUrl() {
-        const params = assignDefined(
-            {},
-            {
-                access_token: this.thumbnail_access_token,
-                crop: "top",
-                unique: this.checksum,
-            }
-        );
-        // We don't force the size for video thumbnail to not alter the aspect
-        // ratio
-        if (this.isPdf) {
-            params.width = 180;
-            params.height = 110;
-        }
-        return imageUrl("ir.attachment", this.id, "thumbnail", params);
-    }
     generateVideoThumbnail() {
         return new Promise((resolve) => {
             const video = document.createElement("video");
@@ -193,26 +172,6 @@ export class Attachment extends FileModelMixin(Record) {
                 )
             );
         }
-    }
-
-    get textThumbnailUrl() {
-        if (this.id < 0) {
-            return "";
-        }
-        return url(`/mail/attachment/render_text/${encodeURIComponent(this.id)}`, {
-            ...this.urlQueryParams,
-            head: "1",
-        });
-    }
-
-    get defaultSource() {
-        if (this.isText) {
-            return url(
-                `/mail/attachment/render_text/${encodeURIComponent(this.id)}`,
-                this.urlQueryParams
-            );
-        }
-        return super.defaultSource;
     }
 }
 

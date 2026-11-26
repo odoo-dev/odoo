@@ -2,14 +2,15 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import Command
+from odoo.addons.portal.tests.common import PortalAttachmentListCase
 from odoo.addons.project.tests.test_access_rights import TestProjectPortalCommon
 from odoo.exceptions import AccessError
-from odoo.tests import tagged, HttpCase
+from odoo.tests import tagged
 from odoo.tools import mute_logger
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install, fails post install
-class TestPortalProject(TestProjectPortalCommon, HttpCase):
+class TestPortalProject(TestProjectPortalCommon, PortalAttachmentListCase):
     @mute_logger('odoo.addons.base.models.ir_access')
     def test_portal_project_access_rights(self):
         pigs = self.project_pigs
@@ -43,6 +44,30 @@ class TestPortalProject(TestProjectPortalCommon, HttpCase):
         # Data: task follower cleaning
         self.task_1.with_user(self.user_projectuser).message_unsubscribe(partner_ids=[self.user_portal.partner_id.id])
         self.task_3.with_user(self.user_projectuser).message_unsubscribe(partner_ids=[self.user_portal.partner_id.id])
+
+    def test_portal_task_attachment_list(self):
+        """Check the task attachment previews for public and portal visitors.
+
+        A public visitor comes from the task link, a portal collaborator from
+        the project.
+        """
+        self.project_pigs.privacy_visibility = 'portal'
+        attachment = self._create_portal_test_png(self.task_1, 'pig.png')
+
+        # public visitor with the task link, then portal collaborator through
+        # the project route (task searched as the user, then sudo)
+        self.env['project.collaborator'].create({
+            'project_id': self.project_pigs.id,
+            'partner_id': self.user_portal.partner_id.id,
+        })
+        self.task_1.message_subscribe(partner_ids=[self.user_portal.partner_id.id])
+        for login, url in (
+            (None, self.task_1.get_portal_url()),
+            (self.user_portal.login, f'/my/projects/{self.project_pigs.id}/task/{self.task_1.id}'),
+        ):
+            with self.subTest(url=url):
+                self.authenticate(login, login)
+                self.assertPortalAttachmentList(url, attachment)
 
     def test_reset_access_token_when_privacy_visibility_changes(self):
         self.assertNotEqual(self.project_pigs.privacy_visibility, 'portal', 'Make sure the privacy visibility is not yet the portal one.')

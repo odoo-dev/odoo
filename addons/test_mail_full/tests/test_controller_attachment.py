@@ -2,6 +2,8 @@
 
 import odoo
 from odoo.addons.mail.tests.common_controllers import MailControllerAttachmentCommon
+from odoo.exceptions import AccessError
+from odoo.tools import mute_logger
 
 
 @odoo.tests.tagged("-at_install", "post_install", "mail_controller")
@@ -37,3 +39,25 @@ class TestPortalAttachmentController(MailControllerAttachmentCommon):
                 (self.user_admin, True, sign),
             ),
         )
+
+    def test_portal_attachment_list_values_access(self):
+        """Check that `portal.attachment_list` values respect access rights.
+
+        An unreadable attachment raises instead of exposing its tokens. A sudo
+        recordset, given after checking access to the document, gets them
+        without writing an access token on the attachment.
+        """
+        record = self.env["mail.test.portal"].create({"name": "Test"})
+        attachment = self.env["ir.attachment"].create({
+            "name": "test.txt",
+            "raw": b"test",
+            "res_model": record._name,
+            "res_id": record.id,
+        })
+        with self.assertRaises(AccessError), mute_logger("odoo.addons.base.models.ir_access", "odoo.addons.base.models.ir_attachment"):
+            attachment.with_user(self.user_public)._portal_get_attachment_list_values()
+
+        [values] = attachment.with_user(self.user_public).sudo()._portal_get_attachment_list_values()
+        self.assertEqual(values["id"], attachment.id)
+        self.assertEqual(values["raw_access_token"], attachment._get_raw_access_token())
+        self.assertFalse(attachment.access_token)

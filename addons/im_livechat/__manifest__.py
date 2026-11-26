@@ -89,6 +89,9 @@ Help your customers with this chat, and analyse their feedback.
             ('include', 'im_livechat.assets_embed_core'),
             # Already in web.assets_frontend.
             ('remove', 'im_livechat/static/src/embed/common/misc.js'),
+            ('remove', 'mail/static/src/core/common/attachment_preview.*'),
+            ('remove', 'mail/static/src/core/common/attachment_preview_mixin.js'),
+            ('remove', 'mail/static/src/core/common/gif.*'),
             ('remove', 'mail/static/src/html_editor/common/state_file_model_patch.js'),
             ('remove', 'mail/static/src/utils/common/format.js'),
             ('remove', 'mail/static/src/utils/common/html.js'),

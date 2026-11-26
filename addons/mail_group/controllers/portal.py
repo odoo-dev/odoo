@@ -129,8 +129,6 @@ class PortalMailGroup(http.Controller):
             url_args={'date_begin': date_begin, 'date_end': date_end, 'mode': mode}
         )
 
-        self._generate_attachments_access_token(messages_sudo)
-
         return request.render('mail_group.group_messages', {
             'page_name': 'groups',
             'group': group,
@@ -164,7 +162,6 @@ class PortalMailGroup(http.Controller):
             order='id DESC', limit=1)
 
         message_sudo = message.sudo()
-        self._generate_attachments_access_token(message_sudo)
 
         values = {
             'page_name': 'groups',
@@ -198,8 +195,6 @@ class PortalMailGroup(http.Controller):
             return
 
         message_sudo = message.sudo()
-
-        self._generate_attachments_access_token(message_sudo | replies_sudo)
 
         values = {
             'group': group,
@@ -383,9 +378,3 @@ class PortalMailGroup(http.Controller):
 
         excepted_token = group._generate_action_token(email, action)
         return group if token == excepted_token else False
-
-    def _generate_attachments_access_token(self, messages):
-        for message in messages:
-            if message.attachment_ids:
-                message.attachment_ids.generate_access_token()
-            self._generate_attachments_access_token(message.group_message_child_ids)

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-inherit="mail.AttachmentList" t-inherit-mode="extension">
-        <xpath expr="//*[hasclass('o-mail-AttachmentCard')]" position="after">
+        <xpath expr="//AttachmentPreview" position="after">
             <VoicePlaybackRate t-if="attachment.voice and !attachment.uploading and !this.props.isSelecting" attachment="attachment"/>
         </xpath>
-        <xpath expr="//div[hasclass('o-mail-AttachmentCard-info')]" position="replace">
+        <xpath expr="//AttachmentPreview/t[@t-set-slot='info']/t[@t-call='mail.AttachmentPreview.info']" position="replace">
             <t t-if="attachment.voice">
                 <VoicePlayer attachment="attachment"/>
             </t>

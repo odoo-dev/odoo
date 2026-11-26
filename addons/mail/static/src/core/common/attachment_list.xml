@@ -31,64 +31,23 @@
                             class="o-mail-Attachment-selectCheckbox form-check-input position-absolute top-0 start-0 m-1 pe-none"
                             t-att-checked="this.isSelected(attachment)"
                             t-att-aria-label="'Select ' + attachment.name" />
-                        <!-- display of image attachments-->
-                        <Gif
-                            t-if="attachment.mimetype === 'image/gif'"
-                            src="this.getImageUrl(attachment)"
-                            paused="attachment.gifPaused"
-                            alt="attachment.name"
-                            class="this.attClassObjectToString({
-                            'o-mail-AttachmentImage img img-fluid w-100 rounded-3': true,
-                            'o-inMessage': this.ancestors.inMessage,
-                            'o-inChatter object-fit-scale': this.ancestors.inChatter,
-                            'object-fit-contain': !this.ancestors.inChatter and this.ancestors.inMessage,
-                            'object-fit-cover': !this.ancestors.inChatter and !this.ancestors.inMessage,
-                        })"
-                        />
-                        <img
-                            t-elif="attachment.isImage"
-                            class="o-mail-AttachmentImage img img-fluid w-100 rounded-3"
-                            t-att-class="{
+                        <AttachmentPreview
+                            attachment="attachment"
+                            imgClass="this.attClassObjectToString({
                             'o-inComposer': this.ancestors.inComposer,
                             'o-inMessage': this.ancestors.inMessage,
                             'o-inChatter object-fit-scale': this.ancestors.inChatter,
                             'object-fit-contain': !this.ancestors.inChatter and this.ancestors.inMessage,
                             'object-fit-cover': !this.ancestors.inChatter and !this.ancestors.inMessage,
-                        }"
-                            t-att-src="this.getImageUrl(attachment)"
-                            t-att-alt="attachment.name"
-                            t-on-load="this.onImageLoaded"
-                        />
-                        <!-- display of non image attachments -->
-                        <div t-else="" class="o-mail-AttachmentCard d-flex flex-column w-100 h-100">
-                            <div
-                                class="d-flex justify-content-center align-items-center flex-grow-1 bg-white position-relative rounded-3 rounded-bottom-0"
-                                t-on-click="() => this.onClickAttachment(attachment)">
-                                <t t-if="attachment.has_thumbnail">
-                                    <img t-att-src="attachment.thumbnailUrl"
-                                        t-att-alt="attachment.name"
-                                        class="object-fit-contain position-absolute top-0 start-0 w-100 h-100 rounded-top-3" />
-                                    <i t-if="attachment.isVideo" class="oi oi-2x oi-filled"
-                                        data-icon="play_circle" />
-                                </t>
-                                <div t-elif="attachment.isText" class="position-absolute top-0 start-0 w-100 h-100 overflow-hidden pe-none rounded-top-3">
-                                    <iframe scrolling="no" class="w-100 h-100 border-0" t-att-src="attachment.textThumbnailUrl" sandbox=""/>
-                                </div>
-                                <div t-elif="!attachment.voice" class="o_image" role="menuitem" aria-label="Preview"
-                                    t-att-tabindex="-1" t-att-aria-disabled="false"
-                                    t-att-data-mimetype="attachment.mimetype" />
-                            </div>
-                            <div
-                                class="o-mail-AttachmentCard-info d-flex align-items-center px-2 py-1 bg-200 rounded-bottom-3">
-                                <div class="o-mail-AttachmentCard-image o_image me-2 flex-shrink-0"
-                                    role="menuitem" aria-label="Preview" t-att-tabindex="-1"
-                                    t-att-aria-disabled="false"
-                                    t-att-data-mimetype="attachment.mimetype" />
-                                <div t-if="attachment.name"
-                                    class="text-truncate align-items-center fw-bold"
-                                    t-out="this.maybeHighlight(attachment.name)" />
-                            </div>
-                        </div>
+                        })"
+                            paused="attachment.gifPaused"
+                            onImageLoaded="() => this.onImageLoaded()"
+                        >
+                            <!-- Extension point of the bottom bar of the card -->
+                            <t t-set-slot="info">
+                                <t t-call="mail.AttachmentPreview.info" attachment="attachment" name="this.maybeHighlight(attachment.name)"/>
+                            </t>
+                        </AttachmentPreview>
                         <!-- hover information (not for mobile view) -->
                         <div t-if="!this.isMobileOS"
                             class="o-mail-Attachment-hover position-absolute top-0 bottom-0 start-0 end-0 p-2 d-flex align-items-end o-opacity-hoverable opacity-100-hover opacity-0 rounded-3"

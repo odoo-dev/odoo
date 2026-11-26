@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="portal.AttachmentList">
+        <div class="o_portal_attachment_list d-flex flex-wrap gap-2">
+            <t t-foreach="this.attachments" t-as="attachment" t-key="attachment.id">
+                <div class="o-mail-AttachmentContainer o_portal_attachment d-flex border position-relative rounded-3"
+                    t-att-class="{
+                        'o-isImage': attachment.isImage,
+                        'o-viewable': attachment.isViewable,
+                    }"
+                    t-att-title="attachment.name"
+                    t-att-aria-label="attachment.name"
+                    t-att-data-mimetype="attachment.mimetype"
+                    tabindex="0"
+                    role="button"
+                    t-on-click="() => this.onClickAttachment(attachment)"
+                >
+                    <AttachmentPreview attachment="attachment" imgClass="'object-fit-cover'">
+                        <t t-set-slot="info">
+                            <t t-call="mail.AttachmentPreview.info" attachment="attachment" name="attachment.name"/>
+                        </t>
+                    </AttachmentPreview>
+                    <a class="o_portal_attachment_download btn btn-secondary btn-sm position-absolute top-0 end-0 m-1"
+                        t-att-href="attachment.downloadUrl"
+                        title="Download"
+                        aria-label="Download"
+                        t-on-click.stop="() => {}"
+                    >
+                        <i class="oi" data-icon="download"/>
+                    </a>
+                </div>
+            </t>
+        </div>
+    </t>
+
+</templates>

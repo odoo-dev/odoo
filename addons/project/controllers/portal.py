@@ -207,7 +207,6 @@ class ProjectCustomerPortal(CustomerPortal):
         task_sudo = Task.search([('project_id', '=', project_id), ('id', '=', task_id)], limit=1).sudo()
         if not task_sudo:
             return request.not_found()
-        task_sudo.attachment_ids.generate_access_token()
         values = self._task_get_page_view_values(task_sudo, access_token, project=project_sudo, **kw)
         values['project'] = project_sudo
         return request.render("project.portal_my_task", values)
@@ -597,9 +596,6 @@ class ProjectCustomerPortal(CustomerPortal):
         if report_type in ('pdf', 'html', 'text'):
             return self._show_task_report(task_sudo, report_type, download=kw.get('download'))
 
-        # ensure attachment are accessible with access token inside template
-        for attachment in task_sudo.attachment_ids:
-            attachment.generate_access_token()
         if project_sharing is True:
             # Then the user arrives to the stat button shown in form view of project.task and the portal user can see only 1 task
             # so the history should be reset.

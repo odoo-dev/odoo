@@ -146,7 +146,8 @@ For more specific needs, you may also assign custom-defined actions
     # | folder | asset bundle                  | purpose                         |
     # |--------|-------------------------------|---------------------------------|
     # | common | every bundle below            | what runs everywhere, and only  |
-    # |        |                               | there: not the frontend bundle  |
+    # |        |                               | there: not the frontend bundle, |
+    # |        |                               | except the files listed below   |
     # | public | mail.assets_public            | the public discuss page         |
     # | web    | web.assets_backend            | the webclient                   |
     # | portal | portal.assets_chatter_helpers | the chatter on portal pages     |
@@ -161,6 +162,13 @@ For more specific needs, you may also assign custom-defined actions
     #
     # Overrides for a specific folder must be declared in all the corresponding
     # bundles. In particular, overrides of common need to be in all 4 bundles.
+    #
+    # A few files of common are also in web.assets_frontend, to preview
+    # attachments on portal pages: attachment_preview.*, attachment_preview_mixin.js
+    # and gif.*. The portal list compiles their templates when the page loads,
+    # and compiled templates are cached: never extend them from a lazy bundle
+    # (portal.assets_chatter, im_livechat.assets_embed_core), the extension would
+    # be silently ignored. Customize them from their parent (props, `info` slot).
     #
     # Other folders exist, for bundles that get the models from one of the above:
     #
@@ -223,6 +231,9 @@ For more specific needs, you may also assign custom-defined actions
             ('remove', 'mail/static/src/**/*.light.css'),
         ],
         "web.assets_frontend": [
+            "mail/static/src/core/common/attachment_preview.*",
+            "mail/static/src/core/common/attachment_preview_mixin.js",
+            "mail/static/src/core/common/gif.*",
             "mail/static/src/html_editor/common/state_file_model_patch.js",
             "mail/static/src/utils/common/format.js",
             "mail/static/src/utils/common/html.js",

@@ -763,6 +763,24 @@
         <owl-component name="portal.signature_form" t-att-props="json.dumps(signature_form_props)"/>
     </template>
 
+    <template id="attachment_list" name="Attachment List">
+        <!-- Read-only previews of `attachments` (ir.attachment), opened in the
+             file viewer on click. The URLs embed scoped access tokens. The
+             attachments are read in their own environment: pass a sudo
+             recordset only after checking access to their document. -->
+        <t t-set="attachment_list_values" t-value="attachments._portal_get_attachment_list_values()"/>
+        <owl-component name="portal.attachment_list" class="d-block"
+            t-att-props="json.dumps({'attachments': attachment_list_values})">
+            <!-- fallback until the component is mounted -->
+            <ul class="list-unstyled mb-0">
+                <li t-foreach="attachment_list_values" t-as="attachment_values">
+                    <a t-attf-href="/web/content/#{attachment_values['id']}?download=true&amp;access_token=#{attachment_values['raw_access_token']}"
+                        t-out="attachment_values['name']"/>
+                </li>
+            </ul>
+        </owl-component>
+    </template>
+
     <template id="portal_sidebar" name="Sidebar">
         <t t-call="portal.portal_layout">
             <body data-bs-spy="scroll" data-target=".navspy" data-offset="50">

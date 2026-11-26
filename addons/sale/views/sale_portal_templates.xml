@@ -1246,23 +1246,7 @@
             <!-- Product Documents -->
             <section t-if="product_documents" id="product_documents" class="p-3 p-lg-4 mt-4 rounded-3 border">
                 <h4>Documents</h4>
-                <div class="d-flex flex-wrap gap-2">
-                    <t t-foreach="product_documents" t-as="document_sudo">
-                        <div class="bg-light p-2 rounded">
-                            <div class="position-relative text-center">
-                                <t t-set="attachment_sudo" t-value="document_sudo.ir_attachment_id"/>
-                                <t t-set="target" t-value="attachment_sudo.type == 'url' and '_blank' or '_self'"/>
-                                <a t-att-href="sale_order.get_portal_url('/document/' + str(document_sudo.id))" t-att-target="target" class="d-flex gap-2">
-                                    <div class="o_image"
-                                            t-att-title="attachment_sudo.name"
-                                            t-att-data-mimetype="attachment_sudo.mimetype"
-                                            t-attf-data-src="/web/image/#{attachment_sudo.id}/100x80?access_token=#{attachment_sudo.access_token}"/>
-                                    <div class="o_portal_product_document align-self-center small" t-out="attachment_sudo.name"/>
-                                </a>
-                            </div>
-                        </div>
-                    </t>
-                </div>
+                <t t-call="portal.attachment_list" attachments="product_documents.ir_attachment_id"/>
             </section>
 
             <!-- Customer Addresses -->

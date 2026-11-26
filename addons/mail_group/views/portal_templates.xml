@@ -221,21 +221,8 @@
                     <i class="oi" data-icon="keyboard_arrow_down" role="img" aria-label="Show attachments" title="Show attachments"/> <t t-out="len(attachments)"/> attachments
                 </a>
             </p>
-            <div class="o_mg_link_content d-none row justify-content-center">
-                <div class="mx-4 my-3 text-center o_mg_attachment" t-foreach="attachments" t-as="attachment">
-                    <t t-if="attachment.access_token">
-                        <a t-attf-href="/web/content/#{attachment.id}?download=true&amp;access_token=#{attachment.access_token}" target="_blank">
-                            <div class="oe_attachment_embedded o_image" t-att-title="attachment.name" t-att-data-mimetype="attachment.mimetype" t-attf-data-src="/web/image/#{attachment.id}/100x80?access_token=#{attachment.access_token}"/>
-                            <div class="oe_attachment_name"><t t-out="attachment.name" /></div>
-                        </a>
-                    </t>
-                    <t t-else="">
-                        <a t-attf-href="/web/content/#{attachment.id}?download=true" target="_blank">
-                            <div class="oe_attachment_embedded o_image" t-att-title="attachment.name" t-att-data-mimetype="attachment.mimetype" t-attf-data-src="/web/image/#{attachment.id}/100x80"/>
-                            <div class="oe_attachment_name"><t t-out="attachment.name" /></div>
-                        </a>
-                    </t>
-                </div>
+            <div t-if="attachments" class="o_mg_link_content d-none my-3">
+                <t t-call="portal.attachment_list" attachments="attachments"/>
             </div>
         </div>
     </template>

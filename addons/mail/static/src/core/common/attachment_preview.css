@@ -1,0 +1,29 @@
+.o-mail-AttachmentContainer {
+    --o-mail-attachment-height: 10em;
+
+    &.o-inMessage.o-isImage:not(.o-inChatter) {
+        min-width: 13em;
+        min-height: var(--o-mail-attachment-height);
+    }
+    &:not(.o-inMessage.o-isImage),&.o-inChatter.o-inMessage.o-isImage {
+        width: 13em;
+        height: var(--o-mail-attachment-height);
+    }
+    background-color: var(--gray-200);
+
+    @media screen and (max-width: 575.98px), print and (max-width: 99.98mm) {
+        width: 12em;
+    }
+    .o_image, .oi {
+        z-index: 1;
+    }
+}
+
+.o-mail-AttachmentCard-image {
+    width: 1.4em;
+    height: 1.4em;
+}
+
+.o-viewable {
+    cursor: zoom-in;
+}
