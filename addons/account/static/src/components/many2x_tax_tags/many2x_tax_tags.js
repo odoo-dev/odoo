@@ -70,7 +70,6 @@ export class Many2ManyTaxTagsField extends Many2ManyTagsField {
             invoice_repartition_line_ids: {
                 fields: {
                     repartition_type: {},
-                    factor_percent: {},
                     tag_ids: {
                         fields: {
                             name: {},
@@ -81,7 +80,6 @@ export class Many2ManyTaxTagsField extends Many2ManyTagsField {
             refund_repartition_line_ids: {
                 fields: {
                     repartition_type: {},
-                    factor_percent: {},
                     tag_ids: {
                         fields: {
                             name: {},
@@ -100,7 +98,6 @@ export class Many2ManyTaxTagsField extends Many2ManyTagsField {
         const formatLines = (lines) =>
             lines.map((line) => ({
                 type: line.repartition_type,
-                factor_percent: Math.abs(line.factor_percent) !== 100 ? line.factor_percent : null,
                 tag_names: (line.tag_ids || []).map((tag) => tag.name),
             }));
 

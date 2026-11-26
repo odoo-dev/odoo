@@ -48,13 +48,13 @@ class TestItEdiReverseCharge(TestItEdi):
             'amount_type': 'percent',
             'type_tax_use': 'purchase',
             'invoice_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj9')),
-                cls.RepartitionLine(100, 'tax', ('5v',)),
-                cls.RepartitionLine(-100, 'tax', ('4v',))),
+                cls.RepartitionLine('base', ('03', 'vj9')),
+                cls.RepartitionLine('tax', ('5v',)),
+                cls.RepartitionLine('reverse', ('4v',))),
             'refund_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj9')),
-                cls.RepartitionLine(100, 'tax', False),
-                cls.RepartitionLine(-100, 'tax', False)),
+                cls.RepartitionLine('base', ('03', 'vj9')),
+                cls.RepartitionLine('tax', False),
+                cls.RepartitionLine('reverse', False)),
         }
         # Purchase tax 4% with Reverse Charge
         cls.purchase_tax_4p = cls.env['account.tax'].with_company(cls.company).create(tax_data)
@@ -65,13 +65,13 @@ class TestItEdiReverseCharge(TestItEdi):
             **tax_data,
             'name': 'Tax 4% purchase Reverse Charge, in Italy',
             'invoice_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj3')),
-                cls.RepartitionLine(100, 'tax', ('5v',)),
-                cls.RepartitionLine(-100, 'tax', ('4v',))),
+                cls.RepartitionLine('base', ('03', 'vj3')),
+                cls.RepartitionLine('tax', ('5v',)),
+                cls.RepartitionLine('reverse', ('4v',))),
             'refund_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj3')),
-                cls.RepartitionLine(100, 'tax', False),
-                cls.RepartitionLine(-100, 'tax', False)),
+                cls.RepartitionLine('base', ('03', 'vj3')),
+                cls.RepartitionLine('tax', False),
+                cls.RepartitionLine('reverse', False)),
         })
 
         # Purchase tax 22% with Reverse Charge, targeting the tax grid for Construction Subcontractors
@@ -81,13 +81,13 @@ class TestItEdiReverseCharge(TestItEdi):
             'name': '22% purchase RC Construction Subcontractors',
             'amount': 22.0,
             'invoice_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj12')),
-                cls.RepartitionLine(100, 'tax', ('5v',)),
-                cls.RepartitionLine(-100, 'tax', ('4v',))),
+                cls.RepartitionLine('base', ('03', 'vj12')),
+                cls.RepartitionLine('tax', ('5v',)),
+                cls.RepartitionLine('reverse', ('4v',))),
             'refund_repartition_line_ids': cls.repartition_lines(
-                cls.RepartitionLine(100, 'base', ('03', 'vj12')),
-                cls.RepartitionLine(100, 'tax', False),
-                cls.RepartitionLine(-100, 'tax', False)),
+                cls.RepartitionLine('base', ('03', 'vj12')),
+                cls.RepartitionLine('tax', False),
+                cls.RepartitionLine('reverse', False)),
         })
 
         # Purchase tax 22% with Reverse Charge

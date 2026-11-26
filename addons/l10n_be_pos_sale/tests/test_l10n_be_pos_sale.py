@@ -24,14 +24,14 @@ class TestPoSSaleL10NBe(TestPointOfSaleHttpCommon):
             'amount_type': 'percent',
             'amount': 21,
             'invoice_repartition_line_ids': [
-                (0, 0, {'repartition_type': 'base', 'factor_percent': 100.0}),
-                (0, 0, {'repartition_type': 'tax', 'factor_percent': 100.0}),
-                (0, 0, {'repartition_type': 'tax', 'factor_percent': -100.0}),
+                (0, 0, {'repartition_type': 'base'}),
+                (0, 0, {'repartition_type': 'tax'}),
+                (0, 0, {'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
             'refund_repartition_line_ids': [
-                (0, 0, {'repartition_type': 'base', 'factor_percent': 100.0}),
-                (0, 0, {'repartition_type': 'tax', 'factor_percent': 100.0}),
-                (0, 0, {'repartition_type': 'tax', 'factor_percent': -100.0}),
+                (0, 0, {'repartition_type': 'base'}),
+                (0, 0, {'repartition_type': 'tax'}),
+                (0, 0, {'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
             'fiscal_position_ids': intracom_fpos,
         })

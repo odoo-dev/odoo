@@ -81,24 +81,20 @@ class TestAccountUpdateTaxTagsWizard(AccountTestInvoicingCommon):
             'children_tax_ids': [Command.set(children_taxes.ids)] if children_taxes else None,
             'invoice_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                     'tag_ids': tag_commands.get('invoice_base'),
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'tag_ids': tag_commands.get('invoice_tax'),
                 }),
             ] if not children_taxes else [],
             'refund_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                     'tag_ids': tag_commands.get('refund_base'),
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'tag_ids': tag_commands.get('refund_tax'),
                 }),

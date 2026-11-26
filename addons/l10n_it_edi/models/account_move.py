@@ -1468,15 +1468,15 @@ class AccountMove(models.Model):
         # We determine whether the l10n_it_exempt_reason is specific to reverse charge.
         reversed_tax_tag = self._l10n_it_edi_exempt_reason_tag_mapping().get(l10n_it_exempt_reason, '')
         if not reversed_tax_tag:
-            # Normal VAT taxes have a known percentage and generally have all positive repartition lines
+            # Normal VAT taxes have a known percentage and generally have no reverse repartition line
             domain += [('amount', '=', percentage), ('l10n_it_exempt_reason', '=', l10n_it_exempt_reason)]
             taxes = self.env['account.tax'].search(domain).filtered(
-                lambda tax: all(rep_line.factor_percent >= 0 for rep_line in tax.invoice_repartition_line_ids))
+                lambda tax: all(rep_line.tax_part != 'reverse' for rep_line in tax.invoice_repartition_line_ids))
         else:
-            # In case of reverse charge, the purchase tax has a negative repartition line.
+            # In case of reverse charge, the purchase tax has a reverse repartition line.
             domain += [('invoice_repartition_line_ids.tag_ids.name', '=', reversed_tax_tag.lower())]
             taxes = self.env['account.tax'].search(domain, order="amount desc").filtered(
-                lambda tax: any(rep_line.factor_percent < 0 for rep_line in tax.invoice_repartition_line_ids))
+                lambda tax: any(rep_line.tax_part == 'reverse' for rep_line in tax.invoice_repartition_line_ids))
 
         return taxes[0] if taxes else taxes
 

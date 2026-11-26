@@ -27,6 +27,7 @@ from odoo.tools import (
     float_compare,
     float_is_zero,
     float_repr,
+    float_round,
     format_amount,
     format_date,
     format_list,
@@ -639,6 +640,24 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
     )
+    tax_deduction_allocation = fields.Selection(
+        selection=[
+            ('mixed', "Mixed"),
+            ('deductible', "Fully Deductible"),
+            ('non_deductible', "Non Deductible"),
+        ],
+        string="VAT Deduction",
+        default='mixed',
+        required=True,
+        help="Only for a company partially subject to VAT: the activity the purchases are used for.\n"
+             "- Mixed: the purchases are used for both the taxed and the exempt activities, the taxes are deducted "
+             "following the general deduction prorata.\n"
+             "- Fully Deductible: the purchases are only used for the taxed activity, the general deduction prorata "
+             "doesn't apply.\n"
+             "- Non Deductible: the purchases are only used for the exempt activity, nothing is deductible.\n"
+             "The deductibility specific to the expenses (e.g. the one of the account) applies in any case.",
+    )
+    company_vat_regime = fields.Selection(related='company_id.vat_regime')
     unreconciled_paid_amount = fields.Monetary(currency_field='currency_id', compute='_compute_unreconciled_paid_amount')
     amount_residual_after_payments = fields.Monetary(currency_field='currency_id', compute='_compute_amount_residual_after_payments')
 
@@ -1681,6 +1700,7 @@ class AccountMove(models.Model):
             'sign': sign,
             'special_mode': False if is_invoice else 'total_excluded',
             'name': product_line.name,
+            'tax_deductibility': product_line._get_effective_tax_deductibility(),
         }
 
         computation_key = (product_line.extra_tax_data or {}).get('computation_key', '')
@@ -1708,10 +1728,38 @@ class AccountMove(models.Model):
             sign=sign,
             special_mode='total_excluded',
             special_type='early_payment',
+            tax_deductibility=epd_line._get_effective_tax_deductibility(),
 
             is_refund=self.is_refund(),
             rate=rate,
         )
+
+    def _get_tax_deduction_prorata(self):
+        """ Get the general deduction prorata applying on the purchases of this move, depending on the activity they
+        are used for when the company is partially subject to VAT.
+
+        :return: A float between 0.0 and 1.0.
+        """
+        self.ensure_one()
+        if self.is_sale_document(include_receipts=True) or self.company_id.vat_regime != 'partially_subject':
+            return 1.0
+        if self.tax_deduction_allocation == 'non_deductible':
+            return 0.0
+        if self.tax_deduction_allocation == 'deductible':
+            return 1.0
+        if 'tax_deduction_prorata' in self.env.context:
+            # Simulate another prorata, e.g. to regularize the deductions with the definitive prorata.
+            return self.env.context['tax_deduction_prorata']
+        return self.company_id._get_tax_deduction_prorata()
+
+    def _get_effective_tax_deductibility(self, tax_deductibility):
+        """ Get the deductibility to apply when computing the taxes of a line of this move having the given
+        deductibility (see 'account.move.line._get_effective_tax_deductibility').
+        """
+        self.ensure_one()
+        if self.is_sale_document(include_receipts=True):
+            return 1.0
+        return float_round(tax_deductibility * self._get_tax_deduction_prorata(), precision_digits=4)
 
     def _prepare_epd_base_lines_for_taxes_computation_from_base_lines(self, base_lines):
         """ Anticipate the epd lines to be generated from the base lines passed as parameter.
@@ -1738,6 +1786,7 @@ class AccountMove(models.Model):
                 sign=1,
                 special_mode='total_excluded',
                 special_type='early_payment',
+                tax_deductibility=self._get_effective_tax_deductibility(all_values.get('tax_deductibility', 1.0)),
 
                 partner_id=self.commercial_partner_id,
                 account_id=self.env['account.account'].browse(all_values['account_id']),
@@ -1796,6 +1845,7 @@ class AccountMove(models.Model):
             sign=sign,
             special_mode='total_excluded',
             special_type='non_deductible',
+            tax_deductibility=non_deductible_line._get_effective_tax_deductibility(),
 
             is_refund=self.is_refund(),
             rate=rate,
@@ -1835,6 +1885,7 @@ class AccountMove(models.Model):
                     tax_ids=line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed'),
                     currency_id=self.currency_id,
                     rate=rate,
+                    tax_deductibility=line._get_effective_tax_deductibility(),
                 )
             ]
         non_deductible_lines += [
@@ -3471,7 +3522,7 @@ class AccountMove(models.Model):
         def get_base_line_tracked_fields(line):
             grouping_key = AccountTax._prepare_base_line_grouping_key(fake_base_line)
             if line.move_id.is_invoice(include_receipts=True):
-                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_percentage', 'extra_tax_data']
+                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_percentage', 'tax_deductibility', 'extra_tax_data']
             else:
                 extra_fields = ['amount_currency']
             return list(grouping_key.keys()) + extra_fields
@@ -3499,7 +3550,7 @@ class AccountMove(models.Model):
         moves_values_before = {
             move: {
                 field: get_value(move, field)
-                for field in ('currency_id', 'partner_id', 'move_type', 'invoice_currency_rate', 'invoice_date', 'document_tax_mode')
+                for field in ('currency_id', 'partner_id', 'move_type', 'invoice_currency_rate', 'invoice_date', 'document_tax_mode', 'tax_deduction_allocation')
             }
             for move in container['records']
         }
@@ -3545,6 +3596,9 @@ class AccountMove(models.Model):
                 )
             ):
                 # Changing the type of an invoice using 'switch to refund' feature or just changing the currency.
+                round_from_tax_lines = False
+            elif move in moves_values_before and field_has_changed(moves_values_before, move, 'tax_deduction_allocation'):
+                # The deductibility of the taxes changes (not when creating the move: its tax lines are kept).
                 round_from_tax_lines = False
             elif any(line not in base_lines for line, values in move_base_lines_values_before.items() if values['tax_ids']):
                 # Removed a base line affecting the taxes.
@@ -3728,6 +3782,7 @@ class AccountMove(models.Model):
                     'balance': -1 * non_deductible_base,
                     'amount_currency': -1 * non_deductible_base_currency,
                     'tax_ids': [Command.set(line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed').ids)],
+                    'tax_deductibility': line.tax_deductibility,
                     'sequence': line.sequence + 1,
                 })
 

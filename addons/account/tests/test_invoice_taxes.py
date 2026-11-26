@@ -222,11 +222,13 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
 
         account_1 = self.env['account.account'].create({'name': 'test1', 'code': 'test1', 'account_type': 'asset_current'})
         account_2 = self.env['account.account'].create({'name': 'test2', 'code': 'test2', 'account_type': 'asset_current'})
+        # 10% of the tax is deductible, 90% is not.
+        expense_account = self.company_data['default_account_expense'].copy({'tax_deductibility': 0.1})
 
         tax = self.env['account.tax'].create({
             'name': "Tax with account",
             'amount_type': 'fixed',
-            'type_tax_use': 'sale',
+            'type_tax_use': 'purchase',
             'amount': 42,
             'invoice_repartition_line_ids': [
                 (0,0, {
@@ -235,15 +237,13 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
                 }),
 
                 (0,0, {
-                    'factor_percent': 10,
-                    'repartition_type': 'tax',
+                    'tax_part': 'deductible',
                     'account_id': account_1.id,
                     'tag_ids': [(4, inv_tax_tag_10.id, 0)],
                 }),
 
                 (0,0, {
-                    'factor_percent': 90,
-                    'repartition_type': 'tax',
+                    'tax_part': 'non_deductible',
                     'account_id': account_2.id,
                     'tag_ids': [(4, inv_tax_tag_90.id, 0)],
                 }),
@@ -255,14 +255,12 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
                 }),
 
                 (0,0, {
-                    'factor_percent': 10,
-                    'repartition_type': 'tax',
+                    'tax_part': 'deductible',
                     'tag_ids': [(4, ref_tax_tag.id, 0)],
                 }),
 
                 (0,0, {
-                    'factor_percent': 90,
-                    'repartition_type': 'tax',
+                    'tax_part': 'non_deductible',
                     'account_id': account_1.id,
                     'tag_ids': [(4, ref_tax_tag.id, 0)],
                 }),
@@ -270,11 +268,11 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
         })
 
         # Test invoice repartition
-        invoice = self._create_invoice_one_line(price_unit=100, tax_ids=tax)
+        invoice = self._create_invoice_one_line(price_unit=100, tax_ids=tax, account_id=expense_account, move_type='in_invoice')
         invoice.action_post()
 
         self.assertEqual(len(invoice.line_ids), 4, "There should be 4 account move lines created for the invoice: payable, base and 2 tax lines")
-        inv_base_line = invoice.line_ids.filtered(lambda x: not x.tax_repartition_line_id and x.account_id.account_type != 'asset_receivable')
+        inv_base_line = invoice.line_ids.filtered(lambda x: not x.tax_repartition_line_id and x.account_id.account_type != 'liability_payable')
         self.assertEqual(len(inv_base_line), 1, "There should be only one base line generated")
         self.assertEqual(abs(inv_base_line.balance), 100, "Base amount should be 100")
         self.assertEqual(inv_base_line.tax_tag_ids, inv_base_tag, "Base line should have received base tag")
@@ -286,11 +284,11 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
         self.assertEqual(inv_tax_lines.filtered(lambda x: x.account_id == account_2).tax_tag_ids, inv_tax_tag_90, "Tax line on account 2 should have 90% tag")
 
         # Test refund repartition
-        refund = self._create_invoice_one_line(price_unit=100, tax_ids=tax, move_type='out_refund')
+        refund = self._create_invoice_one_line(price_unit=100, tax_ids=tax, account_id=expense_account, move_type='in_refund')
         refund.action_post()
 
         self.assertEqual(len(refund.line_ids), 4, "There should be 4 account move lines created for the refund: payable, base and 2 tax lines")
-        ref_base_line = refund.line_ids.filtered(lambda x: not x.tax_repartition_line_id and x.account_id.account_type != 'asset_receivable')
+        ref_base_line = refund.line_ids.filtered(lambda x: not x.tax_repartition_line_id and x.account_id.account_type != 'liability_payable')
         self.assertEqual(len(ref_base_line), 1, "There should be only one base line generated")
         self.assertEqual(abs(ref_base_line.balance), 100, "Base amount should be 100")
         self.assertEqual(ref_base_line.tax_tag_ids, ref_base_tag, "Base line should have received base tag")
@@ -721,63 +719,43 @@ class TestInvoiceTaxes(AccountTestInvoicingCommon):
             'debit': 0,
         }])
 
-    def test_tax_repartition_lines_dispatch_amount_1(self):
-        """ Ensure the tax amount is well dispatched to the repartition lines and the rounding errors are well managed.
+    def test_tax_repartition_lines_dispatch_amount_deductibility(self):
+        """ Ensure the tax amount is well dispatched between the deductible and the non-deductible repartition lines
+        and the rounding errors are well managed.
         The 5% tax is applied on 1 so the total tax amount should be 0.05.
-        However, there are 10 tax repartition lines of 0.05 * 0.1 = 0.005 that will be rounded to 0.01.
-        The test checks the tax amount doesn't become 10 * 0.01 = 0.1 instead of 0.05.
+        With a deductibility of 50%, both parts are 0.025 that would be rounded to 0.03.
+        The test checks the tax amount doesn't become 2 * 0.03 = 0.06 instead of 0.05.
         """
-        base_tax_rep = Command.create({'repartition_type': 'base', 'factor_percent': 100.0})
-        tax_reps = [Command.create({'repartition_type': 'tax', 'factor_percent': 10.0})] * 10
         tax = self.env['account.tax'].create({
-            'name': "test_tax_repartition_lines_dispatch_amount_1",
+            'name': "test_tax_repartition_lines_dispatch_amount_deductibility",
             'amount_type': 'percent',
+            'type_tax_use': 'purchase',
             'amount': 5.0,
-            'invoice_repartition_line_ids': [base_tax_rep] + tax_reps,
-            'refund_repartition_line_ids': [base_tax_rep] + tax_reps,
+            'invoice_repartition_line_ids': [
+                Command.create({'tax_part': 'base'}),
+                Command.create({'tax_part': 'deductible', 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'tax_part': 'non_deductible'}),
+            ],
+            'refund_repartition_line_ids': [
+                Command.create({'tax_part': 'base'}),
+                Command.create({'tax_part': 'deductible', 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'tax_part': 'non_deductible'}),
+            ],
         })
-        invoice = self._create_invoice_one_line(price_unit=1, tax_ids=tax)
-        self.assertRecordValues(invoice, [{
-            'amount_untaxed': 1.0,
-            'amount_tax': 0.05,
-            'amount_total': 1.05,
-        }])
-        self.assertRecordValues(
-            invoice.line_ids.filtered('tax_line_id').sorted('balance'),
-            [{'balance': -0.01}] * 5,
-        )
-
-    def test_tax_repartition_lines_dispatch_amount_2(self):
-        """ Ensure the tax amount is well dispatched to the repartition lines and the rounding errors are well managed.
-        The 5% tax is applied on 1 so the total tax amount should be 0.05 but the distribution is 100 - 100 = 0%.
-        So at the end, the tax amount is 0.
-        However, there are 10 positive tax repartition lines of 0.05 * 0.1 = 0.005 that will be rounded to 0.01
-        and one negative repartition line of 50% and 2 of 25% that will give respectively 0.025 ~= 0.03 and 0.0125 ~= 0.01.
-        The test checks the tax amount is still zero at the end.
-        """
-        base_tax_rep = Command.create({'repartition_type': 'base', 'factor_percent': 100.0})
-        plus_tax_reps = [Command.create({'repartition_type': 'tax', 'factor_percent': 10.0})] * 10
-        neg_tax_reps = [
-            Command.create({'repartition_type': 'tax', 'factor_percent': percent})
-            for percent in (-50, -25, -25)
-        ]
-        tax = self.env['account.tax'].create({
-            'name': "test_tax_repartition_lines_dispatch_amount_2",
-            'amount_type': 'percent',
-            'amount': 5.0,
-            'invoice_repartition_line_ids': [base_tax_rep] + plus_tax_reps + neg_tax_reps,
-            'refund_repartition_line_ids': [base_tax_rep] + plus_tax_reps + neg_tax_reps,
-        })
-        invoice = self._create_invoice_one_line(price_unit=1, tax_ids=tax, move_type='out_refund')
-        self.assertRecordValues(invoice, [{
-            'amount_untaxed': 1.0,
-            'amount_tax': 0.0,
-            'amount_total': 1.0,
-        }])
-        self.assertRecordValues(
-            invoice.line_ids.filtered('tax_line_id').sorted('balance'),
-            [{'balance': -0.03}] + [{'balance': -0.01}] * 2 + [{'balance': 0.01}] * 5,
-        )
+        expense_account = self.company_data['default_account_expense'].copy({'tax_deductibility': 0.5})
+        for move_type in ('in_invoice', 'in_refund'):
+            with self.subTest(move_type=move_type):
+                invoice = self._create_invoice_one_line(price_unit=1, tax_ids=tax, account_id=expense_account, move_type=move_type)
+                self.assertRecordValues(invoice, [{
+                    'amount_untaxed': 1.0,
+                    'amount_tax': 0.05,
+                    'amount_total': 1.05,
+                }])
+                sign = 1 if move_type == 'in_invoice' else -1
+                self.assertEqual(
+                    sorted(invoice.line_ids.filtered('tax_line_id').mapped(lambda line: sign * line.balance)),
+                    [0.02, 0.03],
+                )
 
     def test_tax_line_amount_currency_modification_auto_balancing(self):
         date = '2017-01-01'

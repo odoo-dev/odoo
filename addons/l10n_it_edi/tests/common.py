@@ -13,9 +13,8 @@ class TestItEdi(AccountTestInvoicingCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     class RepartitionLine:
-        def __init__(self, factor_percent, repartition_type, tag_ids):
-            self.factor_percent = factor_percent
-            self.repartition_type = repartition_type
+        def __init__(self, tax_part, tag_ids):
+            self.tax_part = tax_part
             self.tag_ids = tag_ids
 
     @classmethod

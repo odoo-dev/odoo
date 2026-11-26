@@ -29,14 +29,14 @@ class TestAccountFleet(TestAccountTaxDetailsReport):
             'name': 'Split Tax',
             'amount': 10,
             'invoice_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 50, 'account_id': self.expense_account.id}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 50, 'account_id': self.asset_account.id}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'tax_part': 'non_deductible', 'account_id': self.expense_account.id}),
+                Command.create({'tax_part': 'deductible', 'account_id': self.asset_account.id}),
             ],
             'refund_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 50, 'account_id': self.expense_account.id}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 50, 'account_id': self.asset_account.id}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'tax_part': 'non_deductible', 'account_id': self.expense_account.id}),
+                Command.create({'tax_part': 'deductible', 'account_id': self.asset_account.id}),
             ],
         })
 
@@ -48,6 +48,7 @@ class TestAccountFleet(TestAccountTaxDetailsReport):
                     'account_id': self.expense_account.id,
                     'price_unit': 100,
                     'tax_ids': [Command.set(tax.ids)],
+                    'tax_deductibility': 0.5,
                     'vehicle_id': self.car1.id
                 }),
                 Command.create({
@@ -55,6 +56,7 @@ class TestAccountFleet(TestAccountTaxDetailsReport):
                     'account_id': self.expense_account.id,
                     'price_unit': 100,
                     'tax_ids': [Command.set(tax.ids)],
+                    'tax_deductibility': 0.5,
                     'vehicle_id': self.car2.id
                 }),
             ]
@@ -62,7 +64,7 @@ class TestAccountFleet(TestAccountTaxDetailsReport):
         bill.action_post()
 
         tax_details = self._get_tax_details()
-        # 2 base lines x 2 split repartition lines (50% expense + 50% asset) = 4 tax details
+        # 2 base lines x 2 repartition lines (50% non-deductible on expense + 50% deductible on asset) = 4 tax details
         self.assertEqual(len(tax_details), 4)
         for line in tax_details:
             self.assertEqual(line['tax_amount'], 5)
@@ -79,12 +81,12 @@ class TestAccountFleet(TestAccountTaxDetailsReport):
             'name': 'Test Tax 10%',
             'amount': 10,
             'invoice_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100, 'account_id': self.asset_account.id}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax', 'account_id': self.asset_account.id}),
             ],
             'refund_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100, 'account_id': self.asset_account.id}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax', 'account_id': self.asset_account.id}),
             ],
         })
 

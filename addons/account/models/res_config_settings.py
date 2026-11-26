@@ -50,6 +50,10 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
         check_company=True,
     )
+    tax_deduction_prorata = fields.Float(
+        related='company_id.tax_deduction_prorata',
+        readonly=False,
+    )
     account_price_include = fields.Selection(
         string='Default Sales Price Include',
         related='company_id.account_price_include',
@@ -57,7 +61,8 @@ class ResConfigSettings(models.TransientModel):
         required=True,
         help="Default on whether the sales price used on the product and invoices with this Company includes its taxes."
     )
-    vat_disabled = fields.Boolean(string="Not Subject to VAT", related='company_id.vat_disabled', readonly=False)
+    vat_disabled = fields.Boolean(string="Not Subject to VAT", compute='_compute_vat_disabled')
+    vat_regime = fields.Selection(related='company_id.vat_regime', readonly=False)
     # Technical field to hide / show the `vat_disabled`
     vat_disabled_available = fields.Boolean(string="Not Subject to VAT Available", related='company_id.vat_disabled_available')
 
@@ -240,6 +245,11 @@ class ResConfigSettings(models.TransientModel):
         ui_domain="[('internal_group', '=', 'expense')]",
         readonly=False, check_company=True,
     )
+
+    @api.depends('vat_regime')
+    def _compute_vat_disabled(self):
+        for settings in self:
+            settings.vat_disabled = settings.vat_regime == 'not_subject'
 
     @api.depends('country_code')
     def _compute_is_account_peppol_eligible(self):

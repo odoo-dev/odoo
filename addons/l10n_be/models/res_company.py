@@ -10,6 +10,12 @@ class ResCompany(models.Model):
             return super()._get_default_vat_disabled_tax()
         return self._get_or_create_chart_template_record('account.tax', 'attn_VAT-OUT-00-NA-S', {})
 
+    def _get_tax_deduction_prorata_regularization_tags(self, tax_rep, balance):
+        # Grid 61: regularizations in favor of the State (less deducted), grid 62: in favor of the company.
+        if self.account_fiscal_country_id.code != 'BE':
+            return super()._get_tax_deduction_prorata_regularization_tags(tax_rep, balance)
+        return self.env['account.account.tag']._get_tax_tags('62' if balance > 0 else '61', self.account_fiscal_country_id.id)
+
     def _inverse_vat_disabled(self):
         super()._inverse_vat_disabled()
         for company in self.filtered(lambda c: c.vat_disabled_available and c.account_fiscal_country_id.code == 'BE' and c.chart_template):
@@ -25,29 +31,3 @@ class ResCompany(models.Model):
             if no_subject_to_vat_fp:
                 no_subject_to_vat_fp.active = company.vat_disabled
                 no_subject_to_vat_fp.tax_ids.active = company.vat_disabled
-
-            company_data = chart_template_data['res.company'][company.id]
-            default_purchase_tax = company._get_or_create_chart_template_record('account.tax', company_data['account_purchase_tax_id'], chart_template_data)
-            vat_disabled_purchase_21 = company._get_or_create_chart_template_record('account.tax', 'attn_VAT-IN-21-ND', chart_template_data)
-            vat_disabled_purchase_12 = company._get_or_create_chart_template_record('account.tax', 'attn_VAT-IN-12-ND', chart_template_data)
-            vat_disabled_purchase_06 = company._get_or_create_chart_template_record('account.tax', 'attn_VAT-IN-06-ND', chart_template_data)
-            vat_disabled_purchase_00 = company._get_or_create_chart_template_record('account.tax', 'attn_VAT-IN-00-ND', chart_template_data)
-            vat_disabled_purchase_taxes = vat_disabled_purchase_21 | vat_disabled_purchase_12 | vat_disabled_purchase_06 | vat_disabled_purchase_00
-            replaced_taxes = self.env['account.tax'].with_context(active_test=False)._read_group([
-                *self.env['account.tax']._check_company_domain(company),
-                ('type_tax_use', '=', 'purchase'),
-                ('amount', 'in', [21, 12, 6, 0]),
-                ('id', 'not in', vat_disabled_purchase_taxes.ids),
-            ], groupby=['amount'], aggregates=['id:recordset'])
-            replaced_taxes_per_amount = dict(replaced_taxes)
-            vat_disabled_purchase_21.original_tax_ids = replaced_taxes_per_amount.get(21)
-            vat_disabled_purchase_12.original_tax_ids = replaced_taxes_per_amount.get(12)
-            vat_disabled_purchase_06.original_tax_ids = replaced_taxes_per_amount.get(6)
-            vat_disabled_purchase_00.original_tax_ids = replaced_taxes_per_amount.get(0)
-
-            if company.vat_disabled:
-                company.account_purchase_receipt_fiscal_position_id = no_subject_to_vat_fp
-            else:
-                company.account_purchase_receipt_fiscal_position_id = company._get_or_create_chart_template_record('account.fiscal.position', company_data['account_purchase_receipt_fiscal_position_id'], chart_template_data)
-            vat_disabled_purchase_taxes.active = company.vat_disabled
-            company.account_purchase_tax_id = vat_disabled_purchase_21 if company.vat_disabled else default_purchase_tax

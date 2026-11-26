@@ -12,7 +12,7 @@
                     <field name="l10n_pk_edi_refund_reason" invisible="not debit_origin_id"/>
                 </group>
             </xpath>
-            <xpath expr="//field[@name='invoice_line_ids']//list//field[@name='tax_ids']" position="after">
+            <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='taxes']" position="after">
                 <field name="l10n_pk_edi_sale_type" invisible="parent.country_code != 'PK' or parent.move_type != 'out_invoice'"/>
                 <field name="l10n_pk_edi_sro_id" domain="[('l10n_pk_edi_sale_type','=',l10n_pk_edi_sale_type)]" invisible="parent.country_code != 'PK' or parent.move_type != 'out_invoice'" optional="hide"/>
                 <field name="l10n_pk_edi_sro_item_id" domain="[('id','in',l10n_pk_edi_filter_sro_item_ids)]" invisible="parent.country_code != 'PK' or parent.move_type != 'out_invoice'" optional="hide"/>
