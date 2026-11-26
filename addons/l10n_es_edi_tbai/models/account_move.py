@@ -348,7 +348,7 @@ class AccountMove(models.Model):
                 results[tax]['base_amount'] += line.balance
 
             if ((tax := line.tax_line_id) and tax.l10n_es_type not in ('recargo', 'retencion') and
-                line.tax_repartition_line_id.factor_percent != -100.0):
+                line.tax_repartition_line_id.tax_part != 'reverse'):
                 results[tax]['tax_amount'] += line.balance
         iva_values = []
         for tax in results:

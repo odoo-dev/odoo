@@ -199,16 +199,15 @@ class TaxReportTest(AccountTestInvoicingCommon):
             'country_id': self.tax_report_1.country_id.id,
             'type_tax_use': 'sale',
             'invoice_repartition_line_ids': [
-                (0, 0, {'factor_percent': 100, 'repartition_type': 'base'}),
+                (0, 0, {'repartition_type': 'base'}),
                 (0, 0, {
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'tag_ids': [Command.link(test_tag.id)],
                 }),
             ],
             'refund_repartition_line_ids': [
-                (0, 0, {'factor_percent': 100, 'repartition_type': 'base'}),
-                (0, 0, {'factor_percent': 100, 'repartition_type': 'tax'}),
+                (0, 0, {'repartition_type': 'base'}),
+                (0, 0, {'repartition_type': 'tax'}),
             ],
         })
 

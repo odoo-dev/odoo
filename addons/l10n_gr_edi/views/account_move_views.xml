@@ -75,7 +75,7 @@
                        column_invisible="parent.country_code != 'GR'"/>
             </xpath>
 
-            <xpath expr="//notebook/page[@name='invoice_tab']//list/field[@name='tax_ids']" position="after">
+            <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='taxes']" position="after">
                 <field name="l10n_gr_edi_need_exemption_category" column_invisible="True"/>
                 <field name="l10n_gr_edi_tax_exemption_category"
                        optional="hide"

@@ -38,13 +38,18 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
             ],
         })
 
-        # Create two lines after creating the move so that those lines are not used in the move
-        self.company_data['default_tax_sale'].write({
+        # Create two lines after creating the move so that those lines are not used in the move.
+        # The tax lines become 'deductible' so that 'non_deductible' lines can be added (always 0 on sale documents).
+        tax = self.company_data['default_tax_sale']
+        tax_lines = tax.repartition_line_ids.filtered(lambda tax_rep: tax_rep.tax_part == 'tax')
+        tax.write({
             'invoice_repartition_line_ids': [
-                Command.create({'repartition_type': 'tax', 'factor_percent': 0.0}),
+                Command.update(tax_lines.filtered(lambda tax_rep: tax_rep.document_type == 'invoice').id, {'tax_part': 'deductible'}),
+                Command.create({'tax_part': 'non_deductible'}),
             ],
             'refund_repartition_line_ids': [
-                Command.create({'repartition_type': 'tax', 'factor_percent': 0.0}),
+                Command.update(tax_lines.filtered(lambda tax_rep: tax_rep.document_type == 'refund').id, {'tax_part': 'deductible'}),
+                Command.create({'tax_part': 'non_deductible'}),
             ],
         })
 
@@ -126,10 +131,10 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
         with self.mock_mail_gateway(), self.mock_mail_app():
             self.company_data['default_tax_sale'].write({
                 'invoice_repartition_line_ids': [
-                    Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                    Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
                 ],
                 'refund_repartition_line_ids': [
-                    Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                    Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
                 ],
             })
             self.flush_tracking()
@@ -141,7 +146,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                 'body_content': '<b>New Invoice</b> repartition line 4',
                 'tracking_values': [
                     (False, 'char', False, 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
-                    (False, 'char', False, '-100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', False, 'Reverse Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', False, 'None', {'field_info': {'name': 'Tax Grids', 'desc': 'Tax Grids', 'type': 'char'}}),
                     (False, 'char', False, 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
@@ -149,7 +154,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                 'body_content': '<b>New Refund</b> repartition line 4',
                 'tracking_values': [
                     (False, 'char', False, 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
-                    (False, 'char', False, '-100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', False, 'Reverse Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', False, 'None', {'field_info': {'name': 'Tax Grids', 'desc': 'Tax Grids', 'type': 'char'}}),
                     (False, 'char', False, 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
@@ -170,21 +175,21 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
         self.flush_tracking()
 
         last_invoice_rep_line = self.company_data['default_tax_sale'].invoice_repartition_line_ids\
-            .filtered(lambda tax_rep: not tax_rep.factor_percent)
+            .filtered(lambda tax_rep: tax_rep.tax_part == 'non_deductible')
         last_refund_rep_line = self.company_data['default_tax_sale'].refund_repartition_line_ids\
-            .filtered(lambda tax_rep: not tax_rep.factor_percent)
+            .filtered(lambda tax_rep: tax_rep.tax_part == 'non_deductible')
 
         with self.mock_mail_gateway(), self.mock_mail_app():
             self.company_data['default_tax_sale'].write({
                 "invoice_repartition_line_ids": [
                     Command.update(last_invoice_rep_line.id, {
-                        'factor_percent': -100,
+                        'tax_part': 'reverse',
                         'tag_ids': [Command.create({'name': 'TaxTag12345', 'applicability': 'taxes'})]
                     }),
                 ],
                 "refund_repartition_line_ids": [
                     Command.update(last_refund_rep_line.id, {
-                        'factor_percent': -100,
+                        'tax_part': 'reverse',
                         'account_id': self.company_data['default_account_tax_purchase'].id,
                     }),
                 ],
@@ -197,14 +202,14 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
             {
                 'body_content': '<b>Invoice</b> repartition line 3',
                 'tracking_values': [
-                    (False, 'char', '0.0', '-100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Non-Deductible Tax', 'Reverse Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'None', "['TaxTag12345']", {'field_info': {'name': 'Tax Grids', 'desc': 'Tax Grids', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Refund</b> repartition line 3',
                 'tracking_values': [
                     (False, 'char', 'None', '131000 Tax Paid', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
-                    (False, 'char', '0.0', '-100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Non-Deductible Tax', 'Reverse Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'False', 'True', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
             },
@@ -224,9 +229,9 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
         self.flush_tracking()
 
         last_invoice_rep_line = self.company_data['default_tax_sale'].invoice_repartition_line_ids\
-            .filtered(lambda tax_rep: not tax_rep.factor_percent)
+            .filtered(lambda tax_rep: tax_rep.tax_part == 'non_deductible')
         last_refund_rep_line = self.company_data['default_tax_sale'].refund_repartition_line_ids\
-            .filtered(lambda tax_rep: not tax_rep.factor_percent)
+            .filtered(lambda tax_rep: tax_rep.tax_part == 'non_deductible')
 
         with self.mock_mail_gateway(), self.mock_mail_app():
             self.company_data['default_tax_sale'].write({
@@ -252,37 +257,39 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
             {
                 'body_content': '<b>Invoice</b> repartition line 1',
                 'tracking_values': [
-                    (False, 'char', '100.0', '0.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Base', 'Non-Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Invoice</b> repartition line 2',
                 'tracking_values': [
                     (False, 'char', '251000 Tax Received', 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
+                    (False, 'char', 'Deductible Tax', 'Base', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'True', 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Invoice</b> repartition line 3',
                 'tracking_values': [
                     (False, 'char', 'None', '251000 Tax Received', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
-                    (False, 'char', '0.0', '100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Non-Deductible Tax', 'Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'False', 'True', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Refund</b> repartition line 1',
                 'tracking_values': [
-                    (False, 'char', '100.0', '0.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Base', 'Non-Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Refund</b> repartition line 2',
                 'tracking_values': [
                     (False, 'char', '251000 Tax Received', 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
+                    (False, 'char', 'Deductible Tax', 'Base', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'True', 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
             }, {
                 'body_content': '<b>Refund</b> repartition line 3',
                 'tracking_values': [
                     (False, 'char', 'None', '251000 Tax Received', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
-                    (False, 'char', '0.0', '100.0', {'field_info': {'name': 'Factor Percent', 'desc': 'Factor Percent', 'type': 'char'}}),
+                    (False, 'char', 'Non-Deductible Tax', 'Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', 'False', 'True', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
             },
@@ -322,6 +329,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                 'body_content': '<b>Removed Invoice</b> repartition line 3',
                 'tracking_values': [
                     (False, 'char', False, 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
+                    (False, 'char', False, 'Non-Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', False, 'None', {'field_info': {'name': 'Tax Grids', 'desc': 'Tax Grids', 'type': 'char'}}),
                     (False, 'char', False, 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
@@ -329,6 +337,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                 'body_content': '<b>Removed Refund</b> repartition line 3',
                 'tracking_values': [
                     (False, 'char', False, 'None', {'field_info': {'name': 'Account', 'desc': 'Account', 'type': 'char'}}),
+                    (False, 'char', False, 'Non-Deductible Tax', {'field_info': {'name': 'Based On', 'desc': 'Based On', 'type': 'char'}}),
                     (False, 'char', False, 'None', {'field_info': {'name': 'Tax Grids', 'desc': 'Tax Grids', 'type': 'char'}}),
                     (False, 'char', False, 'False', {'field_info': {'name': 'Use in tax closing', 'desc': 'Use in tax closing', 'type': 'char'}}),
                 ],
@@ -414,12 +423,11 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'account_id': account_1.id,
                 }),
                 Command.create({
-                    'factor_percent': -100,
+                    'tax_part': 'reverse',
                     'repartition_type': 'tax',
                     'account_id': account_2.id,
                 }),
@@ -429,12 +437,11 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'account_id': account_1.id,
                 }),
                 Command.create({
-                    'factor_percent': -100,
+                    'tax_part': 'reverse',
                     'repartition_type': 'tax',
                     'account_id': account_2.id,
                 }),
@@ -505,9 +512,9 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
         with self.assertRaisesRegex(ValidationError, "delete taxes that are currently in use"):
             sales_15_perc.unlink()
 
-    def test_negative_factor_percent(self):
+    def test_reverse_tax_line_without_tax_line(self):
         account_1 = self.company_data['default_account_tax_sale'].copy()
-        with self.assertRaisesRegex(ValidationError, r"Invoice and credit note distribution should have a total factor \(\+\) equals to 100\."):
+        with self.assertRaisesRegex(ValidationError, r"A distribution must contain exactly one tax line \(or deductible tax line\)\."):
             self.env['account.tax'].create({
                 'name': "tax",
                 'amount': 15.0,
@@ -517,7 +524,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                         'repartition_type': 'base',
                     }),
                     Command.create({
-                        'factor_percent': -100,
+                        'tax_part': 'reverse',
                         'repartition_type': 'tax',
                         'account_id': account_1.id,
                     }),
@@ -527,7 +534,7 @@ class TestAccountTax(AccountTestInvoicingCommon, MailCase):
                         'repartition_type': 'base',
                     }),
                     Command.create({
-                        'factor_percent': -100,
+                        'tax_part': 'reverse',
                         'repartition_type': 'tax',
                         'account_id': account_1.id,
                     }),

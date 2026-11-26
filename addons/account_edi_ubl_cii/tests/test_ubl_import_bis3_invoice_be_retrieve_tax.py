@@ -98,13 +98,13 @@ class TestUblImportBis3InvoiceBERetrieveTax(TestUblImportBis3InvoiceBE):
             ubl_cii_tax_category_code='AE',
             invoice_repartition_line_ids=[
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
             refund_repartition_line_ids=[
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
         )
         invoice = self._import_invoice_as_attachment_on(
@@ -254,13 +254,13 @@ class TestUblImportBis3InvoiceBERetrieveTax(TestUblImportBis3InvoiceBE):
         reverse_charge_repartition = {
             'invoice_repartition_line_ids': [
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
             'refund_repartition_line_ids': [
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
         }
         self.percent_tax(0, ubl_cii_tax_category_code='E')  # See that we prefer the reverse charge over the exempt 0% because of the code set in the XML

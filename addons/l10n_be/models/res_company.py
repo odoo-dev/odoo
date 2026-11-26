@@ -48,6 +48,6 @@ class ResCompany(models.Model):
             if company.vat_disabled:
                 company.account_purchase_receipt_fiscal_position_id = no_subject_to_vat_fp
             else:
-                company.account_purchase_receipt_fiscal_position_id = company._get_or_create_chart_template_record('account.fiscal.position', company_data['account_purchase_receipt_fiscal_position_id'], chart_template_data)
+                company.account_purchase_receipt_fiscal_position_id = False
             vat_disabled_purchase_taxes.active = company.vat_disabled
             company.account_purchase_tax_id = vat_disabled_purchase_21 if company.vat_disabled else default_purchase_tax

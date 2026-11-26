@@ -456,13 +456,13 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             'type_tax_use': 'purchase',
             'invoice_repartition_line_ids': [
                 Command.create({'repartition_type': 'base'}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'account_id': self.company_data['default_account_tax_purchase'].id}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0, 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'repartition_type': 'tax', 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse', 'account_id': self.company_data['default_account_tax_purchase'].id}),
             ],
             'refund_repartition_line_ids': [
                 Command.create({'repartition_type': 'base'}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'account_id': self.company_data['default_account_tax_purchase'].id}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0, 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'repartition_type': 'tax', 'account_id': self.company_data['default_account_tax_purchase'].id}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse', 'account_id': self.company_data['default_account_tax_purchase'].id}),
             ],
         })
 

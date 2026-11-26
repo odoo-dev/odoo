@@ -117,6 +117,14 @@ class AccountAccount(models.Model):
         'account_id', 'tax_id', string='Default Taxes',
         check_company=True,
         context={'append_fields': ['type_tax_use', 'company_id']})
+    tax_deductibility = fields.Float(
+        string="Tax Deductibility",
+        digits=(16, 4),
+        default=1.0,
+        help="Default share of the taxes that can be deducted on vendor bills lines using this account. "
+             "The rest of the tax is added to the cost of the line. "
+             "The general deduction prorata of the company is applied on top of it (multiplied).",
+    )
     note = fields.Text('Internal Notes', tracking=True)
     company_ids = fields.Many2many('res.company', string='Companies', ui_required=True, readonly=False,
         default=lambda self: self.env.company)

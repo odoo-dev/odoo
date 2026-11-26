@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="account.TaxDeductibilityField">
+        <div class="o_tax_deductibility_field d-flex align-items-baseline gap-1 small text-muted">
+            <a t-if="!this.props.hideLabel" href="#" role="button" class="text-nowrap text-muted o_tax_deductibility_explain"
+               title="Where does this deductibility come from?" t-on-click.prevent.stop="this.onClickExplain">Deductibility</a>
+            <t t-call="web.PercentageField"/>
+            <i t-if="this.isManual" class="fa fa-pencil" t-att-title="this.manualTitle"/>
+            <a t-if="this.props.hideLabel" href="#" role="button" class="text-muted o_tax_deductibility_explain"
+               title="Where does this deductibility come from?" t-on-click.prevent.stop="this.onClickExplain">
+                <i class="fa fa-info-circle"/>
+            </a>
+        </div>
+    </t>
+
+    <t t-name="account.TaxDeductibilityPopover">
+        <div class="mw-100">
+            <div class="popover-header d-flex justify-content-between align-items-center gap-2">
+                <span class="fw-bold">Tax Deductibility</span>
+                <button type="button" class="btn-close" t-on-click="this.props.close" tabindex="-1"/>
+            </div>
+            <div class="p-2">
+                <table class="fs-6">
+                    <tbody>
+                        <tr t-foreach="this.props.details.sources" t-as="source" t-key="source_index"
+                            t-att-class="{'text-decoration-line-through text-muted': this.props.details.is_manual}">
+                            <td class="py-1" t-out="source.label"/>
+                            <td class="ps-4 py-1 text-end font-monospace" t-out="this.formatRate(source.rate)"/>
+                        </tr>
+                        <tr t-if="this.showDefault"
+                            t-att-class="{'text-decoration-line-through text-muted': this.props.details.is_manual}">
+                            <td class="py-1">Default</td>
+                            <td class="ps-4 py-1 text-end font-monospace" t-out="this.formatRate(1)"/>
+                        </tr>
+                        <tr t-if="this.props.details.is_manual">
+                            <td class="py-1">Set manually</td>
+                            <td class="ps-4 py-1 text-end font-monospace" t-out="this.formatRate(this.props.details.rate)"/>
+                        </tr>
+                        <tr t-if="this.hasProrata">
+                            <td class="py-1">General deduction prorata</td>
+                            <td class="ps-4 py-1 text-end font-monospace"><t t-if="this.prorataIsFactor">× </t><t t-out="this.formatRate(this.props.details.prorata)"/></td>
+                        </tr>
+                        <tr t-if="this.isComputed" class="border-top">
+                            <th class="py-1">Effective deductibility</th>
+                            <th class="ps-4 py-1 text-end font-monospace" t-out="this.formatRate(this.props.details.effective)"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </t>
+
+</templates>

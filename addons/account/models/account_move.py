@@ -27,6 +27,7 @@ from odoo.tools import (
     float_compare,
     float_is_zero,
     float_repr,
+    float_round,
     format_amount,
     format_date,
     format_list,
@@ -1673,6 +1674,7 @@ class AccountMove(models.Model):
             'sign': sign,
             'special_mode': False if is_invoice else 'total_excluded',
             'name': product_line.name,
+            'tax_deductibility': product_line._get_effective_tax_deductibility(),
         }
 
         computation_key = (product_line.extra_tax_data or {}).get('computation_key', '')
@@ -1700,10 +1702,20 @@ class AccountMove(models.Model):
             sign=sign,
             special_mode='total_excluded',
             special_type='early_payment',
+            tax_deductibility=epd_line._get_effective_tax_deductibility(),
 
             is_refund=self.is_refund(),
             rate=rate,
         )
+
+    def _get_effective_tax_deductibility(self, tax_deductibility):
+        """ Get the deductibility to apply when computing the taxes of a line of this move having the given
+        deductibility (see 'account.move.line._get_effective_tax_deductibility').
+        """
+        self.ensure_one()
+        if self.is_sale_document(include_receipts=True):
+            return 1.0
+        return float_round(tax_deductibility * self.company_id.tax_deduction_prorata, precision_digits=4)
 
     def _prepare_epd_base_lines_for_taxes_computation_from_base_lines(self, base_lines):
         """ Anticipate the epd lines to be generated from the base lines passed as parameter.
@@ -1730,6 +1742,7 @@ class AccountMove(models.Model):
                 sign=1,
                 special_mode='total_excluded',
                 special_type='early_payment',
+                tax_deductibility=self._get_effective_tax_deductibility(all_values.get('tax_deductibility', 1.0)),
 
                 partner_id=self.commercial_partner_id,
                 account_id=self.env['account.account'].browse(all_values['account_id']),
@@ -1788,6 +1801,7 @@ class AccountMove(models.Model):
             sign=sign,
             special_mode='total_excluded',
             special_type='non_deductible',
+            tax_deductibility=non_deductible_line._get_effective_tax_deductibility(),
 
             is_refund=self.is_refund(),
             rate=rate,
@@ -1827,6 +1841,7 @@ class AccountMove(models.Model):
                     special_type='non_deductible',
                     tax_ids=line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed'),
                     currency_id=self.currency_id,
+                    tax_deductibility=line._get_effective_tax_deductibility(),
                 )
             ]
         non_deductible_lines += [
@@ -3448,7 +3463,7 @@ class AccountMove(models.Model):
         def get_base_line_tracked_fields(line):
             grouping_key = AccountTax._prepare_base_line_grouping_key(fake_base_line)
             if line.move_id.is_invoice(include_receipts=True):
-                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_percentage', 'extra_tax_data']
+                extra_fields = ['price_unit', 'quantity', 'discount', 'deductible_percentage', 'tax_deductibility', 'extra_tax_data']
             else:
                 extra_fields = ['amount_currency']
             return list(grouping_key.keys()) + extra_fields
@@ -3707,6 +3722,7 @@ class AccountMove(models.Model):
                     'balance': -1 * non_deductible_base,
                     'amount_currency': -1 * non_deductible_base_currency,
                     'tax_ids': [Command.set(line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed').ids)],
+                    'tax_deductibility': line.tax_deductibility,
                     'sequence': line.sequence + 1,
                 })
 

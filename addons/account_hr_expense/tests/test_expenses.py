@@ -800,11 +800,9 @@ class TestAccountExpenses(TestAccountExpenseCommon):
             'cash_basis_transition_account_id': caba_transition_account.id,
             'invoice_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'tax',
                     'tag_ids': caba_tag.ids,
                 }),

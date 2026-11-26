@@ -109,6 +109,8 @@
                                                    widget="many2many_tax_tags"
                                                    optional="hide"
                                             />
+                                            <field name="tax_deductibility" string="Deductibility" widget="percentage"
+                                                   optional="hide" invisible="not tax_ids"/>
                                             <field name="analytic_distribution" widget="analytic_distribution" string="Analytic"
                                                    groups="analytic.group_analytic_accounting"
                                                    options="{'account_field': 'account_id', 'business_domain': 'general'}"/>

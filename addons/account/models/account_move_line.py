@@ -10,7 +10,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import RedirectWarning, UserError, ValidationError
 from odoo.fields import Command, Domain
 from odoo.models import Query
-from odoo.tools import SQL, OrderedSet, float_compare, frozendict, groupby
+from odoo.tools import SQL, OrderedSet, float_compare, float_round, frozendict, groupby
 
 from odoo.addons.account.models.account_move import MAX_HASH_VERSION
 from odoo.addons.web.controllers.utils import clean_action
@@ -485,6 +485,16 @@ class AccountMoveLine(models.Model):
              "the rest is treated as a private expense. Use this for mixed-use costs (e.g. a home office, "
              "a car used partly for personal trips)."
     )
+    tax_deductibility = fields.Float(
+        string="Tax Deductibility",
+        digits=(16, 4),
+        compute='_compute_tax_deductibility', store=True, readonly=False, precompute=True, copy=True,
+        help="Share of the taxes of this line that can be deducted. The rest is added to the cost, on the same "
+             "account as the line. Only taxes having a deductible / non-deductible distribution are impacted.\n"
+             "On vendor bills, the general deduction prorata of the company is applied on top of it (multiplied).\n"
+             "On tax lines, this is the effective deductibility that has been applied.",
+    )
+    tax_deductibility_details = fields.Json(compute='_compute_tax_deductibility_details')
 
     # === Invoice sync fields === #
     term_key = fields.Json(compute='_compute_term_key', exportable=False)
@@ -1477,6 +1487,8 @@ class AccountMoveLine(models.Model):
                 'account_id': base_line['account_id']._origin.id,
                 'analytic_distribution': base_line['analytic_distribution'],
                 'tax_ids': [Command.set([tax_data['tax'].id for tax_data in base_line['tax_details']['taxes_data']])],
+                # The discount on the taxes follows the deductibility of the discounted lines.
+                'tax_deductibility': base_line['_invoice_line'].tax_deductibility,
             }
 
         def dispatch_exclude_function(base_line, tax_data):
@@ -2021,6 +2033,105 @@ class AccountMoveLine(models.Model):
                     raise Exception("Matching number should be the full reconcile")
             elif line.matched_debit_ids or line.matched_credit_ids:
                 raise Exception("Should have number")
+
+    @api.depends('account_id', 'move_id.move_type', 'move_id.commercial_partner_id', 'display_type')
+    def _compute_tax_deductibility(self):
+        for line in self:
+            if line.tax_repartition_line_id or line.display_type in ('epd', 'non_deductible_product'):
+                # Tax lines and lines generated from the product lines: the deductibility is set when generating them.
+                line.tax_deductibility = line._origin.tax_deductibility if line._origin else 1.0
+            elif line.display_type == 'product' and not line.move_id.is_sale_document(include_receipts=True):
+                # Purchase documents, but also the journal entries (e.g. bank fees with taxes).
+                line.tax_deductibility = line._get_default_tax_deductibility()
+            else:
+                line.tax_deductibility = 1.0
+
+    def _get_tax_deductibility_sources(self):
+        """ Get the sources of the default deductibility of a product line on a purchase document or a journal
+        entry, before applying the general deduction prorata of the company: the deductibility of the account and the
+        one of the vendor. Only the sources different from 100% are returned.
+        Meant to be overridden to insert other sources (e.g. the vehicle, the kind of document).
+
+        :return: A list of dictionaries with a 'label' and a 'rate' (between 0.0 and 1.0).
+        """
+        self.ensure_one()
+        sources = []
+        if self.account_id and float_compare(self.account_id.tax_deductibility, 1.0, precision_digits=4):
+            sources.append({
+                'label': self.account_id.display_name,
+                'rate': self.account_id.tax_deductibility,
+            })
+        partner = self.move_id.commercial_partner_id.with_company(self.move_id.company_id)
+        if partner and float_compare(partner.property_supplier_tax_deductibility, 1.0, precision_digits=4):
+            sources.append({
+                'label': _("Vendor %s", partner.display_name),
+                'rate': partner.property_supplier_tax_deductibility,
+            })
+        return sources
+
+    def _get_default_tax_deductibility(self):
+        """ Get the default deductibility of a product line, i.e. the product of its sources (see
+        '_get_tax_deductibility_sources'). A deductibility set manually on the line takes precedence.
+
+        :return: A float between 0.0 and 1.0.
+        """
+        self.ensure_one()
+        tax_deductibility = 1.0
+        for source in self._get_tax_deductibility_sources():
+            tax_deductibility *= source['rate']
+        return float_round(tax_deductibility, precision_digits=4)
+
+    @api.depends('tax_deductibility', 'account_id', 'move_id.move_type', 'move_id.commercial_partner_id', 'move_id.company_id.tax_deduction_prorata')
+    def _compute_tax_deductibility_details(self):
+        for line in self:
+            line.tax_deductibility_details = line._get_tax_deductibility_details()
+
+    def _get_tax_deductibility_details(self):
+        """ Explain the deductibility applied on the taxes of this line, e.g.
+        account (35%) x vendor (80%) = 28%, set manually to 30%, x general prorata (90%) = 27%.
+
+        :return: A dictionary.
+        """
+        self.ensure_one()
+        move = self.move_id
+        is_sale = bool(move) and move.is_sale_document(include_receipts=True)
+        if is_sale or self.display_type != 'product':
+            sources, default = [], self.tax_deductibility
+        else:
+            sources, default = self._get_tax_deductibility_sources(), self._get_default_tax_deductibility()
+        prorata = move.company_id.tax_deduction_prorata if move and not is_sale else 1.0
+        return {
+            'sources': sources,
+            'default': default,
+            'is_manual': bool(float_compare(self.tax_deductibility, default, precision_digits=4)),
+            'rate': self.tax_deductibility,
+            'prorata': prorata,
+            'effective': self._get_effective_tax_deductibility() if move else self.tax_deductibility,
+        }
+
+    def _get_effective_tax_deductibility(self):
+        """ Get the deductibility to apply when computing the taxes of this line: the specific deductibility of the
+        line multiplied by the general deduction prorata of the company. Sale documents are not concerned.
+        Note: only the taxes having a deductible repartition line are impacted.
+
+        :return: A float between 0.0 and 1.0.
+        """
+        self.ensure_one()
+        return self.move_id._get_effective_tax_deductibility(self.tax_deductibility)
+
+    def _is_non_deductible_tax_line(self):
+        """ Indicate if this line is the non-deductible part of a tax, being a cost rather than a tax to pay / recover.
+        When the tax has no non-deductible repartition line, this part is linked to the base repartition line.
+        """
+        self.ensure_one()
+        tax_rep = self.tax_repartition_line_id
+        return bool(tax_rep) and tax_rep.tax_part in ('non_deductible', 'base')
+
+    @api.constrains('tax_deductibility')
+    def _constrains_tax_deductibility(self):
+        for line in self:
+            if line.tax_deductibility < 0.0 or line.tax_deductibility > 1.0:
+                raise ValidationError(_("The tax deductibility must be between 0% and 100%."))
 
     @api.constrains('deductible_percentage')
     def _constrains_deductible_percentage(self):
@@ -3985,6 +4096,7 @@ class AccountMoveLine(models.Model):
             'tax_repartition_line_id': self.tax_repartition_line_id.id,
             'tax_ids': [Command.set(self.tax_ids.ids)] + kwargs.pop('tax_ids', []),
             'tax_tag_ids': [Command.set(self.tax_tag_ids.ids)],
+            'tax_deductibility': self.tax_deductibility,
             'group_tax_id': self.group_tax_id.id,
             'partner_id': self.partner_id.id,
             **kwargs,

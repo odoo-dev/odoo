@@ -82,14 +82,14 @@ class TestTax(TestTaxCommon):
             'amount': 20,
             'type_tax_use': 'none',
             'invoice_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
             'refund_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
         })
         self.env.company.country_id = self.env.ref('base.in')

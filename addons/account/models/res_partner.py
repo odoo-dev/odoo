@@ -286,6 +286,15 @@ class ResPartner(models.Model):
         check_company=True,
         string='Vendor Payment Terms',
     )
+    property_supplier_tax_deductibility = fields.Float(
+        string="Tax Deductibility",
+        company_dependent=True,
+        default=1.0,
+        digits=(16, 4),
+        help="Share of the taxes billed by this vendor that can be deducted, e.g. for invoices not meeting the legal "
+             "requirements. Multiplied with the deductibility of the expense account and the general deduction "
+             "prorata of the company.",
+    )
     ref_company_ids = fields.One2many('res.company', 'partner_id',
         string='Companies that refers to partner')
     supplier_invoice_count = fields.Integer(compute='_compute_supplier_invoice_count', string='# Vendor Bills')

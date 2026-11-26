@@ -448,12 +448,12 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             is_withholding_tax=True,
             withholding_sequence_id=self.withholding_sequence.id,
             invoice_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0, 'tag_ids': base_tag_1.ids}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': tax_tag_1.ids}),
+                Command.create({'repartition_type': 'base', 'tag_ids': base_tag_1.ids}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': tax_tag_1.ids}),
             ],
             refund_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0, 'tag_ids': base_tag_1.ids}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': tax_tag_1.ids}),
+                Command.create({'repartition_type': 'base', 'tag_ids': base_tag_1.ids}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': tax_tag_1.ids}),
             ],
         )
         withholding_tax_2 = self.percent_tax(
@@ -461,12 +461,12 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             is_withholding_tax=True,
             withholding_sequence_id=self.withholding_sequence.id,
             invoice_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0, 'tag_ids': base_tag_2.ids}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': tax_tag_2.ids}),
+                Command.create({'repartition_type': 'base', 'tag_ids': base_tag_2.ids}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': tax_tag_2.ids}),
             ],
             refund_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0, 'tag_ids': base_tag_2.ids}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': tax_tag_2.ids}),
+                Command.create({'repartition_type': 'base', 'tag_ids': base_tag_2.ids}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': tax_tag_2.ids}),
             ],
         )
 
@@ -554,65 +554,6 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             # base lines:
             {'balance': 300.0},
             {'balance': -300.0},
-        ])
-
-    def test_withholding_tax_repartition_line(self):
-        """ Ensure that a withholding tax with multiple tax repartition line triggers multiple lines in the final entry
-        with correct tax tag, amount and account.
-        """
-        withholding_tax = self.percent_tax(
-            -1,
-            is_withholding_tax=True,
-            withholding_sequence_id=self.withholding_sequence.id,
-            invoice_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 60.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 40.0}),
-            ],
-            refund_repartition_line_ids=[
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 60.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 40.0}),
-            ],
-        )
-        self.product_b.taxes_id = withholding_tax
-        invoice = self.env['account.move'].create({
-            'move_type': 'out_invoice',
-            'partner_id': self.partner_a.id,
-            'invoice_line_ids': [Command.create({
-                'product_id': self.product_b.id,
-            })],
-        })
-        invoice.action_post()
-
-        # We then open the wizard, and expect a single withholding line (There is only one tax!)
-        payment_register = self.env['account.payment.register']\
-            .with_context(active_model='account.move', active_ids=invoice.ids)\
-            .create({})
-        self.assertRecordValues(payment_register, [{
-            'amount': 200.0,
-            'withholding_net_amount': 198.0,
-        }])
-        self.assertRecordValues(payment_register.withholding_line_ids, [{
-            'original_base_amount': 200.0,
-            'original_tax_amount': 2.0,
-            'base_amount': 200.0,
-            'amount': 2.0,
-        }])
-
-        payment = payment_register._create_payments()
-        self.assertRecordValues(payment.move_id.line_ids, [
-            # Liquidity line:
-            {'balance': 198.0},
-            # Receivable line:
-            {'balance': -200.0},
-            # withholding lines:
-            {'balance': 1.2},
-            {'balance': 0.8},
-            # base line:
-            {'balance': 200.0},
-            # Counterpart:
-            {'balance': -200.0},
         ])
 
     def test_withholding_analytic_distribution(self):
@@ -1084,12 +1025,12 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
             is_withholding_tax=True,
             withholding_sequence_id=self.withholding_sequence.id,
             invoice_repartition_line_ids=[
-                Command.create({"repartition_type": "base", "factor_percent": 100.0, "tag_ids": base_tag.ids}),
-                Command.create({"repartition_type": "tax", "factor_percent": 100.0, "tag_ids": tax_tag.ids}),
+                Command.create({"repartition_type": "base", "tag_ids": base_tag.ids}),
+                Command.create({"repartition_type": "tax", "tag_ids": tax_tag.ids}),
             ],
             refund_repartition_line_ids=[
-                Command.create({"repartition_type": "base", "factor_percent": 100.0, "tag_ids": base_tag.ids}),
-                Command.create({"repartition_type": "tax", "factor_percent": 100.0, "tag_ids": tax_tag.ids}),
+                Command.create({"repartition_type": "base", "tag_ids": base_tag.ids}),
+                Command.create({"repartition_type": "tax", "tag_ids": tax_tag.ids}),
             ],
         )
         invoice = self.env["account.move"].create({

@@ -61,6 +61,7 @@
                                     <group>
                                         <field name="account_type" widget="account_type_selection"/>
                                         <field name="tax_ids" widget="many2many_tax_tags" invisible="account_type == 'off_balance'" options="{'no_quick_create': True}"/>
+                                        <field name="tax_deductibility" widget="percentage" invisible="account_type not in ('expense', 'expense_depreciation', 'expense_direct_cost', 'asset_fixed', 'asset_non_current', 'asset_current')"/>
                                         <field name="tag_ids" widget="many2many_tags" domain="[('applicability', '=', 'accounts')]" context="{'default_applicability': 'accounts'}" options="{'no_create_edit': True, 'color_field': 'color'}"/>
                                         <field name="account_stock_variation_id" invisible="account_type != 'asset_current'" decoration-muted="not account_stock_variation_active"/>
                                         <field name="account_stock_expense_id" invisible="account_type != 'asset_current'" placeholder="For Perpetual Continental Only" groups="base.group_no_one" decoration-muted="not account_stock_expense_active"/>

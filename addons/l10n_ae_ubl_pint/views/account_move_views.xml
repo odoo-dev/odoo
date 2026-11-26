@@ -17,7 +17,7 @@
                                domain="[('code', 'not in', ['01000000', '00100000', '00000001'])] if l10n_ae_invoice_type == 'commercial' else []" placeholder="Leave empty if not applicable" invisible="l10n_ae_invoice_type == 'simplified'" readonly="state != 'draft'"/>
                     </div>
             </xpath>
-            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='tax_ids']" position="after">
+            <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='taxes']" position="after">
                 <field name="l10n_ae_item_type" optional="hide" column_invisible="parent.country_code != 'AE' or parent.l10n_ae_invoice_type == 'simplified'"/>
                 <field name="l10n_ae_hs_code" optional="hide" column_invisible="parent.country_code != 'AE' or parent.l10n_ae_invoice_type == 'simplified'" invisible="l10n_ae_item_type == 'S'"/>
                 <field name="l10n_ae_service_accounting_code" optional="hide" column_invisible="parent.country_code != 'AE' or parent.l10n_ae_invoice_type == 'simplified'" invisible="l10n_ae_item_type == 'G'"/>

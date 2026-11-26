@@ -439,6 +439,12 @@ class AccountPartialReconcile(models.Model):
         base_tags = tax_ids.get_tax_tags(tax_line.tax_repartition_line_id.filtered(lambda rl: rl.document_type == 'refund').tax_id, 'base')
         product_tags = tax_line.tax_tag_ids.filtered(lambda x: x.applicability == 'products')
         all_tags = base_tags + tax_line.tax_repartition_line_id.tag_ids + product_tags
+        if tax_line._is_non_deductible_tax_line():
+            # The non-deductible tax is already a cost on the invoice: like for the base, only report it, without
+            # moving any amount (the counterpart is on the same account).
+            account = tax_line.company_id.account_cash_basis_base_account_id or tax_line.account_id
+        else:
+            account = tax_line.tax_repartition_line_id.account_id or tax_line.company_id.account_cash_basis_base_account_id or tax_line.account_id
 
         return {
             'name': tax_line.name,
@@ -448,7 +454,7 @@ class AccountPartialReconcile(models.Model):
             'tax_repartition_line_id': tax_line.tax_repartition_line_id.id,
             'tax_ids': [Command.set(tax_ids.ids)],
             'tax_tag_ids': [Command.set(all_tags.ids)],
-            'account_id': tax_line.tax_repartition_line_id.account_id.id or tax_line.company_id.account_cash_basis_base_account_id.id or tax_line.account_id.id,
+            'account_id': account.id,
             'amount_currency': amount_currency,
             'currency_id': tax_line.currency_id.id,
             'partner_id': tax_line.partner_id.id,
@@ -470,7 +476,7 @@ class AccountPartialReconcile(models.Model):
             'name': cb_tax_line_vals['name'],
             'debit': cb_tax_line_vals['credit'],
             'credit': cb_tax_line_vals['debit'],
-            'account_id': tax_line.account_id.id,
+            'account_id': cb_tax_line_vals['account_id'] if tax_line._is_non_deductible_tax_line() else tax_line.account_id.id,
             'amount_currency': -cb_tax_line_vals['amount_currency'],
             'currency_id': cb_tax_line_vals['currency_id'],
             'partner_id': cb_tax_line_vals['partner_id'],
@@ -675,8 +681,9 @@ class AccountPartialReconcile(models.Model):
                         counterpart_line_vals = self._prepare_cash_basis_counterpart_tax_line_vals(tax_line, line_vals)
                         counterpart_line_vals['sequence'] = sequence + 1
 
-                        move_index = len(moves_to_create_and_post) + len(moves_to_create_in_draft)
-                        to_reconcile_after.append((tax_line, move_index, counterpart_line_vals['sequence']))
+                        if not tax_line._is_non_deductible_tax_line():
+                            move_index = len(moves_to_create_and_post) + len(moves_to_create_in_draft)
+                            to_reconcile_after.append((tax_line, move_index, counterpart_line_vals['sequence']))
 
                     else:
                         # Base line.

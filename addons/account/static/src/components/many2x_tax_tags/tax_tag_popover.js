@@ -11,19 +11,14 @@ export class TaxTagPopup extends Component {
     });
 
     /**
-     * Join the tag names of every repartition line of a given type, suffixing
-     * each one with its factor when the line does not take the whole amount.
+     * Join the tag names of every repartition line of a given type.
      * Returns an empty string when the type carries no tag, so that the rows
      * and columns without any are left out.
      */
     formatTags(lines, type) {
         return lines
             .filter((line) => line.type === type)
-            .flatMap((line) =>
-                line.tag_names.map(
-                    (name) => name + (line.factor_percent ? ` (${line.factor_percent}%)` : "")
-                )
-            )
+            .flatMap((line) => line.tag_names)
             .join(", ");
     }
 

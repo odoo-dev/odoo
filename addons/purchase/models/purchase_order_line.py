@@ -148,7 +148,7 @@ class PurchaseOrderLine(models.Model):
     technical_price_unit = fields.Float(help="Technical field for price computation", readonly=False, store=True,
                                         compute='_compute_price_unit_and_date_planned_and_name')
 
-    @api.depends('product_qty', 'price_unit', 'tax_ids', 'discount', 'document_tax_mode')
+    @api.depends('product_qty', 'price_unit', 'tax_ids', 'discount', 'document_tax_mode', 'product_id', 'order_id.partner_id')
     def _compute_amount(self):
         AccountTax = self.env['account.tax']
         for line in self:
@@ -159,10 +159,31 @@ class PurchaseOrderLine(models.Model):
             line.price_subtotal = base_line['tax_details']['total_excluded_currency']
             line.price_total = base_line['tax_details']['total_included_currency']
             line.price_tax = line.price_total - line.price_subtotal
+            tax_deductibility = line._get_tax_deductibility()
             line.non_deductible_tax = sum(
-                tax_data['tax_amount_currency'] * tax_data['tax'].non_deductible_amount
+                tax_data['tax_amount_currency'] * tax_data['tax']._get_non_deductible_ratio(tax_deductibility)
                 for tax_data in base_line['tax_details']['taxes_data']
             )
+
+    def _get_tax_deductibility(self):
+        """ Get the deductibility the taxes of this line are expected to have once billed: the one of the expense
+        account of the product and the one of the vendor, multiplied by the general deduction prorata of the company.
+
+        :return: A float between 0.0 and 1.0.
+        """
+        self.ensure_one()
+        company = self.company_id or self.env.company
+        tax_deductibility = 1.0
+        if self.product_id:
+            accounts = self.product_id.product_tmpl_id.with_company(company).get_product_accounts(
+                fiscal_pos=self.order_id.fiscal_position_id,
+            )
+            if accounts['expense']:
+                tax_deductibility = accounts['expense'].tax_deductibility
+        partner = self.order_id.partner_id.commercial_partner_id.with_company(company)
+        if partner:
+            tax_deductibility *= partner.property_supplier_tax_deductibility
+        return float_round(tax_deductibility * company.tax_deduction_prorata, precision_digits=4)
 
     def _prepare_base_line_for_taxes_computation(self):
         """ Convert the current record to a dictionary in order to use the generic taxes computation method

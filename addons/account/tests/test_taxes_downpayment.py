@@ -2074,14 +2074,14 @@ class TestTaxesDownPayment(TestTaxCommon):
         tax = self.percent_tax(
             21,
             invoice_repartition_line_ids=[
-                Command.create({'factor_percent': 100, 'repartition_type': 'base'}),
-                Command.create({'factor_percent': 100, 'repartition_type': 'tax'}),
-                Command.create({'factor_percent': -100, 'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'tax_part': 'reverse', 'repartition_type': 'tax'}),
             ],
             refund_repartition_line_ids=[
-                Command.create({'factor_percent': 100, 'repartition_type': 'base'}),
-                Command.create({'factor_percent': 100, 'repartition_type': 'tax'}),
-                Command.create({'factor_percent': -100, 'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'tax_part': 'reverse', 'repartition_type': 'tax'}),
             ],
         )
         document_params = self.init_document(lines=[

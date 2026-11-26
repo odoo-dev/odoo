@@ -267,6 +267,7 @@
                 </group>
                 <group name="purchase" position="inside">
                     <field string="Payment Terms" name="property_supplier_payment_term_id" options="{'no_open': True, 'no_create': True}" groups="account.group_account_invoice,account.group_account_readonly"/>
+                    <field name="property_supplier_tax_deductibility" widget="percentage" groups="account.group_account_invoice,account.group_account_readonly"/>
                     <field string="Payment Method"
                            name="property_outbound_payment_method_line_id"
                            options="{'no_open': True, 'no_create': True}"

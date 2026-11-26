@@ -1070,11 +1070,11 @@ class AccountChartTemplate(models.AbstractModel):
                     if account_template_xml_id in existing_accounts:
                         continue
 
-                    sign_comparator = '<' if float(foreign_tax_rep_line.get('factor_percent', 100)) < 0 else '>'
+                    tax_part_operator = 'in' if foreign_tax_rep_line.get('tax_part') == 'reverse' else 'not in'
                     minimal_domain = [
                         *self.env['account.tax.repartition.line']._check_company_domain(company),
                         ('account_id', '!=', False),
-                        ('factor_percent', sign_comparator, 0),
+                        ('tax_part', tax_part_operator, ('reverse', 'base')),
                     ]
                     additional_domain = [
                         ('tax_id.type_tax_use', '=', type_tax_use),

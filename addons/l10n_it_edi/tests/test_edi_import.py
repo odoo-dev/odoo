@@ -139,7 +139,7 @@ class TestItEdiImport(TestItEdi, TestAccountEdiProxyUser):
             ('type_tax_use', '=', 'purchase'),
             ('l10n_it_exempt_reason', '=', False),
         ]).filtered(
-            lambda tax: all(rl.factor_percent >= 0 for rl in tax.invoice_repartition_line_ids)
+            lambda tax: all(rl.tax_part != 'reverse' for rl in tax.invoice_repartition_line_ids)
         )[0]
         # A distinct rate so the importer's search can never select it directly:
         # it can only land on the line through the fiscal position mapping.

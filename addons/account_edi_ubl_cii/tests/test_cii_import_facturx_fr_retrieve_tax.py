@@ -98,13 +98,13 @@ class TestCiiImportFacturXFRRetrieveTax(CiiImportFacturXFR):
             ubl_cii_tax_category_code='AE',
             invoice_repartition_line_ids=[
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
             refund_repartition_line_ids=[
                 Command.create({'repartition_type': 'base', 'tag_ids': []}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': 100}),
-                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'factor_percent': -100}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': []}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [], 'tax_part': 'reverse'}),
             ],
         )
         invoice = self._import_invoice_as_attachment_on(

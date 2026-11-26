@@ -437,15 +437,15 @@ class TestAccountEarlyPaymentDiscount(AccountTestInvoicingCommon):
             'type_tax_use': 'purchase',
             'invoice_repartition_line_ids': [
                 # pylint: disable=bad-whitespace
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0,    'tag_ids': [Command.set(tax_tags[0].ids)]}),
-                Command.create({'repartition_type': 'tax',  'factor_percent': 100.0,    'tag_ids': [Command.set(tax_tags[1].ids)]}),
-                Command.create({'repartition_type': 'tax',  'factor_percent': -100.0,   'tag_ids': [Command.set(tax_tags[2].ids)]}),
+                Command.create({'repartition_type': 'base', 'tag_ids': [Command.set(tax_tags[0].ids)]}),
+                Command.create({'repartition_type': 'tax',  'tag_ids': [Command.set(tax_tags[1].ids)]}),
+                Command.create({'repartition_type': 'tax',  'tax_part': 'reverse',   'tag_ids': [Command.set(tax_tags[2].ids)]}),
             ],
             'refund_repartition_line_ids': [
                 # pylint: disable=bad-whitespace
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0,    'tag_ids': [Command.set(tax_tags[3].ids)]}),
-                Command.create({'repartition_type': 'tax',  'factor_percent': 100.0,    'tag_ids': [Command.set(tax_tags[4].ids)]}),
-                Command.create({'repartition_type': 'tax',  'factor_percent': -100.0,   'tag_ids': [Command.set(tax_tags[5].ids)]}),
+                Command.create({'repartition_type': 'base', 'tag_ids': [Command.set(tax_tags[3].ids)]}),
+                Command.create({'repartition_type': 'tax',  'tag_ids': [Command.set(tax_tags[4].ids)]}),
+                Command.create({'repartition_type': 'tax',  'tax_part': 'reverse',   'tag_ids': [Command.set(tax_tags[5].ids)]}),
             ],
         })
 
@@ -499,20 +499,19 @@ class TestAccountEarlyPaymentDiscount(AccountTestInvoicingCommon):
             'amount': 21,
             'invoice_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                     'tag_ids': [Command.set(tax_tag.ids)],
                 }),
                 Command.create({
-                    'factor_percent': 100, 'repartition_type': 'tax',
+                    'repartition_type': 'tax',
                 }),
             ],
             'refund_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100, 'repartition_type': 'base',
+                    'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 100, 'repartition_type': 'tax',
+                    'repartition_type': 'tax',
                 }),
             ],
         })
@@ -897,13 +896,13 @@ class TestAccountEarlyPaymentDiscount(AccountTestInvoicingCommon):
             'amount': 17.0,
             'invoice_repartition_line_ids': [
                 Command.create({'repartition_type': 'base'}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
             'refund_repartition_line_ids': [
                 Command.create({'repartition_type': 'base'}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
         }
 

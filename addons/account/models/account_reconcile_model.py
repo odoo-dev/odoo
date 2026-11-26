@@ -57,6 +57,24 @@ class AccountReconcileModelLine(models.Model):
         ondelete='restrict',
         check_company=True,
     )
+    tax_deductibility = fields.Float(
+        string="Tax Deductibility",
+        digits=(16, 4),
+        compute='_compute_tax_deductibility', store=True, readonly=False, precompute=True,
+        help="Share of the taxes that can be deducted, for the journal items created by this line. "
+             "Defaults to the one of the account.",
+    )
+
+    @api.depends('account_id')
+    def _compute_tax_deductibility(self):
+        for line in self:
+            line.tax_deductibility = line.account_id.tax_deductibility if line.account_id else 1.0
+
+    @api.constrains('tax_deductibility')
+    def _check_tax_deductibility(self):
+        for line in self:
+            if line.tax_deductibility < 0.0 or line.tax_deductibility > 1.0:
+                raise ValidationError(_("The tax deductibility must be between 0% and 100%."))
 
     @api.onchange('amount_type')
     def _onchange_amount_type(self):

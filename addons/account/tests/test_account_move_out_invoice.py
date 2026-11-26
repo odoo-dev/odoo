@@ -668,25 +668,6 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
             {
                 'name': child_tax_1.name,
                 'product_id': False,
-                'account_id': self.company_data['default_account_revenue'].id,
-                'partner_id': self.partner_a.id,
-                'product_uom_id': False,
-                'quantity': False,
-                'discount': 0.0,
-                'price_unit': 0.0,
-                'price_subtotal': 0.0,
-                'price_total': 0.0,
-                'tax_ids': child_tax_2.ids,
-                'tax_line_id': child_tax_1.id,
-                'currency_id': self.company_data['currency'].id,
-                'amount_currency': -120.0,
-                'debit': 0.0,
-                'credit': 120.0,
-                'date_maturity': False,
-            },
-            {
-                'name': child_tax_1.name,
-                'product_id': False,
                 'account_id': self.company_data['default_account_tax_sale'].id,
                 'partner_id': self.partner_a.id,
                 'product_uom_id': False,
@@ -698,9 +679,9 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
                 'tax_ids': child_tax_2.ids,
                 'tax_line_id': child_tax_1.id,
                 'currency_id': self.company_data['currency'].id,
-                'amount_currency': -80.0,
+                'amount_currency': -200.0,
                 'debit': 0.0,
-                'credit': 80.0,
+                'credit': 200.0,
                 'date_maturity': False,
             },
             {
@@ -3903,14 +3884,14 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
             'name': "test_quick_edit_total_amount_with_reverse_charge",
             'amount': 15.0,
             'invoice_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
             'refund_repartition_line_ids': [
-                Command.create({'repartition_type': 'base', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0}),
+                Command.create({'repartition_type': 'base'}),
+                Command.create({'repartition_type': 'tax'}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse'}),
             ],
         })
         self.env.company.quick_edit_mode_enabled = True
@@ -4757,13 +4738,13 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
             'is_base_affected': True,
             'invoice_repartition_line_ids': [
                 Command.create({'repartition_type': 'base', 'tag_ids': [Command.set(tags_a[0].ids)]}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': [Command.set(tags_a[1].ids)]}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0, 'tag_ids': [Command.set(tags_a[2].ids)]}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [Command.set(tags_a[1].ids)]}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse', 'tag_ids': [Command.set(tags_a[2].ids)]}),
             ],
             'refund_repartition_line_ids': [
                 Command.create({'repartition_type': 'base', 'tag_ids': [Command.set(tags_a[3].ids)]}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': 100.0, 'tag_ids': [Command.set(tags_a[4].ids)]}),
-                Command.create({'repartition_type': 'tax', 'factor_percent': -100.0, 'tag_ids': [Command.set(tags_a[5].ids)]}),
+                Command.create({'repartition_type': 'tax', 'tag_ids': [Command.set(tags_a[4].ids)]}),
+                Command.create({'repartition_type': 'tax', 'tax_part': 'reverse', 'tag_ids': [Command.set(tags_a[5].ids)]}),
             ],
         })
         tax_b = self.env['account.tax'].create({

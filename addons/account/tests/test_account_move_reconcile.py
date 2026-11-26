@@ -3458,38 +3458,22 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
             'invoice_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 30,
                     'account_id': self.tax_account_1.id,
                     'repartition_type': 'tax',
                     'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
                 }),
             ],
             'refund_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 30,
                     'account_id': self.tax_account_1.id,
                     'repartition_type': 'tax',
                     'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
                 }),
             ],
         })
@@ -3501,38 +3485,22 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             'analytic': True,
             'invoice_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 30,
                     'account_id': self.tax_account_1.id,
                     'repartition_type': 'tax',
                     'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
                 }),
             ],
             'refund_repartition_line_ids': [
                 Command.create({
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 Command.create({
-                    'factor_percent': 30,
                     'account_id': self.tax_account_1.id,
                     'repartition_type': 'tax',
                     'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
                 }),
             ],
         })
@@ -5096,34 +5064,28 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
             'invoice_repartition_line_ids': [
                 (0, 0, {
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 (0, 0, {
-                    'factor_percent': 40,
+                    'tax_part': 'deductible',
                     'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
                 }),
 
                 (0, 0, {
-                    'factor_percent': 60,
-                    'repartition_type': 'tax',
+                    'tax_part': 'non_deductible',
                 }),
             ],
             'refund_repartition_line_ids': [
                 (0, 0, {
-                    'factor_percent': 100,
                     'repartition_type': 'base',
                 }),
                 (0, 0, {
-                    'factor_percent': 40,
+                    'tax_part': 'deductible',
                     'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
                 }),
 
                 (0, 0, {
-                    'factor_percent': 60,
-                    'repartition_type': 'tax',
+                    'tax_part': 'non_deductible',
                 }),
             ],
         })
@@ -5138,6 +5100,8 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             line_form.tax_ids.clear()
             line_form.tax_ids.add(tax)
         invoice = move_form.save()
+        # 40% of the tax is deductible, 60% is not.
+        invoice.invoice_line_ids.tax_deductibility = 0.4
         invoice.action_post()
 
         # make payment
@@ -5170,7 +5134,9 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
                 'debit': 64.0,
                 'credit': 0.0},
             {
-                'account_id': self.cash_basis_transfer_account.id,
+                # The non-deductible part is already a cost on the invoice: it is only reported, without moving
+                # any amount out of the expense account.
+                'account_id': self.cash_basis_base_account.id,
                 'debit': 0.0,
                 'credit': 96.0
             },
@@ -5181,6 +5147,8 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             }
         ]
         self.assertRecordValues(caba_move.line_ids, expected_values)
+        expense_account = invoice.invoice_line_ids.account_id
+        self.assertFalse(caba_move.line_ids.filtered(lambda line: line.account_id == expense_account))
 
     def test_cash_basis_full_refund(self):
         """ Ensure the caba entry and the exchange difference journal entry for caba are not created in case of full
@@ -5374,50 +5342,34 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             str(analytic_account_b.id): 100,
         }
 
-        tax = self.env['account.tax'].create({
-            'name': 'cash basis 20%',
-            'type_tax_use': 'purchase',
-            'amount': 20,
-            'tax_exigibility': 'on_payment',
-            'analytic': False,
-            'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
-            'invoice_repartition_line_ids': [
-                Command.create({
-                    'factor_percent': 100,
-                    'repartition_type': 'base',
-                }),
-                Command.create({
-                    'factor_percent': 30,
-                    'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
-                }),
-            ],
-            'refund_repartition_line_ids': [
-                Command.create({
-                    'factor_percent': 100,
-                    'repartition_type': 'base',
-                }),
-                Command.create({
-                    'factor_percent': 30,
-                    'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
-                }),
-            ],
-        })
+        # The 20% tax is split into a 6% tax (30%) and a 14% tax (70%), each having a single tax repartition line.
+        tax = self.env['account.tax'].create([
+            {
+                'name': f'cash basis {amount}%',
+                'type_tax_use': 'purchase',
+                'amount': amount,
+                'tax_exigibility': 'on_payment',
+                'analytic': False,
+                'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
+                **{
+                    field: [
+                        Command.create({
+                            'repartition_type': 'base',
+                        }),
+                        Command.create({
+                            'account_id': account.id,
+                            'repartition_type': 'tax',
+                            'use_in_tax_closing': use_in_tax_closing,
+                        }),
+                    ]
+                    for field in ('invoice_repartition_line_ids', 'refund_repartition_line_ids')
+                },
+            }
+            for amount, account, use_in_tax_closing in (
+                (6, self.tax_account_1, True),
+                (14, self.tax_account_2, False),
+            )
+        ])
 
         invoice = self.env['account.move'].create([{
             'move_type': 'out_invoice',
@@ -5561,50 +5513,34 @@ class TestAccountMoveReconcile(AccountTestInvoicingCommon):
             str(analytic_account_b.id): 100,
         }
 
-        tax = self.env['account.tax'].create({
-            'name': 'cash basis 20%',
-            'type_tax_use': 'purchase',
-            'amount': 20,
-            'tax_exigibility': 'on_payment',
-            'analytic': True,
-            'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
-            'invoice_repartition_line_ids': [
-                Command.create({
-                    'factor_percent': 100,
-                    'repartition_type': 'base',
-                }),
-                Command.create({
-                    'factor_percent': 30,
-                    'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
-                }),
-            ],
-            'refund_repartition_line_ids': [
-                Command.create({
-                    'factor_percent': 100,
-                    'repartition_type': 'base',
-                }),
-                Command.create({
-                    'factor_percent': 30,
-                    'account_id': self.tax_account_1.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': True,
-                }),
-                Command.create({
-                    'factor_percent': 70,
-                    'account_id': self.tax_account_2.id,
-                    'repartition_type': 'tax',
-                    'use_in_tax_closing': False,
-                }),
-            ],
-        })
+        # The 20% tax is split into a 6% tax (30%) and a 14% tax (70%), each having a single tax repartition line.
+        tax = self.env['account.tax'].create([
+            {
+                'name': f'cash basis {amount}%',
+                'type_tax_use': 'purchase',
+                'amount': amount,
+                'tax_exigibility': 'on_payment',
+                'analytic': True,
+                'cash_basis_transition_account_id': self.cash_basis_transfer_account.id,
+                **{
+                    field: [
+                        Command.create({
+                            'repartition_type': 'base',
+                        }),
+                        Command.create({
+                            'account_id': account.id,
+                            'repartition_type': 'tax',
+                            'use_in_tax_closing': use_in_tax_closing,
+                        }),
+                    ]
+                    for field in ('invoice_repartition_line_ids', 'refund_repartition_line_ids')
+                },
+            }
+            for amount, account, use_in_tax_closing in (
+                (6, self.tax_account_1, True),
+                (14, self.tax_account_2, False),
+            )
+        ])
 
         invoice = self.env['account.move'].create([{
             'move_type': 'out_invoice',

@@ -77,7 +77,7 @@ class AccountMoveLine(models.Model):
                 SELECT
                     %(aml_fields_select)s,
                     ANY_VALUE(tax_rep.account_id) AS rep_account_id,
-                    ANY_VALUE(tax_rep.factor_percent) AS factor_percent,
+                    ANY_VALUE(CASE WHEN tax_rep.tax_part = 'reverse' THEN -1 ELSE 1 END) AS tax_rep_sign,
                     ANY_VALUE(tax_rep.use_in_tax_closing) AS use_in_tax_closing,
                     ANY_VALUE(COALESCE(aml.group_tax_id, aml.tax_line_id)) AS applied_tax_id,
                     COALESCE(
@@ -155,7 +155,7 @@ class AccountMoveLine(models.Model):
                 ) AND (
                         move.move_type != 'entry'
                     OR (tax.tax_exigibility = 'on_payment' AND tax.cash_basis_transition_account_id IS NOT NULL)
-                    OR sign(base_line.balance) = sign(tax_line.balance * tax.amount * tax_line.factor_percent)
+                    OR sign(base_line.balance) = sign(tax_line.balance * tax.amount * tax_line.tax_rep_sign)
                 ) AND (
                     NOT tax.include_base_amount
                     OR NOT tax.is_base_affected

@@ -6,7 +6,7 @@
             <field name="model">account.move</field>
             <field name="inherit_id" ref="account.view_move_form"/>
             <field name="arch" type="xml">
-                <xpath expr="//list//field[@name='tax_ids']" position="after">
+                <xpath expr="//field[@name='invoice_line_ids']/list/column[@name='taxes']" position="after">
                     <field name="l10n_gcc_invoice_tax_amount" string="VAT Amount" optional="show" column_invisible="parent.country_code != 'AE'"/>
                 </xpath>
             </field>

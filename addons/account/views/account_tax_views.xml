@@ -39,11 +39,13 @@
             <field name="arch" type="xml">
                 <list editable="bottom" create="1" delete="1">
                     <field name="sequence" widget="handle"/>
-                    <field name="factor_percent"
+                    <field name="repartition_type" column_invisible="True"/>
+                    <field name="tax_part"/>
+                    <field name="account_id"
                            invisible="repartition_type == 'base'"
-                           widget="account_tax_repartition_line_factor_percent"/>
-                    <field name="repartition_type"/>
-                    <field name="account_id" invisible="repartition_type == 'base'" decoration-muted="not account_active" context="{'active_test': True}"/>
+                           decoration-muted="not account_active"
+                           context="{'active_test': True}"
+                           placeholder="Same as base"/>
                     <field name="tag_ids"
                            widget="many2many_tags"
                            options="{'no_create': True}"
@@ -63,9 +65,8 @@
                     <templates>
                         <t t-name="card">
                             <div class="card-body d-flex justify-content-center gap-1 flex-wrap">
-                                <field name="factor_percent" digits="[1, 2]" invisible="repartition_type == 'base'"/>
-                                <span invisible="repartition_type == 'base'">%</span>
-                                <field name="repartition_type"/>
+                                <field name="repartition_type" invisible="1"/>
+                                <field name="tax_part"/>
                                 <span invisible="not account_id">on</span>
                                 <field name="account_id" invisible="not account_id"/>
                                 <div class="w-100" invisible="not tag_ids"/>
@@ -83,8 +84,8 @@
             <field name="arch" type="xml">
                 <form string="Account Tax Distribution Line">
                     <group>
-                        <field name="factor_percent"/>
-                        <field name="repartition_type"/>
+                        <field name="tax_part"/>
+                        <field name="repartition_type" invisible="1"/>
                         <field name="account_id"/>
                         <field name="tag_ids" widget="many2many_tags"/>
                         <field name="use_in_tax_closing" widget="boolean_toggle"/>

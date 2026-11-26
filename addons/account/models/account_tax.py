@@ -198,7 +198,6 @@ class AccountTax(models.Model):
     # Technical field depicting if the tax has at least one repartition line with a percentage below 0.
     # Used for the taxes computation to manage the reverse charge taxes having a repartition +100 -100.
     has_negative_factor = fields.Boolean(compute='_compute_has_negative_factor')
-    non_deductible_amount = fields.Float(compute='_compute_non_deductible_amount')
     account_move_line_ids = fields.Many2many(
         comodel_name='account.move.line',
         relation='account_move_line_account_tax_rel',
@@ -361,7 +360,7 @@ class AccountTax(models.Model):
         for tax in self:
             tax.is_used = tax._origin in used_taxes
 
-    @api.depends('is_used', 'repartition_line_ids.account_id', 'repartition_line_ids.sequence', 'repartition_line_ids.factor_percent', 'repartition_line_ids.use_in_tax_closing', 'repartition_line_ids.tag_ids')
+    @api.depends('is_used', 'repartition_line_ids.account_id', 'repartition_line_ids.sequence', 'repartition_line_ids.tax_part', 'repartition_line_ids.use_in_tax_closing', 'repartition_line_ids.tag_ids')
     def _compute_repartition_lines_str(self):
         for tax in self:
             repartition_lines_str = tax.repartition_lines_str or ""
@@ -377,7 +376,7 @@ class AccountTax(models.Model):
                     #   3. Update the last refund repartition line factor to 50%
                     sequence = (invoice_sequence := invoice_sequence + 1) if repartition_line.document_type == 'invoice' else (refund_sequence := refund_sequence + 1)
                     repartition_line_info[(repartition_line.document_type, sequence)] = {
-                        _('Factor Percent'): repartition_line.factor_percent,
+                        _('Based On'): dict(repartition_line._fields['tax_part']._description_selection(self.env)).get(repartition_line.tax_part),
                         _('Account'): repartition_line.account_id.display_name or _('None'),
                         _('Tax Grids'): repartition_line.tag_ids.mapped('name') or _('None'),
                         _('Use in tax closing'): _('True') if repartition_line.use_in_tax_closing else _('False'),
@@ -551,17 +550,23 @@ class AccountTax(models.Model):
             while index < len(invoice_repartition_line_ids):
                 inv_rep_ln = invoice_repartition_line_ids[index]
                 ref_rep_ln = refund_repartition_line_ids[index]
-                if inv_rep_ln.repartition_type != ref_rep_ln.repartition_type or inv_rep_ln.factor_percent != ref_rep_ln.factor_percent:
-                    raise ValidationError(_("Invoice and credit note distribution should match (same percentages, in the same order)."))
+                if inv_rep_ln.tax_part != ref_rep_ln.tax_part:
+                    raise ValidationError(_("Invoice and credit note distribution should match (same kind of lines, in the same order)."))
                 index += 1
 
-            tax_reps = invoice_repartition_line_ids.filtered(lambda tax_rep: tax_rep.repartition_type == 'tax')
-            total_pos_factor = sum(tax_reps.filtered(lambda tax_rep: tax_rep.factor > 0.0).mapped('factor'))
-            if float_compare(total_pos_factor, 1.0, precision_digits=2):
-                raise ValidationError(_("Invoice and credit note distribution should have a total factor (+) equals to 100."))
-            total_neg_factor = sum(tax_reps.filtered(lambda tax_rep: tax_rep.factor < 0.0).mapped('factor'))
-            if total_neg_factor and float_compare(total_neg_factor, -1.0, precision_digits=2):
-                raise ValidationError(_("Invoice and credit note distribution should have a total factor (-) equals to 100."))
+            for rep_lines in (invoice_repartition_line_ids, refund_repartition_line_ids):
+                nb_deductible = len(rep_lines.filtered(lambda x: x.tax_part == 'deductible'))
+                nb_non_deductible = len(rep_lines.filtered(lambda x: x.tax_part == 'non_deductible'))
+                if nb_deductible > 1 or nb_non_deductible > 1:
+                    raise ValidationError(_("A distribution can contain at most one deductible tax line and one non-deductible tax line."))
+                if nb_non_deductible and not nb_deductible:
+                    raise ValidationError(_("A non-deductible tax line requires a deductible tax line in the same distribution."))
+                if nb_deductible and rep_lines.filtered(lambda x: x.tax_part == 'tax'):
+                    raise ValidationError(_("A distribution can't mix deductible tax lines with plain tax lines."))
+                if len(rep_lines.filtered(lambda x: x.tax_part in ('tax', 'deductible'))) != 1:
+                    raise ValidationError(_("A distribution must contain exactly one tax line (or deductible tax line)."))
+                if len(rep_lines.filtered(lambda x: x.tax_part == 'reverse')) > 1:
+                    raise ValidationError(_("A distribution can contain at most one reverse tax line."))
 
     @api.constrains('children_tax_ids', 'type_tax_use')
     def _check_children_scope(self):
@@ -679,18 +684,24 @@ class AccountTax(models.Model):
         for tax in self:
             tax.tax_label = tax.invoice_label or tax.name
 
-    @api.depends(
-        'invoice_repartition_line_ids.repartition_type',
-        'invoice_repartition_line_ids.use_in_tax_closing',
-        'invoice_repartition_line_ids.factor_percent',
-    )
-    def _compute_non_deductible_amount(self):
-        for tax in self:
-            tax.non_deductible_amount = sum(
-                rep_line.factor_percent / 100.0
-                for rep_line in tax.invoice_repartition_line_ids
-                if rep_line.repartition_type == 'tax' and not rep_line.use_in_tax_closing
-            )
+    def _get_non_deductible_ratio(self, tax_deductibility=1.0):
+        """ Get the share of the tax amount that can't be recovered and becomes a cost, for a given deductibility of
+        the journal item: the non-deductible part of a tax having a deductible line, or the whole tax when its tax line
+        isn't part of the tax closing (e.g. a tax for a company not subject to VAT).
+
+        :param tax_deductibility:   The deductibility of the journal item (between 0.0 and 1.0).
+        :return:                    A float between 0.0 and 1.0.
+        """
+        self.ensure_one()
+        tax_reps = self.invoice_repartition_line_ids.filtered(lambda tax_rep: tax_rep.tax_part in ('tax', 'deductible'))
+        if tax_reps.filtered(lambda tax_rep: tax_rep.tax_part == 'deductible'):
+            return 1.0 - tax_deductibility
+        return 1.0 if tax_reps and not tax_reps[0].use_in_tax_closing else 0.0
+
+    def _can_be_non_deductible(self):
+        """ Indicate if the tax can generate a non-deductible amount, whatever the deductibility. """
+        self.ensure_one()
+        return self._get_non_deductible_ratio(tax_deductibility=0.0) != 0.0
 
     @api.onchange('amount_type')
     def onchange_amount_type(self):
@@ -1672,6 +1683,11 @@ class AccountTax(models.Model):
             'partner_id': load('partner_id', self.env['res.partner']),
             'account_id': load('account_id', self.env['account.account']),
             'analytic_distribution': load('analytic_distribution', None),
+
+            # The share of the tax that can be deducted, used to split the tax amount between the 'deductible'
+            # and 'non_deductible' repartition lines. 1.0 means fully deductible.
+            # Not using 'load' that would turn a forced 0.0 into the fallback.
+            'tax_deductibility': kwargs['tax_deductibility'] if 'tax_deductibility' in kwargs else load('tax_deductibility', 1.0),
         }
 
         extra_tax_data = self._import_base_line_extra_tax_data(base_line, load('extra_tax_data', {}) or {})
@@ -1739,6 +1755,7 @@ class AccountTax(models.Model):
             'partner_id': load('partner_id', self.env['res.partner']),
             'account_id': load('account_id', self.env['account.account']),
             'analytic_distribution': load('analytic_distribution', None),
+            'tax_deductibility': kwargs['tax_deductibility'] if 'tax_deductibility' in kwargs else load('tax_deductibility', 1.0),
             'sign': load('sign', 1.0),
             'amount_currency': load('amount_currency', 0.0),
             'balance': load('balance', 0.0),
@@ -2384,6 +2401,7 @@ class AccountTax(models.Model):
             'account_id': tax_rep_data['account'].id or base_line_grouping_key['account_id'],
             'tax_ids': [Command.set(tax_rep_data['taxes'].ids)],
             'tax_tag_ids': [Command.set(tax_rep_data['tax_tags'].ids)],
+            'tax_deductibility': tax_rep_data['tax_deductibility'],
             '__keep_zero_line': False,
         }
 
@@ -2407,7 +2425,66 @@ class AccountTax(models.Model):
             'account_id': tax_line['account_id'].id,
             'tax_ids': [Command.set(tax_line['tax_ids'].ids)],
             'tax_tag_ids': [Command.set(tax_line['tax_tag_ids'].ids)],
+            'tax_deductibility': float_round(tax_line['tax_deductibility'], precision_digits=4),
         }
+
+    @api.model
+    def _get_tax_rep_deductibility_factor(self, tax_rep, tax_part, deductibility):
+        """ Get the factor to apply on the tax amount for a repartition line, given the deductibility of the
+        base line.
+
+        [!] Only added python-side.
+
+        :param tax_rep:         An account.tax.repartition.line record.
+        :param tax_part:        The part of the tax distributed by this line (see 'tax_part' on the repartition line).
+        :param deductibility:   The share of the tax that can be deducted (between 0.0 and 1.0).
+        :return:                The factor as a float.
+        """
+        if tax_part == 'deductible':
+            return deductibility
+        if tax_part == 'non_deductible':
+            return 1.0 - deductibility
+        return tax_rep.factor
+
+    @api.model
+    def _get_tax_rep_target_account(self, tax_rep, tax_part, base_line, include_caba_tags):
+        """ Get the account on which the amount of a repartition line has to be posted.
+
+        [!] Only added python-side.
+
+        :param tax_rep:             An account.tax.repartition.line record.
+        :param tax_part:            The part of the tax distributed by this line (see 'tax_part' on the repartition line).
+        :param base_line:           A base line generated by '_prepare_base_line_for_taxes_computation'.
+        :param include_caba_tags:   Indicate if the cash basis tags need to be taken into account.
+        :return:                    An account.account record.
+        """
+        if tax_part == 'non_deductible':
+            # The non-deductible part is a cost, not a tax to be paid/recovered: it never transits through the
+            # cash basis transition account.
+            return tax_rep.account_id or base_line['account_id']
+        return tax_rep._get_aml_target_tax_account(force_caba_exigibility=include_caba_tags) or base_line['account_id']
+
+    @api.model
+    def _get_tax_line_name(self, base_line, tax_data, tax_rep_data):
+        """ Get the label of the tax line generated for a repartition line.
+
+        [!] Only added python-side.
+
+        :param base_line:       A base line generated by '_prepare_base_line_for_taxes_computation'.
+        :param tax_data:        One of the tax data in base_line['tax_details']['taxes_data'].
+        :param tax_rep_data:    One of the tax repartition data in tax_data['tax_reps_data'].
+        :return:                The label as a string.
+        """
+        if 'manual_tax_line_name' in base_line:
+            return base_line['manual_tax_line_name']
+        tax = tax_data['tax']
+        tax_part = tax_rep_data['tax_part']
+        deductibility = tax_rep_data['tax_deductibility']
+        if tax_part not in ('deductible', 'non_deductible') or float_compare(deductibility, 1.0, precision_digits=4) == 0:
+            return tax.name
+        if tax_part == 'deductible':
+            return _("%(tax_name)s D%(percentage)s%%", tax_name=tax.name, percentage=float_repr(deductibility * 100.0, 2).rstrip('0').rstrip('.'))
+        return _("%(tax_name)s ND%(percentage)s%%", tax_name=tax.name, percentage=float_repr((1.0 - deductibility) * 100.0, 2).rstrip('0').rstrip('.'))
 
     @api.model
     def _add_accounting_data_to_base_line_tax_details(self, base_line, company, include_caba_tags=False):
@@ -2449,6 +2526,8 @@ class AccountTax(models.Model):
             product_tags = product.sudo().account_tag_ids
             base_line['tax_tag_ids'] |= product_tags
 
+        deductibility = float_round(min(max(base_line.get('tax_deductibility', 1.0), 0.0), 1.0), precision_digits=4)
+
         for tax_data in taxes_data:
             tax = tax_data['tax']
 
@@ -2468,18 +2547,32 @@ class AccountTax(models.Model):
                 'tax_amount_currency': 0.0,
                 'tax_amount': 0.0,
             }
+            # The non-deductible line is optional: when missing, the non-deductible part follows the configuration
+            # of the base (same account as the base line, same tax grids as the base repartition line).
+            tax_reps_with_part = [(tax_rep, tax_rep.tax_part) for tax_rep in tax_reps]
+            if (
+                not tax_data['is_reverse_charge']
+                and any(tax_part == 'deductible' for _tax_rep, tax_part in tax_reps_with_part)
+                and not any(tax_part == 'non_deductible' for _tax_rep, tax_part in tax_reps_with_part)
+            ):
+                base_rep = tax[repartition_lines_field].filtered(lambda x: x.repartition_type == 'base')[:1]
+                tax_reps_with_part.append((base_rep, 'non_deductible'))
+
             tax_reps_data = tax_data['tax_reps_data'] = []
-            for tax_rep in tax_reps:
+            for tax_rep, tax_part in tax_reps_with_part:
                 tax_amount_currency = tax_data.get('tax_amount_currency')
 
                 if self.env.context.get('compute_all_use_raw_base_lines'):
                     tax_amount_currency = tax_data.get('raw_tax_amount_currency')
 
+                factor = self._get_tax_rep_deductibility_factor(tax_rep, tax_part, deductibility)
                 tax_rep_data = {
                     'tax_rep': tax_rep,
-                    'tax_amount_currency': currency.round(tax_amount_currency * tax_rep.factor * tax_rep_sign),
-                    'tax_amount': company_currency.round(tax_data['tax_amount'] * tax_rep.factor * tax_rep_sign),
-                    'account': tax_rep._get_aml_target_tax_account(force_caba_exigibility=include_caba_tags) or base_line['account_id'],
+                    'tax_part': tax_part,
+                    'tax_amount_currency': currency.round(tax_amount_currency * factor * tax_rep_sign),
+                    'tax_amount': company_currency.round(tax_data['tax_amount'] * factor * tax_rep_sign),
+                    'account': self._get_tax_rep_target_account(tax_rep, tax_part, base_line, include_caba_tags),
+                    'tax_deductibility': deductibility if tax_part in ('deductible', 'non_deductible') else 1.0,
                 }
                 total_tax_rep_amounts['tax_amount_currency'] += tax_rep_data['tax_amount_currency']
                 total_tax_rep_amounts['tax_amount'] += tax_rep_data['tax_amount']
@@ -2526,6 +2619,7 @@ class AccountTax(models.Model):
                 tax_rep_data['taxes'] = tax_data['taxes']
                 tax_rep_data['tax_tags'] = product_tags
                 if include_caba_tags or tax.tax_exigibility == 'on_invoice':
+                    # Note: when the non-deductible line is missing, 'tax_rep' is the base repartition line.
                     tax_rep_data['tax_tags'] |= tax_rep.tag_ids
                 if tax.include_base_amount:
                     for other_tax, tags in subsequent_tags_per_tax.items():
@@ -3155,11 +3249,10 @@ class AccountTax(models.Model):
                 },
             ))
             for tax_data in tax_details['taxes_data']:
-                tax = tax_data['tax']
                 for tax_rep_data in tax_data['tax_reps_data']:
                     grouping_key = frozendict(tax_rep_data['grouping_key'])
                     tax_line = tax_lines_mapping[grouping_key]
-                    tax_line['name'] = base_line.get('manual_tax_line_name', tax.name)
+                    tax_line['name'] = self._get_tax_line_name(base_line, tax_data, tax_rep_data)
                     tax_line['tax_base_amount'] += sign * tax_data['base_amount']
                     tax_line['amount_currency'] += sign * tax_rep_data['tax_amount_currency']
                     tax_line['balance'] += sign * tax_rep_data['tax_amount']
@@ -5224,15 +5317,31 @@ class AccountTaxRepartitionLine(models.Model):
     _check_company_auto = True
     _check_company_domain = models.check_company_domain_parent_of
 
-    factor_percent = fields.Float(
-        string="%",
-        default=100,
-        digits=(16, 12),
-        required=True,
-        help="Factor to apply on the journal items generated from this distribution line, in percents",
+    factor = fields.Float(
+        string="Factor Ratio",
+        compute="_compute_factor",
+        help="Factor to apply on the tax amount for this distribution line: 1.0 for the base and the tax, -1.0 for the "
+             "reverse tax. The split between the deductible and non-deductible parts depends on the deductibility of "
+             "the journal items.",
     )
-    factor = fields.Float(string="Factor Ratio", compute="_compute_factor", help="Factor to apply on the journal items generated from this distribution line")
-    repartition_type = fields.Selection(string="Based On", selection=[('base', 'Base'), ('tax', 'of tax')], required=True, default='tax', help="Base on which the factor will be applied.")
+    repartition_type = fields.Selection(string="Repartition Type", selection=[('base', 'Base'), ('tax', 'of tax')], required=True, default='tax', help="Base on which the factor will be applied.")
+    tax_part = fields.Selection(
+        string="Based On",
+        selection=[
+            ('base', "Base"),
+            ('tax', "Tax"),
+            ('deductible', "Deductible Tax"),
+            ('non_deductible', "Non-Deductible Tax"),
+            ('reverse', "Reverse Tax"),
+        ],
+        compute='_compute_tax_part', store=True, readonly=False, precompute=True,
+        help="Which part of the tax this line distributes:\n"
+             "- Base: the base amount.\n"
+             "- Tax: the whole tax amount, whatever the deductibility (e.g. withholding taxes, eco-taxes).\n"
+             "- Deductible Tax: the tax amount multiplied by the deductibility of the journal item.\n"
+             "- Non-Deductible Tax: the remaining tax amount. Optional: when missing, the account of the base line and the tax grids of the base are used.\n"
+             "- Reverse Tax: the opposite of the tax amount (reverse charge).",
+    )
     document_type = fields.Selection(string="Related to", selection=[('invoice', 'Invoice'), ('refund', 'Refund')], required=True)
     account_id = fields.Many2one(string="Account",
         comodel_name='account.account',
@@ -5268,10 +5377,49 @@ class AccountTaxRepartitionLine(models.Model):
                 and rep_line.account_id.internal_group not in ('income', 'expense')
             )
 
-    @api.depends('factor_percent')
+    @api.depends('tax_part')
     def _compute_factor(self):
-        for record in self:
-            record.factor = record.factor_percent / 100.0
+        for rep_line in self:
+            if rep_line.tax_part == 'reverse':
+                rep_line.factor = -1.0
+            elif rep_line.tax_part == 'non_deductible':
+                # The actual factor depends on the deductibility of the journal items.
+                rep_line.factor = 0.0
+            else:
+                rep_line.factor = 1.0
+
+    @api.depends('repartition_type')
+    def _compute_tax_part(self):
+        # 'repartition_type' is only the technical split between the base and the tax lines: keep the current
+        # 'tax_part' when it is still consistent with it.
+        for rep_line in self:
+            if rep_line.repartition_type == 'base':
+                rep_line.tax_part = 'base'
+            elif rep_line.tax_part in (False, 'base'):
+                rep_line.tax_part = 'tax'
+
+    @api.model
+    def _get_tax_part_technical_values(self, tax_part):
+        """ Get the technical values matching a 'tax_part'. """
+        return {'repartition_type': 'base' if tax_part == 'base' else 'tax'}
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('tax_part'):
+                vals.update(self._get_tax_part_technical_values(vals['tax_part']))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get('tax_part'):
+            vals = {**vals, **self._get_tax_part_technical_values(vals['tax_part'])}
+        return super().write(vals)
+
+    @api.onchange('tax_part')
+    def _onchange_tax_part(self):
+        if self.tax_part:
+            for fname, value in self._get_tax_part_technical_values(self.tax_part).items():
+                self[fname] = value
 
     @api.onchange('repartition_type')
     def _onchange_repartition_type(self):

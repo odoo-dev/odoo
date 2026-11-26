@@ -510,14 +510,8 @@ class AccountTestInvoicingCommon(ProductCommon):
                             'repartition_type': 'base',
                         }),
                         (0, 0, {
-                            'factor_percent': 40,
                             'repartition_type': 'tax',
                             'account_id': company_data['default_account_tax_sale'].id,
-                        }),
-                        (0, 0, {
-                            'factor_percent': 60,
-                            'repartition_type': 'tax',
-                            # /!\ No account set.
                         }),
                     ],
                     'refund_repartition_line_ids': [
@@ -525,14 +519,8 @@ class AccountTestInvoicingCommon(ProductCommon):
                             'repartition_type': 'base',
                         }),
                         (0, 0, {
-                            'factor_percent': 40,
                             'repartition_type': 'tax',
                             'account_id': company_data['default_account_tax_sale'].id,
-                        }),
-                        (0, 0, {
-                            'factor_percent': 60,
-                            'repartition_type': 'tax',
-                            # /!\ No account set.
                         }),
                     ],
                 }),

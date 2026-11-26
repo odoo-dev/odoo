@@ -424,13 +424,13 @@ class TestItAccountMoveSend(TestItEdi, TestAccountMoveSendCommon):
             'amount_type': 'percent',
             'type_tax_use': 'purchase',
             'invoice_repartition_line_ids': self.repartition_lines(
-                self.RepartitionLine(100, 'base', ('03', 'vj9')),
-                self.RepartitionLine(100, 'tax', ('5v',)),
-                self.RepartitionLine(-100, 'tax', ('4v',))),
+                self.RepartitionLine('base', ('03', 'vj9')),
+                self.RepartitionLine('tax', ('5v',)),
+                self.RepartitionLine('reverse', ('4v',))),
             'refund_repartition_line_ids': self.repartition_lines(
-                self.RepartitionLine(100, 'base', ('03', 'vj9')),
-                self.RepartitionLine(100, 'tax', False),
-                self.RepartitionLine(-100, 'tax', False)),
+                self.RepartitionLine('base', ('03', 'vj9')),
+                self.RepartitionLine('tax', False),
+                self.RepartitionLine('reverse', False)),
         })
 
         # Create a reverse charged bill

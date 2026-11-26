@@ -127,6 +127,12 @@ class ResCompany(models.Model):
     transfer_account_code_prefix = fields.Char(string='Prefix of the transfer accounts')
     account_sale_tax_id = fields.Many2one('account.tax', string="Default Sale Tax", check_company=True)
     account_purchase_tax_id = fields.Many2one('account.tax', string="Default Purchase Tax", check_company=True)
+    tax_deduction_prorata = fields.Float(
+        string="General Deduction Prorata",
+        digits=(16, 4),
+        default=1.0,
+        help="Share of the taxes on purchases the company can deduct, e.g. for a partially exempt activity.",
+    )
     account_purchase_receipt_fiscal_position_id = fields.Many2one('account.fiscal.position', string="Default Purchase Receipt Fiscal Position", check_company=True)
     tax_calculation_rounding_method = fields.Selection([
         ('round_globally', 'Round per Tax'),

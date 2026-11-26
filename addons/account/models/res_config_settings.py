@@ -50,6 +50,10 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
         check_company=True,
     )
+    tax_deduction_prorata = fields.Float(
+        related='company_id.tax_deduction_prorata',
+        readonly=False,
+    )
     account_price_include = fields.Selection(
         string='Default Sales Price Include',
         related='company_id.account_price_include',

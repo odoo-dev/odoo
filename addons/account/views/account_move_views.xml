@@ -1365,15 +1365,30 @@
                                         <field name="product_uom_id" column_invisible="True"/> <!-- kept for onchange('product_id'); the visible uom column is groups-restricted -->
                                         <field name="price_unit" string="Price"/>
                                         <field name="discount" width="50px" string="Disc.%" optional="hide"/>
-                                        <field name="tax_ids" widget="many2many_tax_tags"
-                                               domain="[('type_tax_use', '=?', parent.invoice_filter_type_domain), ('company_id', 'parent_of', parent.company_id), ('country_id', '=', parent.tax_country_id)]"
-                                               context="{
-                                                    'append_fields': not parent.invoice_filter_type_domain and ['type_tax_use'],
-                                                    'active_test': True,
-                                                    'dynamic_fiscal_position_id': parent.fiscal_position_id,
-                                               }"
-                                               options="{'no_create': True}"
-                                               optional="show"/>
+                                        <column name="taxes" string="Taxes">
+                                            <field name="tax_ids" widget="many2many_tax_tags"
+                                                   domain="[('type_tax_use', '=?', parent.invoice_filter_type_domain), ('company_id', 'parent_of', parent.company_id), ('country_id', '=', parent.tax_country_id)]"
+                                                   context="{
+                                                        'append_fields': not parent.invoice_filter_type_domain and ['type_tax_use'],
+                                                        'active_test': True,
+                                                        'dynamic_fiscal_position_id': parent.fiscal_position_id,
+                                                   }"
+                                                   options="{'no_create': True}"
+                                                   optional="show"/>
+                                            <!-- Purchase documents only. Always shown when the line is partially deductible (the general
+                                                 deduction prorata is left aside), whatever the optional toggle. -->
+                                            <field name="tax_deductibility"
+                                                   string="Deductibility"
+                                                   widget="tax_deductibility"
+                                                   invisible="parent.move_type not in ('in_invoice', 'in_refund', 'in_receipt') or display_type != 'product' or not tax_ids or tax_deductibility == 1"/>
+                                            <!-- The toggle only adds the fully deductible lines. -->
+                                            <field name="tax_deductibility"
+                                                   string="Deductibility"
+                                                   widget="tax_deductibility"
+                                                   invisible="parent.move_type not in ('in_invoice', 'in_refund', 'in_receipt') or display_type != 'product' or not tax_ids or tax_deductibility != 1"
+                                                   optional="hide"/>
+                                        </column>
+                                        <field name="tax_deductibility_details" column_invisible="True"/> <!-- recomputed when editing the deductibility -->
                                         <field name="deductible_percentage"
                                                column_invisible="parent.move_type not in ('in_invoice', 'in_refund', 'in_receipt')"
                                                string="Professional"
@@ -1585,6 +1600,12 @@
                                                options="{'no_create': True}"
                                                force_save="1"
                                                readonly="display_type in ('line_section', 'line_note') or tax_line_id or (parent.move_type in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund', 'out_receipt', 'in_receipt') and account_type in ('asset_receivable', 'liability_payable'))"/>
+                                        <field name="tax_deductibility" string="Deductibility" widget="tax_deductibility"
+                                               options="{'hide_label': True}"
+                                               optional="hide"
+                                               column_invisible="parent.move_type != 'entry'"
+                                               invisible="not tax_ids or tax_line_id"/>
+                                        <field name="tax_deductibility_details" column_invisible="True"/> <!-- recomputed when editing the deductibility -->
                                         <field name="debit"
                                                sum="Total Debit"
                                                invisible="display_type in ('line_section', 'line_subsection', 'line_note')"
@@ -1646,6 +1667,10 @@
                                                     'active_test': True,
                                                }"
                                         />
+                                        <field name="tax_deductibility" string="Deductibility" widget="tax_deductibility"
+                                               options="{'hide_label': True}"
+                                               invisible="parent.move_type != 'entry' or not tax_ids or tax_line_id"/>
+                                        <field name="tax_deductibility_details" invisible="True"/> <!-- recomputed when editing the deductibility -->
                                         <field name="date_maturity" required="0" invisible="context.get('view_no_maturity', False)"/>
                                       </group>
                                     </form>
