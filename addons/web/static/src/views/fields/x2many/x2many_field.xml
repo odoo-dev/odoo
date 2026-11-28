@@ -29,7 +29,34 @@
                         </t>
                     </div>
                 </t>
-                <div t-if="this.props.record.data[this.props.name].count > this.props.record.data[this.props.name].limit" class="o_cp_pager" role="search">
+                <div
+                    t-if="this.isSearchable"
+                    t-key="this.list.id"
+                    class="o_x2m_search o_searchview form-control d-flex align-items-center py-1 bg-view"
+                    role="search"
+                >
+                    <i class="o_searchview_icon oi me-2 text-muted" data-icon="search" aria-hidden="true"/>
+                    <input
+                        t-ref="this.searchInputRef"
+                        type="text"
+                        class="o_searchview_input flex-grow-1 border-0 p-0 bg-transparent"
+                        t-att-placeholder="this.searchPlaceholder"
+                        role="searchbox"
+                        t-att-aria-label="this.searchPlaceholder"
+                        t-on-input="(ev) => this.debouncedSearch(ev.target.value)"
+                        t-on-keydown="this.onSearchKeydown"
+                    />
+                    <button
+                        t-if="this.list.searchQuery"
+                        type="button"
+                        class="o_x2m_search_clear oi btn btn-hover-danger border-0 p-0 ms-2 lh-1"
+                        data-icon="close_small"
+                        title="Clear search"
+                        aria-label="Clear search"
+                        t-on-click="() => this.onClearSearch()"
+                    />
+                </div>
+                <div t-if="this.list.visibleIds.length > this.list.limit" class="o_cp_pager" role="search">
                     <Pager t-props="this.pagerProps"/>
                 </div>
             </div>

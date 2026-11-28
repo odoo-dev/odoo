@@ -228,6 +228,9 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
     }
 
     getPreviousRecords(record) {
+        if (this.props.list.searchQuery) {
+            return false;
+        }
         const { records } = this.props.list;
         const previousRecord = records[records.indexOf(record) - 1];
 
@@ -238,6 +241,9 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
     }
 
     getNextRecords(record) {
+        if (this.props.list.searchQuery) {
+            return false;
+        }
         const { records } = this.props.list;
         const comboRecords = getComboRecords(records, record);
 
@@ -258,7 +264,10 @@ export class SaleOrderLineListRenderer extends ProductLabelSectionAndNoteListRen
     // For totals on combo lines
     getFormattedValue(column, record) {
         if (this.isCombo(record) && this.props.aggregatedFields.includes(column.name)) {
-            const total = getComboRecords(this.props.list.records, record).reduce(
+            const total = getComboRecords(
+                this.props.list.unfilteredRecords || this.props.list.records,
+                record
+            ).reduce(
                 (total, record) => total + record.data[column.name],
                 0
             );

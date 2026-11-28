@@ -574,7 +574,11 @@ export class ListRenderer extends Component {
     }
 
     get canResequenceRows() {
-        if (!this.props.list.canResequence() || this.props.readonly) {
+        if (
+            !this.props.list.canResequence() ||
+            this.props.readonly ||
+            this.props.list.searchQuery
+        ) {
             return false;
         }
         const { activeFields, groupBy, groupByField, handleField, orderBy } = this.props.list;

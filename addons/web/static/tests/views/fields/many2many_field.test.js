@@ -1684,7 +1684,14 @@ test("onchange replacing a new record of a many2many", async () => {
         }
         // the server unlinks the new record by its virtual id and creates another one
         const [[, virtualId]] = args[1].timmy;
-        return { value: { timmy: [[3, virtualId], [0, 0, { name: "second" }]] } };
+        return {
+            value: {
+                timmy: [
+                    [3, virtualId],
+                    [0, 0, { name: "second" }],
+                ],
+            },
+        };
     });
     onRpc("web_save", ({ args }) => {
         expect.step("web_save");
@@ -2142,4 +2149,40 @@ test("test view button warning on opening unsaved record", async () => {
     await contains(".o_list_record_open_form_view button").click();
 
     expect.verifySteps(["notification"]);
+});
+
+test("search filters many2many list records across pages", async () => {
+    Partner._records[0].p = [1, 2, 3];
+    onRpc("partner", "web_read", ({ args }) => {
+        if (!args[0].includes(1)) {
+            expect.step(`web_read:${args[0].join(",")}`);
+        }
+    });
+
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="p">
+                    <list limit="2">
+                        <field name="name"/>
+                        <field name="foo"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 3");
+    await contains(".o_x2m_search .o_searchview_input").edit("aaa", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect.verifySteps(["web_read:3"]);
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["aaa"]);
+    expect(".o_x2m_search_clear").toHaveCount(1);
+
+    await contains(".o_x2m_search_clear").click();
+    expect.verifySteps([]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 3");
 });

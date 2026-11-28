@@ -99,6 +99,8 @@
 .o_x2m_control_panel {
     display: flex;
     flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
 
     .o_cp_buttons {
         display: flex;
@@ -107,6 +109,16 @@
     .o_cp_pager {
         display: flex;
         margin-left: auto;
+    }
+    .o_x2m_search {
+        flex: 0 1 280px;
+        min-width: 180px;
+        margin-right: auto;
+
+        .o_searchview_input {
+            min-width: 0;
+            outline: none;
+        }
     }
 }
 

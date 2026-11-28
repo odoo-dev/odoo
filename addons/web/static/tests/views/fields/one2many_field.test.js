@@ -8153,7 +8153,9 @@ test("deleting lines on a slow connection does not send a virtual delete", async
         expect(commands.some(([cmd, id]) => cmd === 2 && typeof id === "string")).toBe(false, {
             message: "a virtual id must never be sent in a DELETE command",
         });
-        if (slowOnchange) expect.step("onchange");
+        if (slowOnchange) {
+            expect.step("onchange");
+        }
         return slowOnchange?.promise;
     });
     await mountView({
@@ -14229,4 +14231,316 @@ test("duplicate records of a one2many (serializes date and datetime values)", as
 
     await clickSave();
     expect.verifySteps(["web_save"]);
+});
+
+test.tags("desktop");
+test("search bar visibility respects threshold, pagination, and options", async () => {
+    Turtle._records.push(
+        { id: 4, name: "Michelangelo", turtle_foo: "cowabunga", turtle_int: 4, partner_ids: [] },
+        { id: 5, name: "Splinter", turtle_foo: "sensei", turtle_int: 5, partner_ids: [] },
+        { id: 6, name: "April", turtle_foo: "news", turtle_int: 6, partner_ids: [] },
+        { id: 7, name: "Casey", turtle_foo: "hockey", turtle_int: 7, partner_ids: [] },
+        { id: 8, name: "Shredder", turtle_foo: "foot", turtle_int: 8, partner_ids: [] },
+        { id: 9, name: "Krang", turtle_foo: "technodrome", turtle_int: 9, partner_ids: [] },
+        { id: 10, name: "Bebop", turtle_foo: "boar", turtle_int: 10, partner_ids: [] },
+        { id: 11, name: "Rocksteady", turtle_foo: "rhino", turtle_int: 11, partner_ids: [] }
+    );
+    // <= 10 records without pagination: hidden
+    Partner._records[0].turtles = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list>
+                        <field name="name"/>
+                        <field name="turtle_foo"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+    expect(".o_x2m_search").toHaveCount(0);
+
+    // > 10 records on single page: shown automatically and filters with 0 RPCs
+    Partner._records[0].turtles = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    onRpc("turtle", "web_read", () => expect.step("unexpected_web_read"));
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list>
+                        <field name="name"/>
+                        <field name="turtle_foo"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+    expect(".o_x2m_search").toHaveCount(1);
+    await contains(".o_x2m_search .o_searchview_input").edit("sensei", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["Splinter"]);
+    expect(".o_x2m_search_clear").toHaveCount(1);
+    expect.verifySteps([]);
+
+    // Custom options: searchable=False hides even when paginated
+    Partner._records[0].turtles = [1, 2, 3];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles" options="{'searchable': False}">
+                    <list limit="2">
+                        <field name="name"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+    expect(".o_x2m_search").toHaveCount(0);
+
+    // Custom options: searchable=True + custom placeholder on small list
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles" options="{'searchable': True, 'search_placeholder': 'Find turtle...'}">
+                    <list>
+                        <field name="name"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+    expect(".o_x2m_search .o_searchview_input").toHaveAttribute("placeholder", "Find turtle...");
+
+    // Hidden on kanban mode
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <kanban limit="2">
+                        <templates>
+                            <t t-name="card">
+                                <field name="name"/>
+                            </t>
+                        </templates>
+                    </kanban>
+                </field>
+            </form>`,
+    });
+    expect(".o_x2m_search").toHaveCount(0);
+});
+
+test.tags("desktop");
+test("search filters x2many records across pages in a single RPC, paginates matches, and keeps typed input intact", async () => {
+    Turtle._records.push(
+        {
+            id: 4,
+            name: "Michelangelo",
+            turtle_bar: false,
+            turtle_foo: "Café spécial",
+            turtle_int: 42,
+            partner_ids: [],
+        },
+        {
+            id: 5,
+            name: "Match One",
+            turtle_bar: true,
+            turtle_foo: "Pizza box",
+            turtle_int: 50,
+            partner_ids: [],
+        },
+        {
+            id: 6,
+            name: "Match Two",
+            turtle_bar: true,
+            turtle_foo: "Pizza slice",
+            turtle_int: 60,
+            partner_ids: [],
+        },
+        {
+            id: 7,
+            name: "Match Three",
+            turtle_bar: true,
+            turtle_foo: "Pizza pie",
+            turtle_int: 70,
+            partner_ids: [],
+        }
+    );
+    Turtle._records[0].turtle_int = 77;
+    Partner._records[0].turtles = [1, 2, 3, 4, 5, 6, 7];
+
+    const readDef = Promise.withResolvers();
+    let deferFirstRead = true;
+    onRpc("turtle", "web_read", async ({ args }) => {
+        expect.step(`web_read:${args[0].join(",")}`);
+        if (deferFirstRead) {
+            deferFirstRead = false;
+            await readDef.promise;
+        }
+    });
+
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list editable="bottom" limit="2">
+                        <field name="name"/>
+                        <field name="turtle_foo"/>
+                        <field name="turtle_int" invisible="name == 'leonardo'"/>
+                        <field name="product_id"/>
+                        <field name="partner_ids" widget="many2many_tags"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 7");
+    expect.verifySteps([]);
+
+    // Typing continues while initial web_read is in flight: resolved search must not overwrite input
+    await contains(".o_x2m_search .o_searchview_input").edit("ca", { confirm: false });
+    await advanceTime(200);
+    await contains(".o_x2m_search .o_searchview_input").edit("cafe", { confirm: false });
+    readDef.resolve();
+    await advanceTime(200);
+    expect.verifySteps(["web_read:3,4,5,6,7"]);
+    expect(".o_x2m_search .o_searchview_input").toHaveValue("cafe");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["Michelangelo"]);
+    expect(".o_x2m_control_panel .o_pager").toHaveCount(0);
+
+    // Filtering > limit keeps pager functional across matched pages (0 extra RPCs)
+    await contains(".o_x2m_search .o_searchview_input").edit("pizza", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect.verifySteps([]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 3");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["Match One", "Match Two"]);
+
+    await contains(".o_x2m_control_panel .o_pager_next").click();
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("3-3 / 3");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["Match Three"]);
+
+    // Escape clears search and restores pagination without extra RPCs
+    await contains(".o_x2m_search .o_searchview_input").focus();
+    await press("Escape");
+    await animationFrame();
+    expect.verifySteps([]);
+    expect(".o_x2m_search .o_searchview_input").toHaveValue("");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 7");
+
+    // Multi-word search across cached many2one & char columns uses 0 RPCs
+    await contains(".o_x2m_search .o_searchview_input").edit("kawa xphone", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect.verifySteps([]);
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["raphael"]);
+
+    // Row-level invisible field values are excluded and 0 matches show empty state
+    await contains(".o_x2m_search .o_searchview_input").edit("77", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect(".o_data_row").toHaveCount(0);
+    expect(".o_x2m_no_search_results").toHaveText("No matching records");
+
+    // Clear button restores pagination cleanly
+    await contains(".o_x2m_search_clear").click();
+    expect.verifySteps([]);
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 7");
+});
+
+test.tags("desktop");
+test("search disables handle resequencing and resets cleanly on discard", async () => {
+    Partner._records[0].turtles = [1, 2, 3];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list editable="bottom" limit="2" default_order="turtle_int">
+                        <field name="turtle_int" widget="handle"/>
+                        <field name="name"/>
+                        <field name="turtle_foo"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+
+    expect(".o_row_handle:not(.o_disabled)").toHaveCount(2);
+
+    await contains(".o_x2m_search .o_searchview_input").edit("kawa", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["raphael"]);
+    expect(".o_row_handle.o_disabled").toHaveCount(1);
+
+    // Edit record and click Discard: search resets and pagination returns
+    await contains(".o_data_row [name=turtle_foo]").click();
+    await contains(".o_data_row [name=turtle_foo] input").edit("edited");
+    await contains(".o_form_button_cancel").click();
+    expect(".o_x2m_search .o_searchview_input").toHaveValue("");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+    expect(".o_x2m_control_panel .o_pager_counter").toHaveText("1-2 / 3");
+});
+
+test.tags("desktop");
+test("adding a line while filtered keeps order on clear and Escape cancels pending search", async () => {
+    Turtle._fields.product_id = fields.Many2one({ relation: "product", default: 37 });
+    Partner._records[0].turtles = [1, 2, 3];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        resId: 1,
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list editable="bottom" limit="2">
+                        <field name="name"/>
+                        <field name="turtle_foo"/>
+                    </list>
+                </field>
+            </form>`,
+    });
+
+    // Type query and immediately press Escape: cleared state must win
+    await contains(".o_x2m_search .o_searchview_input").edit("yop", { confirm: false });
+    await press("Enter");
+    await press("Escape");
+    await animationFrame();
+    expect(".o_x2m_search .o_searchview_input").toHaveValue("");
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+
+    // Filter to the item on page 2, add a new line below it, then clear search
+    await contains(".o_x2m_search .o_searchview_input").edit("kawa", { confirm: false });
+    await press("Enter");
+    await animationFrame();
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["raphael"]);
+
+    await contains(".o_field_x2many_list_row_add button").click();
+    await contains(".o_selected_row [name=name] input").edit("splinter-new");
+    await contains(".o_x2m_search_clear").click();
+    await animationFrame();
+
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["leonardo", "donatello"]);
+    await contains(".o_x2m_control_panel .o_pager_next").click();
+    expect(queryAllTexts(".o_data_row [name=name]")).toEqual(["raphael", "splinter-new"]);
 });

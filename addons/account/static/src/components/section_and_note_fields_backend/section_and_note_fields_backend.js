@@ -40,26 +40,27 @@ function getRecordsUntilSection(list, record, asc, subSection) {
         stopAtTypes.push(DISPLAY_TYPES.SUBSECTION);
     }
 
+    const records = list.unfilteredRecords || list.records;
     const sectionRecords = [];
-    let index = list.records.findIndex(listRecord => listRecord.id === record.id);
+    let index = records.findIndex(listRecord => listRecord.id === record.id);
     if (index === -1) {
         // The record is no longer part of the list
         return { sectionRecords, sectionIndex: index };
     }
     if (asc) {
-        sectionRecords.push(list.records[index]);
+        sectionRecords.push(records[index]);
         index++;
-        while (index < list.records.length && !stopAtTypes.includes(list.records[index].data.display_type)) {
-            sectionRecords.push(list.records[index]);
+        while (index < records.length && !stopAtTypes.includes(records[index].data.display_type)) {
+            sectionRecords.push(records[index]);
             index++;
         }
     } else {
         index--;
-        while (index >= 0 && !stopAtTypes.includes(list.records[index].data.display_type)) {
-            sectionRecords.unshift(list.records[index]);
+        while (index >= 0 && !stopAtTypes.includes(records[index].data.display_type)) {
+            sectionRecords.unshift(records[index]);
             index--;
         }
-        sectionRecords.unshift(list.records[index]);
+        sectionRecords.unshift(records[index]);
     }
 
     return {
@@ -103,7 +104,7 @@ export class SectionAndNoteListRenderer extends ListRenderer {
     }
 
     parentSectionMap = computed(() =>
-        this.buildParentSectionMap(this.props.list.records)
+        this.buildParentSectionMap(this.props.list.unfilteredRecords || this.props.list.records)
     );
 
     get disabledMoveDownItemTooltip() {
@@ -254,6 +255,9 @@ export class SectionAndNoteListRenderer extends ListRenderer {
     }
 
     async editNextRecord(record, group) {
+        if (this.props.list.searchQuery) {
+            return super.editNextRecord(record, group);
+        }
         const canProceed = await this.props.list.leaveEditMode({ validate: true });
         if (!canProceed) {
             return;
@@ -267,7 +271,10 @@ export class SectionAndNoteListRenderer extends ListRenderer {
         }
     }
 
-    expandPager() {
+    async expandPager() {
+        if (this.props.list.searchQuery) {
+            await this.props.list.search("");
+        }
         return this.props.list.load({ limit: this.props.list.count });
     }
 
@@ -316,6 +323,9 @@ export class SectionAndNoteListRenderer extends ListRenderer {
     }
 
     isSectionInPage(record) {
+        if (this.props.list.searchQuery) {
+            return false;
+        }
         if (this.props.list.count <= this.props.list.offset + this.props.list.limit) {
             // if last page
             return true;

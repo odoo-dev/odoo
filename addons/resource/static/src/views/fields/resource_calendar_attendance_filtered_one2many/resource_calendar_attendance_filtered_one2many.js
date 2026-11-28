@@ -4,6 +4,7 @@ import { X2ManyField, x2ManyField, x2ManyFieldProps } from "@web/views/fields/x2
 import { Domain } from "@web/core/domain";
 
 export class ResourceCalendarAttendanceFilteredOne2Many extends X2ManyField {
+    static defaultSearchable = false;
     props = useProps({
         ...x2ManyFieldProps,
         domainFilter: t.instanceOf(Domain),
