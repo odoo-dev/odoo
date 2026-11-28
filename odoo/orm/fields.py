@@ -591,6 +591,10 @@ class Field[T, C]:
             if not isinstance(self.readonly, bool):
                 setup_warning(self, f'property readonly should be a boolean ({self.readonly})')
 
+            for key in ('ui_required', 'ui_readonly'):
+                if (value := getattr(self, key)) is not None and not isinstance(value, bool):
+                    setup_warning(self, f'property {key} should be a boolean or None ({value})')
+
             if self.groups and ' ' in self.groups:
                 setup_warning(self, 'groups must not contain spaces')
 
