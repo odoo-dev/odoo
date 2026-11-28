@@ -5571,6 +5571,7 @@ class BaseModel(metaclass=MetaModel):
         """
         self.env = env
         self._ids = ids
+        assert isinstance(prefetch_ids, Prefetch | None)  # TO REMOVE
         self._prefetch_ids = Prefetch(ids) if prefetch_ids is None else prefetch_ids
 
     @api.private
