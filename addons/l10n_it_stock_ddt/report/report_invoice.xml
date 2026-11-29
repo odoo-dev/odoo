@@ -13,7 +13,7 @@
             </t>
             <t t-else="">
                 <t t-foreach="ddt_pickings" t-as="picking">
-                    <span t-out="picking.l10n_it_ddt_number"/> (<span t-out="picking.date_done.date()" t-options="{'widget': 'date'}"/>)<t t-if="not picking_last">, </t>
+                    <span t-out="picking.l10n_it_ddt_number"/> (<span t-out="picking.company_id._get_company_today(picking.date_done)" t-options="{'widget': 'date'}"/>)<t t-if="not picking_last">, </t>
                 </t>
             </t>
         </xpath>

@@ -462,6 +462,23 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
                 }])
 
     @mute_logger('odoo.addons.point_of_sale.models.pos_order')
+    def test_send_consolidated_invoice_issuance_date(self):
+        """ The issuance date is the company day of the submission (04:00 in Malaysia), not the UTC or user one. """
+        self.env.company.tz = 'Asia/Kuala_Lumpur'
+        with freeze_time("2025-01-01 20:00:00"):
+            with self.with_pos_session():
+                order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+            self.env['myinvois.consolidate.invoice.wizard'].create({
+                'date_from': '2025-01-01',
+                'date_to': '2025-01-31',
+                'consolidation_type': 'pos',
+            }).button_consolidate()
+            consolidated_invoice = order.consolidated_invoice_ids
+            with patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
+                consolidated_invoice.action_submit_to_myinvois()
+            self.assertEqual(consolidated_invoice.myinvois_issuance_date, fields.Date.from_string('2025-01-02'))
+
+    @mute_logger('odoo.addons.point_of_sale.models.pos_order')
     def test_send_multiple_consolidated_invoice(self):
         with freeze_time("2025-01-01"):
             with self.with_pos_session():

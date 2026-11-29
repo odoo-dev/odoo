@@ -786,6 +786,22 @@ class TestEdiZatca(TestSaEdiCommon):
                     document._l10n_sa_post_zatca_edi(True)
                 self.assertEqual(document.state, expected_state)
 
+    @freeze_time('2026-11-19 22:30:00')
+    def test_zatca_signing_time_utc(self):
+        """ The signing time is the UTC time its 'Z' says, not the time in Riyadh (01:30 the next day). """
+        document = self._get_invoice_document()
+        signed_xmls = []
+        mock_submit = self._mock_submit_response(ZATCA_RESPONSES['accepted'])
+
+        def _submit(self_doc, signed_xml, PCSID_data):
+            signed_xmls.append(signed_xml)
+            return mock_submit(self_doc, signed_xml, PCSID_data)
+
+        with patch.object(self.env.registry['l10n_sa_edi.document'], '_l10n_sa_submit_einvoice', _submit):
+            document._l10n_sa_post_zatca_edi(True)
+        signing_time = etree.fromstring(signed_xmls[0]).xpath("//*[local-name()='SigningTime']")[0].text
+        self.assertEqual(signing_time, '2026-11-19T22:30:00Z')
+
     def test_zatca_retry_after_failed_attempt(self):
         """Test if a failed ZATCA submission can be retried successfully."""
         for prior_state in ('rejected', 'unknown'):

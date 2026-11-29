@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from odoo import Command
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.tests import tagged
+from odoo.tests import freeze_time, tagged
 from odoo.exceptions import UserError
 
 
@@ -127,6 +127,15 @@ class TestMyDATAPicking(AccountTestInvoicingCommon):
 
         self.assertEqual(picking.l10n_gr_edi_state, 'delivery_note_sent')
         self.assertEqual(picking.l10n_gr_edi_mark, '400001924190891')
+
+    def test_l10n_gr_edi_picking_issue_date_company_tz(self):
+        """ The issue date and dispatch time are those of the validation in Athens
+        (00:30 on January 2), not in UTC. """
+        with freeze_time('2025-01-01 22:30:00'):
+            picking = self._create_mydata_delivery_note()
+        invoice_values = picking._l10n_gr_edi_get_pickings_xml_vals()['invoice_values_list'][0]
+        self.assertEqual(invoice_values['header_issue_date'], '2025-01-02')
+        self.assertEqual(invoice_values['header_dispatch_time'], '00:30:00')
 
     def test_l10n_gr_edi_picking_send_error(self):
         picking = self._create_mydata_delivery_note()

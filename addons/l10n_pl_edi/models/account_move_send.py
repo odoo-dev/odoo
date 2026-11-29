@@ -1,7 +1,7 @@
 import logging
 from time import sleep
 
-from odoo import fields, models
+from odoo import models
 from odoo.tools import BinaryBytes
 
 from odoo.addons.l10n_pl_edi.tools.ksef_api_service import KsefApiService
@@ -63,7 +63,7 @@ class AccountMoveSend(models.AbstractModel):
 
             for move in moves:
 
-                if move.invoice_date > fields.Date.context_today(self):
+                if move.invoice_date > company._get_company_today():
                     set_error(move, self.env._("The move was skipped because it is future-dated"))
                     continue
 

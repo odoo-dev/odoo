@@ -166,7 +166,7 @@ class PosOrder(models.Model):
             'name': self._l10n_es_tbai_get_document_name(),
             'company_id': self.company_id.id,
             'is_cancel': False,
-            'date': self.date_order,
+            'date': self.company_id._get_company_today(self.date_order),
         })
 
     # -------------------------------------------------------------------------
@@ -226,6 +226,6 @@ class PosOrder(models.Model):
             'is_refund': bool(self.refunded_order_id),
             'refund_reason': 'R5',
             'refunded_doc': self.refunded_order_id.l10n_es_tbai_post_document_id,
-            'refunded_doc_invoice_date': self.refunded_order_id.date_order if self.refunded_order_id else False,
+            'refunded_doc_invoice_date': self.company_id._get_company_today(self.refunded_order_id.date_order) if self.refunded_order_id else False,
             'refunded_name': self.refunded_order_id._l10n_es_tbai_get_document_name() if self.refunded_order_id else False,
         }

@@ -1,3 +1,4 @@
+from datetime import date
 from unittest.mock import patch
 
 from odoo import Command, fields
@@ -5,7 +6,7 @@ from odoo.addons.l10n_es_edi_tbai.tests.common import TestEsEdiTbaiCommonGipuzko
 from odoo.addons.l10n_es_edi_tbai_pos.tests.common import CommonPosEsEdiTest
 from odoo.addons.l10n_es_edi_tbai.models.xml_utils import NS_MAP
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import freeze_time, tagged
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
@@ -150,6 +151,23 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
         orig_num = order.l10n_es_tbai_post_document_id._get_tbai_sequence_and_number()[1]
         refund_num = pos_refund.l10n_es_tbai_post_document_id._get_tbai_sequence_and_number()[1]
         self.assertNotEqual(orig_num, refund_num)
+
+    @freeze_time('2024-12-31 23:30:00')
+    def test_tbai_pos_order_dates_company_day(self):
+        """ The document date (and fiscal year) of an order and the date its refund refers to
+        are the day of the order in Madrid (00:30 on 2025-01-01), not its UTC day. """
+        self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
+        order, _ = self.create_backend_pos_order({
+            'line_data': [
+                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id},
+            ],
+        })
+        self.pay_pos_order(order)
+        self.assertEqual(order.l10n_es_tbai_post_document_id.date, date(2025, 1, 1))
+
+        refund_action = order.refund()
+        pos_refund = self.env['pos.order'].browse(refund_action['res_id'])
+        self.assertEqual(pos_refund._l10n_es_tbai_get_credit_note_values()['refunded_doc_invoice_date'], date(2025, 1, 1))
 
     def test_tbai_refund_invoiced_pos_order(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100

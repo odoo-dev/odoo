@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import UTC, datetime
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -75,7 +74,7 @@ class AccountMove(models.Model):
             if move.country_code == 'SA' and move.is_sale_document():
                 vals = {}
                 if not move.l10n_sa_confirmation_datetime:
-                    vals['l10n_sa_confirmation_datetime'] = self._get_normalized_l10n_sa_confirmation_datetime(move.invoice_date)
+                    vals['l10n_sa_confirmation_datetime'] = move._get_normalized_l10n_sa_confirmation_datetime(move.invoice_date)
                 if not move.delivery_date:
                     vals['delivery_date'] = move.invoice_date
                 move.write(vals)
@@ -83,7 +82,7 @@ class AccountMove(models.Model):
 
     def get_l10n_sa_confirmation_datetime_sa_tz(self):
         self.ensure_one()
-        return format_datetime(self.env, self.l10n_sa_confirmation_datetime, tz='Asia/Riyadh', dt_format='Y-MM-dd\nHH:mm:ss')
+        return format_datetime(self.env, self.l10n_sa_confirmation_datetime, tz=self.company_id._get_company_tz(), dt_format='Y-MM-dd\nHH:mm:ss')
 
     def _get_l10n_sa_totals(self):
         self.ensure_one()
@@ -101,12 +100,12 @@ class AccountMove(models.Model):
         """
             Ensures the confirmation datetime does not exceed the current time in Asia/Riyadh to prevent ZATCA rejections.
         """
-        sa_tz = ZoneInfo('Asia/Riyadh')
-        now_sa = datetime.now(sa_tz)
+        now_sa = (self.company_id or self.env.company)._get_company_datetime()
+        sa_tz = now_sa.tzinfo
         selected_date = fields.Date.from_string(invoice_date) if isinstance(invoice_date, str) else invoice_date
         if selected_date > now_sa.date():
             raise UserError(_("Please set the Invoice Date to be either less than or equal to today as per the Asia/Riyadh time zone, since ZATCA does not allow future-dated invoicing."))
-        return min(now_sa, datetime.combine(selected_date, invoice_time or now_sa.time(), tzinfo=sa_tz)).astimezone(ZoneInfo('UTC')).replace(tzinfo=None)
+        return min(now_sa, datetime.combine(selected_date, invoice_time or now_sa.time(), tzinfo=sa_tz)).astimezone(UTC).replace(tzinfo=None)
 
     def write(self, vals):
         result = super().write(vals)
@@ -114,6 +113,6 @@ class AccountMove(models.Model):
         if not invoice_date:
             return result
         for move in self.filtered('l10n_sa_confirmation_datetime'):
-            sa_time = move.l10n_sa_confirmation_datetime.replace(tzinfo=ZoneInfo('UTC')).astimezone(ZoneInfo('Asia/Riyadh')).time()
-            move.l10n_sa_confirmation_datetime = self._get_normalized_l10n_sa_confirmation_datetime(invoice_date, sa_time)
+            sa_time = move.company_id._get_company_datetime(move.l10n_sa_confirmation_datetime).time()
+            move.l10n_sa_confirmation_datetime = move._get_normalized_l10n_sa_confirmation_datetime(invoice_date, sa_time)
         return result

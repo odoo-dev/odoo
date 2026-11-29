@@ -549,7 +549,7 @@ class L10nTWITestEdi(TestAccountMoveSendCommon, HttpCase):
         An invoice is created and send to ecpay at "2026-01-05 18:00:00" UTC.
         In TW timezone, this corresponds to "2026-01-06 02:00:00" (UTC+8).
 
-        Ensure the convert_utc_time_to_tw_time function works to convert the 'InvoiceDate' in the allowance JSON to TW date
+        Ensure the company day (Taiwan) is used to convert the 'InvoiceDate' in the allowance JSON to TW date
         """
         invoice = self.init_invoice("out_invoice", partner=self.partner_a, products=self.product_a, taxes=self.tax_sale_a)
         invoice.write({

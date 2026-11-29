@@ -398,7 +398,7 @@ class AccountMove(models.Model):
         info_list = []
         for move in self:
             if not move.l10n_es_registration_date:
-                move.l10n_es_registration_date = fields.Date.context_today(move)
+                move.l10n_es_registration_date = move.company_id._get_company_today()
 
             info = {
                 'PeriodoLiquidacion': {

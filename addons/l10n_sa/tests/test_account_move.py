@@ -11,6 +11,11 @@ class TestSaAccountMove(AccountTestInvoicingCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
+    @classmethod
+    @AccountTestInvoicingCommon.setup_country('sa')
+    def setUpClass(cls):
+        super().setUpClass()
+
     @freeze_time('2026-06-15 14:00:00')
     def test_normalized_confirmation_datetime_future_date_rejected(self):
         """

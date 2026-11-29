@@ -337,6 +337,22 @@ class TestL10nPlBankAccountVerification(AccountTestInvoicingCommon):
         _make_request_not_called_patched.assert_not_called()
 
     @patch('odoo.addons.l10n_pl.models.bank_account_verification.BankAccountVerification._make_request')
+    def test_register_payment_of_account_checked_after_midnight_in_warsaw_dont_call_api(self, _make_request_not_called_patched):
+        # 23:30 UTC on the 30th is 00:30 on the 31st in Warsaw: the bank account was already checked today
+        self.verification_sudo.create({
+            'verification_status': 'valid',
+            'verification_request_id': 'AZERTYUIOP-99',
+            'verification_timestamp': datetime(2026, 1, 30, 23, 30, 0),
+            'partner_bank_id': self.pl_supplier_bank_account.id,
+            'partner_bank_account_number': self.pl_supplier_bank_account.sanitized_account_number,
+            'partner_id': self.pl_supplier.id,
+            'partner_vat': self.pl_supplier.vat,
+        })
+
+        self._check_form_fields(self.pl_supplier_move)
+        _make_request_not_called_patched.assert_not_called()
+
+    @patch('odoo.addons.l10n_pl.models.bank_account_verification.BankAccountVerification._make_request')
     def test_register_payment_of_account_already_checked_failed_dont_call_api_if_data_is_the_same(self, _make_request_not_called_patched):
         supplier, _bank_account, move = self._create_partner_bank_and_move('1111111111')
         self.verification_sudo.create({

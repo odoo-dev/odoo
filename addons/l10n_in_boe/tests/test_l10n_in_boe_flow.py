@@ -1,3 +1,7 @@
+from datetime import date
+
+from freezegun import freeze_time
+
 from odoo import Command, fields
 from odoo.tests import tagged
 
@@ -110,3 +114,19 @@ class TestL10nInBoeWizard(L10nInTestInvoicingCommon):
             'former_cost': 2000.0,
             'additional_landed_cost': 500.0,
         }])
+
+    @freeze_time('2026-11-19 20:00:00')
+    def test_boe_bill_date_company_day(self):
+        """ Without a shipping bill date, the BoE is dated on the company day (01:30 in India), not the UTC one. """
+        _picking, bill = self._create_purchase_to_bill(self.partner_foreign)
+        bill.action_post()
+
+        wizard = self.env['l10n_in.boe.wizard'].with_context(default_move_ids=bill.ids).create({
+            'l10n_in_shipping_bill_number': 'BOE12345',
+            'l10n_in_shipping_port_code_id': self.port_code.id,
+        })
+        wizard.line_ids[:1].custom_duty = 500.0
+        action = wizard.action_on_submit_boe()
+
+        boe_bill = self.env['account.move'].browse(action.get('res_id'))
+        self.assertEqual(boe_bill.invoice_date, date(2026, 11, 20))

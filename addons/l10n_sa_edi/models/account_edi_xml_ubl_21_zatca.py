@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import models
 
 
 class AccountEdiXmlUbl_21Zatca(models.AbstractModel):
@@ -51,7 +51,7 @@ class AccountEdiXmlUbl_21Zatca(models.AbstractModel):
     def _add_invoice_header_nodes(self, document_node, vals):
         super()._add_invoice_header_nodes(document_node, vals)
         invoice = vals['invoice']
-        issue_date = fields.Datetime.context_timestamp(self.with_context(tz='Asia/Riyadh'), invoice.l10n_sa_confirmation_datetime)
+        issue_date = invoice.company_id._get_company_datetime(invoice.l10n_sa_confirmation_datetime)
 
         document_node.update({
             'cbc:ProfileID': {'_text': 'reporting:1.0'},
@@ -210,10 +210,7 @@ class AccountEdiXmlUbl_21Zatca(models.AbstractModel):
         )
         aggregated_tax_details = AccountTax._aggregate_base_lines_aggregated_values(prepayment_moves_base_lines_aggregated_tax_details)
 
-        prepayment_move_issue_date = fields.Datetime.context_timestamp(
-            self.with_context(tz='Asia/Riyadh'),
-            prepayment_move.l10n_sa_confirmation_datetime,
-        )
+        prepayment_move_issue_date = prepayment_move.company_id._get_company_datetime(prepayment_move.l10n_sa_confirmation_datetime)
 
         return {
             'cbc:ID': {'_text': vals['line_idx']},

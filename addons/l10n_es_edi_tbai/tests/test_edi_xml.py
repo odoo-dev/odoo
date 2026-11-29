@@ -392,13 +392,28 @@ class TestEdiTbaiXmls(TestEsEdiTbaiCommon):
         """
         self.out_invoice.delivery_date = self.out_invoice.invoice_date
 
-        with freeze_time(self.frozen_today):
+        with freeze_time(self.frozen_today + timedelta(days=1)):
             edi_document = self.out_invoice._l10n_es_tbai_create_edi_document(cancel=False)
             edi_document._generate_xml(self.out_invoice._l10n_es_tbai_get_values(cancel=False))
             xml_doc = edi_document._get_xml()
             xml_doc.remove(xml_doc.find("Signature", namespaces=NS_MAP))
             xml_expected = etree.fromstring(super()._get_sample_xml('xml_fecha_operacion.xml'))
             self.assertXmlTreeEqual(xml_doc, xml_expected)
+
+    def test_xml_tree_fecha_operacion_same_day(self):
+        """
+        Test that FechaOperacion is omitted when the delivery date is the day the xml is
+        generated in the company's timezone (00:30 in Madrid, 23:30 UTC the day before)
+        """
+        self.out_invoice.delivery_date = self.out_invoice.invoice_date
+
+        with freeze_time('2024-12-31 23:30:00'):
+            edi_document = self.out_invoice._l10n_es_tbai_create_edi_document(cancel=False)
+            edi_document._generate_xml(self.out_invoice._l10n_es_tbai_get_values(cancel=False))
+            xml_doc = edi_document._get_xml()
+        self.assertEqual(xml_doc.findtext('.//CabeceraFactura/FechaExpedicionFactura'), '01-01-2025')
+        self.assertEqual(xml_doc.findtext('.//CabeceraFactura/HoraExpedicionFactura'), '00:30:00')
+        self.assertIsNone(xml_doc.find('.//DatosFactura/FechaOperacion'))
 
     def test_xml_tree_no_sujeto_loc_multiple_taxes(self):
         """

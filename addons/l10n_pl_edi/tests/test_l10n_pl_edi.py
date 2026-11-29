@@ -633,6 +633,30 @@ class TestL10nPlEdi(AccountTestInvoicingCommon, CronMixinCase):
         self.assertEqual(invoice.l10n_pl_edi_number, '7492091229-20260210-0700A043714A-5E')
         self.assertEqual(invoice.l10n_pl_edi_attachment_file.filename, 'FA3-INV_2026_00001.xml')
 
+    @freeze_time('2026-01-23 23:30:00')
+    def test_l10n_pl_edi_send_invoice_of_today_in_warsaw(self):
+        """ At 00:30 in Warsaw (23:30 UTC the day before), an invoice of the day is not future-dated,
+        whatever the timezone of the user (UTC under the cron). """
+        self.env.user.tz = 'UTC'
+        invoice = self.standard_invoice
+        invoice.invoice_date = '2026-01-24'
+        invoice.action_post()
+        with (
+            patch.object(KsefApiService, 'open_ksef_session'),
+            patch.object(KsefApiService, 'send_invoice', return_value={'referenceNumber': '999999'}) as mock_send,
+            patch.object(KsefApiService, 'get_invoice_status', return_value={
+                'ksefNumber': '7492091229-20260210-0700A043714A-5E',
+                'status': {'code': 200},
+            }),
+        ):
+            wizard = self.env['account.move.send.wizard'].with_company(self.company).create({
+                'move_id': invoice.id,
+                'extra_edi_checkboxes': {'pl_ksef': {'checked': True}},
+            })
+            wizard.action_send_and_print()
+            self.assertEqual(mock_send.call_count, 1)
+        self.assertEqual(invoice.l10n_pl_edi_ref, '999999')
+
     def test_l10n_pl_edi_send_api_error(self):
         invoice = self.standard_invoice
         invoice.action_post()

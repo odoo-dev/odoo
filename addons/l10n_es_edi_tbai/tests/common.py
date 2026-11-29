@@ -35,6 +35,7 @@ class TestEsEdiTbaiCommon(TestAccountMoveSendCommon):
             'state_id': cls.env.ref('base.state_es_ss').id,
             'vat': 'ESA12345674',
             'l10n_es_tbai_test_env': True,
+            'tz': 'Europe/Madrid',
         })
         cls._set_tax_agency('gipuzkoa')
 

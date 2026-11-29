@@ -70,7 +70,7 @@
                                             Type: <t t-out="doc.supply_type"/> - <t t-out="doc.type_id.sub_type"/>
                                         </td>
                                         <td colspan="2">
-                                            Document Details: <t t-out="doc.type_id.name"/> - <t t-out="doc.document_number"/> - <t t-if="doc.document_date" t-out="doc.document_date.strftime('%d/%m/%Y')"/>
+                                            Document Details: <t t-out="doc.type_id.name"/> - <t t-out="doc.document_number"/> - <t t-if="doc.document_date" t-out="doc.company_id._get_company_today(doc.document_date).strftime('%d/%m/%Y')"/>
                                         </td>
                                         <td>Transaction Type:
                                             <span t-field="doc.transaction_type"/>
@@ -85,7 +85,7 @@
                                 <table class="table-borderless">
                                     <tr>
                                         <td>Document No.: <b><t t-out="doc.document_number"/></b></td>
-                                        <td>Generated Date: <t t-if="doc.document_date" t-out="doc.document_date.strftime('%d/%m/%Y')"/></td>
+                                        <td>Generated Date: <t t-if="doc.document_date" t-out="doc.company_id._get_company_today(doc.document_date).strftime('%d/%m/%Y')"/></td>
                                     </tr>
                                 </table>
                                 <div class="border-bottom border-dark mt-3"/>

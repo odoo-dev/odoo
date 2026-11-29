@@ -18,9 +18,6 @@ class L10nHuEdiTestCommon(AccountTestInvoicingCommon):
     def setUpClass(cls):
         super().setUpClass()
 
-        cls.today = datetime.date.today()
-        cls.yesterday = cls.today - datetime.timedelta(days=1)
-
         # Company
         company = cls.company_data['company']
         company.write({
@@ -30,6 +27,8 @@ class L10nHuEdiTestCommon(AccountTestInvoicingCommon):
             'country_id': cls.env.ref('base.hu').id,
             'vat': '27725414-2-13',
         })
+        cls.today = company._get_company_today()
+        cls.yesterday = cls.today - datetime.timedelta(days=1)
 
         cls.write_edi_credentials()
 

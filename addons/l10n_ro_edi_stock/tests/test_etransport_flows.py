@@ -169,6 +169,25 @@ class TestETransportFlows(TestL10nRoEdiStockCommon):
         self._assert_picking_state(self.delivery_picking, 'stock_validated', 2, ('enable', 'enable_amend'))
         self._assert_etransport_document(self.delivery_picking._l10n_ro_edi_stock_get_last_document('stock_validated'), 'test_send_and_amend_etransport_2')
 
+    def test_etransport_dates_company_day(self, make_request):
+        """ dataTransport and dataDocument are the day of the scheduled date in Bucharest
+        (00:30 on the 14th), not its UTC day. """
+        self.delivery_picking.scheduled_date = '2025-01-13 22:30:00'
+        self.delivery_picking.carrier_id = self.carrier
+        self.carrier.l10n_ro_edi_stock_partner_id = self.shipping_partner
+        self.delivery_picking.button_validate()
+        self.delivery_picking.write({
+            'l10n_ro_edi_stock_operation_type': '30',
+            'l10n_ro_edi_stock_operation_scope': '705',
+            'l10n_ro_edi_stock_vehicle_number': 'BN18CTL',
+        })
+
+        make_request.return_value = self.successful_upload_response
+        self.delivery_picking.action_l10n_ro_edi_stock_send_etransport()
+        xml_tree = self.get_xml_tree_from_string(self.delivery_picking.l10n_ro_edi_stock_document_ids.attachment.content)
+        self.assertEqual(xml_tree.xpath('//*[local-name()="dateTransport"]/@dataTransport'), ['2025-01-14'])
+        self.assertEqual(xml_tree.xpath('//*[local-name()="documenteTransport"]/@dataDocument'), ['2025-01-14'])
+
     def test_intra_community_purchase(self, make_request):
         self.receipt_picking.carrier_id = self.carrier
         self.receipt_picking.carrier_id.l10n_ro_edi_stock_partner_id = self.shipping_partner

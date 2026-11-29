@@ -2,7 +2,7 @@
 # Updated to work with but doesn't entirely follow the full structure of the UBL rework
 # implemented in commit a3c6e5abe0d964f0768de68d526905ae3dccac8a
 
-from odoo import fields, models
+from odoo import models
 from odoo.tools import html2plaintext
 from lxml import etree
 
@@ -156,9 +156,9 @@ class AccountEdiXmlUBLHR(models.AbstractModel):
 
         # HR-BT-2: The invoice must have an invoice issuance time.
         #   (in addition to BT-2: Date of issue)
-        issue_date_str, issue_time_str = fields.Datetime.to_string(invoice.l10n_hr_invoice_sending_time).split()
-        vals['document_node']['cbc:IssueDate']['_text'] = issue_date_str
-        vals['document_node']['cbc:IssueTime']['_text'] = issue_time_str
+        sending_time = invoice.company_id._get_company_datetime(invoice.l10n_hr_invoice_sending_time)
+        vals['document_node']['cbc:IssueDate']['_text'] = sending_time.strftime('%Y-%m-%d')
+        vals['document_node']['cbc:IssueTime']['_text'] = sending_time.strftime('%H:%M:%S')
 
     def _ubl_add_invoice_type_code_node(self, vals):
         # EXTENDS account.edi.xml.ubl_bis3

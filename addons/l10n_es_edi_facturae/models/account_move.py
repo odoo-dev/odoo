@@ -342,7 +342,7 @@ class AccountMove(models.Model):
             'ReceiverTransactionReference': receiver_transaction_reference,
             'FileReference': invoice_ref,
             'ReceiverContractReference': invoice_ref,
-            'FileDate': fields.Date.context_today(self),
+            'FileDate': self.company_id._get_company_today(),
             'ItemDescription': line.label,
             'Quantity': line.quantity,
             'UnitOfMeasure': line.product_uom_id.l10n_es_edi_facturae_uom_code,

@@ -1,7 +1,6 @@
 import json
 import logging
 from base64 import b64decode, b64encode
-from datetime import datetime
 
 import requests
 from lxml import etree
@@ -235,9 +234,8 @@ class AccountJournal(models.Model):
 
         renew = False
         if self_sudo.l10n_sa_production_csid_json:
-            time_now = self.env['l10n_sa_edi.document']._l10n_sa_get_zatca_datetime(datetime.now())
             validity_time = self_sudo.l10n_sa_production_csid_validity
-            if self.env['l10n_sa_edi.document']._l10n_sa_get_zatca_datetime(validity_time) < time_now:
+            if validity_time < fields.Datetime.now():
                 renew = True
             else:
                 raise UserError(_("The Journal is valid until (%s) and can only be renewed upon expiry.", validity_time))

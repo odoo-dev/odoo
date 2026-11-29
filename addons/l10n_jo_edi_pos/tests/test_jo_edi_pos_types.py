@@ -36,6 +36,20 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
         )
 
     @freeze_time('2022-09-27')
+    def test_jo_pos_issue_date_company_day(self):
+        """ An order of 01:30 in Amman is issued on the Amman day, not the UTC one. """
+        self.company.l10n_jo_edi_taxpayer_type = 'income'
+        self.company.l10n_jo_edi_sequence_income_source = '4419618'
+        order = self._l10n_jo_create_order({
+            'name': 'EIN/998833/0',
+            'date_order': '2022-09-26 22:30:00',
+            'lines': [{'product_id': self.product_a.id, 'price_unit': 3, 'qty': 44}],
+        })
+        generated_file = self.env['pos.edi.xml.ubl_21.jo']._export_pos_order(order)[0]
+        issue_date = self.get_xml_tree_from_string(generated_file).find('{*}IssueDate')
+        self.assertEqual(issue_date.text, '2022-09-27')
+
+    @freeze_time('2022-09-27')
     def test_jo_pos_income_refund(self):
         self.company.l10n_jo_edi_taxpayer_type = 'income'
         self.company.l10n_jo_edi_sequence_income_source = '4419618'

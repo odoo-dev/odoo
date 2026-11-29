@@ -175,6 +175,12 @@ class TestL10nPkEdiPos(CommonPosTest):
         self.assertEqual(payload["TotalBillAmount"], 235.0)
         self.assertEqual(payload["TotalTaxCharged"], 34.0)
 
+    def test_generate_json_datetime_in_company_tz(self):
+        """DateTime is sent in Pakistan time, like the invoiceTime of the backend, not in UTC."""
+        order = self._make_order()
+        order.date_order = "2026-11-19 20:30:00"
+        self.assertEqual(order._l10n_pk_edi_pos_generate_json()["DateTime"], "2026-11-20 01:30:00")
+
     def test_generate_json_tax_shapes(self):
         """The FBR rejects an invoice whose TaxRate and TaxCharged disagree with the line, so price each tax shape exactly."""
         further = self._create_tax("Further Tax 3", amount=3.0, l10n_pk_is_further_tax=True)

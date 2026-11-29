@@ -78,7 +78,7 @@
                                 </tr>
                                 <tr>
                                     <td>Shipping Date</td>
-                                    <td><span t-field="o.date_done"/></td>
+                                    <td><span t-field="o.date_done" t-options="{'tz_name': o.company_id._get_company_tz()}"/></td>
                                 </tr>
                                 <tr>
                                     <td>Gross Weight (kg)</td>

@@ -3,7 +3,6 @@ import json
 import logging
 import math
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 import requests.exceptions
 from lxml import etree
@@ -590,7 +589,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
             'previous_record_identifier': previous_record_identifier,
         }
 
-        generation_time_string = fields.Datetime.now(ZoneInfo('Europe/Madrid')).astimezone(ZoneInfo('Europe/Madrid')).isoformat()
+        generation_time_string = vals['company']._get_company_datetime().replace(microsecond=0).isoformat()
 
         record_type_vals = {
             'IDVersion': VERIFACTU_VERSION,

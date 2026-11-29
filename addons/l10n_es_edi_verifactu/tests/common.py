@@ -44,6 +44,7 @@ class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
             'l10n_es_edi_verifactu_required': True,
             'l10n_es_edi_verifactu_certificate_ids': [Command.set(cls.certificate.ids)],
             'l10n_es_edi_verifactu_test_environment': True,
+            'tz': 'Europe/Madrid',
         })
         # Create a second Spanish Company. To ensure we set `IndicadorMultiplesOT` correctly
         cls.company_data_2 = cls.setup_other_company(country_id=cls.env.ref('base.es').id)

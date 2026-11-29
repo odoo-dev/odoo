@@ -33,7 +33,7 @@
   <cbc:ID>1/1/1</cbc:ID>
   <cbc:CopyIndicator>false</cbc:CopyIndicator>
   <cbc:IssueDate>2025-01-02</cbc:IssueDate>
-  <cbc:IssueTime>00:00:00</cbc:IssueTime>
+  <cbc:IssueTime>01:00:00</cbc:IssueTime>
   <cbc:DueDate>2025-01-01</cbc:DueDate>
   <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
   <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>

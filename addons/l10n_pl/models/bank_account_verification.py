@@ -2,7 +2,7 @@ import json
 import logging
 import requests
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
@@ -11,6 +11,9 @@ from odoo.tools.urls import urljoin
 
 
 _logger = logging.getLogger(__name__)
+
+# Clock of the white list API of the Polish Ministry of Finance
+WHITE_LIST_TZ = ZoneInfo('Europe/Warsaw')
 
 
 class BankAccountVerification(models.Model):
@@ -95,7 +98,7 @@ class BankAccountVerification(models.Model):
     @api.depends('verification_timestamp')
     def _compute_verification_date(self):
         for verification in self:
-            verification.verification_date = verification.verification_timestamp.date()
+            verification.verification_date = verification.verification_timestamp.replace(tzinfo=UTC).astimezone(WHITE_LIST_TZ).date()
 
     @api.depends('partner_bank_id')
     def _compute_partner_bank_account_number(self):
@@ -200,7 +203,7 @@ class BankAccountVerification(models.Model):
 
                 # we receive the datetime in PL timezone, and store it in UTC
                 api_date = datetime.strptime(datas['requestDateTime'], "%d-%m-%Y %H:%M:%S")
-                timestamp = api_date.replace(tzinfo=ZoneInfo('Europe/Warsaw')).astimezone(timezone.utc)
+                timestamp = api_date.replace(tzinfo=WHITE_LIST_TZ).astimezone(UTC)
                 timestamp = timestamp.replace(tzinfo=None)
 
                 for entry in datas.get('entries'):

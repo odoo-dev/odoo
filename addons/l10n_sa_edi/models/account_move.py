@@ -81,7 +81,7 @@ class AccountMove(models.Model):
             if invalid_lines := move.invoice_line_ids.filtered(lambda line: line.display_type == 'product' and line._check_edi_line_tax_required() and not line.tax_ids):
                 invalid_moves_dict['l10n_sa_edi_no_tax_lines'] |= invalid_lines.move_id
 
-            if move.invoice_date > fields.Date.context_today(self.with_context(tz='Asia/Riyadh')):
+            if move.invoice_date > move.company_id._get_company_today():
                 invalid_moves_dict['l10n_sa_edi_invalid_date_moves'] += move
 
             if move.l10n_sa_show_reason and not move.l10n_sa_reason:

@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from lxml import etree
 
-from odoo import fields, models
+from odoo import models
 from odoo.tools.misc import file_path
 
 # ZATCA Tax Classification Constants
@@ -291,10 +291,7 @@ class ZatcaUblMixin(models.AbstractModel):
         if 'cac:Delivery' not in document_node:
             return
 
-        issue_date = fields.Datetime.context_timestamp(
-            self.with_context(tz='Asia/Riyadh'),
-            record.l10n_sa_confirmation_datetime,
-        )
+        issue_date = record.company_id._get_company_datetime(record.l10n_sa_confirmation_datetime).date()
         if document_node['cac:Delivery']['cac:DeliveryLocation']:
             document_node['cac:Delivery']['cac:DeliveryLocation'] = None
 
@@ -446,7 +443,7 @@ class ZatcaUblMixin(models.AbstractModel):
         """
         vat = record.company_id.partner_id.commercial_partner_id.vat
         record_number = re.sub(r'[^a-zA-Z0-9 -]+', '-', record.name)
-        record_date = fields.Datetime.context_timestamp(self.with_context(tz='Asia/Riyadh'), record.l10n_sa_confirmation_datetime)
+        record_date = record.company_id._get_company_datetime(record.l10n_sa_confirmation_datetime)
         file_name = f"{vat}_{record_date.strftime('%Y%m%dT%H%M%S')}_{record_number}"
         file_format = self.env.context.get('l10n_sa_file_format', 'xml')
         if file_format:

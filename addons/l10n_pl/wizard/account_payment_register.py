@@ -17,7 +17,6 @@ class L10nPlAccountPaymentRegister(models.TransientModel):
 
     @api.depends('line_ids', 'partner_bank_id')
     def _compute_l10n_pl_bank_verification(self):
-        date = fields.Date.context_today(self.with_context(tz='Europe/Warsaw'))
         for wizard in self:
             # Early skip if company not PL
             if wizard.company_id.country_code != 'PL':
@@ -27,6 +26,7 @@ class L10nPlAccountPaymentRegister(models.TransientModel):
                 wizard.l10n_pl_incomplete_data_partner_ids = False
                 continue
 
+            date = wizard.company_id._get_company_today()
             partner_to_partner_banks = defaultdict(self.env['res.partner.bank'].browse)  # {partner: recordset(res.partner.bank)}
             for batch in wizard.batches:
                 if self._batch_need_check(batch):

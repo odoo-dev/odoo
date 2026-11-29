@@ -171,7 +171,7 @@ class PosEdiXmlUBL21Jo(models.AbstractModel):
             'cbc:ProfileID': {'_text': 'reporting:1.0'},
             'cbc:ID': {'_text': (pos_order.name or '').replace('/', '_')},
             'cbc:UUID': {'_text': pos_order.l10n_jo_edi_pos_uuid},
-            'cbc:IssueDate': {'_text': '2020-01-01' if pos_order.company_id.l10n_jo_edi_pos_testing_mode else pos_order.date_order.date()},
+            'cbc:IssueDate': {'_text': '2020-01-01' if pos_order.company_id.l10n_jo_edi_pos_testing_mode else pos_order.company_id._get_company_today(pos_order.date_order)},
             'cbc:InvoiceTypeCode': {'_text': 381 if vals['is_refund'] else 388, 'name': self._get_payment_method_code(pos_order)},
             'cbc:Note': {'_text': pos_order.general_customer_note},
             'cbc:DocumentCurrencyCode': {'_text': pos_order.currency_id.name},

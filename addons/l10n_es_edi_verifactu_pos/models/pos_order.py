@@ -163,7 +163,7 @@ class PosOrder(models.Model):
             'verifactu_state': self.l10n_es_edi_verifactu_state,
             'delivery_date': False,
             'description': None,
-            'invoice_date': self.date_order.date(),
+            'invoice_date': company._get_company_today(self.date_order),
             'is_simplified': is_simplified,
             # NOTE: invoice with negative amounts possible (when no `refunded_order` specified)
             'verifactu_move_type': 'correction_incremental' if refunded_order else 'invoice',

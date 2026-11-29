@@ -48,7 +48,7 @@ class ZatcaMixin(models.AbstractModel):
 
         seller_name_enc = get_qr_encoding(1, self.company_id.display_name)
         company_vat_enc = get_qr_encoding(2, self.company_id.vat)
-        time_sa = fields.Datetime.context_timestamp(self.with_context(tz='Asia/Riyadh'), self.l10n_sa_confirmation_datetime)
+        time_sa = self.company_id._get_company_datetime(self.l10n_sa_confirmation_datetime)
         timestamp_enc = get_qr_encoding(3, time_sa.strftime(self._get_iso_format_asia_riyadh_date('T')))
         totals = self._get_l10n_sa_totals()
         invoice_total_enc = get_qr_encoding(4, float_repr(abs(totals['total_amount']), 2))

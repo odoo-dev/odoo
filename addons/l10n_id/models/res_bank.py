@@ -12,6 +12,7 @@ from odoo.tools.urls import urljoin
 _logger = logging.getLogger(__name__)
 
 QRIS_TIMEOUT = 35  # They say that the time to get a response vary between 6 to 30s
+QRIS_UTC_OFFSET = datetime.timedelta(hours=7)  # QRIS API clock: Asia/Jakarta (UTC+07:00), whatever the merchant's zone
 
 
 def _l10n_id_make_qris_request(endpoint, params):
@@ -153,8 +154,7 @@ class ResPartnerBank(models.Model):
                     'model_id': model_id,
                     'qris_invoice_id': data.get('qris_invoiceid'),
                     'qris_amount': int(amount),
-                    # Since the QRIS response is always returned with "Asia/Jakarta" timezone which is UTC+07:00
-                    'qris_creation_datetime': fields.Datetime.to_datetime(data.get('qris_request_date')) - datetime.timedelta(hours=7),
+                    'qris_creation_datetime': fields.Datetime.to_datetime(data.get('qris_request_date')) - QRIS_UTC_OFFSET,
                     'qris_content': data.get('qris_content'),
                     'bank_id': self.id
                 })

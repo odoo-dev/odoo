@@ -649,7 +649,7 @@ class L10nInEwaybill(models.Model):
                 "transactionType": int(self.transaction_type),
                 "transDistance": str(self.distance),
                 "docNo": self.document_number,
-                "docDate": fields.Date.context_today(self.with_context(tz='Asia/Kolkata'), self.document_date).strftime("%d/%m/%Y"),
+                "docDate": self.company_id._get_company_today(self.document_date).strftime("%d/%m/%Y"),
                 # bill details
                 **prepare_details(
                     key_paired_function={

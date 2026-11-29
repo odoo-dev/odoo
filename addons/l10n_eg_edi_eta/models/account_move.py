@@ -1,4 +1,6 @@
 import json
+from datetime import UTC, datetime, time
+from zoneinfo import ZoneInfo
 
 from werkzeug.urls import url_encode
 from odoo import api, models, fields
@@ -312,7 +314,7 @@ class AccountMove(models.Model):
             })
 
         if moves_with_future_date := self.filtered(
-            lambda inv: inv.invoice_date > fields.Datetime.now().date(),
+            lambda inv: inv.invoice_date > inv.company_id._get_company_today(),
         ):
             alerts.update({
                 'eg_eta_edi_moves_with_future_dates': {
@@ -476,7 +478,9 @@ class AccountMove(models.Model):
         base_lines_aggregated_values = AccountTax._aggregate_base_lines_tax_details(base_lines, grouping_function_global)
         values_per_grouping_key = AccountTax._aggregate_base_lines_aggregated_values(base_lines_aggregated_values)
 
-        date_string = self.invoice_date.strftime('%Y-%m-%dT%H:%M:%SZ')
+        # The start of the invoice date in the company tz, as a UTC instant
+        date_issued = datetime.combine(self.invoice_date, time.min, tzinfo=ZoneInfo(self.company_id._get_company_tz()))
+        date_string = date_issued.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
         eta_invoice = {
             'issuer': self._l10n_eg_eta_prepare_address_data(self.journal_id.l10n_eg_branch_id, issuer=True),
             'receiver': self._l10n_eg_eta_prepare_address_data(self.partner_id),

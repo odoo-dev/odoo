@@ -365,3 +365,30 @@ class TestL10nHrEdiXml(TestL10nHrEdiCommon, AccountTestInvoicingCommon):
         self.assertIsNotNone(invoice_doc_ref.find('{*}IssueDate'))
         self.assertIsNone(billing_ref.find('{*}IssueDate'))
         self.assertIsNone(tree.find('.//{*}PayeeFinancialAccount'))
+
+    def test_export_invoice_issue_date_time_company_tz(self):
+        """
+        Test that IssueDate and IssueTime are the sending time in Zagreb, not in UTC:
+        23:30 UTC on January 1 is 00:30 on January 2 in Zagreb.
+        """
+        self.setup_partner_as_hr(self.env.company.partner_id)
+        self.setup_partner_as_hr_alt(self.partner_a)
+        tax = self.env['account.chart.template'].ref('VAT_S_IN_ROC_25')
+
+        invoice = self._create_invoice(
+            move_type='out_invoice',
+            partner_id=self.partner_a,
+            invoice_date='2025-01-02',
+            post=True,
+            invoice_line_ids=[self._prepare_invoice_line(product_id=self.product_a, price_unit=100.0, tax_ids=tax)],
+        )
+        invoice.l10n_hr_edi_addendum_id = self.env['l10n_hr_edi.addendum'].create({
+            'move_id': invoice.id,
+            'invoice_sending_time': '2025-01-01 23:30:00',
+            'fiscalization_number': self.env['account.move']._get_l10n_hr_fiscalization_number(invoice.name),
+        })
+
+        actual_content, _dummy = self.env['account.edi.xml.ubl_hr'].with_context(lang='en_US')._export_invoice(invoice)
+        tree = self.get_xml_tree_from_string(actual_content)
+        self.assertEqual(tree.findtext('./{*}IssueDate'), '2025-01-02')
+        self.assertEqual(tree.findtext('./{*}IssueTime'), '00:30:00')

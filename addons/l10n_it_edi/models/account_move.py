@@ -2247,7 +2247,7 @@ class AccountMove(models.Model):
 
         def format_date(dt):
             # Format the date in the italian standard.
-            dt = dt or datetime.now()
+            dt = dt or self.company_id._get_company_today()
             return dt.strftime('%Y-%m-%d')
 
         def format_monetary(number, currency):

@@ -1,5 +1,6 @@
 import logging
 from freezegun import freeze_time
+from lxml import etree
 from odoo import tools
 from odoo.tests import Form, tagged
 from odoo.addons.l10n_it_edi.tests.common import TestItEdi
@@ -123,6 +124,38 @@ class TestItEdiDDT(TestItEdi):
 
         # Check the XML output of the invoice
         self._assert_export_invoice(deferred_invoice, "deferred_invoice.xml")
+
+    def test_direct_invoice_ddt_done_after_local_midnight(self):
+        """ A DDT done at 00:30 in Rome (23:30 UTC the day before) and invoiced that day
+            is a direct invoice (not TD24), and DataDDT is the day in Rome.
+        """
+        self.env.user.group_ids |= self.env.ref("sales_team.group_sale_salesman")
+        with freeze_time('2020-02-02 23:30'):
+            sale_order = self.env['sale.order'].with_company(self.company).create({
+                'partner_id': self.italian_partner_a.id,
+                'order_line': [
+                    (0, 0, {
+                        'product_id': self.products[3].id,
+                        'product_uom_qty': 5,
+                        'price_unit': self.products[3].list_price,
+                        'tax_ids': self.tax_22,
+                    }),
+                ],
+                'pricelist_id': self.default_pricelist.id,
+                'name': 'SO-ITDDT0002',
+            })
+            sale_order.action_confirm()
+            self._create_delivery(sale_order, 1)
+
+        with freeze_time('2020-02-03 09:00'):
+            invoice = sale_order._create_invoices()
+            invoice.action_post()
+
+        self.assertEqual(invoice.invoice_date.isoformat(), '2020-02-03')
+        self.assertTrue(invoice._l10n_it_edi_invoice_is_direct())
+        xml = self._remove_all_namespaces(etree.fromstring(invoice._l10n_it_edi_render_xml()))
+        self.assertEqual(xml.findtext('.//TipoDocumento'), 'TD01')
+        self.assertEqual(xml.findtext('.//DatiDDT/DataDDT'), '2020-02-03')
 
     def _create_delivery(self, sale_order, qty=1):
         """ Create a picking of a limited quantity and create a backorder """

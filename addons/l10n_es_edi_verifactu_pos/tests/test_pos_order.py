@@ -109,6 +109,21 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
             record_identifier = order.l10n_es_edi_verifactu_document_ids._get_record_identifier()
             self.assertDictEqual(record_identifier, expected_record_identifier | record_identifier)
 
+    def test_record_identifier_company_day(self):
+        """ FechaExpedicionFactura is the day of the order in Madrid, not its UTC day. """
+        with self.with_pos_session():
+            with self._mock_zeep_registration_operation_certificate_issue():
+                order = self._create_order({
+                    'pos_order_lines_ui_args': [
+                        (self.product, 1.0),
+                    ],
+                    'payments': [(self.bank_pm1, 121.0)],
+                    'date_order': '2024-11-10 23:30:00',  # 00:30 on 2024-11-11 in Madrid
+                })
+
+            record_identifier = order.l10n_es_edi_verifactu_document_ids._get_record_identifier()
+            self.assertEqual(record_identifier['FechaExpedicionFactura'], '11-11-2024')
+
     def test_error_above_simplified_limit(self):
         with self.with_pos_session():
             with self.assertRaisesRegex(UserError, "The order needs to be invoiced since its total amount is above 400.0€."), \

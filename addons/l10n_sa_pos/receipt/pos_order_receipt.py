@@ -1,7 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import base64
 
-from zoneinfo import ZoneInfo
 from odoo import models, api
 
 
@@ -24,7 +23,7 @@ class PosOrderReceipt(models.AbstractModel):
         Equivalent to the JavaScript computeSAQRCode function.
         """
         # Convert datetime to Saudi timezone and format
-        ksa_time = self.date_order.astimezone(ZoneInfo("Asia/Riyadh"))
+        ksa_time = self.company_id._get_company_datetime(self.date_order)
         ksa_timestamp = ksa_time.strftime("%m/%d/%Y, %H:%M:%S")
 
         # Encode fields

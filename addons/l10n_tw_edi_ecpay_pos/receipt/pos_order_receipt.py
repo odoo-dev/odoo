@@ -1,10 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 from odoo import models
-
-from odoo.tools.date_utils import localized
 
 
 class PosOrderReceipt(models.AbstractModel):
@@ -37,9 +34,7 @@ class PosOrderReceipt(models.AbstractModel):
         data['extra_data']['invoice_month'] = self.invoice_month
         data['extra_data']['iis_number'] = self.iis_number
         data['extra_data']['iis_create_date'] = (
-            localized(self.iis_create_date)
-            .astimezone(ZoneInfo("Asia/Taipei"))
-            .strftime("%Y-%m-%d %H:%M:%S")
+            self.company_id._get_company_datetime(self.iis_create_date).strftime("%Y-%m-%d %H:%M:%S")
             if self.iis_create_date
             else False
         )

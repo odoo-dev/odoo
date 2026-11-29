@@ -302,7 +302,7 @@ class AccountMove(models.Model):
         json_payload = {
             'invoiceType': self._get_l10n_pk_edi_invoice_type(),
             'invoiceDate': str(self.invoice_date),
-            'invoiceTime': fields.Datetime.context_timestamp(self.with_context(tz='Asia/Karachi'), fields.Datetime.now()).strftime('%H:%M:%S'),
+            'invoiceTime': self.company_id._get_company_datetime().strftime('%H:%M:%S'),
             'invoiceRefNo': self.name,
             'invoiceTotalAmount': json_float_round(abs(self.amount_total), self.currency_id.decimal_places),
             'sellerNTNCNIC': self.company_id.vat.replace('-', ''),

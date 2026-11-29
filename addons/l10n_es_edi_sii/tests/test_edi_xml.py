@@ -2,10 +2,11 @@ from .common import TestEsEdiCommon
 
 import json
 
+from datetime import date
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.tests import tagged
+from odoo.tests import freeze_time, tagged
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
@@ -850,6 +851,29 @@ class TestEdiXmls(TestEsEdiCommon):
             },
             'PeriodoLiquidacion': {'Periodo': '01', 'Ejercicio': '2019'}
         })
+
+    @freeze_time('2019-01-02 23:30:00')
+    def test_091_in_invoice_registration_date_company_day(self):
+        """ Without a registration date, FechaRegContable is the day of the sending in the
+        company's timezone (00:30 on 2019-01-03 in Madrid), not the UTC one. """
+        self.company_data['company'].tz = 'Europe/Madrid'
+        invoice = self._create_invoice_es(
+            move_type='in_invoice',
+            ref='sup0001',
+            partner_id=self.partner_b.id,
+            invoice_line_ids=[{
+                'price_unit': 100.0,
+                'tax_ids': [Command.set(self._get_tax_by_xml_id('p_iva10_bc').ids)],
+            }],
+        )
+        with patch(
+            'odoo.addons.l10n_es_edi_sii.models.l10n_es_edi_sii_document.L10nEsEdiSiiDocument._post_to_agency',
+            autospec=True,
+            side_effect=self._mock_sii_webservice,
+        ):
+            json_file = self._send_sii_and_get_json(invoice)
+        self.assertEqual(invoice.l10n_es_registration_date, date(2019, 1, 3))
+        self.assertEqual(json_file['FacturaRecibida']['FechaRegContable'], '03-01-2019')
 
     def test_100_in_refund_p_iva10_bc(self):
         """Vendor bill refund of VAT 10% goods"""

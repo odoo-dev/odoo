@@ -838,7 +838,7 @@ class Picking(models.Model):
         ).commercial_partner_id
         transport_partner = data['transport_partner_id']
         company_id = data['company_id']
-        scheduled_date = data['scheduled_date'].date()
+        scheduled_date = company_id._get_company_today(data['scheduled_date'])
         name = data['name']
         commercial_partner_code = None
 

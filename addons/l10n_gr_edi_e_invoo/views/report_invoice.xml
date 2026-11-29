@@ -28,7 +28,7 @@
                                   t-options="{
                                       'widget': 'datetime',
                                       'format': 'yyyy-MM-dd HH:mm:ss',
-                                      'tz_name': 'Europe/Athens',
+                                      'tz_name': o.company_id._get_company_tz(),
                                   }"/>
                         </li>
                         <li t-if="mydata_values.get('mydata_mark')">

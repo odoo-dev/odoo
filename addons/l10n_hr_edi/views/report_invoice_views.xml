@@ -5,7 +5,7 @@
             <xpath expr="//div[@name='reference']" position="after">
                 <div class="col" t-if="o.company_id.country_code == 'HR'" name="l10n_hr_invoicing_extra_data">
                     <strong>Invoicing Time</strong> <br/>
-                    <span t-field="o.l10n_hr_invoice_sending_time"/> <br/>
+                    <span t-field="o.l10n_hr_invoice_sending_time" t-options="{'tz_name': o.company_id._get_company_tz()}"/> <br/>
                     <strong>Place of Issue</strong> <br/>
                     <span t-field="o.company_id.city"/>
                 </div>

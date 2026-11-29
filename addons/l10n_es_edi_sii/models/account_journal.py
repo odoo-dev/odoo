@@ -1,7 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import timedelta, datetime
-from zoneinfo import ZoneInfo
+from datetime import timedelta
 
 from odoo import fields, models
 
@@ -34,7 +33,7 @@ class AccountJournal(models.Model):
         return [
             *self.env['account.move']._check_company_domain(self.env.companies),
             ('journal_id', 'in', self.ids),
-            ('date', '>=', fields.Date.context_today(self.with_context(tz='Europe/Madrid')) - timedelta(days=10)),
+            ('date', '>=', (self.company_id[:1] or self.env.company)._get_company_today() - timedelta(days=10)),
             ('state', '=', 'posted'),
             ('move_type', '!=', 'entry'),
             ('l10n_es_edi_sii_state', 'in', ('to_send', 'to_cancel')),
@@ -53,7 +52,6 @@ class AccountJournal(models.Model):
         if not sii_journals:
             return
 
-        urgency_date = (datetime.now(ZoneInfo('Europe/Madrid')) - timedelta(hours=36)).date()
         rg_result = self.env['account.move'].sudo()._read_group(
             domain=sii_journals._get_l10n_es_sii_pending_domain(),
             groupby=['journal_id'],
@@ -61,6 +59,7 @@ class AccountJournal(models.Model):
         )
         for journal, pending_count, error_count, date_min in rg_result:
             journal.l10n_es_sii_pending_count = pending_count
+            urgency_date = (journal.company_id._get_company_datetime() - timedelta(hours=36)).date()
             if date_min <= urgency_date:
                 journal.l10n_es_sii_kanban_state = 'urgent'
             elif error_count:

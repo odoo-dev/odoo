@@ -53,7 +53,8 @@ class L10nPlAccountPayment(models.Model):
             partner_to_partner_banks[partner.id] |= partner_bank
 
         partner_bank_data = list(partner_to_partner_banks.items())
-        date = fields.Date.context_today(self.with_context(tz='Europe/Warsaw'))
+        pl_company = self.company_id.filtered(lambda company: company.country_code == 'PL')[:1] or self.env.company
+        date = pl_company._get_company_today()
         verifications = self.env['l10n_pl.bank.account.verification'].sudo()._l10n_pl_get_verification(partner_bank_data, date)
         bank2verification = verifications.grouped('partner_bank_account_number')
         partner2verification = verifications.grouped('partner_vat')

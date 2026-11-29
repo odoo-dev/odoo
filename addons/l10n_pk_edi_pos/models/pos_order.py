@@ -295,7 +295,7 @@ class PosOrder(models.Model):
             'POSID': posid,
             'USIN': self._l10n_pk_edi_pos_usin(),
             'RefUSIN': ref_usin,
-            'DateTime': fields.Datetime.to_string(self.date_order),
+            'DateTime': fields.Datetime.to_string(self.company_id._get_company_datetime(self.date_order)),
             'BuyerName': partner.name or "",
             'BuyerNTN': partner.vat or "",
             'BuyerCNIC': (partner.additional_identifiers or {}).get('PK_CN') or "",

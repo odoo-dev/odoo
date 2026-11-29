@@ -1,6 +1,6 @@
 import logging
 from base64 import b64decode, b64encode
-from datetime import datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 
 from lxml import etree
@@ -88,10 +88,6 @@ class L10nSaEdiDocument(models.Model):
 
     # ====== Helper Functions =======
 
-    @api.model
-    def _l10n_sa_get_zatca_datetime(self, timestamp):
-        return fields.Datetime.context_timestamp(self.with_context(tz='Asia/Riyadh'), timestamp)
-
     # ====== Xades Signing =======
 
     @api.model
@@ -139,7 +135,7 @@ class L10nSaEdiDocument(models.Model):
 
         issuer_name = certificate._l10n_sa_get_issuer_name()
         serial_number = certificate.serial_number
-        signing_time = self._l10n_sa_get_zatca_datetime(datetime.now()).strftime('%Y-%m-%dT%H:%M:%SZ')
+        signing_time = datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
         public_key_hashing = b64encode(sha256(der_cert).hexdigest().encode()).decode()
 
         signed_properties_hash = self._l10n_sa_calculate_signed_properties_hash(issuer_name, serial_number, signing_time, public_key_hashing)

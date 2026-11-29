@@ -77,7 +77,7 @@ class L10n_InBoeWizard(models.TransientModel):
                 from_currency=wizard.company_currency_id,
                 to_currency=wizard.currency_id,
                 company=wizard.move_ids.company_id,
-                date=wizard.l10n_in_shipping_bill_date or fields.Date.today(),
+                date=wizard.l10n_in_shipping_bill_date or (wizard.move_ids.company_id or self.env.company)._get_company_today(),
             )
 
     @api.depends('line_ids.custom_duty', 'line_ids.tax_amount')
@@ -182,7 +182,7 @@ class L10n_InBoeWizard(models.TransientModel):
                 'is_landed_costs_line': True,
             }))
 
-        shipping_bill_date = self.l10n_in_shipping_bill_date or fields.Date.context_today(self)
+        shipping_bill_date = self.l10n_in_shipping_bill_date or (self.move_ids.company_id or self.env.company)._get_company_today()
 
         boe_bill = self.env['account.move'].create({
             'move_type': 'in_invoice',

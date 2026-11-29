@@ -40,6 +40,15 @@ class L10nHuEdiTestFlowsMocked(L10nHuEdiTestCommon, TestAccountMoveSendCommon):
             send_and_print.action_send_and_print()
             self.assertRecordValues(credit_note, [{'l10n_hu_edi_state': 'confirmed', 'l10n_hu_invoice_chain_index': 1}])
 
+    def test_check_invoice_date_today_in_budapest(self):
+        """ At 00:30 in Budapest (23:30 UTC the day before), an invoice of that day is dated
+        today, whatever the timezone of the user (UTC under the cron). """
+        self.env.user.tz = 'UTC'
+        with freeze_time('2024-01-25T23:30:00Z'):
+            invoice = self.create_invoice_simple()
+            invoice.invoice_date = fields.Date.to_date('2024-01-26')
+            self.assertNotIn('l10n_hu_edi_invoice_date_not_today', invoice._l10n_hu_edi_check_invoices())
+
     def test_send_invoice_warning(self):
         with tools.file_open('l10n_hu_edi/tests/mocked_requests/queryTransactionStatus_response_warning.xml', 'r') as response_file:
             response_data = response_file.read()

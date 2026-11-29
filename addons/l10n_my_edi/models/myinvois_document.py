@@ -334,7 +334,8 @@ class MyInvoisDocument(models.Model):
             raise UserError(self.env._('You cannot send this document to MyInvois because the related invoice(s) %s are in draft or canceled state.', ','.join(invalid_documents.mapped('name'))))
 
         # Required for the file, this is the exact date at which the consolidated invoice was sent to MyInvois.
-        documents.filtered(lambda d: not d.myinvois_issuance_date).myinvois_issuance_date = fields.Date.context_today(documents)
+        for company, company_documents in documents.filtered(lambda d: not d.myinvois_issuance_date).grouped('company_id').items():
+            company_documents.myinvois_issuance_date = company._get_company_today()
         # Submitting a document puts it back in play, whether the submission succeeds or not; it is the current
         # document of its invoice again.
         documents.is_superseded = False
@@ -1045,7 +1046,7 @@ class MyInvoisDocument(models.Model):
 
             for submission_uid, submission_records in records.grouped('myinvois_submission_uid').items():
                 # Filter the submission records to skip batches that we don't want to fetch yet.
-                submission_records.filtered(lambda r: not r.myinvois_retry_at or fields.Datetime.from_string(r.myinvois_retry_at) <= datetime.datetime.now())
+                submission_records.filtered(lambda r: not r.myinvois_retry_at or fields.Datetime.from_string(r.myinvois_retry_at) <= fields.Datetime.now())
 
                 if not submission_uid or not submission_records:
                     continue
@@ -1222,7 +1223,7 @@ class MyInvoisDocument(models.Model):
         if not self.myinvois_validation_time:
             return
 
-        time_difference = datetime.datetime.now() - self.myinvois_validation_time
+        time_difference = fields.Datetime.now() - self.myinvois_validation_time
         if time_difference >= datetime.timedelta(days=3):
             raise UserError(self.env._('It has been more than 72h since the document validation, you can no longer cancel it.\n'
                                        'Instead, you should issue a debit or credit note.'))
@@ -1323,11 +1324,12 @@ class MyInvoisDocument(models.Model):
         if self.myinvois_state != 'valid':
             return
 
-        # We receive a timezone_aware datetime, but it should always be in UTC.
-        # Odoo expect a timezone unaware datetime in UTC, so we can safely remove the info without any more work needed.
-        utc_tz_aware_datetime = dateutil.parser.isoparse(validation_result['valid_datetime'])
+        # We receive a timezone aware datetime, which should be in UTC; Odoo expects a naive datetime in UTC.
+        validation_datetime = dateutil.parser.isoparse(validation_result['valid_datetime'])
+        if validation_datetime.tzinfo:
+            validation_datetime = validation_datetime.astimezone(datetime.UTC).replace(tzinfo=None)
         self.write({
-            'myinvois_validation_time': utc_tz_aware_datetime.replace(tzinfo=None),
+            'myinvois_validation_time': validation_datetime,
             'myinvois_document_long_id': validation_result['long_id'],
         })
 
@@ -1375,7 +1377,7 @@ class MyInvoisDocument(models.Model):
         # First step is to get the documents for which the status is not yet final.
         # A document whose status will not change anymore is: (cancelled or invalid) or has been validated more than 74h ago.
         # /!\ when a document validation is pending, myinvois_validation_time is still None. These also need to be updated.
-        datetime_threshold = datetime.datetime.now() - datetime.timedelta(hours=74)
+        datetime_threshold = fields.Datetime.now() - datetime.timedelta(hours=74)
         # We always want to fetch in_progress document, it's very likely that their status is already there.
         domain = Domain('myinvois_state', 'in', ('in_progress', False))
         # For valid document, we want them if their myinvois_validation_time is less than 74h ago, and if their myinvois_retry_at in the past.
@@ -1383,7 +1385,7 @@ class MyInvoisDocument(models.Model):
             ('myinvois_state', '=', 'valid'),
             ('myinvois_validation_time', '>', datetime_threshold),
             '|',
-            ('myinvois_retry_at', '<=', datetime.datetime.now()),
+            ('myinvois_retry_at', '<=', fields.Datetime.now()),
             ('myinvois_retry_at', '=', False),
         ])
         grouped_documents = self.env['myinvois.document']._read_group(

@@ -75,7 +75,7 @@ class AccountMove(models.Model):
         # EXTENDS 'l10n_gr_edi'
         errors = super()._l10n_gr_edi_get_pre_error_dict()
         if self.is_sale_document(include_receipts=True) and self.l10n_gr_edi_state != 'invoice_pending':
-            greece_today = fields.Date.context_today(self.with_context(tz='Europe/Athens'))
+            greece_today = self.company_id._get_company_today()
             if self.date != greece_today:
                 errors['l10n_gr_edi_invalid_issue_date'] = {
                     'message': self.env._(

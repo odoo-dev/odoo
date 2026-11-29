@@ -5,6 +5,8 @@ from requests import RequestException
 
 from odoo import api, fields, models, _
 
+IRP_TZ = ZoneInfo('Asia/Kolkata')  # E-invoice (IRP) API clock: the token expiry is in IST
+
 
 class ResCompany(models.Model):
     _inherit = 'res.company'
@@ -70,8 +72,7 @@ class ResCompany(models.Model):
             }
         # validity data-time in Indian standard time(UTC+05:30) convert IST to UTC
         if data := response.get('data'):
-            tz = ZoneInfo("Asia/Kolkata")
-            local_time = fields.Datetime.to_datetime(data["TokenExpiry"]).replace(tzinfo=tz)
+            local_time = fields.Datetime.to_datetime(data["TokenExpiry"]).replace(tzinfo=IRP_TZ)
             utc_time = local_time.astimezone(datetime.UTC)
             self_sudo.write({
                 'l10n_in_edi_token_validity': fields.Datetime.to_string(utc_time),

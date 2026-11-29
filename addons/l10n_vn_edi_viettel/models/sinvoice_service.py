@@ -8,6 +8,7 @@ import zipfile
 import requests
 from requests.exceptions import RequestException
 
+from odoo.tools.date_utils import localized
 from odoo.tools.urls import urljoin as url_join
 
 SINVOICE_API_URL = 'https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/'
@@ -306,8 +307,9 @@ class SInvoiceService:
         """
         All SInvoice APIs use the same time format: seconds since Unix epoch formatted as milliseconds.
         The millisecond digits are always 000 since they are not currently used by the system.
+        Naive datetimes are UTC, as stored.
         """
-        return int(date.timestamp()) * 1000 if date else 0
+        return int(localized(date).timestamp()) * 1000 if date else 0
 
     @staticmethod
     def format_phone_number(number):

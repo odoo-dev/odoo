@@ -277,12 +277,13 @@ class StockPicking(models.Model):
                     }],
                 })
 
+            date_done = picking.company_id._get_company_datetime(picking.date_done)
             invoice_values = {
                 '__move__': picking,  # will not be rendered; for creating {picking_id -> picking_xml} mapping
                 'header_series': '_'.join(picking.name.split('/')[:-1]),
                 'header_aa': picking.name.split('/')[-1],
-                'header_issue_date': picking.date_done.strftime('%Y-%m-%d'),
-                'header_dispatch_time': picking.date_done.strftime('%H:%M:%S'),
+                'header_issue_date': date_done.strftime('%Y-%m-%d'),
+                'header_dispatch_time': date_done.strftime('%H:%M:%S'),
                 'header_invoice_type': '9.3',  # Delivery Note
                 'header_move_purpose': picking.l10n_gr_edi_move_purpose,
                 'header_other_move_purpose_title': picking.l10n_gr_edi_other_move_purpose,

@@ -429,7 +429,7 @@ class AccountMove(models.Model):
                 'action_text': _('View partner(s)'),
             },
             'invoice_date_not_today': {
-                'records': self.filtered(lambda m: m.invoice_date != fields.Date.context_today(m)),
+                'records': self.filtered(lambda m: m.invoice_date != m.company_id._get_company_today()),
                 'message': _('Please set invoice date to today!'),
                 'action_text': _('View invoice(s)'),
             },
