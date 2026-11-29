@@ -1,5 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
 from odoo import api, fields, models, _
 from odoo.addons.base.models.res_partner import _tz_get
 from odoo.modules.db import country_timezones as _country_timezones
@@ -71,7 +74,8 @@ class ResCompany(models.Model):
 
     def _get_company_tz(self):
         """ Timezone in which the company dates its documents: its own if it
-        is one of its country's, else the user's, else UTC.
+        is one of its country's, else the only one of its country, else the
+        user's, else UTC.
 
         A timezone outside the country is not trusted: in countries with
         several timezones, it is the one of the user who created the company
@@ -80,7 +84,20 @@ class ResCompany(models.Model):
         self.ensure_one()
         if self.tz and not self.tz_outside_country:
             return self.tz
+        country_timezones = _country_timezones().get(self.country_id.code, [])
+        if len(country_timezones) == 1:
+            return country_timezones[0]
         return self.env.context.get('tz') or self.env.user.tz or 'UTC'
+
+    def _get_company_datetime(self, timestamp=None):
+        """ Aware datetime of the company (see :meth:`_get_company_tz`) now,
+        or at the given ``timestamp`` (naive datetimes are UTC, as stored).
+        """
+        self.ensure_one()
+        timestamp = timestamp or datetime.now(UTC)
+        if not timestamp.tzinfo:
+            timestamp = timestamp.replace(tzinfo=UTC)
+        return timestamp.astimezone(ZoneInfo(self._get_company_tz()))
 
     def _get_company_today(self, timestamp=None):
         """ Date of the company (see :meth:`_get_company_tz`) today, or at
