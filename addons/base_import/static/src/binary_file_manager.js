@@ -15,6 +15,9 @@ export class BinaryFileManager {
         this.delayAfterEachBatch = this.parameters.delayAfterEachBatch * 1000;
 
         this.dataToSend = {};
+        this.filenamesToSend = {};
+        /** @type {{ filenames: string[], message: string }[]} */
+        this.failures = [];
 
         this.mutex = new Mutex();
     }
@@ -36,9 +39,11 @@ export class BinaryFileManager {
         if (!(id in this.dataToSend)) {
             this.dataToSend[id] = Array(this.fields.length);
             this.dataToSend[id][0] = id;
+            this.filenamesToSend[id] = [];
         }
         const indexOfField = this.fields.indexOf(field, 1);
         this.dataToSend[id][indexOfField] = data;
+        this.filenamesToSend[id].push(file.name);
     }
 
     async sendLastPayload() {
@@ -52,7 +57,9 @@ export class BinaryFileManager {
             setTimeout(resolve, this.delayAfterEachBatch);
         });
         const data = Object.values(this.dataToSend);
+        const filenames = Object.values(this.filenamesToSend).flat();
         this.dataToSend = {};
+        this.filenamesToSend = {};
         const context = {
             ...this.context,
             import_file: true,
@@ -70,7 +77,13 @@ export class BinaryFileManager {
             });
         } catch (error) {
             console.error(error);
+            this.failures.push({ filenames, message: error.data?.message || error.message });
             return { error };
+        }
+        if (!res.ids) {
+            // load rolls back the whole payload as soon as one record fails
+            const messages = new Set(res.messages.map(({ message }) => message));
+            this.failures.push({ filenames, message: [...messages].join("\n") });
         }
         return res;
     }

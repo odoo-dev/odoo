@@ -1717,6 +1717,127 @@ describe("Import view", () => {
         await contains(".o_control_panel_main_buttons button:first-child").click();
         expect.verifySteps(["execute_import"]);
     });
+
+    test.tags("desktop");
+    test("local files are sent to the records given by the import", async () => {
+        mockService("notification", {
+            add: (message, options) => {
+                expect.step(options?.title ? `${options.title}: ${message}` : message);
+                return () => {};
+            },
+        });
+        onRpc("base_import.import", "parse_preview", ({ args }) =>
+            parsePreview(args[1], {
+                fields: [
+                    ...getFieldsTree(),
+                    { id: "image", name: "image", string: "Image", fields: [], type: "binary" },
+                ],
+                headers: ["Display name", "Image"],
+                matches: { 0: ["display_name"], 1: ["image"] },
+                preview: [["Parent A"], ["a.png"]],
+            })
+        );
+        onRpc("base_import.import", "execute_import", ({ kwargs }) => {
+            expect.step(`execute_import dryrun=${kwargs.dryrun}`);
+            return {
+                ids: [1],
+                messages: [],
+                nextrow: 0,
+                name: ["Parent A"],
+                // e.g. one2many sub-records of the imported record
+                binary_files: [
+                    { model: "partner", id: 8, field: "image", filename: "b.png" },
+                    { model: "partner", id: 7, field: "image", filename: "a.png" },
+                    { model: "partner", id: 9, field: "image", filename: "not_uploaded.png" },
+                ],
+            };
+        });
+        onRpc("partner", "load", ({ kwargs }) => {
+            expect.step(`load ${JSON.stringify(kwargs.fields)} ${JSON.stringify(kwargs.data)}`);
+            return { ids: false, messages: [{ type: "error", message: "Invalid image" }] };
+        });
+
+        redirect("/odoo/action-2");
+        await mountWebClient();
+        await getService("action").doAction(1);
+        await contains(".o_control_panel_main_buttons .o_import_file").click();
+        await setInputFiles([new File(["fake_file"], "fake_file.csv", { type: "text/plain" })]);
+        await animationFrame();
+
+        await contains(".o_import_data_sidepanel .o_import_file label .btn").click();
+        await setInputFiles([
+            new File(["aaa"], "a.png", { type: "image/png" }),
+            new File(["bbb"], "b.png", { type: "image/png" }),
+        ]);
+        await contains(".o_control_panel_main_buttons button:contains('Import')").click();
+        await runAllTimers();
+        await expect.waitForSteps([
+            "execute_import dryrun=false",
+            // base64 of "aaa" and "bbb", sent in a single payload
+            'load [".id","image"] [[7,"YWFh"],[8,"YmJi"]]',
+            "Some files could not be imported: a.png, b.png: Invalid image",
+            "1 records successfully imported",
+        ]);
+    });
+
+    test.tags("desktop");
+    test("local files the import cannot send are reported, by a test import too", async () => {
+        mockService("notification", {
+            add: (message, options) => {
+                expect.step(options?.title ? `${options.title}: ${message}` : message);
+                return () => {};
+            },
+        });
+        onRpc("base_import.import", "parse_preview", ({ args }) =>
+            parsePreview(args[1], {
+                fields: [
+                    ...getFieldsTree(),
+                    { id: "image", name: "image", string: "Image", fields: [], type: "binary" },
+                ],
+                headers: ["Display name", "Image"],
+                matches: { 0: ["display_name"], 1: ["image"] },
+                preview: [["Parent A"], ["a.png"]],
+            })
+        );
+        onRpc("base_import.import", "execute_import", ({ kwargs }) => {
+            expect.step(`execute_import dryrun=${kwargs.dryrun}`);
+            return {
+                ids: [1],
+                messages: [],
+                nextrow: 0,
+                name: ["Parent A"],
+                binary_files_skipped: [
+                    { filename: "a.png", message: "Found by name" },
+                    { filename: "b.png", message: "Found by name" },
+                    { filename: "c.png", message: "No <database> ID" },
+                    // not picked by the user: nothing to report
+                    { filename: "not_uploaded.png", message: "Found by name" },
+                ],
+            };
+        });
+        onRpc("partner", "load", () => expect.step("load"));
+
+        redirect("/odoo/action-2");
+        await mountWebClient();
+        await getService("action").doAction(1);
+        await contains(".o_control_panel_main_buttons .o_import_file").click();
+        await setInputFiles([new File(["fake_file"], "fake_file.csv", { type: "text/plain" })]);
+        await animationFrame();
+
+        await contains(".o_import_data_sidepanel .o_import_file label .btn").click();
+        await setInputFiles([
+            new File(["aaa"], "a.png", { type: "image/png" }),
+            new File(["bbb"], "b.png", { type: "image/png" }),
+            new File(["ccc"], "c.png", { type: "image/png" }),
+        ]);
+        await contains(".o_control_panel_main_buttons button:contains('Test')").click();
+        await runAllTimers();
+        await expect.waitForSteps([
+            "execute_import dryrun=true",
+            // one line per reason, escaped
+            "Some files could not be imported: a.png, b.png: Found by name<br>c.png: No &lt;database&gt; ID",
+        ]);
+    });
 });
 
 test("field selection has a clear button", async () => {

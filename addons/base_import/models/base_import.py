@@ -11,6 +11,7 @@ import itertools
 import logging
 import os
 import re
+import secrets
 import unicodedata
 from collections import defaultdict
 from collections.abc import Sequence
@@ -1555,6 +1556,8 @@ class Base_ImportImport(models.TransientModel):
         :rtype: dict(ids: list(int), messages: list({type, message, record}))
         """
         self.ensure_one()
+        binary_files = []
+        binary_files_skipped = []
         import_savepoint = self.env.cr.savepoint()
         try:
             try:
@@ -1567,6 +1570,9 @@ class Base_ImportImport(models.TransientModel):
             _logger.info('importing %d rows...', len(input_file_data))
 
             binary_filenames = self._extract_binary_filenames(import_fields, input_file_data)
+            tag_prefix = f'base_import_tmp_{secrets.token_hex(6)}_'
+            unmatched_files = []
+            binary_references = self._reference_binary_file_rows(import_fields, input_file_data, binary_filenames, tag_prefix, unmatched_files)
 
             import_fields, merged_data = self.with_context(import_options=options)._handle_multi_mapping(import_fields, input_file_data)
 
@@ -1583,6 +1589,17 @@ class Base_ImportImport(models.TransientModel):
             )
             import_result = model.load(import_fields, merged_data, limit=import_limit)
             _logger.info('done importing data into model: %s', model._name)
+
+            if import_result['ids']:
+                # load's nextrow is relative to merged_data, 0 meaning all rows were processed
+                processed_rows = import_result['nextrow'] or len(merged_data)
+                if binary_references and not dryrun:
+                    binary_files = self._get_binary_file_targets(binary_references, import_result['ids'], processed_rows, tag_prefix)
+                # also reported by a test import, so that they can be fixed before importing
+                binary_files_skipped = [
+                    {'filename': unmatched['filename'], 'message': unmatched['message']}
+                    for unmatched in unmatched_files if unmatched['row'] < processed_rows
+                ]
 
             import_savepoint.close(rollback=dryrun)
         finally:
@@ -1632,34 +1649,213 @@ class Base_ImportImport(models.TransientModel):
         # convert load's internal nextrow to the imported file's
         if import_result['nextrow']: # don't update if nextrow = 0 (= no nextrow)
             import_result['nextrow'] += skip
-        if binary_filenames:
-            import_result['binary_filenames'] = binary_filenames
+        if binary_files:
+            import_result['binary_files'] = binary_files
+        if binary_files_skipped:
+            import_result['binary_files_skipped'] = binary_files_skipped
 
         return import_result
 
-    def _extract_binary_filenames(self, import_fields, data, model=False, prefix='', binary_filenames=False):
-        model = model or self.res_model
-        binary_filenames = binary_filenames or defaultdict(list)
-        for name, field in self.env[model]._fields.items():
-            name = prefix + name
-            if any(name + '/' in import_field and name == import_field.split('/')[prefix.count('/')] for import_field in import_fields):
-                # Recursive call with the relational as new model and add the field name to the prefix
-                binary_filenames = self._extract_binary_filenames(import_fields, data, field.comodel_name, name + '/', binary_filenames)
-            elif field.type == 'binary' and field.attachment and name in import_fields:
-                index = import_fields.index(name)
-                for line in data:
-                    filename = None
-                    value = line[index]
-                    if isinstance(value, str):
-                        if re.match(config.get("import_url_regex"), value):
-                            pass
-                        elif '.' in value:
-                            # Detect if it's a filename
-                            filename = value
-                            line[index] = ''
-                        # else base64 nothing to do
-                    binary_filenames[name].append(filename)
+    def _get_import_field_chain(self, field_path):
+        """ Return the fields traversed by an import field path such as
+        ``child_ids/image_1920``, or an empty list if the path does not end on a
+        field (e.g. ``child_ids/.id``, a property or an unknown field).
+        """
+        model = self.env[self.res_model]
+        chain = []
+        for name in field_path.split('/'):
+            if chain:
+                if not chain[-1].relational:
+                    return []
+                model = self.env[chain[-1].comodel_name]
+            field = model._fields.get(name)
+            if field is None:
+                return []
+            chain.append(field)
+        return chain
+
+    def _extract_binary_filenames(self, import_fields, data):
+        """ Blank out the cells of binary fields holding a local file name: the
+        client sends those files once the records exist (see
+        :meth:`_get_binary_file_targets`).
+
+        :return: ``{field_path: [file name or None, for each row of data]}``
+        """
+        binary_filenames = {}
+        for index, field_path in enumerate(import_fields):
+            if field_path in binary_filenames:
+                continue
+            chain = self._get_import_field_chain(field_path)
+            if not chain or chain[-1].type != 'binary' or not chain[-1].attachment:
+                continue
+            filenames = binary_filenames[field_path] = []
+            for line in data:
+                filename = None
+                value = line[index]
+                # URLs were downloaded by _parse_import_data, a value without '.' is base64
+                if isinstance(value, str) and not re.match(config.get("import_url_regex"), value) and '.' in value:
+                    filename = value
+                    line[index] = ''
+                filenames.append(filename)
         return binary_filenames
+
+    def _reference_binary_file_rows(self, import_fields, data, binary_filenames, tag_prefix, unmatched_files):
+        """ Make it possible to find back, after the import, the record created
+        or updated from each row holding a local file name.
+
+        The record of a row cannot be deduced from its position: rows may be
+        skipped, and one2many sub-records span several rows. Each such row thus
+        gets a reference: the database id or external id given in the file if
+        any, otherwise a temporary external id (``__import__.<tag_prefix>N``)
+        written in the row, removed by :meth:`_get_binary_file_targets`.
+
+        :param list import_fields: import field paths, extended in place with
+            the external id columns that have to be added
+        :param list data: rows to import, extended in place accordingly
+        :param dict binary_filenames: see :meth:`_extract_binary_filenames`
+        :param str tag_prefix: unique prefix for the temporary external ids
+        :param list unmatched_files: extended in place with dicts with keys
+            ``row``, ``filename`` and ``message``, for the files whose record
+            cannot be found back after the import
+        :return: list of dicts with keys ``row``, ``model``, ``field``,
+            ``filename``, ``ref`` (``('id', id)`` or ``('xmlid', xmlid)``),
+            ``temporary`` and ``inverse_names`` (fields to follow from the
+            record up to the imported record it belongs to)
+        """
+        current_module = self.env.context.get('module', '__import__')
+        id_paths = [models.fix_import_export_id_paths(field_path) for field_path in import_fields]
+        temporary_xmlids = set()
+        references = []
+        for field_path, filenames in binary_filenames.items():
+            chain = self._get_import_field_chain(field_path)
+            # records are only created from rows for the imported model and its one2many sub-records
+            if any(field.type != 'one2many' for field in chain[:-1]):
+                message = _(
+                    "Files can only be imported on the imported records and on their one2many sub-records, not through “%s”.",
+                    ' / '.join(field.string for field in chain[:-1]),
+                )
+                unmatched_files.extend(
+                    {'row': row, 'filename': filename, 'message': message}
+                    for row, filename in enumerate(filenames) if filename
+                )
+                continue
+            level = [field.name for field in chain[:-1]]
+            level_string = ' / '.join(field.string for field in chain[:-1])
+            id_col = next((i for i, path in enumerate(id_paths) if path == [*level, 'id']), None)
+            dbid_col = next((i for i, path in enumerate(id_paths) if path == [*level, '.id']), None)
+            # a column for the one2many itself finds its sub-records by name
+            name_col = next((i for i, path in enumerate(id_paths) if level and path == level), None)
+            for row, filename in enumerate(filenames):
+                if not filename:
+                    continue
+                line = data[row]
+                if dbid_col is not None and line[dbid_col]:
+                    try:
+                        ref = ('id', int(line[dbid_col]))
+                    except (TypeError, ValueError):
+                        continue  # load reports the invalid database id
+                elif id_col is not None and line[id_col]:
+                    xmlid = str(line[id_col])
+                    ref = ('xmlid', xmlid if '.' in xmlid else f'{current_module}.{xmlid}')
+                elif dbid_col is not None and level:
+                    # a sub-record cannot be given both a database id and an external id
+                    unmatched_files.append({'row': row, 'filename': filename, 'message': _(
+                        "New “%s” records cannot receive files when the import identifies them by database ID (.id): use external IDs (id) instead.",
+                        level_string,
+                    )})
+                    continue
+                elif name_col is not None:
+                    # nor both a name and an external id, and the record found by name cannot be found back
+                    unmatched_files.append({'row': row, 'filename': filename, 'message': _(
+                        "“%s” records found by name cannot receive files: identify them by external ID (id) instead.",
+                        level_string,
+                    )})
+                    continue
+                else:
+                    if id_col is None:
+                        id_col = len(import_fields)
+                        import_fields.append('/'.join([*level, 'id']))
+                        id_paths.append([*level, 'id'])
+                        for each_line in data:
+                            each_line.append('')
+                    xmlid = line[id_col] = f'__import__.{tag_prefix}{len(temporary_xmlids)}'
+                    temporary_xmlids.add(xmlid)
+                    ref = ('xmlid', xmlid)
+                references.append({
+                    'row': row,
+                    'model': chain[-1].model_name,
+                    'field': chain[-1].name,
+                    'filename': filename,
+                    'ref': ref,
+                    # another binary field of the same row may already have tagged it
+                    'temporary': ref[1] in temporary_xmlids,
+                    'inverse_names': [field.inverse_name for field in reversed(chain[:-1])],
+                })
+        return references
+
+    def _get_binary_file_targets(self, references, record_ids, processed_rows, tag_prefix):
+        """ Resolve the references of :meth:`_reference_binary_file_rows` into
+        the records the client has to send the local files to, and remove the
+        temporary external ids.
+
+        Only the rows processed by this import batch are considered, and records
+        that are not part of the import (e.g. skipped records) are left out.
+
+        :param list record_ids: ids of the imported records
+        :param int processed_rows: number of rows processed by the import
+        :return: list of dicts with keys ``model``, ``id``, ``field`` and ``filename``
+        """
+        IrModelData = self.env['ir.model.data'].sudo()
+        # also matches the external ids given to _inherits parents of created records
+        temporary = IrModelData.search_fetch(
+            [('module', '=', '__import__'), ('name', '=like', tag_prefix.replace('_', r'\_') + '%')],
+            ['module', 'name', 'model', 'res_id'],
+        )
+        found = {f'{imd.module}.{imd.name}': (imd.model, imd.res_id) for imd in temporary}
+        temporary.unlink()
+
+        references = [reference for reference in references if reference['row'] < processed_rows]
+        given_xmlids = defaultdict(set)
+        for reference in references:
+            kind, value = reference['ref']
+            if kind == 'xmlid' and not reference['temporary']:
+                module, name = value.split('.', 1)
+                given_xmlids[module].add(name)
+        for module, names in given_xmlids.items():
+            for imd in IrModelData.search_fetch([('module', '=', module), ('name', 'in', list(names))], ['module', 'name', 'model', 'res_id']):
+                found[f'{imd.module}.{imd.name}'] = (imd.model, imd.res_id)
+
+        record_ids = set(record_ids)
+        targets = []
+        for reference in references:
+            kind, value = reference['ref']
+            if kind == 'xmlid':
+                model_name, res_id = found.get(value, (None, None))
+                if model_name != reference['model']:
+                    continue
+            else:
+                res_id = value
+            if not reference['temporary']:
+                # a database id or external id given in the file may designate a
+                # record left out of the import, e.g. skipped
+                record = self.env[reference['model']].sudo().with_context(active_test=False).browse(res_id).exists()
+                for inverse_name in reference['inverse_names']:
+                    field = record._fields[inverse_name]
+                    if field.type == 'many2one_reference':
+                        # e.g. attachment_ids, whose inverse res_id is an id of the model named by res_model
+                        model_name = record[field.model_field]
+                        record = self.env[model_name].browse(record[inverse_name]) if model_name in self.env else self.env[self.res_model]
+                    else:
+                        record = record[inverse_name]
+                if record._name != self.res_model or record.id not in record_ids:
+                    continue
+            targets.append({
+                'model': reference['model'],
+                'id': res_id,
+                'field': reference['field'],
+                'filename': reference['filename'],
+            })
+        return targets
 
     def _handle_multi_mapping(self, import_fields, input_file_data):
         """ This method handles multiple mapping on the same field.

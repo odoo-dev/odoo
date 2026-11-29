@@ -1575,6 +1575,190 @@ class TestImageImport(TransactionCase):
             self._import_image(content)
 
 
+@tagged('post_install', '-at_install')
+class TestImportLocalFiles(TransactionCase):
+    """ Binary fields can be imported from local files: the import only gets
+    their names, and tells the client which record each file has to be sent to.
+    """
+
+    def _import(self, rows, fields, dryrun=False, **options):
+        f = io.StringIO()
+        csv.writer(f).writerows([fields, *rows])
+        import_wizard = self.env['base_import.import'].create({
+            'res_model': 'res.partner',
+            'file': BinaryBytes(f.getvalue().encode()),
+            'file_type': 'text/csv',
+        })
+        return import_wizard.execute_import(
+            fields, [], {'has_headers': True, 'separator': ',', 'quoting': '"', **options}, dryrun=dryrun,
+        )
+
+    def _partner(self, name):
+        return self.env['res.partner'].search([('name', '=', name)])
+
+    def _imported(self, name):
+        """ Return the record of the external id ``__import__.<name>`` given in an imported file. """
+        imd = self.env['ir.model.data'].search([('module', '=', '__import__'), ('name', '=', name)])
+        self.assertEqual(len(imd), 1, f"the external id __import__.{name} should exist")
+        return self.env[imd.model].browse(imd.res_id)
+
+    def assertNoTemporaryXmlids(self):
+        self.assertFalse(self.env['ir.model.data'].search([
+            ('module', '=', '__import__'), ('name', '=like', r'base\_import\_tmp\_%'),
+        ]))
+
+    def target(self, record, filename, field='image_1920'):
+        return {'model': record._name, 'id': record.id, 'field': field, 'filename': filename}
+
+    def test_one2many_files(self):
+        fields = ['name', 'child_ids/name', 'child_ids/image_1920']
+        result = self._import([
+            ['Parent A', 'Child A1', 'a1.png'],
+            ['', 'Child A2', 'a2.png'],
+            ['Parent B', 'Child B1', 'b1.png'],
+            ['', 'Child B2', ''],
+        ], fields)
+        self.assertFalse(result['messages'])
+        self.assertEqual(result['ids'], (self._partner('Parent A') | self._partner('Parent B')).ids)
+        self.assertEqual(result['binary_files'], [
+            self.target(self._partner('Child A1'), 'a1.png'),
+            self.target(self._partner('Child A2'), 'a2.png'),
+            self.target(self._partner('Child B1'), 'b1.png'),
+        ])
+        self.assertEqual(self._partner('Child A2').parent_id, self._partner('Parent A'))
+        self.assertFalse(self._partner('Child A1').image_1920, "the file is sent by the client afterwards")
+        self.assertNoTemporaryXmlids()
+
+    def test_skipped_record(self):
+        result = self._import([
+            ['Rec A', 'contact', 'a.png'],
+            ['Rec B', 'invalid', 'b.png'],
+            ['Rec C', 'contact', 'c.png'],
+        ], ['name', 'type', 'image_1920'], import_skip_records=['type'])
+        self.assertFalse(result['messages'])
+        self.assertFalse(self._partner('Rec B'))
+        self.assertEqual(result['binary_files'], [
+            self.target(self._partner('Rec A'), 'a.png'),
+            self.target(self._partner('Rec C'), 'c.png'),
+        ])
+        self.assertNoTemporaryXmlids()
+
+    def test_skipped_record_with_external_id(self):
+        """ An external id given in the file may designate an existing record,
+        which must not receive the file if its row was skipped. """
+        rec_b = self.env['res.partner'].create({'name': 'Rec B'})
+        self.env['ir.model.data'].create({'module': '__import__', 'name': 'rec_b', 'model': 'res.partner', 'res_id': rec_b.id})
+        result = self._import([
+            ['rec_a', 'Rec A', 'contact', 'a.png'],
+            ['rec_b', 'Rec B', 'invalid', 'b.png'],
+        ], ['id', 'name', 'type', 'image_1920'], import_skip_records=['type'])
+        self.assertFalse(result['messages'])
+        self.assertEqual(result['binary_files'], [self.target(self._imported('rec_a'), 'a.png')])
+
+    def test_given_ids(self):
+        """ External and database ids given in the file are used, and kept. """
+        existing = self.env['res.partner'].create({'name': 'Existing'})
+        fields = ['name', 'child_ids/id', 'child_ids/name', 'child_ids/image_1920']
+        result = self._import([
+            ['Parent A', 'child_a1', 'Child A1', 'a1.png'],
+            ['', '', 'Child A2', 'a2.png'],
+        ], fields)
+        self.assertFalse(result['messages'])
+        self.assertEqual(result['binary_files'], [
+            self.target(self._imported('child_a1'), 'a1.png'),
+            self.target(self._partner('Child A2'), 'a2.png'),
+        ])
+        self.assertNoTemporaryXmlids()
+
+        result = self._import([[existing.id, 'e.png']], ['.id', 'image_1920'])
+        self.assertFalse(result['messages'])
+        self.assertEqual(result['binary_files'], [self.target(existing, 'e.png')])
+
+    def test_batches(self):
+        fields = ['name', 'child_ids/name', 'child_ids/image_1920']
+        rows = [
+            ['Parent A', 'Child A1', 'a1.png'],
+            ['', 'Child A2', 'a2.png'],
+            ['Parent B', 'Child B1', 'b1.png'],
+        ]
+        result = self._import(rows, fields, limit=1)
+        self.assertEqual(result['nextrow'], 2)
+        self.assertEqual(result['binary_files'], [
+            self.target(self._partner('Child A1'), 'a1.png'),
+            self.target(self._partner('Child A2'), 'a2.png'),
+        ])
+        result = self._import(rows, fields, limit=1, skip=2)
+        self.assertEqual(result['binary_files'], [self.target(self._partner('Child B1'), 'b1.png')])
+        self.assertNoTemporaryXmlids()
+
+    def test_dryrun(self):
+        result = self._import([['Parent A', 'Child A1', 'a1.png']], ['name', 'child_ids/name', 'child_ids/image_1920'], dryrun=True)
+        self.assertFalse(result['messages'])
+        self.assertNotIn('binary_files', result)
+        self.assertFalse(self._partner('Parent A'))
+        self.assertNoTemporaryXmlids()
+
+    def assertSkipped(self, result, filenames):
+        self.assertEqual([skipped['filename'] for skipped in result.get('binary_files_skipped', [])], filenames)
+        self.assertTrue(all(skipped['message'] for skipped in result['binary_files_skipped']))
+
+    def test_sub_records_found_by_name(self):
+        """ Sub-records found by name keep being imported; their files cannot be
+        sent to them, which is reported, by a test import too. """
+        self.env['res.partner'].create({'name': 'Existing Child'})
+        fields = ['name', 'child_ids', 'child_ids/image_1920']
+        rows = [['Parent A', 'Existing Child', 'a.png']]
+        result = self._import(rows, fields, dryrun=True)
+        self.assertFalse(result['messages'])
+        self.assertSkipped(result, ['a.png'])
+
+        result = self._import(rows, fields)
+        self.assertFalse(result['messages'])
+        self.assertEqual(self._partner('Existing Child').parent_id, self._partner('Parent A'))
+        self.assertNotIn('binary_files', result)
+        self.assertSkipped(result, ['a.png'])
+        self.assertNoTemporaryXmlids()
+
+    def test_new_sub_records_with_database_id_column(self):
+        """ New sub-records cannot get a temporary external id when the import
+        identifies sub-records by database id: their files are reported. """
+        existing = self.env['res.partner'].create({'name': 'Existing Child'})
+        fields = ['name', 'child_ids/.id', 'child_ids/name', 'child_ids/image_1920']
+        result = self._import([
+            ['Parent A', existing.id, 'Existing Child', 'e.png'],
+            ['', '', 'New Child', 'n.png'],
+        ], fields)
+        self.assertFalse(result['messages'])
+        self.assertEqual(result['binary_files'], [self.target(existing, 'e.png')])
+        self.assertSkipped(result, ['n.png'])
+
+    def test_many2one_path(self):
+        """ Files can't be imported through a many2one: reported, not lost. """
+        result = self._import([['Rec A', 'a.png']], ['name', 'parent_id/image_1920'])
+        self.assertFalse(result['messages'])
+        self.assertTrue(self._partner('Rec A'))
+        self.assertNotIn('binary_files', result)
+        self.assertSkipped(result, ['a.png'])
+
+    def test_many2one_reference_inverse(self):
+        """ One2many fields may link back with a Many2oneReference (e.g.
+        attachment_ids, inverse res_id): the record they belong to is still
+        checked. """
+        partner = self.env['res.partner'].create({'name': 'Owner'})
+        other = self.env['res.partner'].create({'name': 'Other'})
+        attachment = self.env['ir.attachment'].create({'name': 'x.pdf', 'raw': b'%PDF', 'res_model': 'res.partner', 'res_id': partner.id})
+        reference = {
+            'row': 0, 'model': 'ir.attachment', 'field': 'raw', 'filename': 'x.pdf', 'ref': ('id', attachment.id),
+            'temporary': False, 'inverse_names': ['res_id'],
+        }
+        import_wizard = self.env['base_import.import'].create({'res_model': 'res.partner'})
+        self.assertEqual(
+            import_wizard._get_binary_file_targets([reference], partner.ids, 1, 'base_import_tmp_test_'),
+            [self.target(attachment, 'x.pdf', field='raw')],
+        )
+        self.assertEqual(import_wizard._get_binary_file_targets([reference], other.ids, 1, 'base_import_tmp_test_'), [])
+
+
 class test_failures(TransactionCase):
     def test_big_attachments(self):
         """

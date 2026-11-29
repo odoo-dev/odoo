@@ -1,4 +1,4 @@
-import { proxy } from "@odoo/owl";
+import { markup, proxy } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
@@ -6,6 +6,7 @@ import { sortBy } from "@web/core/utils/arrays";
 import { checkFileSize, DEFAULT_MAX_FILE_SIZE } from "@web/core/utils/files";
 import { memoize } from "@web/core/utils/functions";
 import { useService } from "@web/core/utils/hooks";
+import { htmlJoin } from "@web/core/utils/html";
 import { pick } from "@web/core/utils/objects";
 import { session } from "@web/session";
 import { ImportBlockUI } from "./import_block_ui";
@@ -410,10 +411,8 @@ export class BaseImportModel {
             importRes.columns,
             this.formattedImportOptions,
         ];
-        const { ids, messages, nextrow, name, error, binary_filenames } = await this._callImport(
-            isTest,
-            importArgs
-        );
+        const { ids, messages, nextrow, name, error, binary_files, binary_files_skipped } =
+            await this._callImport(isTest, importArgs);
 
         // Handle server errors
         if (error) {
@@ -434,7 +433,7 @@ export class BaseImportModel {
         }
 
         // Push local image to records
-        await this._pushLocalImageToRecords(ids, binary_filenames, isTest);
+        await this._pushLocalImageToRecords(binary_files, binary_files_skipped, isTest);
 
         // Check if we should continue
         if (nextrow) {
@@ -448,46 +447,81 @@ export class BaseImportModel {
         return false;
     }
 
-    async _pushLocalImageToRecords(ids, binaryFilenames, isTest) {
-        if (typeof binaryFilenames === "object") {
-            const parameters = {
-                tracking_disable: this.importOptions.tracking_disable,
-                delayAfterEachBatch: this.binaryFilesParams.delayAfterEachBatch.value,
-                maxBatchSize: this.binaryFilesParams.maxSizePerBatch.value * 1024 * 1024,
-            };
-
-            if (!this.binaryFilesParams.binaryFiles) {
-                return;
-            }
-            const binaryFiles = this.binaryFilesParams.binaryFiles.value;
-            const fields = Object.keys(binaryFilenames);
-            const binaryFileManager = new BinaryFileManager(
-                this.resModel,
-                fields,
-                parameters,
-                this.context,
-                this.orm,
-                this.notificationService
-            );
-            for (let rowIndex = 0; rowIndex < ids.length; rowIndex++) {
-                const id = ids[rowIndex];
-                for (const field of fields) {
-                    const fileName = binaryFilenames[field][rowIndex];
-                    if (!fileName) {
-                        continue;
-                    }
-                    if (fileName in binaryFiles) {
-                        const file = binaryFiles[fileName];
-                        if (!file || isTest) {
-                            continue;
-                        }
-                        await binaryFileManager.addFile(id, field, file);
-                    }
+    /**
+     * Send the local files named in the imported file to the records they
+     * belong to. The server tells which record and field each file goes to,
+     * which may be a one2many sub-record of an imported record.
+     *
+     * @param {{ model: string, id: number, field: string, filename: string }[]} [binaryFiles]
+     * @param {{ filename: string, message: string }[]} [skippedFiles] files the
+     *  server could not match to a record, also reported by a test import
+     * @param {boolean} isTest
+     */
+    async _pushLocalImageToRecords(binaryFiles, skippedFiles, isTest) {
+        const localFiles = this.binaryFilesParams.binaryFiles.value;
+        const failures = [];
+        const skippedByMessage = Object.groupBy(
+            (skippedFiles || []).filter(({ filename }) => filename in localFiles),
+            ({ message }) => message
+        );
+        for (const [message, skipped] of Object.entries(skippedByMessage)) {
+            failures.push({ filenames: skipped.map(({ filename }) => filename), message });
+        }
+        if (!isTest && binaryFiles?.length) {
+            await this._sendLocalFiles(binaryFiles, localFiles, failures);
+        }
+        if (failures.length) {
+            // the records are imported at this point: notify (instead of showing an
+            // import error) so that the message survives opening the imported records
+            this.notificationService.add(
+                htmlJoin(
+                    failures.map(({ filenames, message }) => `${filenames.join(", ")}: ${message}`),
+                    markup`<br>`
+                ),
+                {
+                    title: _t("Some files could not be imported"),
+                    type: "danger",
+                    sticky: true,
                 }
+            );
+        }
+    }
+
+    /**
+     * @param {{ model: string, id: number, field: string, filename: string }[]} binaryFiles
+     * @param {Object<string, File>} localFiles
+     * @param {{ filenames: string[], message: string }[]} failures extended in place
+     */
+    async _sendLocalFiles(binaryFiles, localFiles, failures) {
+        const parameters = {
+            tracking_disable: this.importOptions.tracking_disable,
+            delayAfterEachBatch: this.binaryFilesParams.delayAfterEachBatch.value,
+            maxBatchSize: this.binaryFilesParams.maxSizePerBatch.value * 1024 * 1024,
+        };
+        const managers = {};
+        for (const { model, id, field, filename } of binaryFiles) {
+            const file = localFiles[filename];
+            if (!file) {
+                continue;
             }
-            if (!isTest) {
-                await binaryFileManager.sendLastPayload();
+            if (!managers[model]) {
+                const fields = new Set(
+                    binaryFiles.filter((target) => target.model === model).map((t) => t.field)
+                );
+                managers[model] = new BinaryFileManager(
+                    model,
+                    [...fields],
+                    parameters,
+                    this.context,
+                    this.orm,
+                    this.notificationService
+                );
             }
+            await managers[model].addFile(id, field, file);
+        }
+        for (const manager of Object.values(managers)) {
+            await manager.sendLastPayload();
+            failures.push(...manager.failures);
         }
     }
 
