@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import collections
 import datetime
+import json
 import logging
 import re
 import typing
@@ -18,15 +19,18 @@ from werkzeug import urls
 
 from odoo import api, fields, models, tools, _, Command
 from odoo.exceptions import RedirectWarning, UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools import SQL, LazyTranslate, frozendict
 from odoo.tools.business_data import street_split, split_vat
 from odoo.tools.date_utils import all_timezones
+from odoo.tools.sql import value_to_translated_trigram_pattern
 from odoo.tools.translate import LazyGettext
 from odoo.tools.partner_identifiers import (
     ADDITIONAL_IDENTIFIERS_METADATA,
     COMPANY_CATEGORIES,
     INDIVIDUAL_CATEGORIES,
     TIN_METADATA,
+    clean_additional_identifiers,
     get_deduced_identifiers,
     get_tin_metadata_of_country,
     is_identifier_void,
@@ -148,6 +152,73 @@ def clean_website(website):
             url = url.replace(netloc=url.path, path='')
         website = url.replace(scheme='http').to_url()
     return website
+
+
+def additional_identifier_field(fname, key):
+    """ Return the attributes of a `res.partner` Char field exposing the `key` entry of
+    `additional_identifiers`::
+
+        l10n_sg_unique_entity_number = fields.Char(
+            string="UEN",
+            **additional_identifier_field('l10n_sg_unique_entity_number', 'SG_UEN'),
+        )
+
+    Writing the field validates, normalizes and deduces the related identifiers, like
+    `_set_additional_identifier`. The field is searchable, sortable and groupable; equality
+    searches are served by the GIN index on `additional_identifiers`.
+    """
+    def _compute(self):
+        for partner in self:
+            partner[fname] = partner._get_additional_identifier(key) or False
+
+    def _inverse(self):
+        for partner in self:
+            if partner._get_additional_identifier(key) != (partner[fname] or None):
+                partner._set_additional_identifier(key, partner[fname])
+        # read back the normalized value from the JSON, not the one that was written
+        self.invalidate_recordset([fname], flush=False)
+
+    def _search(self, operator, value):
+        if operator in Domain.NEGATIVE_OPERATORS:
+            return NotImplemented  # the ORM negates the search of the positive operator
+        if operator != 'in':
+            # e.g. 'ilike': the generic condition on the SQL expression of `_compute_sql`
+            field = self._fields[fname]
+            return Domain.custom(
+                to_sql=lambda table: field.condition_to_sql(table, fname, operator, value),
+                predicate=field.filter_function(self, fname, operator, value),
+            )
+        validate = self.env['res.partner']._validate_identifier
+        identifiers = {validate(key, v and str(v))['value'] for v in value}
+
+        def to_sql(table):
+            column = table.additional_identifiers
+            conditions = [
+                SQL("%s @> %s::jsonb", column, json.dumps({key: identifier}))
+                for identifier in identifiers
+                if identifier
+            ]
+            if None in identifiers:
+                conditions.append(SQL("(%s->>%s) IS NULL", column, key))
+            return SQL("(%s)", SQL(" OR ").join(conditions))
+
+        return Domain.custom(
+            to_sql=to_sql,
+            predicate=lambda partner: (partner._get_additional_identifier(key) or None) in identifiers,
+        )
+
+    def _compute_sql(self, table):
+        return SQL("(%s->>%s)", table.additional_identifiers, key)
+
+    return {
+        'additional_identifier': (fname, key),
+        'compute': _compute,
+        'inverse': _inverse,
+        'search': _search,
+        'compute_sql': _compute_sql,
+        'compute_sudo': False,
+        'depends': ['additional_identifiers'],
+    }
 
 
 class FormatVatLabelMixin(models.AbstractModel):
@@ -335,7 +406,13 @@ class ResPartner(models.Model):
         precompute=True,  # avoid queries post-create
         readonly=False, store=True,
         help='The internal user in charge of this contact.')
-    vat = fields.Char(string='Tax ID', index='btree_not_null', inverse='_inverse_vat', help="You can use '/' to indicate that the customer has no Tax ID.")
+    vat = fields.Char(
+        string='Tax ID',
+        index='btree_not_null',
+        inverse='_inverse_vat',
+        clean=lambda vat: vat and vat.strip() or False,  # the formatting depends on the country, see `_check_vat`
+        help="You can use '/' to indicate that the customer has no Tax ID.",
+    )
     has_vat = fields.Boolean(
         string="Has Tax ID",
         compute="_compute_has_vat",
@@ -344,7 +421,12 @@ class ResPartner(models.Model):
         help="Technical field indicating whether the Tax ID is not a placeholder."
              "Returns False for placeholder values such as '/', 'NA', 'na', or an empty string.",
     )
-    additional_identifiers = fields.Json(string="Additional Identifiers", copy=False)
+    additional_identifiers = fields.Json(
+        string="Additional Identifiers",
+        copy=False,
+        clean=clean_additional_identifiers,
+        search='_search_additional_identifiers',
+    )
     available_additional_identifiers_metadata = fields.Json(compute='_compute_available_additional_identifiers_metadata')
     vat_label = fields.Char(string='Tax ID Label', compute='_compute_vat_label')
     same_vat_partner_id: ResPartner = fields.Many2one('res.partner', string='Partner with same Tax ID', compute='_compute_same_vat_partner_id', store=False)
@@ -435,6 +517,19 @@ class ResPartner(models.Model):
         "CHECK( (type='contact' AND name IS NOT NULL) or (type!='contact') )",
         "Contacts require a name",
     )
+    # serves the `@>` containment searches on any key, e.g. the fields of `additional_identifier_field`
+    _additional_identifiers_index = models.Index("USING gin (additional_identifiers jsonb_path_ops)")
+    # serves the searches on the values of any key, see `_search_additional_identifiers`
+    _additional_identifiers_trigram_index = models.Index(lambda registry: (
+        "USING gin ((jsonb_path_query_array(additional_identifiers, '$.*')::text) gin_trgm_ops)"
+        if registry.has_trigram else ""
+    ))
+
+    def _valid_field_parameter(self, field, name):
+        if name == 'additional_identifier':
+            assert field.name == field.additional_identifier[0], f"{field.additional_identifier[0]} is not {field.name}"
+            return True
+        return super()._valid_field_parameter(field, name)
 
     def _get_street_split(self):
         return street_split(self.street or '')
@@ -1702,6 +1797,78 @@ class ResPartner(models.Model):
             for key, value in metadata.items()
         }
 
+    @api.model
+    def _search_additional_identifiers(self, operator, value):
+        """ Search a partner by the value of any of its additional identifiers, whatever the
+        key: `in` matches a whole value, `ilike` a part of a value (wildcards are matched
+        literally), and `False` the partners without identifiers. """
+        if operator in Domain.NEGATIVE_OPERATORS:
+            return NotImplemented  # the ORM negates the search of the positive operator
+        if operator == 'in':
+            if not all(v in (False, None) or isinstance(v, str) for v in value):
+                return NotImplemented
+            match_none = False in value or None in value  # the partners without identifiers
+            identifiers = {normalize_identifier(str(v)) for v in value if v not in (False, None)} - {None}
+            if not identifiers and not match_none:
+                return Domain.FALSE
+
+            def to_sql(table):
+                column = table.additional_identifiers
+                conditions = []
+                if identifiers:
+                    path = '$.* ? (%s)' % ' || '.join(f'@ == {json.dumps(v)}' for v in identifiers)
+                    condition = SQL("%s @? %s::jsonpath", column, path)
+                    if self.pool.has_trigram:
+                        # prefilter served by the trigram index on the values: the whole JSON
+                        # strings, quotes included, in the text of the array of values
+                        prefilter = SQL(" OR ").join(
+                            SQL(
+                                "jsonb_path_query_array(%s, '$.*')::text LIKE %s",
+                                column, '%{}%'.format(re.sub(r'([\\%_])', r'\\\1', json.dumps(v, ensure_ascii=False))),
+                            )
+                            for v in identifiers
+                        )
+                        condition = SQL("((%s) AND %s)", prefilter, condition)
+                    conditions.append(condition)
+                if match_none:
+                    conditions.append(SQL("(%s IS NULL OR %s = '{}'::jsonb)", column, column))
+                return SQL("(%s)", SQL(" OR ").join(conditions))
+
+            def predicate(partner):
+                values = set((partner.additional_identifiers or {}).values())
+                return bool(values & identifiers) if values else match_none
+
+        elif operator == 'ilike':
+            value = str(value).strip()
+            if not value:
+                return Domain.TRUE
+            pattern = '%{}%'.format(re.sub(r'([\\%_])', r'\\\1', value))
+
+            def to_sql(table):
+                column = table.additional_identifiers
+                condition = SQL(
+                    "EXISTS(SELECT FROM jsonb_each_text(%s) AS identifier WHERE identifier.value ILIKE %s)",
+                    column, pattern,
+                )
+                if self.pool.has_trigram and (trigram_pattern := value_to_translated_trigram_pattern(value)) != '%':
+                    # prefilter served by the trigram index on the values
+                    condition = SQL(
+                        "(jsonb_path_query_array(%s, '$.*')::text ILIKE %s AND %s)",
+                        column, trigram_pattern, condition,
+                    )
+                return condition
+
+            def predicate(partner):
+                return any(
+                    value.lower() in str(identifier).lower()
+                    for identifier in (partner.additional_identifiers or {}).values()
+                )
+
+        else:
+            return NotImplemented
+
+        return Domain.custom(to_sql=to_sql, predicate=predicate)
+
     def _get_additional_identifier(self, identifier_type):
         """Convenience getter for an entry of the JSON."""
         if not self:
@@ -1881,11 +2048,9 @@ class ResPartner(models.Model):
         if 'additional_identifiers' not in vals or not isinstance(vals['additional_identifiers'], dict):
             return vals
         cleaned = {}
-        for key, value in vals['additional_identifiers'].items():
+        for key, value in (clean_additional_identifiers(vals['additional_identifiers']) or {}).items():
             if not self._get_all_additional_identifiers_metadata().get(key):
                 _logger.warning(" Skipped %s: identifier %s is not in supported identifiers.", value, key)
-                continue
-            if not value:
                 continue
             result = self.env['res.partner']._validate_identifier(key, value, validation='error')  # possibly raises ValidationError
             cleaned[key] = result['value']

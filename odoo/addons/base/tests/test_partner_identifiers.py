@@ -1,5 +1,5 @@
 from odoo.exceptions import ValidationError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 from odoo.tools.partner_identifiers import TIN_METADATA
 
 
@@ -29,6 +29,59 @@ class TestPartnerIdentifiers(TransactionCase):
         self.partner.additional_identifiers = {'EAN_GLN': '9780471117094', 'FR_SIRET': ''}
         self.assertEqual(self.partner.additional_identifiers, {'EAN_GLN': '9780471117094'})
         self.assertNotIn('FR_SIRET', self.partner.additional_identifiers)
+
+    def test_clean_additional_identifiers(self):
+        """ Values are stripped and void values dropped however the JSON is assigned. """
+        self.partner.additional_identifiers = {'EAN_GLN': ' 9780471117094 ', 'FR_SIRET': '/', 'BE_EN': ' '}
+        self.assertEqual(self.partner.additional_identifiers, {'EAN_GLN': '9780471117094'})
+        self.partner.additional_identifiers = {'FR_SIRET': 'N/A'}
+        self.assertIs(self.partner.additional_identifiers, False)
+
+        # the related field of the company, and the values given to new(), are cleaned, too
+        company = self.env['res.company'].create({'name': 'Test Company Identifiers'})
+        company.additional_identifiers = {'EAN_GLN': ' 9780471117094 ', 'FR_SIRET': 'na'}
+        self.assertEqual(company.partner_id.additional_identifiers, {'EAN_GLN': '9780471117094'})
+        new_partner = self.env['res.partner'].new({'additional_identifiers': {'EAN_GLN': ' 9780471117094 ', 'FR_SIRET': ''}})
+        self.assertEqual(new_partner.additional_identifiers, {'EAN_GLN': '9780471117094'})
+
+    def test_clean_vat(self):
+        """ The Tax ID is stripped, including in the form, without a country to format it. """
+        partner = self.env['res.partner'].create({'name': 'No Country Partner', 'vat': ' 12345678 '})
+        self.assertEqual(partner.vat, '12345678')
+        partner.vat = '   '
+        self.assertFalse(partner.vat)
+        with Form(self.env['res.partner']) as partner_form:
+            partner_form.name = 'Form Partner'
+            partner_form.vat = ' 87654321 '
+            self.assertEqual(partner_form.vat, '87654321')
+
+    def test_search_additional_identifiers(self):
+        """ A partner is found by the value of any of its identifiers, whatever the key. """
+        Partner = self.env['res.partner']
+        partner_a, partner_b, partner_none = Partner.create([
+            {'name': 'A', 'additional_identifiers': {'BE_EN': '0477472701', 'EAN_GLN': '9780471117094'}},
+            {'name': 'B', 'additional_identifiers': {'EAN_GLN': '4006381333931'}},
+            {'name': 'No identifier'},
+        ])
+        partners = partner_a + partner_b + partner_none
+
+        def search(operator, value):
+            return Partner.search([('id', 'in', partners.ids), ('additional_identifiers', operator, value)])
+
+        self.assertEqual(search('ilike', '4774'), partner_a)
+        self.assertEqual(search('ilike', '0471117'), partner_a)
+        self.assertEqual(search('ilike', '0'), partner_a + partner_b)
+        self.assertEqual(search('ilike', '%'), Partner, "wildcards are matched literally")
+        self.assertEqual(search('not ilike', '4774'), partner_b + partner_none)
+        self.assertEqual(search('=', ' 0477472701 '), partner_a)
+        self.assertEqual(search('=', '047747270'), Partner)
+        self.assertEqual(search('in', ['0477472701', '4006381333931']), partner_a + partner_b)
+        self.assertEqual(search('!=', '0477472701'), partner_b + partner_none)
+        self.assertEqual(search('=', False), partner_none)
+        self.assertEqual(search('!=', False), partner_a + partner_b)
+
+        company = self.env['res.company'].create({'name': 'Company', 'additional_identifiers': {'EAN_GLN': '4006381333931'}})
+        self.assertEqual(self.env['res.company'].search([('additional_identifiers', 'ilike', '4006381')]), company)
 
     def test_identifier_metadata_duns_other(self):
         """ International metadata exposed by the computed field (no country). """

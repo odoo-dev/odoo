@@ -1,20 +1,13 @@
 from odoo import api, fields, models
 
+from odoo.addons.base.models.res_partner import additional_identifier_field
+
 
 class ResPartner(models.Model):
     _inherit = 'res.partner'
 
-    l10n_fr_siret = fields.Char(compute='_compute_l10n_fr_siret', inverse='_inverse_l10n_fr_siret')
+    l10n_fr_siret = fields.Char(**additional_identifier_field('l10n_fr_siret', 'FR_SIRET'))
     l10n_fr_siren = fields.Char(compute='_compute_l10n_fr_siren', inverse='_inverse_l10n_fr_siren')
-
-    @api.depends('additional_identifiers')
-    def _compute_l10n_fr_siret(self):
-        for partner in self:
-            partner.l10n_fr_siret = partner._get_additional_identifier('FR_SIRET')
-
-    def _inverse_l10n_fr_siret(self):
-        for partner in self:
-            partner._set_additional_identifier('FR_SIRET', partner.l10n_fr_siret)
 
     @api.depends('additional_identifiers')
     def _compute_l10n_fr_siren(self):

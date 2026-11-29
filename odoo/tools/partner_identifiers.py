@@ -1078,6 +1078,20 @@ def normalize_identifier(value):
     return value.strip() if not is_identifier_void(value) else None
 
 
+def clean_additional_identifiers(identifiers):
+    """ Canonical form of a value of the `additional_identifiers` field: values without
+    surrounding spaces, and no empty or void ("/", "N/A") values. Validating the values
+    depends on the identifiers known by the model, see `res.partner._clean_additional_identifiers`.
+    """
+    if not isinstance(identifiers, dict):
+        return identifiers
+    cleaned = {
+        key: normalize_identifier(value) if isinstance(value, str) else value
+        for key, value in identifiers.items()
+    }
+    return {key: value for key, value in cleaned.items() if value} or False
+
+
 def validation_error_message(env, identifier_label, identifier_value, example=None):
     """ Return error message to use everywhere a malformed identifier
     is rejected.

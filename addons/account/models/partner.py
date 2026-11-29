@@ -17,7 +17,7 @@ from odoo.tools.partner_identifiers import (
 )
 
 from odoo.addons.account.models.account_move import BYPASS_LOCK_CHECK
-from odoo.addons.base.models.res_partner import _ref_vat
+from odoo.addons.base.models.res_partner import _ref_vat, additional_identifier_field
 
 _logger = logging.getLogger(__name__)
 
@@ -615,8 +615,7 @@ class ResPartner(models.Model):
     global_location_number = fields.Char(
         string="GLN",
         help="Global Location Number",
-        compute='_compute_global_location_number',
-        inverse='_inverse_global_location_number',
+        **additional_identifier_field('global_location_number', 'EAN_GLN'),
     )
     invoice_sending_method = fields.Selection(
         string="Invoice sending",
@@ -672,15 +671,6 @@ class ResPartner(models.Model):
         company_dependent=True,
         domain=lambda self: [('journal_id.active', '=', True), ('payment_type', '=', 'inbound'), ('company_id', 'parent_of', self.env.company.id)],
     )
-
-    @api.depends('additional_identifiers')
-    def _compute_global_location_number(self):
-        for partner in self:
-            partner.global_location_number = partner._get_additional_identifier('EAN_GLN')
-
-    def _inverse_global_location_number(self):
-        for partner in self:
-            partner._set_additional_identifier('EAN_GLN', partner.global_location_number)
 
     def _compute_bank_count(self):
         bank_data = self.env['res.partner.bank']._read_group([('partner_id', 'in', self.ids)], ['partner_id'], ['__count'])

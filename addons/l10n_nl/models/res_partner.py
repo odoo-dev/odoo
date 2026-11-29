@@ -2,20 +2,13 @@
 from odoo import api, fields, models
 from odoo.tools.partner_identifiers import get_non_prefixed_identifier
 
+from odoo.addons.base.models.res_partner import additional_identifier_field
+
 
 class ResPartner(models.Model):
     _inherit = 'res.partner'
 
-    l10n_nl_sbr_ob_nummer = fields.Char(compute='_compute_l10n_nl_sbr_ob_nummer', inverse='_inverse_l10n_nl_sbr_ob_nummer')
-
-    @api.depends('additional_identifiers')
-    def _compute_l10n_nl_sbr_ob_nummer(self):
-        for partner in self:
-            partner.l10n_nl_sbr_ob_nummer = partner._get_additional_identifier('NL_OB')
-
-    def _inverse_l10n_nl_sbr_ob_nummer(self):
-        for partner in self:
-            partner._set_additional_identifier('NL_OB', partner.l10n_nl_sbr_ob_nummer)
+    l10n_nl_sbr_ob_nummer = fields.Char(**additional_identifier_field('l10n_nl_sbr_ob_nummer', 'NL_OB'))
 
     @api.depends('vat')
     def _compute_available_additional_identifiers_metadata(self):

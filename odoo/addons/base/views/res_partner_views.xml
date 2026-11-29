@@ -324,6 +324,7 @@
                        filter_domain="[('display_name', 'ilike', self)]"/>
                     <field name="parent_id" domain="[('parent_id', '=', False)]" operator="child_of"/>
                     <field name="email" filter_domain="[('email', 'ilike', self)]"/>
+                    <field name="additional_identifiers" operator="ilike"/>
                     <field name="phone"/>
                     <field name="category_id" string="Tag" operator="child_of"/>
                     <field name="user_id"/>

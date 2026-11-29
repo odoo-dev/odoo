@@ -1,4 +1,6 @@
-from odoo import api, fields, models
+from odoo import fields, models
+
+from odoo.addons.base.models.res_partner import additional_identifier_field
 
 
 class ResPartner(models.Model):
@@ -6,18 +8,8 @@ class ResPartner(models.Model):
 
     l10n_no_bronnoysund_number = fields.Char(
         string='Register of Legal Entities (Brønnøysund Register Center)',
-        compute='_compute_l10n_no_bronnoysund_number',
-        inverse='_inverse_l10n_no_bronnoysund_number',
+        **additional_identifier_field('l10n_no_bronnoysund_number', 'NO_EN'),
     )
-
-    @api.depends('additional_identifiers')
-    def _compute_l10n_no_bronnoysund_number(self):
-        for partner in self:
-            partner.l10n_no_bronnoysund_number = partner._get_additional_identifier('NO_EN')
-
-    def _inverse_l10n_no_bronnoysund_number(self):
-        for partner in self:
-            partner._set_additional_identifier('NO_EN', partner.l10n_no_bronnoysund_number)
 
     def _deduce_country_code(self):
         self.ensure_one()
