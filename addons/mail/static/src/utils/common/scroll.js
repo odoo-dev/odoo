@@ -196,17 +196,25 @@ export class ScrollManager {
     /** Scroll before the patch, to keep the items on screen in place. */
     snapshot = undefined;
     /**
-     * Bounds at the last render, to detect added items.
+     * Bounds at the last apply, to detect added items.
      *
      * @type {{ start: number, end: number }|undefined}
      */
     bounds = undefined;
-    /** `hasMoreAfterEnd` at the last render. */
+    /**
+     * Bounds at the last render.
+     *
+     * @type {{ start: number, end: number }|undefined}
+     */
+    renderedBounds = undefined;
+    /** `hasMoreAfterEnd` at the last apply. */
     hadMoreAfterEnd = false;
     /** @type {Promise|undefined} */
     smoothScrollingPromise;
     /** @type {Promise|undefined} */
     revealPromise;
+    /** @type {PromiseWithResolvers<void>} */
+    nextApply = Promise.withResolvers();
 
     /**
      * @param {ScrollManagerParams} params
@@ -261,6 +269,9 @@ export class ScrollManager {
                 scrollTop: this.ref().scrollTop,
             };
         });
+        const saveRenderedBounds = () => (this.renderedBounds = this.params.bounds());
+        onMounted(saveRenderedBounds);
+        onPatched(saveRenderedBounds);
         onMounted(this.apply);
         onPatched(this.apply);
         /** Size when observed or last changed: only a change applies the scroll. */
@@ -334,6 +345,14 @@ export class ScrollManager {
             this.params.onNotReady();
             return;
         }
+        const bounds = this.params.bounds();
+        if (
+            bounds.start !== this.renderedBounds?.start ||
+            bounds.end !== this.renderedBounds?.end
+        ) {
+            // an image load or a resize comes before the patch that renders the new items
+            return;
+        }
         if (!this.applyContextually()) {
             return;
         }
@@ -341,6 +360,8 @@ export class ScrollManager {
         this.snapshot = undefined;
         this.bounds = this.params.bounds();
         this.hadMoreAfterEnd = this.params.hasMoreAfterEnd?.() ?? false;
+        this.nextApply.resolve();
+        this.nextApply = Promise.withResolvers();
         if (!this.initialized) {
             this.initialized = true;
             this.params.onFirstApply?.();
@@ -655,6 +676,23 @@ export class ScrollManager {
      */
     waitForIdle() {
         return Promise.all([this.revealPromise, this.smoothScrollingPromise]);
+    }
+
+    /**
+     * Whether the last apply was made on the current items, i.e. they are rendered in place.
+     *
+     * @returns {boolean}
+     */
+    isApplied() {
+        const bounds = this.params.bounds();
+        return bounds.start === this.bounds?.start && bounds.end === this.bounds?.end;
+    }
+
+    /**
+     * @returns {Promise<void>} resolved at the next apply.
+     */
+    waitForApply() {
+        return this.nextApply.promise;
     }
 }
 
