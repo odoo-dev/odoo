@@ -2,7 +2,7 @@ import datetime
 import json
 
 from odoo import Command
-from odoo.tests import tagged
+from odoo.tests import freeze_time, tagged
 from .common import TestL10nEsEdiVerifactuCommon
 
 
@@ -182,6 +182,18 @@ class TestL10nEsEdiVerifactuJson(TestL10nEsEdiVerifactuCommon):
         with self._mock_zeep_registration_operation_certificate_issue():
             batch_dict, _info = document._send_as_batch()
         self.assertEqual(batch_dict, self._json_file_to_dict('l10n_es_edi_verifactu/tests/files/test_invoice_1_correction_substitution.json'))
+
+    def test_incident_batch_sent_late(self):
+        """ Documents sent more than 240 s after their creation are flagged as an incident. """
+        invoice = self._create_dummy_invoice()
+        with self._mock_last_document(None):
+            document = invoice._l10n_es_edi_verifactu_create_documents()[invoice]
+        for delay, incident in ((60, 'N'), (300, 'S')):
+            with self.subTest(delay=delay), \
+                 freeze_time(self.fakenow + datetime.timedelta(seconds=delay)), \
+                 self._mock_zeep_registration_operation_certificate_issue():
+                batch_dict, _info = document._send_as_batch()
+                self.assertEqual(batch_dict['Cabecera']['RemisionVoluntaria']['Incidencia'], incident)
 
     def test_invoice_2(self):
         """

@@ -1167,7 +1167,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
         # See error with code 2004:
         #   El valor del campo FechaHoraHusoGenRegistro debe ser la fecha actual del sistema de la AEAT,
         #   admitiéndose un margen de error de: 240 segundos.
-        incident = any(document.create_date > fields.Datetime.now() + timedelta(seconds=240) for document in self)
+        incident = any(document.create_date < fields.Datetime.now() - timedelta(seconds=240) for document in self)
 
         document_dict_list = [document._get_document_dict() for document in self]
         obligado_partner = self[0].obligado_partner_id
