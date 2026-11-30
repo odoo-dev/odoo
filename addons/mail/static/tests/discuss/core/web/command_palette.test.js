@@ -2,13 +2,14 @@ import {
     contains as mailContains,
     defineMailModels,
     insertText,
+    onRpcBefore,
     openDiscuss,
     setupChatHub,
     start,
     startServer,
     triggerHotkey,
 } from "@mail/../tests/mail_test_helpers";
-import { describe, mockDate, test, waitFor, waitForNone } from "@odoo/hoot";
+import { describe, expect, mockDate, test, waitFor, waitForNone } from "@odoo/hoot";
 import { Command, contains, serverState } from "@web/../tests/web_test_helpers";
 import { range } from "@web/core/utils/numbers";
 
@@ -59,6 +60,24 @@ test("can open channel from @channel_name in command palette", async () => {
     await waitFor(".o_command:eq(2):text('Mitchell Admin'):count(1)"); // self-conversation
     await contains(".o_command.focused:text('project'):count(1)").click();
     await waitFor(".o-mail-ChatWindow-displayName:text('project'):count(1)");
+});
+
+test("search in command palette does not fetch loaded channels again", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "project",
+        channel_member_ids: [Command.create({ partner_id: serverState.partnerId })],
+    });
+    onRpcBefore("/discuss/search", (args) => expect.step(JSON.stringify(args)));
+    await start();
+    await openDiscuss(channelId);
+    await mailContains(".o-mail-DiscussContent-threadName", { value: "project" });
+    triggerHotkey("control+k");
+    await insertText(".o_command_palette_search input", "@");
+    await expect.waitForSteps([JSON.stringify({ term: "", known_channel_ids: [channelId] })]);
+    await insertText(".o_command_palette_search input[placeholder='Search conversations']", "proj");
+    await expect.waitForSteps([JSON.stringify({ term: "proj", known_channel_ids: [channelId] })]);
+    await waitFor(".o_command_name:text('project'):count(1)"); // still listed from the store
 });
 
 test("Conversation mentions in the command palette with @", async () => {

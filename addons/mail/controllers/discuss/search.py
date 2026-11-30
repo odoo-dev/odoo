@@ -9,7 +9,7 @@ from odoo.addons.mail.tools.discuss import Store, mail_route
 
 class SearchController(http.Controller):
     @mail_route("/discuss/search", methods=["POST"], type="jsonrpc", auth="public")
-    def search(self, term, limit=10):
+    def search(self, term, limit=10, known_channel_ids=None):
         name_ilike_domain = Domain("name", "ilike", term)
         name_ilike_domain_for_members = name_ilike_domain
         member_based_name_types = request.env["discuss.channel"]._member_based_naming_channel_types()
@@ -50,7 +50,14 @@ class SearchController(http.Controller):
                 limit=remaining_limit,
             )
             channels |= channels.browse(query)
+        # The client already has these channels and the bus keeps them up to date: still count them
+        # in the limit above to keep the same results, but don't send their data again.
+        known_ids = set(known_channel_ids or ())
+        new_channels = channels.filtered(lambda channel: channel.id not in known_ids)
         store = Store()
-        store.add(channels, "_store_channel_fields").add(channels.self_member_id, ["is_favorite"])
+        store.add(new_channels, "_store_channel_fields").add(
+            new_channels.self_member_id,
+            ["is_favorite"],
+        )
         request.env["res.partner"]._search_for_channel_invite(store, search_term=term, limit=limit)
         return store

@@ -893,7 +893,7 @@ export async function mail_store(request) {
 registerRoute("/discuss/search", search);
 /** @type {RouteCallback} */
 async function search(request) {
-    const { term, limit = 10 } = await parseRequestParams(request);
+    const { term, limit = 10, known_channel_ids = [] } = await parseRequestParams(request);
 
     /** @type {import("mock_models").DiscussChannel} */
     const DiscussChannel = this.env["discuss.channel"];
@@ -935,9 +935,10 @@ async function search(request) {
             channelIds.add(channelId);
         }
     }
-    store.add(DiscussChannel.browse(channelIds), "_store_channel_fields");
+    const newChannelIds = [...channelIds].filter((id) => !known_channel_ids.includes(id));
+    store.add(DiscussChannel.browse(newChannelIds), "_store_channel_fields");
     const channelMemberIds = DiscussChannelMember.search([
-        ["channel_id", "in", [...channelIds]],
+        ["channel_id", "in", newChannelIds],
         ["is_self", "=", true],
     ]);
     store.add(DiscussChannelMember.browse(channelMemberIds), (res) => res.attr("is_favorite"));

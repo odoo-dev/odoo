@@ -1643,6 +1643,21 @@ class TestChannelInternals(MailCommon, HttpCase):
         channel_ids = [c["id"] for c in result.get("discuss.channel", [])]
         self.assertEqual(channel_ids[0], favorite.id, "Favorite channel should come first")
 
+    def test_search_does_not_send_known_channels(self):
+        john = mail_new_test_user(self.env, groups="base.group_user", login="john")
+        known = self.env["discuss.channel"].create({"name": "test_known"})
+        unknown = self.env["discuss.channel"].create({"name": "test_unknown"})
+        known._add_members(users=john, post_joined_message=False)
+        unknown._add_members(users=john, post_joined_message=False)
+        self.authenticate(john.login, john.login)
+        result = self.make_jsonrpc_request(
+            "/discuss/search",
+            {"term": "test", "known_channel_ids": [known.id]},
+        )
+        channel_ids = [c["id"] for c in result.get("discuss.channel", [])]
+        self.assertIn(unknown.id, channel_ids)
+        self.assertNotIn(known.id, channel_ids)
+
     def test_channel_self_join_no_push_notification(self):
         """When a user joins a channel via the Join button themselves, they
         should NOT receive push notification"""
