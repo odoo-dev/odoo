@@ -117,9 +117,9 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 2%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -0.635,
+            'raw_total_excluded_currency': -0.6356,
             'raw_total_excluded': -0.12712,
-            'raw_total_included_currency': -0.73262816,
+            'raw_total_included_currency': -0.73322816,
             'raw_total_included': -0.146645632,
             'total_excluded_currency': -0.63,
             'total_excluded': -0.13,
@@ -191,9 +191,9 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 7%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -2.235,
+            'raw_total_excluded_currency': -2.2246,
             'raw_total_excluded': -0.44492,
-            'raw_total_included_currency': -2.57669856,
+            'raw_total_included_currency': -2.56629856,
             'raw_total_included': -0.513259712,
             'total_excluded_currency': -2.24,
             'total_excluded': -0.44,
@@ -265,9 +265,9 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 18%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -5.725,
+            'raw_total_excluded_currency': -5.7204,
             'raw_total_excluded': -1.14408,
-            'raw_total_included_currency': -6.60365344,
+            'raw_total_included_currency': -6.59905344,
             'raw_total_included': -1.319810688,
             'total_excluded_currency': -5.73,
             'total_excluded': -1.14,
@@ -349,18 +349,18 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
             rate=5.0,
         ))
         expected_base_line_tax_details_values_common = {
-            'raw_total_excluded_currency': 15.88,
-            'raw_total_excluded': 3.176,
+            'raw_total_excluded_currency': 15.88392857,
+            'raw_total_excluded': 3.17678571,
             'raw_total_included_currency': 18.3237,
-            'raw_total_included': 3.66274,
+            'raw_total_included': 3.66474,
             'total_excluded_currency': 15.88,
             'total_excluded': 3.18,
             'delta_total_excluded': 0.0,
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': 15.88,
-                    'raw_base_amount': 3.176,
+                    'raw_base_amount_currency': 15.88392857,
+                    'raw_base_amount': 3.17678571,
                     'raw_tax_amount_currency': 0.95303571,
                     'raw_tax_amount': 0.1906071429,
                     'base_amount': 3.18,
@@ -368,8 +368,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': 15.88,
-                    'raw_base_amount': 3.176,
+                    'raw_base_amount_currency': 15.88392857,
+                    'raw_base_amount': 3.17678571,
                     'raw_tax_amount_currency': 0.95303571,
                     'raw_tax_amount': 0.1906071429,
                     'base_amount': 3.18,
@@ -394,12 +394,12 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_common['taxes_data'][0],
-                    'base_amount_currency': 15.88,
+                    'base_amount_currency': 15.89,
                     'tax_amount_currency': 0.96,
                 },
                 {
                     **expected_base_line_tax_details_values_common['taxes_data'][1],
-                    'base_amount_currency': 15.88,
+                    'base_amount_currency': 15.89,
                     'tax_amount_currency': 0.96,
                 },
                 {
@@ -412,9 +412,9 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
         expected_base_line_tax_details_values_2 = {
             **expected_base_line_tax_details_values_common,
             'delta_total_excluded_currency': 0.0,
-            'delta_total_excluded': -0.01,
+            'delta_total_excluded': 0.0,
             'total_included_currency': 18.31,
-            'total_included': 3.65,
+            'total_included': 3.66,
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_common['taxes_data'][0],
@@ -445,10 +445,10 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 2%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -0.6316,
-            'raw_total_excluded': -0.12632,
+            'raw_total_excluded_currency': -0.63535714,
+            'raw_total_excluded': -0.12707143,
             'raw_total_included_currency': -0.732948,
-            'raw_total_included': -0.1505896,
+            'raw_total_included': -0.1465896,
             'total_excluded_currency': -0.63,
             'total_excluded': -0.13,
             'delta_total_excluded_currency': 0.0,
@@ -458,8 +458,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': -0.6316,
-                    'raw_base_amount': -0.12632,
+                    'raw_base_amount_currency': -0.63535714,
+                    'raw_base_amount': -0.12707143,
                     'raw_tax_amount_currency': -0.03812143,
                     'raw_tax_amount': -0.0076242857,
                     'base_amount_currency': -0.64,
@@ -469,8 +469,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': -0.6316,
-                    'raw_base_amount': -0.12632,
+                    'raw_base_amount_currency': -0.63535714,
+                    'raw_base_amount': -0.12707143,
                     'raw_tax_amount_currency': -0.03812143,
                     'raw_tax_amount': -0.0076242857,
                     'base_amount_currency': -0.64,
@@ -519,10 +519,10 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 7%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -2.235,
-            'raw_total_excluded': -0.44612,
-            'raw_total_included_currency': -2.569718,
-            'raw_total_included': -0.5210636,
+            'raw_total_excluded_currency': -2.22375,
+            'raw_total_excluded': -0.44475,
+            'raw_total_included_currency': -2.565318,
+            'raw_total_included': -0.5130636,
             'total_excluded_currency': -2.24,
             'total_excluded': -0.44,
             'delta_total_excluded_currency': 0.0,
@@ -532,8 +532,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': -2.2306,
-                    'raw_base_amount': -0.44612,
+                    'raw_base_amount_currency': -2.22375,
+                    'raw_base_amount': -0.44475,
                     'raw_tax_amount_currency': -0.133425,
                     'raw_tax_amount': -0.026685,
                     'base_amount_currency': -2.22,
@@ -543,8 +543,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': -2.2306,
-                    'raw_base_amount': -0.44612,
+                    'raw_base_amount_currency': -2.22375,
+                    'raw_base_amount': -0.44475,
                     'raw_tax_amount_currency': -0.133425,
                     'raw_tax_amount': -0.026685,
                     'base_amount_currency': -2.22,
@@ -593,10 +593,10 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
 
         # Discount 18%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -5.725,
-            'raw_total_excluded': -1.14488,
-            'raw_total_included_currency': -6.597132,
-            'raw_total_included': -1.3233064,
+            'raw_total_excluded_currency': -5.71821429,
+            'raw_total_excluded': -1.14364286,
+            'raw_total_included_currency': -6.596532,
+            'raw_total_included': -1.3193064,
             'total_excluded_currency': -5.73,
             'total_excluded': -1.14,
             'delta_total_excluded_currency': 0.0,
@@ -606,8 +606,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': -5.7244,
-                    'raw_base_amount': -1.14488,
+                    'raw_base_amount_currency': -5.71821429,
+                    'raw_base_amount': -1.14364286,
                     'raw_tax_amount_currency': -0.34309286,
                     'raw_tax_amount': -0.0686185714,
                     'base_amount_currency': -5.72,
@@ -617,8 +617,8 @@ class TestTaxesComputationL10nIn(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': -5.7244,
-                    'raw_base_amount': -1.14488,
+                    'raw_base_amount_currency': -5.71821429,
+                    'raw_base_amount': -1.14364286,
                     'raw_tax_amount_currency': -0.34309286,
                     'raw_tax_amount': -0.0686185714,
                     'base_amount_currency': -5.72,

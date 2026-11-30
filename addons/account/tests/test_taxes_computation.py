@@ -11,7 +11,6 @@ class TestTaxesComputation(TestTaxCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env['ir.config_parameter'].sudo().set_bool('account.use_new_taxes_engine', True)
         cls.env.company.tax_calculation_rounding_method = 'round_globally'
         cls.currency = cls.env.company.currency_id
         cls.foreign_currency = cls.setup_other_currency('EUR')
@@ -597,18 +596,18 @@ class TestTaxesComputation(TestTaxCommon):
         default_expected_values_single_batch = {
             'expected_base_lines_tax_details': [
                 {
-                    'total_excluded_currency': 83.34,
-                    'delta_total_excluded_currency': 0.0,
+                    'total_excluded_currency': 83.33,
+                    'delta_total_excluded_currency': 0.01,
                     'taxes_data': [
                         {
                             'tax_id': tax1.id,
-                            'base_amount_currency': 83.34,
+                            'base_amount_currency': 83.33,
                             'tax_amount_currency': 8.33,
                             'tax_ids': [],
                         },
                         {
                             'tax_id': tax2.id,
-                            'base_amount_currency': 83.34,
+                            'base_amount_currency': 83.33,
                             'tax_amount_currency': 8.33,
                             'tax_ids': [],
                         },
@@ -622,12 +621,12 @@ class TestTaxesComputation(TestTaxCommon):
         default_expected_values_two_batches = {
             'expected_base_lines_tax_details': [
                 {
-                    'total_excluded_currency': 82.65,
-                    'delta_total_excluded_currency': 0.0,
+                    'total_excluded_currency': 82.64,
+                    'delta_total_excluded_currency': 0.01,
                     'taxes_data': [
                         {
                             'tax_id': tax1.id,
-                            'base_amount_currency': 82.65,
+                            'base_amount_currency': 82.64,
                             'tax_amount_currency': 8.26,
                             'tax_ids': [tax2.id],
                         },
@@ -794,7 +793,7 @@ class TestTaxesComputation(TestTaxCommon):
             ],
         ))
         expected_base_line_tax_details_values_common = {
-            'total_excluded_currency': 11.80,
+            'total_excluded_currency': 11.79,
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
@@ -811,26 +810,7 @@ class TestTaxesComputation(TestTaxCommon):
         }
         expected_base_line_tax_details_values_1 = {
             **expected_base_line_tax_details_values_common,
-            'delta_total_excluded_currency': -0.01,
-            'taxes_data': [
-                {
-                    **expected_base_line_tax_details_values_common['taxes_data'][0],
-                    'base_amount_currency': 11.79,
-                },
-                {
-                    **expected_base_line_tax_details_values_common['taxes_data'][1],
-                    'base_amount_currency': 12.79,
-                },
-                {
-                    **expected_base_line_tax_details_values_common['taxes_data'][2],
-                    'base_amount_currency': 17.79,
-                    'tax_amount_currency': 3.74,
-                },
-            ],
-        }
-        expected_base_line_tax_details_values_2 = {
-            **expected_base_line_tax_details_values_common,
-            'delta_total_excluded_currency': 0.0,
+            'delta_total_excluded_currency': 0.01,
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_common['taxes_data'][0],
@@ -843,6 +823,25 @@ class TestTaxesComputation(TestTaxCommon):
                 {
                     **expected_base_line_tax_details_values_common['taxes_data'][2],
                     'base_amount_currency': 17.80,
+                    'tax_amount_currency': 3.74,
+                },
+            ],
+        }
+        expected_base_line_tax_details_values_2 = {
+            **expected_base_line_tax_details_values_common,
+            'delta_total_excluded_currency': 0.0,
+            'taxes_data': [
+                {
+                    **expected_base_line_tax_details_values_common['taxes_data'][0],
+                    'base_amount_currency': 11.79,
+                },
+                {
+                    **expected_base_line_tax_details_values_common['taxes_data'][1],
+                    'base_amount_currency': 12.79,
+                },
+                {
+                    **expected_base_line_tax_details_values_common['taxes_data'][2],
+                    'base_amount_currency': 17.79,
                     'tax_amount_currency': 3.73,
                 },
             ],

@@ -140,7 +140,7 @@
 			</cac:ClassifiedTaxCategory>
 		</cac:Item>
 		<cac:Price>
-			<cbc:PriceAmount currencyID="EUR">1206.066</cbc:PriceAmount>
+			<cbc:PriceAmount currencyID="EUR">1206.076</cbc:PriceAmount>
 		</cac:Price>
 	</cac:InvoiceLine>
 </Invoice>

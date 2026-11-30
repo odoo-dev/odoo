@@ -1562,6 +1562,7 @@ class AccountTax(models.Model):
     def _cleanup_base_lines(self, global_context):
         base_lines = global_context['base_lines']
         company = global_context['company']
+        apply_tax_on_rounded_base = global_context['_apply_tax_on_rounded_base']
 
         for base_line in base_lines:
             old_tax_details = base_line['tax_details']
@@ -1589,9 +1590,10 @@ class AccountTax(models.Model):
                         tax_data[k] = old_tax_data[k]
 
                     # For price-included taxes, the raw base has been computed by subtracting the
-                    # 'tax_amount_currency_distr' (see '_set_template1_base_line_taxes_price_include_raw_base_amount_currency').
+                    # 'tax_amount_currency_distr' when applying the taxes on the rounded base, the raw tax amounts otherwise
+                    # (see '_set_base_line_taxes_price_include_raw_base_amount').
                     # Use the same amounts to keep 'raw_total_included[_currency]' equal to the original price.
-                    if batch['price_include']:
+                    if batch['price_include'] and apply_tax_on_rounded_base:
                         raw_total_tax_amount_currency += tax_data['tax_amount_currency_distr']
                         raw_total_tax_amount += tax_data['tax_amount_distr']
                     else:

@@ -622,6 +622,7 @@ class AccountEdiUBL(models.AbstractModel):
                 '_text': FloatFmt(abs(amount), max_dp=currency.decimal_places),
                 'currencyID': currency.name,
             },
+            '_tax': tax,
         }
 
     def _ubl_get_line_allowance_charge_excise_node(self, vals, excise_values):
@@ -637,6 +638,7 @@ class AccountEdiUBL(models.AbstractModel):
                 '_text': FloatFmt(abs(amount), max_dp=currency.decimal_places),
                 'currencyID': currency.name,
             },
+            '_tax': tax,
         }
 
     def _ubl_get_line_allowance_charge_discount_node(self, vals, discount_values):
@@ -662,6 +664,7 @@ class AccountEdiUBL(models.AbstractModel):
         }
 
     def _ubl_add_line_allowance_charge_nodes_for_discount(self, vals, in_foreign_currency=True):
+        AccountTax = self.env['account.tax']
         company = vals['company']
         line_node = vals['line_node']
         base_line = vals['line_vals']['base_line']
@@ -669,30 +672,29 @@ class AccountEdiUBL(models.AbstractModel):
         suffix = '_currency' if in_foreign_currency else ''
         tax_details = base_line['tax_details']
 
-        # Add to stay consistent with '_ubl_add_line_extension_amount_node' to avoid
-        # a PayableRoundingAmount to pop out.
-        gross_total_excluded = self.env['account.tax']._get_gross_total_without_tax(
+        raw_gross_total_excluded = AccountTax._get_gross_total_without_tax(
             base_line=base_line,
             company=company,
             in_foreign_currency=in_foreign_currency,
-            precision_digits=currency.decimal_places,
         )
-
-        raw_discount_amount = (
-            gross_total_excluded
-            - tax_details[f'total_excluded{suffix}']
-            - tax_details[f'delta_total_excluded{suffix}']
+        raw_discount_amount = AccountTax._get_discount_amount_without_tax(
+            base_line=base_line,
+            company=company,
+            raw_gross_total_excluded=raw_gross_total_excluded,
+            in_foreign_currency=in_foreign_currency,
         )
-        if currency.is_zero(raw_discount_amount):
+        discount_amount = currency.round(raw_discount_amount)
+        if currency.is_zero(discount_amount):
             return
 
+        line_extension_amount = tax_details[f'total_excluded{suffix}'] + tax_details[f'delta_total_excluded{suffix}']
         allowance_charges_nodes = line_node['cac:AllowanceCharge']
         allowance_charges_nodes.append(self._ubl_get_line_allowance_charge_discount_node(vals, {
             'currency': currency,
             'percent': base_line['discount'],
-            'is_charge': raw_discount_amount < 0.0,
-            'amount': raw_discount_amount,
-            'base_amount': gross_total_excluded,
+            'is_charge': discount_amount < 0.0,
+            'amount': discount_amount,
+            'base_amount': line_extension_amount + discount_amount,
         }))
 
     def _ubl_add_line_allowance_charge_nodes_for_recycling_contribution_taxes(self, vals, in_foreign_currency=True):
@@ -735,23 +737,20 @@ class AccountEdiUBL(models.AbstractModel):
         vals['line_node']['cac:AllowanceCharge'] = []
 
     def _ubl_add_line_extension_amount_node(self, vals, in_foreign_currency=True):
-        company = vals['company']
         line_node = vals['line_node']
         base_line = vals['line_vals']['base_line']
         currency = base_line['currency_id'] if in_foreign_currency else vals['company_currency']
+        suffix = '_currency' if in_foreign_currency else ''
+        tax_details = base_line['tax_details']
 
-        gross_total_excluded = self.env['account.tax']._get_gross_total_without_tax(
-            base_line=base_line,
-            company=company,
-            in_foreign_currency=in_foreign_currency,
-            precision_digits=currency.decimal_places,
-        )
+        line_extension_amount = tax_details[f'total_excluded{suffix}'] + tax_details[f'delta_total_excluded{suffix}']
         for allowance_charge_node in line_node['cac:AllowanceCharge']:
-            sign = 1 if allowance_charge_node['cbc:ChargeIndicator']['_text'] == 'true' else -1
-            gross_total_excluded += sign * allowance_charge_node['cbc:Amount']['_text']
+            if allowance_charge_node.get('_tax'):
+                sign = 1 if allowance_charge_node['cbc:ChargeIndicator']['_text'] == 'true' else -1
+                line_extension_amount += sign * allowance_charge_node['cbc:Amount']['_text']
 
         line_node['cbc:LineExtensionAmount'] = {
-            '_text': FloatFmt(gross_total_excluded, min_dp=currency.decimal_places),
+            '_text': FloatFmt(line_extension_amount, min_dp=currency.decimal_places),
             'currencyID': currency.name,
         }
 

@@ -251,10 +251,10 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
             rate=3.0,
         ))
         expected_base_line_tax_details_values_common = {
-            'raw_total_excluded_currency': 32.33,
-            'raw_total_excluded': 10.776666666666666,
+            'raw_total_excluded_currency': 32.328,
+            'raw_total_excluded': 10.776,
             'raw_total_included_currency': 48.0,
-            'raw_total_included': 16.0016666667,
+            'raw_total_included': 16.0,
             'total_excluded_currency': 32.33,
             'total_excluded': 10.78,
             'delta_total_excluded': 0.0,
@@ -263,8 +263,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': 32.33,
-                    'raw_base_amount': 10.776666666666666,
+                    'raw_base_amount_currency': 32.328,
+                    'raw_base_amount': 10.776,
                     'raw_tax_amount_currency': 2.40,
                     'raw_tax_amount': 0.8,
                     'base_amount_currency': 32.33,
@@ -274,8 +274,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': 32.33,
-                    'raw_base_amount': 10.776666666666666,
+                    'raw_base_amount_currency': 32.328,
+                    'raw_base_amount': 10.776,
                     'raw_tax_amount_currency': 1.44,
                     'raw_tax_amount': 0.48,
                     'base_amount_currency': 32.33,
@@ -285,8 +285,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax3.id,
-                    'raw_base_amount_currency': 32.33,
-                    'raw_base_amount': 10.776666666666666,
+                    'raw_base_amount_currency': 32.328,
+                    'raw_base_amount': 10.776,
                     'raw_tax_amount_currency': 0.312,
                     'raw_tax_amount': 0.104,
                     'base_amount_currency': 32.33,
@@ -295,8 +295,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax4.id,
-                    'raw_base_amount_currency': 32.33,
-                    'raw_base_amount': 10.776666666666666,
+                    'raw_base_amount_currency': 32.328,
+                    'raw_base_amount': 10.776,
                     'raw_tax_amount_currency': 4.32,
                     'raw_tax_amount': 1.44,
                     'base_amount_currency': 32.33,
@@ -306,8 +306,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax5.id,
-                    'raw_base_amount_currency': 32.33,
-                    'raw_base_amount': 10.776666666666666,
+                    'raw_base_amount_currency': 32.328,
+                    'raw_base_amount': 10.776,
                     'raw_tax_amount_currency': 7.2,
                     'raw_tax_amount': 2.4,
                     'base_amount_currency': 32.33,
@@ -369,8 +369,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
 
         # Discount 2%
         expected_base_line_tax_details_global_discount = {
-            'raw_total_excluded_currency': -1.29,
-            'raw_total_excluded': -0.43,
+            'raw_total_excluded_currency': -1.29312,
+            'raw_total_excluded': -0.43104,
             'raw_total_included_currency': -1.92,
             'raw_total_included': -0.64,
             'total_excluded_currency': -1.29,
@@ -382,8 +382,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
             'taxes_data': [
                 {
                     'tax_id': tax1.id,
-                    'raw_base_amount_currency': -1.29,
-                    'raw_base_amount': -0.43,
+                    'raw_base_amount_currency': -1.29312,
+                    'raw_base_amount': -0.43104,
                     'raw_tax_amount_currency': -0.096,
                     'raw_tax_amount': -0.032,
                     'base_amount_currency': -1.29,
@@ -393,8 +393,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax2.id,
-                    'raw_base_amount_currency': -1.29,
-                    'raw_base_amount': -0.43,
+                    'raw_base_amount_currency': -1.29312,
+                    'raw_base_amount': -0.43104,
                     'raw_tax_amount_currency': -0.0576,
                     'raw_tax_amount': -0.0192,
                     'base_amount_currency': -1.29,
@@ -404,8 +404,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax3.id,
-                    'raw_base_amount_currency': -1.29,
-                    'raw_base_amount': -0.43,
+                    'raw_base_amount_currency': -1.29312,
+                    'raw_base_amount': -0.43104,
                     'raw_tax_amount_currency': -0.01248,
                     'raw_tax_amount': -0.00416,
                     'base_amount_currency': -1.29,
@@ -415,8 +415,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax4.id,
-                    'raw_base_amount_currency': -1.29,
-                    'raw_base_amount': -0.43,
+                    'raw_base_amount_currency': -1.29312,
+                    'raw_base_amount': -0.43104,
                     'raw_tax_amount_currency': -0.1728,
                     'raw_tax_amount': -0.0576,
                     'base_amount_currency': -1.29,
@@ -426,8 +426,8 @@ class TestTaxesComputationL10nBr(TestTaxesComputation):
                 },
                 {
                     'tax_id': tax5.id,
-                    'raw_base_amount_currency': -1.29,
-                    'raw_base_amount': -0.43,
+                    'raw_base_amount_currency': -1.29312,
+                    'raw_base_amount': -0.43104,
                     'raw_tax_amount_currency': -0.288,
                     'raw_tax_amount': -0.096,
                     'base_amount_currency': -1.29,

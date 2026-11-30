@@ -1536,6 +1536,141 @@ class AccountTax(models.Model):
         return results
 
     @api.model
+    def _get_base_lines_total_excluded_amounts_grouping_key(self, base_line):
+        return {'currency': base_line['currency_id']}
+
+    @api.model
+    def _get_base_lines_total_excluded_amounts(self, base_lines, company):
+        base_lines_aggregated_values = self._aggregate_base_lines_tax_details(
+            base_lines,
+            lambda base_line, tax_data: self._get_base_lines_total_excluded_amounts_grouping_key(base_line)
+        )
+        values_per_grouping_key = self._aggregate_base_lines_aggregated_values(base_lines_aggregated_values)
+        return {
+            grouping_key: {
+                'base_lines': [base_line for base_line, _taxes_data in values['base_line_x_taxes_data']],
+                'total_excluded_currency': values['total_excluded_currency'],
+                'total_excluded': values['total_excluded'],
+            }
+            for grouping_key, values in values_per_grouping_key.items()
+        }
+
+    @api.model
+    def _ensure_base_lines_total_excluded_consistency(self, base_lines, company, expected_amounts_map):
+        def set_value(base_line, amount, suffix):
+            base_line['tax_details'][f'delta_total_excluded{suffix}'] += amount
+
+        current_amounts = self._get_base_lines_total_excluded_amounts(base_lines, company)
+        for grouping_key, amounts in current_amounts.items():
+            expected_amounts = expected_amounts_map.get(grouping_key)
+            if not expected_amounts:
+                continue
+
+            currency = grouping_key['currency']
+            sub_base_lines = amounts['base_lines']
+            self._distribute_amount_globally(
+                items=sub_base_lines,
+                amount=expected_amounts['total_excluded_currency'] - amounts['total_excluded_currency'],
+                get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded_currency'],
+                set_value=lambda base_line, amount: set_value(base_line, amount, '_currency'),
+                rounding=currency.rounding,
+            )
+            self._distribute_amount_globally(
+                items=sub_base_lines,
+                amount=expected_amounts['total_excluded'] - amounts['total_excluded'],
+                get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded'],
+                set_value=lambda base_line, amount: set_value(base_line, amount, ''),
+                rounding=company.currency_id.rounding,
+            )
+
+    @api.model
+    def _get_base_lines_tax_amounts_grouping_key(self, base_line, tax_data):
+        if not tax_data:
+            return None
+        return {
+            'currency': base_line['currency_id'],
+            'tax': tax_data['tax'],
+        }
+
+    @api.model
+    def _get_base_lines_tax_amounts(self, base_lines, company):
+        base_lines_aggregated_values = self._aggregate_base_lines_tax_details(
+            base_lines,
+            self._get_base_lines_tax_amounts_grouping_key,
+        )
+        values_per_grouping_key = self._aggregate_base_lines_aggregated_values(base_lines_aggregated_values)
+        return {
+            grouping_key: {
+                'taxes_data': [
+                    tax_data
+                    for base_line, taxes_data in values['base_line_x_taxes_data']
+                    for tax_data in taxes_data
+                ],
+                'tax_amount_currency': values['tax_amount_currency'],
+                'tax_amount': values['tax_amount'],
+                'base_amount_currency': values['base_amount_currency'],
+                'base_amount': values['base_amount'],
+            }
+            for grouping_key, values in values_per_grouping_key.items()
+            if grouping_key
+        }
+
+    @api.model
+    def _ensure_base_lines_tax_amounts_consistency(self, base_lines, company, expected_amounts_map):
+        def set_value(tax_data, amount, field):
+            tax_data[field] += amount
+
+        current_amounts = self._get_base_lines_tax_amounts(base_lines, company)
+        for grouping_key, amounts in current_amounts.items():
+            expected_amounts = expected_amounts_map.get(grouping_key)
+            if not expected_amounts:
+                continue
+
+            currency = grouping_key['currency']
+            sub_taxes_data = amounts['taxes_data']
+            self._distribute_amount_globally(
+                items=sub_taxes_data,
+                amount=expected_amounts['base_amount_currency'] - amounts['base_amount_currency'],
+                get_factor=lambda tax_data: tax_data['raw_base_amount_currency'],
+                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'base_amount_currency'),
+                rounding=currency.rounding,
+            )
+            self._distribute_amount_globally(
+                items=sub_taxes_data,
+                amount=expected_amounts['base_amount'] - amounts['base_amount'],
+                get_factor=lambda tax_data: tax_data['raw_base_amount'],
+                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'base_amount'),
+                rounding=company.currency_id.rounding,
+            )
+            self._distribute_amount_globally(
+                items=sub_taxes_data,
+                amount=expected_amounts['tax_amount_currency'] - amounts['tax_amount_currency'],
+                get_factor=lambda tax_data: tax_data['raw_tax_amount_currency'],
+                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'tax_amount_currency'),
+                rounding=currency.rounding,
+            )
+            self._distribute_amount_globally(
+                items=sub_taxes_data,
+                amount=expected_amounts['tax_amount'] - amounts['tax_amount'],
+                get_factor=lambda tax_data: tax_data['raw_tax_amount'],
+                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'tax_amount'),
+                rounding=company.currency_id.rounding,
+            )
+
+    @api.model
+    def _ensure_base_lines_consistency(self, base_lines, new_base_lines, company):
+        self._ensure_base_lines_total_excluded_consistency(
+            base_lines=new_base_lines,
+            company=company,
+            expected_amounts_map=self._get_base_lines_total_excluded_amounts(base_lines, company),
+        )
+        self._ensure_base_lines_tax_amounts_consistency(
+            base_lines=new_base_lines,
+            company=company,
+            expected_amounts_map=self._get_base_lines_tax_amounts(base_lines, company),
+        )
+
+    @api.model
     def _fix_base_lines_tax_details_on_manual_tax_amounts(self, base_lines, company, filter_function=None):
         """ Store the tax details into manual_tax_amounts to fix the results.
 
@@ -1691,141 +1826,6 @@ class AccountTax(models.Model):
             base_line['analytic_distribution'] = analytic_distribution
 
         return new_base_lines
-
-    @api.model
-    def _get_base_lines_total_excluded_amounts_grouping_key(self, base_line):
-        return {'currency': base_line['currency_id']}
-
-    @api.model
-    def _get_base_lines_total_excluded_amounts(self, base_lines, company):
-        base_lines_aggregated_values = self._aggregate_base_lines_tax_details(
-            base_lines,
-            lambda base_line, tax_data: self._get_base_lines_total_excluded_amounts_grouping_key(base_line)
-        )
-        values_per_grouping_key = self._aggregate_base_lines_aggregated_values(base_lines_aggregated_values)
-        return {
-            grouping_key: {
-                'base_lines': [base_line for base_line, _taxes_data in values['base_line_x_taxes_data']],
-                'total_excluded_currency': values['total_excluded_currency'],
-                'total_excluded': values['total_excluded'],
-            }
-            for grouping_key, values in values_per_grouping_key.items()
-        }
-
-    @api.model
-    def _ensure_base_lines_total_excluded_consistency(self, base_lines, company, expected_amounts_map):
-        def set_value(base_line, amount, suffix):
-            base_line['tax_details'][f'delta_total_excluded{suffix}'] += amount
-
-        current_amounts = self._get_base_lines_total_excluded_amounts(base_lines, company)
-        for grouping_key, amounts in current_amounts.items():
-            expected_amounts = expected_amounts_map.get(grouping_key)
-            if not expected_amounts:
-                continue
-
-            currency = grouping_key['currency']
-            sub_base_lines = amounts['base_lines']
-            self._distribute_amount_globally(
-                items=sub_base_lines,
-                amount=expected_amounts['total_excluded_currency'] - amounts['total_excluded_currency'],
-                get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded_currency'],
-                set_value=lambda base_line, amount: set_value(base_line, amount, '_currency'),
-                rounding=currency.rounding,
-            )
-            self._distribute_amount_globally(
-                items=sub_base_lines,
-                amount=expected_amounts['total_excluded'] - amounts['total_excluded'],
-                get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded'],
-                set_value=lambda base_line, amount: set_value(base_line, amount, ''),
-                rounding=company.currency_id.rounding,
-            )
-
-    @api.model
-    def _get_base_lines_tax_amounts_grouping_key(self, base_line, tax_data):
-        if not tax_data:
-            return None
-        return {
-            'currency': base_line['currency_id'],
-            'tax': tax_data['tax'],
-        }
-
-    @api.model
-    def _get_base_lines_tax_amounts(self, base_lines, company):
-        base_lines_aggregated_values = self._aggregate_base_lines_tax_details(
-            base_lines,
-            self._get_base_lines_tax_amounts_grouping_key,
-        )
-        values_per_grouping_key = self._aggregate_base_lines_aggregated_values(base_lines_aggregated_values)
-        return {
-            grouping_key: {
-                'taxes_data': [
-                    tax_data
-                    for base_line, taxes_data in values['base_line_x_taxes_data']
-                    for tax_data in taxes_data
-                ],
-                'tax_amount_currency': values['tax_amount_currency'],
-                'tax_amount': values['tax_amount'],
-                'base_amount_currency': values['base_amount_currency'],
-                'base_amount': values['base_amount'],
-            }
-            for grouping_key, values in values_per_grouping_key.items()
-            if grouping_key
-        }
-
-    @api.model
-    def _ensure_base_lines_tax_amounts_consistency(self, base_lines, company, expected_amounts_map):
-        def set_value(tax_data, amount, field):
-            tax_data[field] += amount
-
-        current_amounts = self._get_base_lines_tax_amounts(base_lines, company)
-        for grouping_key, amounts in current_amounts.items():
-            expected_amounts = expected_amounts_map.get(grouping_key)
-            if not expected_amounts:
-                continue
-
-            currency = grouping_key['currency']
-            sub_taxes_data = amounts['taxes_data']
-            self._distribute_amount_globally(
-                items=sub_taxes_data,
-                amount=expected_amounts['base_amount_currency'] - amounts['base_amount_currency'],
-                get_factor=lambda tax_data: tax_data['raw_base_amount_currency'],
-                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'base_amount_currency'),
-                rounding=currency.rounding,
-            )
-            self._distribute_amount_globally(
-                items=sub_taxes_data,
-                amount=expected_amounts['base_amount'] - amounts['base_amount'],
-                get_factor=lambda tax_data: tax_data['raw_base_amount'],
-                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'base_amount'),
-                rounding=company.currency_id.rounding,
-            )
-            self._distribute_amount_globally(
-                items=sub_taxes_data,
-                amount=expected_amounts['tax_amount_currency'] - amounts['tax_amount_currency'],
-                get_factor=lambda tax_data: tax_data['raw_tax_amount_currency'],
-                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'tax_amount_currency'),
-                rounding=currency.rounding,
-            )
-            self._distribute_amount_globally(
-                items=sub_taxes_data,
-                amount=expected_amounts['tax_amount'] - amounts['tax_amount'],
-                get_factor=lambda tax_data: tax_data['raw_tax_amount'],
-                set_value=lambda tax_data, amount: set_value(tax_data, amount, 'tax_amount'),
-                rounding=company.currency_id.rounding,
-            )
-
-    @api.model
-    def _ensure_base_lines_consistency(self, base_lines, new_base_lines, company):
-        self._ensure_base_lines_total_excluded_consistency(
-            base_lines=new_base_lines,
-            company=company,
-            expected_amounts_map=self._get_base_lines_total_excluded_amounts(base_lines, company),
-        )
-        self._ensure_base_lines_tax_amounts_consistency(
-            base_lines=new_base_lines,
-            company=company,
-            expected_amounts_map=self._get_base_lines_tax_amounts(base_lines, company),
-        )
 
     @api.model
     def _infer_new_price_unit_from_new_base(self, base_line, new_base=None):

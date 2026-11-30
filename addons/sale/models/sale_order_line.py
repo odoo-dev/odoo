@@ -867,7 +867,6 @@ class SaleOrderLine(models.Model):
             price,
             product_taxes=product_taxes,
             currency=currency,
-            company=self.company_id,
             fiscal_position=line.order_id.fiscal_position_id,
             document_tax_mode=line.document_tax_mode,
         )

@@ -435,13 +435,13 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesComputation):
             ],
         )
         self.assertRecordValues(
-            so, [{"amount_untaxed": 1196.89, "amount_tax": 275.27, "amount_total": 1472.16}]
+            so, [{"amount_untaxed": 1196.87, "amount_tax": 275.27, "amount_total": 1472.14}]
         )
 
         # Create a down payment invoice of 100%.
         dp_invoice = self._create_down_payment_invoice(so, "percent", 100, post=True)
         self.assertRecordValues(
-            dp_invoice, [{"amount_untaxed": 1196.89, "amount_tax": 275.27, "amount_total": 1472.16}]
+            dp_invoice, [{"amount_untaxed": 1196.87, "amount_tax": 275.27, "amount_total": 1472.14}]
         )
         self.assert_invoice_tax_totals_summary(
             dp_invoice,
@@ -449,28 +449,28 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesComputation):
                 "same_tax_base": True,
                 "currency_id": foreign_currency.id,
                 "company_currency_id": self.env.company.currency_id.id,
-                "base_amount_currency": 1196.89,
-                "base_amount": 932.59,
+                "base_amount_currency": 1196.87,
+                "base_amount": 932.58,
                 "tax_amount_currency": 275.27,
                 "tax_amount": 214.48,
-                "total_amount_currency": 1472.16,
-                "total_amount": 1147.07,
+                "total_amount_currency": 1472.14,
+                "total_amount": 1147.06,
                 "subtotals": [
                     {
                         "name": "Untaxed Amount",
-                        "base_amount_currency": 1196.89,
-                        "base_amount": 932.59,
+                        "base_amount_currency": 1196.87,
+                        "base_amount": 932.58,
                         "tax_amount_currency": 275.27,
                         "tax_amount": 214.48,
                         "tax_groups": [
                             {
                                 "id": self.tax_groups[0].id,
-                                "base_amount_currency": 1196.89,
-                                "base_amount": 932.59,
+                                "base_amount_currency": 1196.87,
+                                "base_amount": 932.58,
                                 "tax_amount_currency": 275.27,
                                 "tax_amount": 214.48,
-                                "display_base_amount_currency": 1196.89,
-                                "display_base_amount": 932.59,
+                                "display_base_amount_currency": 1196.87,
+                                "display_base_amount": 932.58,
                             }
                         ],
                     }
@@ -550,13 +550,13 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesComputation):
             ],
         )
         self.assertRecordValues(
-            so, [{"amount_untaxed": 1196.87, "amount_tax": 275.28, "amount_total": 1472.15}]
+            so, [{"amount_untaxed": 1196.89, "amount_tax": 275.28, "amount_total": 1472.17}]
         )
 
         # Create a down payment invoice of 100%.
         dp_invoice = self._create_down_payment_invoice(so, "percent", 100, post=True)
         self.assertRecordValues(
-            dp_invoice, [{"amount_untaxed": 1196.87, "amount_tax": 275.28, "amount_total": 1472.15}]
+            dp_invoice, [{"amount_untaxed": 1196.89, "amount_tax": 275.28, "amount_total": 1472.17}]
         )
         self.assert_invoice_tax_totals_summary(
             dp_invoice,
@@ -564,28 +564,28 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesComputation):
                 "same_tax_base": True,
                 "currency_id": foreign_currency.id,
                 "company_currency_id": self.env.company.currency_id.id,
-                "base_amount_currency": 1196.87,
-                "base_amount": 932.58,
+                "base_amount_currency": 1196.89,
+                "base_amount": 932.59,
                 "tax_amount_currency": 275.28,
-                "tax_amount": 214.49,
-                "total_amount_currency": 1472.15,
-                "total_amount": 1147.07,
+                "tax_amount": 214.5,
+                "total_amount_currency": 1472.17,
+                "total_amount": 1147.09,
                 "subtotals": [
                     {
                         "name": "Untaxed Amount",
-                        "base_amount_currency": 1196.87,
-                        "base_amount": 932.58,
+                        "base_amount_currency": 1196.89,
+                        "base_amount": 932.59,
                         "tax_amount_currency": 275.28,
-                        "tax_amount": 214.49,
+                        "tax_amount": 214.5,
                         "tax_groups": [
                             {
                                 "id": self.tax_groups[0].id,
-                                "base_amount_currency": 1196.87,
-                                "base_amount": 932.58,
+                                "base_amount_currency": 1196.89,
+                                "base_amount": 932.59,
                                 "tax_amount_currency": 275.28,
-                                "tax_amount": 214.49,
-                                "display_base_amount_currency": 1196.87,
-                                "display_base_amount": 932.58,
+                                "tax_amount": 214.5,
+                                "display_base_amount_currency": 1196.89,
+                                "display_base_amount": 932.59,
                             }
                         ],
                     }
@@ -992,4 +992,4 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesComputation):
 
         invoice = sale_order.invoice_ids
         with self.assertRaisesRegex(ValidationError, "Invoices should be in the same currency as linked sale orders."):
-            invoice.currency_id = self.other_currency
+            invoice.currency_id = self.foreign_currency

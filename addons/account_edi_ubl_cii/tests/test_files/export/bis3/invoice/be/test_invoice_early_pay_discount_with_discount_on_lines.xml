@@ -228,8 +228,8 @@
 			<cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>
 			<cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>
 			<cbc:MultiplierFactorNumeric>39.0</cbc:MultiplierFactorNumeric>
-			<cbc:Amount currencyID="EUR">623.02</cbc:Amount>
-			<cbc:BaseAmount currencyID="EUR">1597.50</cbc:BaseAmount>
+			<cbc:Amount currencyID="EUR">623.03</cbc:Amount>
+			<cbc:BaseAmount currencyID="EUR">1597.51</cbc:BaseAmount>
 		</cac:AllowanceCharge>
 		<cac:Item>
 			<cbc:Name>product_a</cbc:Name>
@@ -306,8 +306,8 @@
 			<cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>
 			<cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>
 			<cbc:MultiplierFactorNumeric>39.0</cbc:MultiplierFactorNumeric>
-			<cbc:Amount currencyID="EUR">155.02</cbc:Amount>
-			<cbc:BaseAmount currencyID="EUR">397.50</cbc:BaseAmount>
+			<cbc:Amount currencyID="EUR">155.03</cbc:Amount>
+			<cbc:BaseAmount currencyID="EUR">397.51</cbc:BaseAmount>
 		</cac:AllowanceCharge>
 		<cac:Item>
 			<cbc:Name>product_a</cbc:Name>
@@ -332,8 +332,8 @@
 			<cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>
 			<cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>
 			<cbc:MultiplierFactorNumeric>39.0</cbc:MultiplierFactorNumeric>
-			<cbc:Amount currencyID="EUR">209.62</cbc:Amount>
-			<cbc:BaseAmount currencyID="EUR">537.50</cbc:BaseAmount>
+			<cbc:Amount currencyID="EUR">209.63</cbc:Amount>
+			<cbc:BaseAmount currencyID="EUR">537.51</cbc:BaseAmount>
 		</cac:AllowanceCharge>
 		<cac:Item>
 			<cbc:Name>product_a</cbc:Name>
@@ -722,8 +722,8 @@
 			<cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>
 			<cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>
 			<cbc:MultiplierFactorNumeric>39.0</cbc:MultiplierFactorNumeric>
-			<cbc:Amount currencyID="EUR">135.13</cbc:Amount>
-			<cbc:BaseAmount currencyID="EUR">346.50</cbc:BaseAmount>
+			<cbc:Amount currencyID="EUR">135.14</cbc:Amount>
+			<cbc:BaseAmount currencyID="EUR">346.51</cbc:BaseAmount>
 		</cac:AllowanceCharge>
 		<cac:Item>
 			<cbc:Name>product_a</cbc:Name>
