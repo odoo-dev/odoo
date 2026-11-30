@@ -18,7 +18,7 @@ import {
 import { execCommand } from "./_helpers/userCommands";
 import { nodeToTree } from "@html_editor/core/dom_reference_map_plugin";
 import { HISTORY_COMMIT_TYPES } from "@html_editor/core/history_plugin";
-import { NATIVE_MUTATION_TYPES } from "../src/core/dom_observer_plugin";
+import { EDITOR_MUTATION_TYPES, NATIVE_MUTATION_TYPES } from "../src/core/dom_observer_plugin";
 
 describe("reset", () => {
     test("should not add mutations in the current commit from the normalization when calling reset", async () => {
@@ -279,6 +279,29 @@ describe("redo", () => {
         await press(["ctrl", "y"]);
         expect(getContent(el)).toBe("<p>aA</p><p>bB[]</p>", { message: "redo insert B" });
     });
+
+    test("redo should revert changes made while undoing", async () => {
+        let p;
+        const { el, editor } = await setupEditor("<p>[]a</p>", {
+            config: {
+                resources: {
+                    on_revert_history_commit_handlers: (commit) => {
+                        if (commit.type === HISTORY_COMMIT_TYPES.STANDARD) {
+                            p.dataset.undone = "true";
+                        }
+                    },
+                },
+            },
+        });
+        p = el.querySelector("p");
+        await insertText(editor, "b");
+
+        undo(editor);
+        expect(getContent(el)).toBe('<p data-undone="true">[]a</p>');
+
+        redo(editor);
+        expect(getContent(el)).toBe("<p>b[]a</p>");
+    });
 });
 
 describe("selection", () => {
@@ -305,6 +328,29 @@ describe("selection", () => {
             focusOffset: 0,
         });
         expect(getContent(el)).toBe("<p>[]a</p>");
+    });
+
+    test("undo should restore the selection staged at startup and after each commit", async () => {
+        const { editor, el } = await setupEditor("<p>a[]d</p>");
+        const text = el.querySelector("p").firstChild;
+
+        // Change 1: a[]d -> ab[]d
+        text.textContent = "abd";
+        setSelection({ anchorNode: text, anchorOffset: 2 });
+        editor.shared.history.commit();
+
+        // Change 2: ab[]d -> abc[]d
+        text.textContent = "abcd";
+        setSelection({ anchorNode: text, anchorOffset: 3 });
+        editor.shared.history.commit();
+
+        // Undo 1: abc[]d -> ab[]d
+        editor.shared.history.undo();
+        expect(getContent(el)).toBe("<p>ab[]d</p>");
+
+        // Undo 2: ab[]d -> a[]d
+        editor.shared.history.undo();
+        expect(getContent(el)).toBe("<p>a[]d</p>");
     });
 });
 
@@ -433,19 +479,33 @@ describe("makeSavePoint", () => {
         expect(getContent(el)).toBe(`<p>a[b<span style="color: tomato;">c</span>d]e</p>`);
     });
     test("makeSavePoint keeps old draft mutations, discards new ones, and does not add an unnecessary commit", async () => {
-        const { el, editor } = await setupEditor(`<p>[]c</p>`);
+        const { el, editor, plugins } = await setupEditor(`<p>[]c</p>`);
         expect(editor.shared.history.getCommits().length).toBe(1);
         const p = el.querySelector("p");
         // draft to save
-        p.append(document.createTextNode("d"));
+        const d = document.createTextNode("d");
+        p.append(d);
         expect(getContent(el)).toBe(`<p>[]cd</p>`);
         const savepoint = editor.shared.history.makeSavePoint();
+        const draftMutations = [...plugins.get("domObserver").mutations];
+        const addedNodeId = editor.shared.domReferenceMap.getNodeId(d);
+        expect(draftMutations.map(({ type, nodeId }) => ({ type, nodeId }))).toEqual(
+            [{ type: EDITOR_MUTATION_TYPES.ADD, nodeId: addedNodeId }],
+            { message: 'The draft is the insertion of "d".' }
+        );
         // draft to discard
         p.append(document.createTextNode("e"));
         expect(getContent(el)).toBe(`<p>[]cde</p>`);
         savepoint();
         expect(getContent(el)).toBe(`<p>[]cd</p>`);
         expect(editor.shared.history.getCommits().length).toBe(1);
+        // the saved draft is still pending -> commit it
+        editor.shared.history.commit();
+        const commits = editor.shared.history.getCommits();
+        expect(commits.length).toBe(2);
+        expect(commits.at(-1).data.mutations).toEqual(draftMutations, {
+            message: "The saved draft was committed.",
+        });
     });
     test("applying a makeSavePoint reverses ulterior reversible commits and adds a new restore commit, while handling draft mutations", async () => {
         const { el, editor, plugins } = await setupEditor(`<p>[]c</p>`);
@@ -536,6 +596,54 @@ describe("makeSavePoint", () => {
         editor.shared.format.requestFormat("underline", { applyStyle: true, commit: false });
         restore();
         expect(getContent(el)).toBe(`<p>[abc]</p>`);
+    });
+    test("makeSavePoint restores a selection in a node added by draft mutations", async () => {
+        const { el, editor } = await setupEditor("<p>[]a</p>");
+
+        // Uncommitted change before save point: []a -> ab[]
+        const b = document.createTextNode("b");
+        el.querySelector("p").append(b);
+        setSelection({ anchorNode: b, anchorOffset: 1 });
+        const restore = editor.shared.history.makeSavePoint();
+
+        // Committed change after save point: []a -> abc[]
+        editor.shared.dom.insert("c");
+        editor.shared.history.commit();
+        expect(getContent(el)).toBe("<p>abc[]</p>");
+
+        restore();
+        expect(getContent(el)).toBe("<p>ab[]</p>");
+    });
+    test("makeSavePoint does not set a selection if there was none", async () => {
+        const { el, editor } = await setupEditor("<p>a</p>");
+        const restore = editor.shared.history.makeSavePoint();
+        el.querySelector("p").append(document.createTextNode("b"));
+        restore();
+        expect(getContent(el)).toBe("<p>a</p>");
+        expect(document.getSelection().anchorNode).toBe(null);
+    });
+    test("makeSavePoint records the changes that plugins make while restoring it", async () => {
+        let p;
+        const { el, editor } = await setupEditor("<p>[]a</p>", {
+            config: {
+                resources: {
+                    on_revert_history_commit_handlers: () => {
+                        p.dataset.restored = "true";
+                    },
+                },
+            },
+        });
+        p = el.querySelector("p");
+        const restore = editor.shared.history.makeSavePoint();
+        await insertText(editor, "b");
+        restore();
+        expect(getContent(el)).toBe('<p data-restored="true">[]a</p>');
+        // The restore commit holds the change made while restoring.
+        const { type, data } = editor.shared.history.getCommits().at(-1);
+        expect(type).toBe(HISTORY_COMMIT_TYPES.RESTORE);
+        expect(data.mutations.some(({ attributeName }) => attributeName === "data-restored")).toBe(
+            true
+        );
     });
 });
 
@@ -1042,6 +1150,67 @@ describe("custom operations", () => {
         // Redoing again re-applies the committed operation again.
         redo(editor);
         expect.verifySteps(["apply"]);
+    });
+    test("operations are replayed after the DOM mutations of their commit", async () => {
+        const { editor, el } = await setupEditor(`<p>[]a</p>`);
+        const paragraph = editor.document.createElement("p");
+
+        // In the same commit, add a paragraph and stage an operation that
+        // depends on it.
+        el.append(paragraph);
+        editor.shared.history.stageCustomOperation({
+            apply: () => {
+                expect(paragraph.isConnected).toBe(true, {
+                    message: "Redo adds the paragraph again before applying the operation.",
+                });
+                expect.step("apply");
+            },
+            revert: () => {
+                expect(paragraph.isConnected).toBe(false, {
+                    message: "Undo removes the paragraph before reverting the operation.",
+                });
+                expect.step("revert");
+            },
+        });
+        expect.verifySteps(["apply"]);
+        editor.shared.history.commit();
+
+        editor.shared.history.undo();
+        expect.verifySteps(["revert"]);
+
+        editor.shared.history.redo();
+        expect.verifySteps(["apply"]);
+    });
+    test("restore commits replay the restore commits they revert", async () => {
+        const { editor } = await setupEditor(`<p>[]</p>`);
+        const history = editor.shared.history;
+        let value = 0;
+
+        const restoreOuter = history.makeSavePoint();
+        const restoreInner = history.makeSavePoint();
+        // 0 -> 1.
+        history.stageCustomOperation({
+            apply: () => {
+                expect.step("apply A");
+                value = 1;
+            },
+            revert: () => {
+                expect.step("revert A");
+                value = 0;
+            },
+        });
+        history.commit();
+        expect.verifySteps(["apply A"]);
+        undo(editor);
+        expect.verifySteps(["revert A"]);
+        restoreInner(); // Revert the undo, then the commit it undid.
+        expect.verifySteps(["apply A", "revert A"]);
+
+        // Revert the inner restore commit, then the undo and the commit it
+        // undid.
+        restoreOuter();
+        expect.verifySteps(["apply A", "revert A", "apply A", "revert A"]);
+        expect(value).toBe(0);
     });
 });
 
