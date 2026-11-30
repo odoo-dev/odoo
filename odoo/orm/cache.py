@@ -12,6 +12,7 @@ import time
 import typing
 
 from odoo.tools.misc import get_object_size
+from odoo.tools.shared_memory import get_shared_memory, get_shared_memory_report
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,12 +69,25 @@ class ormcache:
     Methods implementing this decorator should never return a Recordset,
     because the underlying cursor will eventually be closed and raise a
     `psycopg2.InterfaceError`.
+
+    With ``shared=True``, when the option ``--shared-memory`` gives a size to
+    the cache, the values are shared by the workers of the server: a worker
+    looks up the LRU of its registry (reduced to ``SHARED_LRU_SIZE`` values),
+    then the shared memory, then computes the value. The values must be marshallable,
+    and the key arguments must have a ``repr`` that is stable between processes.
     """
     key: Callable[..., tuple]
 
-    def __init__(self, *args: str, cache: str = 'default', **kwargs):
+    def __init__(self, *args: str, cache: str = 'default', shared: bool = False, **kwargs):
         self.args = args
         self.cache_name = cache
+        self.shared = shared
+        if shared:
+            from .registry import _CACHES_BY_KEY  # noqa: PLC0415
+            # the signaling sequences that invalidate the cache
+            self.signals = tuple(key for key, names in _CACHES_BY_KEY.items() if cache in names)
+            if not self.signals:
+                raise ValueError(f"ormcache: unknown cache {cache!r}")
 
     def __call__[C: Callable](self, method: C) -> C:
         assert not hasattr(self, 'method'), "ormcache is already bound to a method"
@@ -162,23 +176,67 @@ class ormcache:
             counter.tx_hit += tx_first_lookup
             return r
         except KeyError:
+            shm_key = self.shared_key(model, key)
+            if shm_key:
+                try:
+                    r = d[key] = get_shared_memory()[self.cache_name].get(shm_key)
+                    counter.hit += 1
+                    counter.tx_hit += tx_first_lookup
+                    return r
+                except TypeError:
+                    self.unshare('key', key)
+                    shm_key = None
+                except KeyError:
+                    pass
             counter.miss += 1
             counter.tx_miss += tx_first_lookup
-            miss = True
         except TypeError:
             _logger.warning("cache lookup error on %r", key, exc_info=True)
             counter.err += 1
             counter.tx_err += tx_first_lookup
-            miss = False
-
-        if miss:
-            start = time.monotonic()
-            value = self.method(*args, **kwargs)
-            counter.gen_time += time.monotonic() - start
-            d[key] = value
-            return value
-        else:
             return self.method(*args, **kwargs)
+
+        start = time.monotonic()
+        value = self.method(*args, **kwargs)
+        counter.gen_time += time.monotonic() - start
+        d[key] = value
+        if shm_key and not model.env.transaction._wrote__:
+            try:
+                get_shared_memory()[self.cache_name].set__(shm_key, value)
+            except TypeError:
+                self.unshare('value', key)
+        return value
+
+    def unshare(self, what: str, key: tuple) -> None:
+        """ Stop using the shared memory for the method in this process: the
+        ``what`` (key or value) of a call can not be shared between processes. """
+        self.shared = False
+        _logger.warning(
+            "ormcache: %s.%s is no longer shared, a %s can not be shared between processes: %r",
+            self.method.__module__, self.method.__qualname__, what, key,
+        )
+
+    def shared_key(self, model: BaseModel, key: tuple) -> tuple | None:
+        """ Return the key of the value in the shared memory, or ``None`` if
+        the shared memory must not be used. """
+        if not self.shared:
+            return None
+        shm = get_shared_memory()
+        if shm is None or self.cache_name not in shm:
+            return None
+        transaction = model.env.transaction
+        if not transaction.registry.ready or transaction._registry_invalidated:
+            return None  # the sequences may not be up to date
+        if not transaction._registry_caches__:
+            return None  # the signaling was not checked
+        layer = transaction.ormcaches__[self.cache_name]
+        while hasattr(layer, 'parent'):  # CacheLayer
+            layer = layer.parent
+        if layer is None:
+            return None  # invalidated in this transaction
+        seq = tuple(transaction._registry_caches__[name][0] for name in self.signals)
+        # key[1] is the method, which is not the same object in another process
+        return (transaction.registry.db_name, seq, self.method.__module__, self.method.__qualname__, key[0], key[2:])
 
 
 def log_ormcache_stats(sig=None, frame=None):    # noqa: ARG001 (arguments are there for signals)
@@ -252,6 +310,8 @@ def log_ormcache_stats(sig=None, frame=None):    # noqa: ARG001 (arguments are t
 
             # Output the stats
             log_msgs = ['Caches stats:']
+            if get_shared_memory():
+                log_msgs.extend(f" * shared memory {line}" for line in get_shared_memory_report())
             size_column_info = (
                 f"{'Memory %':>10},"
                 f"{'Memory SUM':>12},"

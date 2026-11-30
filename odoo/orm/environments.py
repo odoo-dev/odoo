@@ -23,7 +23,7 @@ from odoo.tools.lru import LRU
 from odoo.tools.translate import get_translation, get_translated_module, LazyGettext
 from odoo.tools.misc import StackMap, SENTINEL
 
-from .registry import _CACHES_BY_KEY, _REGISTRY_CACHES, Registry
+from .registry import _CACHES_BY_KEY, Registry, registry_cache_size
 from .utils import SUPERUSER_ID
 
 if typing.TYPE_CHECKING:
@@ -763,12 +763,12 @@ class Transaction:
                 cache_sequence = registry_caches[cache_name][0]
                 if cache_sequence == expected_sequence:
                     continue
-                data = LRU(_REGISTRY_CACHES[cache_name])
+                data = LRU(registry_cache_size(cache_name))
                 registry.registry_caches__[cache_name] = registry_caches[cache_name] = (expected_sequence, data)
                 self.ormcaches__[cache_name] = CacheLayer(data)
                 for name in _CACHES_BY_KEY[cache_name]:
                     if '.' in name:
-                        data = LRU(_REGISTRY_CACHES[name])
+                        data = LRU(registry_cache_size(name))
                         registry.registry_caches__[name] = registry_caches[name] = (registry_caches[name][0] + 1, data)
                         self.ormcaches__[name] = CacheLayer(data)
                     invalidated.add(name)
@@ -939,7 +939,7 @@ class Transaction:
                 continue  # not invalidated
             if name in _CACHES_BY_KEY:
                 names.add(name)
-            layer.parent = LRU(_REGISTRY_CACHES[name])
+            layer.parent = LRU(registry_cache_size(name))
             push_caches[name] = (seq + 1, layer.parent)
 
         # Propagate the cache to the registry after the commit.
