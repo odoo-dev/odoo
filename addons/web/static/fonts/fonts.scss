@@ -75,6 +75,17 @@ $lato-font-path: './lato';
 @include lato-font-pair('Bol', 700);
 @include lato-font-pair('Bla', 900);
 
+// Saudi Riyal Sign: U+20C1 (Noto Naskh Arabic v2.021, OFL-1.1)
+@each $type, $weight in ('Regular': 400, 'Bold': 700) {
+    @font-face {
+        font-family: 'Odoo Unicode Support Noto';
+        src: url('./saudi_riyal_sign/SaudiRiyalSign-#{$type}.woff2') format('woff2'),
+             url('./saudi_riyal_sign/SaudiRiyalSign-#{$type}.ttf') format('truetype');
+        font-weight: $weight;
+        unicode-range: U+20C1;
+    }
+}
+
 // ------------------------------------------------------------------
 // Google fonts
 // ------------------------------------------------------------------
