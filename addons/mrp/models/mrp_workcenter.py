@@ -12,6 +12,7 @@ from dateutil import relativedelta
 
 from odoo import api, exceptions, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools import convert
 from odoo.tools.intervals import Intervals
 from odoo.tools.date_utils import start_of, end_of, localized, to_timezone
 from odoo.tools.float_utils import float_compare, float_is_zero, float_round
@@ -440,18 +441,7 @@ class MrpWorkcenter(models.Model):
     def action_load_samples(self):
         if not self.can_load_samples():
             raise UserError(_('Unable to load samples when you already have existing work centers'))
-        self._load_sample_workcenter()
-
-    def _load_sample_workcenter(self):
-        calendar = self.env.ref('mrp.mrp_workcenter_calendar')
-        return self.env['mrp.workcenter']._load_records([{'xml_id': xmlid, 'noupdate': True, 'values': {
-            'name': name,
-            'barcode': barcode,
-            'resource_calendar_id': calendar.id,
-        }} for (xmlid, name, barcode) in (
-            ('mrp.mrp_workcenter_3', 'Assembly 1', 'assembly1'),
-            ('mrp.mrp_workcenter_1', 'Drill 1', 'drill1'),
-        )], True)
+        convert.convert_file(self.env, 'mrp', 'data/sample/mrp_workcenter.xml', None, mode='init', noupdate=True)
 
     def _get_capacity(self, product, unit, bom):
         default_capacity = bom.uom_id._compute_quantity(bom.product_qty, unit, round=False) or 1

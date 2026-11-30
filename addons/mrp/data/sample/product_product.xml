@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="product.product_product_27" model="product.product" forcecreate="1">
+            <field name="name">Drawer</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="description">Drawer with two routing possiblities</field>
+            <field name="default_code">FURN_8855</field>
+            <field name="image_1920" type="bytes" file="product/static/img/product_product_27-image.jpg"/>
+        </record>
+
+        <record id="product_product_drawer_drawer" model="product.product">
+            <field name="name">Drawer Black</field>
+            <field name="tracking">lot</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="description">Drawer on casters for great usability.</field>
+            <field name="default_code">FURN_2100</field>
+            <field name="barcode">601647855646</field>
+            <field name="image_1920" type="bytes" file="mrp/static/img/product_product_drawer_black.png"/>
+        </record>
+
+        <record id="product_product_drawer_case" model="product.product">
+            <field name="name">Drawer Case Black</field>
+            <field name="tracking">lot</field>
+            <field name="is_storable" eval="True"/>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="default_code">FURN_5623</field>
+            <field name="barcode">601647855647</field>
+            <field name="image_1920" type="bytes" file="mrp/static/img/product_product_drawer_case_black.png"/>
+        </record>
+    </data>
+</odoo>

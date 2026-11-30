@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mrp_workcenter_3" model="mrp.workcenter">
+            <field name="name">Assembly 1</field>
+            <field name="barcode">assembly1</field>
+            <field name="resource_calendar_id" ref="mrp.mrp_workcenter_calendar"/>
+        </record>
+
+        <record id="mrp_workcenter_1" model="mrp.workcenter">
+            <field name="name">Drill 1</field>
+            <field name="barcode">drill1</field>
+            <field name="resource_calendar_id" ref="mrp.mrp_workcenter_calendar"/>
+        </record>
+    </data>
+</odoo>

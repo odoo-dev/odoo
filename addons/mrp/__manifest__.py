@@ -48,6 +48,13 @@
         'security/ir.access.csv',
     ],
     'demo': [
+        'data/sample/mrp_workcenter.xml',
+        'data/sample/product_product.xml',
+        'data/sample/mrp_bom.xml',
+        'data/sample/mrp_routing_workcenter.xml',
+        'data/sample/stock_lot.xml',
+        'data/sample/stock_quant.xml',
+        'data/sample/mrp_production.xml',
         'data/mrp_demo.xml',
     ],
     'application': True,
