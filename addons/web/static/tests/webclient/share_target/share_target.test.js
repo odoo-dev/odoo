@@ -1,6 +1,6 @@
 import { expect, test, runAllTimers } from "@odoo/hoot";
 import { animationFrame } from "@odoo/hoot-mock";
-import { queryAllTexts } from "@odoo/hoot-dom";
+import { queryAllTexts, queryOne } from "@odoo/hoot-dom";
 import {
     contains,
     defineModels,
@@ -14,7 +14,7 @@ import { registry } from "@web/core/registry";
 import { onMounted, xml } from "@odoo/owl";
 import { ShareTargetItem } from "@web/webclient/share_target/share_target_item";
 import { WebClient } from "@web/webclient/webclient";
-import { shareTargetService } from "@web/webclient/share_target/share_target_service";
+import { ShareTargetPlugin } from "@web/webclient/share_target/share_target_plugin";
 import { ShareTargetDialog } from "@web/webclient/share_target/share_target_dialog";
 
 const shareTargetRegistry = registry.category("share_target_items");
@@ -28,18 +28,18 @@ test("Not sharing file should not trigger the share target dialog", async () => 
             onMounted(() => expect.step("web_client_mounted"));
         },
     });
-    patchWithCleanup(shareTargetService, {
-        _displayShareTarget() {
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        display() {
             expect.step("ask_to_display_dialog");
-            return super._displayShareTarget(...arguments);
+            return super.display(...arguments);
         },
-        async _getShareTargetFiles() {
+        async getServiceWorkerFiles() {
             expect.step("ask_for_available_files");
-            return super._getShareTargetFiles();
+            return super.getServiceWorkerFiles();
         },
-        start() {
-            expect.step("start_service_share_target");
-            return super.start(...arguments);
+        setup() {
+            expect.step("start_plugin_share_target");
+            return super.setup(...arguments);
         },
     });
     shareTargetRegistry.add("fake_share_target", ShareTargetItem);
@@ -47,7 +47,7 @@ test("Not sharing file should not trigger the share target dialog", async () => 
     await animationFrame();
     expect(".o_dialog").toHaveCount(0);
     expect.verifySteps([
-        "start_service_share_target",
+        "start_plugin_share_target",
         "ask_for_available_files",
         "web_client_mounted",
         "ask_to_display_dialog",
@@ -55,8 +55,8 @@ test("Not sharing file should not trigger the share target dialog", async () => 
 });
 
 test("Sharing file should trigger the share target dialog", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     shareTargetRegistry.add("fake_share_target", ShareTargetItem);
     await mountWithCleanup(WebClient);
@@ -69,8 +69,8 @@ test("Sharing file should trigger the share target dialog", async () => {
 
 test("Sharing a pdf file should have a preview generated and have the file name", async () => {
     const pdfFile = new File([new Uint8Array(1)], "text.pdf", { type: "application/pdf" });
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pdfFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pdfFile],
     });
     patchWithCleanup(ShareTargetDialog.prototype, {
         _generatePdfPreview: () => expect.step("generate_pdf_preview"),
@@ -87,8 +87,8 @@ test("Sharing a pdf file should have a preview generated and have the file name"
 });
 
 test("Sharing an image file should have a preview and a file name", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     patchWithCleanup(ShareTargetDialog.prototype, {
         _generatePdfPreview: () => expect.step("generate_pdf_preview"),
@@ -105,8 +105,8 @@ test("Sharing an image file should have a preview and a file name", async () => 
 });
 
 test("ShareTargetItem Should respect the order", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     class ExpenseShareTargetItem extends ShareTargetItem {
         static name = "Expense";
@@ -163,8 +163,8 @@ test("ShareTargetItem Should respect the order", async () => {
 });
 
 test("Select an app should active the selected app button and render it's share target template", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     class CustomShareTargetItem1 extends ShareTargetItem {
         static name = "coucou";
@@ -194,8 +194,8 @@ test("Select an app should active the selected app button and render it's share 
 });
 
 test("Create button should call the check company and process method", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     class CustomShareTargetItem extends ShareTargetItem {
         static name = "hey";
@@ -218,8 +218,8 @@ test("Create button should call the check company and process method", async () 
 });
 
 test("res.company many2one should not display the company choice when having one company", async () => {
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     shareTargetRegistry.add("fake_share_target", ShareTargetItem);
     await mountWithCleanup(WebClient);
@@ -247,8 +247,8 @@ test("res.company many2one should not display the company choice when having mul
             child_ids: [],
         },
     ];
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
     shareTargetRegistry.add("fake_share_target", ShareTargetItem);
     await mountWithCleanup(WebClient);
@@ -300,8 +300,8 @@ test("res.company many2one should update the select value and use it on save", a
     defineModels([webModels.ResPartner, webModels.ResUsers, webModels.ResCompany]);
 
     // Mock the sharetarget files
-    patchWithCleanup(shareTargetService, {
-        _getShareTargetFiles: async () => [pngFile],
+    patchWithCleanup(ShareTargetPlugin.prototype, {
+        getServiceWorkerFiles: async () => [pngFile],
     });
 
     // mock upload rpc
@@ -321,17 +321,19 @@ test("res.company many2one should update the select value and use it on save", a
 
         onCompanyChange(company) {
             expect.step(
-                `onCompanyChange_from_${this.currentCompany.display_name}_to_${company.display_name}`
+                `onCompanyChange_from_${this.currentCompany().display_name}_to_${
+                    company.display_name
+                }`
             );
-            expect(this.context.allowed_company_ids).toEqual([originalCompany.id]);
-            expect(this.currentCompany.id).toBe(originalCompany.id);
+            expect(this.context().allowed_company_ids).toEqual([originalCompany.id]);
+            expect(this.currentCompany().id).toBe(originalCompany.id);
             expect(company.id).toBe(changedCompany.id);
             const result = super.onCompanyChange(...arguments);
-            expect(this.currentCompany.id).toBe(changedCompany.id);
-            expect(this.context.allowed_company_ids).toEqual([changedCompany.id]);
+            expect(this.currentCompany().id).toBe(changedCompany.id);
+            expect(this.context().allowed_company_ids).toEqual([changedCompany.id]);
             return result;
         }
-        get modelName() {
+        modelName() {
             return "res.users";
         }
         checkAndActiveIfNeededUserCompany() {
@@ -340,7 +342,7 @@ test("res.company many2one should update the select value and use it on save", a
         }
         process() {
             expect.step("process");
-            expect(this.context.allowed_company_ids).toEqual([changedCompany.id]);
+            expect(this.context().allowed_company_ids).toEqual([changedCompany.id]);
             return super.process(...arguments);
         }
         uploadAttachments() {
@@ -386,7 +388,7 @@ test("res.company many2one should update the select value and use it on save", a
 });
 
 test("Creating after switching app should call the newly selected item", async () => {
-    patchWithCleanup(shareTargetService, { _getShareTargetFiles: async () => [pngFile] });
+    patchWithCleanup(ShareTargetPlugin.prototype, { getServiceWorkerFiles: async () => [pngFile] });
     class Item1 extends ShareTargetItem {
         static name = "one";
         static template = xml`<p class="share_target_1"/>`;
@@ -408,4 +410,64 @@ test("Creating after switching app should call the newly selected item", async (
     await contains(".modal-body button:eq(1)").click();
     await contains("footer .btn-primary").click();
     expect.verifySteps(["process_2"]); // currently records nothing
+});
+
+test("The item reloads its company data on company change, keeping the last answer", async () => {
+    serverState.companies = [1, 2, 3].map((id) => ({
+        id,
+        display_name: `Company ${id}`,
+        name: `Company ${id}`,
+        sequence: id,
+        parent_id: false,
+        child_ids: [],
+    }));
+    webModels.ResCompany._views = {
+        "kanban,1": `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <div class="dropdown-item"><field name="display_name"/></div>
+                    </t>
+                </templates>
+            </kanban>`,
+    };
+    defineModels([webModels.ResPartner, webModels.ResUsers, webModels.ResCompany]);
+    patchWithCleanup(ShareTargetPlugin.prototype, { getServiceWorkerFiles: async () => [pngFile] });
+
+    const pendingLoads = {};
+    class CompanyItem extends ShareTargetItem {
+        static name = "company";
+        async update() {
+            const company = this.currentCompany().display_name;
+            expect.step(`load ${company}`);
+            pendingLoads[company] = Promise.withResolvers();
+            await this.keepLast.add(pendingLoads[company].promise);
+            expect.step(`loaded ${company}`);
+        }
+    }
+    shareTargetRegistry.add("company_item", CompanyItem);
+
+    await mountWithCleanup(WebClient);
+    await animationFrame();
+    pendingLoads["Company 1"].resolve();
+    await animationFrame();
+    expect(".o_many2one input").toHaveValue("Company 1");
+    expect.verifySteps(["load Company 1", "loaded Company 1"]);
+
+    // The field is below the preview: scroll to it first, as the dropdown closes on scroll
+    queryOne(".o_many2one input").scrollIntoView();
+    await animationFrame();
+    for (const index of [1, 2]) {
+        await contains(".o_many2one input").click();
+        await runAllTimers();
+        await contains(`.dropdown-item:eq(${index})`).click();
+    }
+    expect(".o_many2one input").toHaveValue("Company 3");
+    expect.verifySteps(["load Company 2", "load Company 3"]);
+
+    // The answer for Company 2 comes last, but Company 3 is the one selected
+    pendingLoads["Company 3"].resolve();
+    pendingLoads["Company 2"].resolve();
+    await animationFrame();
+    expect.verifySteps(["loaded Company 3"]);
 });

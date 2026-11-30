@@ -83,11 +83,11 @@ export const AbstractExpenseDocumentUpload = (T) => class AbstractExpenseDocumen
             ];
         await this.actionService.doAction({
             'name': actionName,
-            'res_model': this.modelName,
+            'res_model': this.modelName(),
             'type': 'ir.actions.act_window',
             'views': views,
             'domain': domain,
-            'context': this.context,
+            'context': this.context(),
         }, options);
     }
 
@@ -95,7 +95,7 @@ export const AbstractExpenseDocumentUpload = (T) => class AbstractExpenseDocumen
         const params = {
             csrf_token: odoo.csrf_token,
             ufile : files,
-            model: this.modelName,
+            model: this.modelName(),
             id: 0,
         };
 
@@ -116,19 +116,19 @@ export const AbstractExpenseDocumentUpload = (T) => class AbstractExpenseDocumen
         }
 
         const createdExpenseIds = await this.orm.call(
-            this.modelName,
+            this.modelName(),
             'create_expense_from_attachments',
-            [attachmentIds, this.viewType],
-            { context: this.context },
+            [attachmentIds, this.viewType()],
+            { context: this.context() },
         );
         this.createdExpenseIds = [...this.createdExpenseIds, ...createdExpenseIds];
     }
 
-    get viewType() {
+    viewType() {
         return this.uiService.isSmall ? "kanban" : "list";
     }
 
-    get modelName() {
+    modelName() {
         return "hr.expense";
     }
 }
@@ -163,11 +163,11 @@ export const ExpenseDocumentUpload = (T) => class ExpenseDocumentUpload extends 
         }
     }
 
-    get viewType() {
+    viewType() {
         return this.env.config.viewType;
     }
 
-    get context() {
+    context() {
         return this.props.context;
     }
 };

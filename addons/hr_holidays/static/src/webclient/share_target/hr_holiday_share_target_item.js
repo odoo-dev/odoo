@@ -6,7 +6,7 @@ export class HrHolidaysShareTargetItem extends ShareTargetItem {
     static name = _t("Time Off");
     static sequence = 3;
 
-    get modelName() {
+    modelName() {
         return "hr.leave";
     }
 
@@ -15,10 +15,10 @@ export class HrHolidaysShareTargetItem extends ShareTargetItem {
         await this.action.doAction({
             title: _t("New Time Off"),
             type: "ir.actions.act_window",
-            res_model: this.modelName,
+            res_model: this.modelName(),
             views: [[false, "form"]],
             context: {
-                ...this.context,
+                ...this.context(),
                 default_attachment_ids: attachments.map((a) => a.id),
             },
         });

@@ -1,6 +1,6 @@
 import { registry } from "@web/core/registry";
 import { ShareTargetItem } from "@web/webclient/share_target/share_target_item";
-import { onWillStart } from "@odoo/owl";
+import { computed, signal } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 
 export class CrmShareTargetItem extends ShareTargetItem {
@@ -8,66 +8,49 @@ export class CrmShareTargetItem extends ShareTargetItem {
     static name = _t("Lead");
     static sequence = 4;
 
-    setup() {
-        super.setup();
-        this.teamsDomain = [["company_id", "in", [this.currentCompany.id, false]]];
-        onWillStart(() => this.updateTeams());
-    }
+    teams = signal([]);
+    selectedTeam = signal(false);
+    teamsDomain = computed(() => [["company_id", "in", [this.currentCompany().id, false]]]);
+    hasMultiTeams = computed(() => this.teams().length > 1);
 
-    async updateTeams() {
-        this.state.teams = await this.orm
-            .webSearchRead("crm.team", this.teamsDomain, {
+    teamRecordProps = computed(() => ({
+        mode: "readonly",
+        values: { team: this.selectedTeam() },
+        fieldNames: ["team"],
+        fields: {
+            team: {
+                name: "team",
+                type: "many2one",
+                relation: "crm.team",
+                domain: this.teamsDomain(),
+            },
+        },
+        hooks: {
+            onRecordChanged: (record) => {
+                this.selectedTeam.set(record.data.team);
+            },
+        },
+    }));
+
+    async update() {
+        const { records } = await this.keepLast.add(
+            this.orm.webSearchRead("crm.team", this.teamsDomain(), {
                 specification: { id: {}, display_name: {} },
-                context: this.context
+                context: this.context(),
             })
-            .then(({ records }) => records);
-        this.state.selected_team = this.state.teams.length
-            ? this.state.teams[0]
-            : false;
+        );
+        this.teams.set(records);
+        this.selectedTeam.set(records[0] || false);
     }
 
-    onCompanyChange(companyId) {
-        super.onCompanyChange(companyId);
-        this.teamsDomain = [["company_id", "in", [this.currentCompany.id, false]]];
-        this.updateTeams();
-    }
-
-    get defaultState() {
-        return { ...super.defaultState, teams: [], selected_team: false };
-    }
-
-    get hasMultiTeams() {
-        return this.state.teams.length > 1;
-    }
-
-    get modelName() {
+    modelName() {
         return "crm.lead";
     }
-    get context() {
-        return {
-            ...super.context,
-            default_team_id: this.state.selected_team.id,
-        };
-    }
 
-    get teamRecordProps() {
+    context() {
         return {
-            mode: "readonly",
-            values: { team: this.state.selected_team },
-            fieldNames: ["team"],
-            fields: {
-                team: {
-                    name: "team",
-                    type: "many2one",
-                    relation: "crm.team",
-                    domain: this.teamsDomain,
-                },
-            },
-            hooks: {
-                onRecordChanged: (record) => {
-                    this.state.selected_team = record.data.team;
-                },
-            },
+            ...super.context(),
+            default_team_id: this.selectedTeam().id,
         };
     }
 }

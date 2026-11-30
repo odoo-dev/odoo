@@ -8,18 +8,12 @@ export class TodoProjectShareTargetItem extends ProjectShareTargetItem {
     static sequence = 6;
     static template = ShareTargetItem.template;
 
-    get defaultState() {
-        return {
-            ...super.defaultState,
-            default_project_id: false,
-        };
-    }
+    // A to-do is a private task: no project to offer
+    async update() {}
 
-    async updateProjects() {}
-
-    get context() {
+    context() {
         return {
-            ...super.context,
+            ...super.context(),
             form_view_ref: "project_todo.project_task_view_todo_form",
         };
     }
