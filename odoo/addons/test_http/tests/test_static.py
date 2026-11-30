@@ -718,6 +718,7 @@ class TestHttpStaticUpload(TestHttpStaticCommon):
         self.assertEqual(capture.records.raw, file_content)
         self.assertEqual(capture.records.mimetype, 'image/png')
 
+        self.assertEqual(res.headers['Content-Type'], 'application/json; charset=utf-8')
         self.assertEqual(res.json(), [{
             'filename': 'gizeh.png',
             'mimetype': 'image/png',
