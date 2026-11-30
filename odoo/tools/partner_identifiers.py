@@ -822,6 +822,14 @@ ADDITIONAL_IDENTIFIERS_METADATA = {
         'validation_function': ma_ice.validate,
         'countries': ['MA'],
     },
+    'MA_RC': {
+        'sequence': 20,
+        'label': _lt('RC'),
+        'help': _lt('Moroccan trade register number (Registre de Commerce), with the court that issued it.'),
+        'placeholder': '123456 Casablanca',
+        'category': 'EN',
+        'countries': ['MA'],
+    },
     'MU_BRN': {
         'sequence': 10,
         'label': _lt('BRN'),
