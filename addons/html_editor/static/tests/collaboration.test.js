@@ -322,6 +322,49 @@ describe("history insertRemoteCommit", () => {
         expect(getContent(peerInfos.c1.editor.editable)).toBe(`<p>ia[]b</p>`);
         expect(getContent(peerInfos.c2.editor.editable)).toBe(`<p>ia[]b</p>`);
     });
+    test("undoing an uncommitted change made before a remote commit should restore the remote change", async () => {
+        const peerInfos = await setupMultiEditor({
+            peerIds: ["c1", "c2"],
+            contentBefore: `<p>a[c1}{c1][c2}{c2]</p>`,
+        });
+        const [e1, e2] = [peerInfos.c1.editor, peerInfos.c2.editor];
+        const [p1, p2] = [e1, e2].map((editor) => editor.editable.querySelector("p"));
+
+        // c1 changes an attribute without committing it,
+        // while c2 changes the same attribute and commits it.
+        p1.dataset.value = "1"; // <p data-value="1">a</p>
+        p2.dataset.value = "2"; // <p data-value="2">a</p>
+        e2.shared.history.commit();
+
+        // c1 receives c2's commit under its uncommitted change, which now
+        // replaces c2's value.
+        mergePeersCommits(peerInfos);
+        expect(e1.shared.history.getCommits().at(-1)).toMatchObject(
+            {
+                state: { peer_id: "c2" },
+                changes: {
+                    mutations: [{ attributeName: "data-value", oldValue: null, value: "2" }],
+                },
+            },
+            { message: "c2's commit sits at the top of c1's history." }
+        );
+        expect(e1.shared.history.getStaged("mutations")).toMatchObject(
+            [{ attributeName: "data-value", oldValue: "2", value: "1" }],
+            { message: "c1's change sits uncommitted above c2's commit." }
+        );
+
+        // c1 commits its change, replacing c2's.
+        e1.shared.history.commit();
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.value).toBe("1");
+        expect(p2.dataset.value).toBe("1");
+
+        // Undoing c1's change gives back c2's value, which it replaced.
+        undo(e1);
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.value).toBe("2");
+        expect(p2.dataset.value).toBe("2");
+    });
 });
 test("wrapInlinesInBlocks should not create impossible mutations in a collaborative commit", async () => {
     const peerInfos = await setupMultiEditor({
@@ -518,7 +561,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -543,7 +586,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -570,7 +613,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -1353,12 +1396,12 @@ describe("Collaboration with embedded components", () => {
             editor.shared.history
                 .getCommits()
                 .at(-1)
-                .data.embeddedStateChanges.map(({ previous, next }) => {
+                .changes.embedded_state.map(({ before, after }) => {
                     if (key) {
-                        previous = previous[key];
-                        next = next[key];
+                        before = before[key];
+                        after = after[key];
                     }
-                    return `${JSON.stringify(previous)} -> ${JSON.stringify(next)}`;
+                    return `${JSON.stringify(before)} -> ${JSON.stringify(after)}`;
                 });
         test("A peer change to the embedded state is properly applied for every other collaborator", async () => {
             const peerInfos = await setupMultiEditor({

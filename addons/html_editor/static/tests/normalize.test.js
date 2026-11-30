@@ -103,7 +103,7 @@ test("should flag mutations from normalization", async () => {
 test("should notify of changes made before normalizing a root outside the editable", async () => {
     const notified = [];
     const resources = {
-        on_pending_mutations_staged_handlers: (mutations) => notified.push(...mutations),
+        on_mutations_staged_handlers: (mutations) => notified.push(...mutations),
     };
     const { editor, el } = await setupEditor("<p>a[]</p>", { config: { resources } });
 

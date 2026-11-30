@@ -56,3 +56,44 @@ export function warnOfNamingConvention(
         ...styles
     );
 }
+
+/**
+ * Return a copy of the given data, frozen along with every object it holds.
+ * Throw if the data holds anything that JSON can't stringify, as collaboration
+ * sends staged data as JSON.
+ * Small caveats: JSON will still turn NaN and Infinity into null.
+ *
+ * {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#description}
+ *
+ * @template T
+ * @param {T} data
+ * @returns {T}
+ */
+export function makeFrozenStringifyableClone(data) {
+    const freeze = (value) => {
+        if (typeof value === "bigint") {
+            // BigInt is the only primitive JSON can't stringify.
+            throw new TypeError("JSON can't stringify a BigInt.");
+        }
+        if (value && typeof value === "object") {
+            if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) {
+                /**
+                 *`structuredClone` makes plain objects of every object, except
+                 * for the built-in types it copies as such (`Map`, `Set`,
+                 * `Date`, typed arrays...), which JSON can't stringify.
+                 *
+                 * {@link https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone}
+                 */
+                throw new TypeError(`JSON can't carry a ${value.constructor?.name}.`);
+            }
+            if (!Object.isFrozen(value)) {
+                Object.freeze(value);
+                for (const item of Object.values(value)) {
+                    freeze(item);
+                }
+            }
+        }
+        return value;
+    };
+    return freeze(structuredClone(data));
+}

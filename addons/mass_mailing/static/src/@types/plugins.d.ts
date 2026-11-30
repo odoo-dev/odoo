@@ -1,4 +1,4 @@
-import { CustomizeMailingPlugin } from "../builder/plugins/customize_mailing_plugin";
+import { mailing_variable_history_changes, CustomizeMailingPlugin } from "../builder/plugins/customize_mailing_plugin";
 import { RecordSnapshotPlugin } from "../builder/plugins/record_snapshot_option_plugin";
 import { SnippetVisibilityPlugin } from "../builder/plugins/snippet_visibility_option_plugin";
 import { MassMailingSocialMediaOptionPlugin } from "../builder/plugins/social_media_option_plugin";
@@ -13,5 +13,9 @@ declare module "plugins" {
         recordSnapshot: SharedOf<typeof RecordSnapshotPlugin>;
         versionControl: SharedOf<typeof VersionControlPlugin>;
         viewInBrowserOptionPlugin: SharedOf<typeof ViewInBrowserOptionPlugin>;
+    }
+
+    interface HistoryChanges {
+        mailing_variable: mailing_variable_history_changes;
     }
 }
