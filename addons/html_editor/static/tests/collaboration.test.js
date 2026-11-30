@@ -528,7 +528,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -553,7 +553,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -580,7 +580,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -1363,12 +1363,12 @@ describe("Collaboration with embedded components", () => {
             editor.shared.history
                 .getCommits()
                 .at(-1)
-                .data.embeddedStateChanges.map(({ previous, next }) => {
+                .changes.embedded_state.map(({ before, after }) => {
                     if (key) {
-                        previous = previous[key];
-                        next = next[key];
+                        before = before[key];
+                        after = after[key];
                     }
-                    return `${JSON.stringify(previous)} -> ${JSON.stringify(next)}`;
+                    return `${JSON.stringify(before)} -> ${JSON.stringify(after)}`;
                 });
         test("A peer change to the embedded state is properly applied for every other collaborator", async () => {
             const peerInfos = await setupMultiEditor({
