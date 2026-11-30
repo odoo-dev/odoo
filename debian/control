@@ -21,6 +21,7 @@ Depends:
  fonts-font-awesome,
  fonts-roboto-unhinted,
  gsfonts,
+ libatomic1,
  lsb-base,
  postgresql-client,
  python3-asn1crypto,

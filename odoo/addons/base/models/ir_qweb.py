@@ -355,6 +355,7 @@ from __future__ import annotations
 import ast
 import fnmatch
 import glob
+import hashlib
 import io
 import logging
 import math
@@ -404,6 +405,7 @@ from odoo.tools.profiler import ExecutionContext
 from odoo.tools.translate import FORMAT_REGEX
 from odoo.http import request
 from odoo.tools.profiler import QwebTracker
+from odoo import exceptions
 from odoo.exceptions import UserError
 
 from odoo.addons.base.models.assetsbundle import AssetsBundle
@@ -411,6 +413,19 @@ from odoo.addons.base.models.ir_ui_view import MOVABLE_BRANDING
 from odoo.tools.constants import SCRIPT_EXTENSIONS, STYLE_EXTENSIONS, TEMPLATE_EXTENSIONS, FONT_EXTENSIONS
 
 _logger = logging.getLogger(__name__)
+
+# {digest of the compiled code: its loaded functions}; the digest comes with the
+# code unmarshalled from the shared memory by every transaction (hashing a code
+# object costs more than loading it)
+_LOADED_CODE = LRU(_REGISTRY_CACHES['templates'])
+# the exceptions of the templates that cannot be loaded, by name
+_TEMPLATE_ERRORS = {
+    'ValueError': ValueError,
+    **{
+        name: cls for name, cls in vars(exceptions).items()
+        if isinstance(cls, type) and issubclass(cls, UserError)
+    },
+}
 
 
 # QWeb token usefull for generate expression used in `_compile_expr_tokens` method
@@ -1019,7 +1034,7 @@ class IrQweb(models.AbstractModel):
             ref = self._get_template_info(template)['id']
 
         if ref:
-            template_functions, def_name, options, code = self._generate_code_cached(ref)
+            template_functions, def_name, options, code = self.__load_code(self._generate_code_cached(ref), ref)
         else:
             template_functions, def_name, options, code = self._generate_code_uncached(template)
 
@@ -1045,40 +1060,77 @@ class IrQweb(models.AbstractModel):
 
         return (template_functions, def_name, options, code)
 
+    def _generate_code_cached(self, ref: int):
+        """ The compiled code of the template (see :meth:`_compile_code`): the
+        cache 'templates' keeps the version of the template only, its code
+        comes from the memo (see :meth:`_template_code__`). """
+        view_digest = self._get_template_version(ref)
+        if not isinstance(view_digest, str):
+            return view_digest  # compiled code that is not memoized
+        cache_key = tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())
+        return self._template_code__(ref, view_digest, cache_key)
+
     @tools.conditional(
         'xml' not in tools.config['dev_mode'],
         api.ormcache('ref', 'tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())', cache='templates'),
     )
-    def _generate_code_cached(self, ref: int):
+    def _get_template_version(self, ref: int) -> str | tuple:
+        """ The digest of the template, or its compiled code when it is not
+        memoized: the template cannot be loaded, or the templates are read from
+        the files (dev mode 'xml'). """
         # The method preloads templates to put information into the transaction
         # cache in addition to browse records. It also loads in batch the
         # template from directives (like: t-call and t-snippet).
         try:
             document = self._get_template(ref)[1]
         except Exception:  # noqa: BLE001
-            return self._generate_code_uncached(ref)
-
-        view_hash = hash(document)
-        cache_key = tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())
+            return self._compile_code(ref)
 
         if 'xml' in tools.config['dev_mode']:
-            return self._generate_code_uncached(ref)
-        memo_key = (ref, view_hash, cache_key)
-        cache = self.env.registry._template_code__
-        code = cache.get(memo_key)
-        if code is None:
-            code = self._generate_code_uncached(ref)
-            cache[memo_key] = code
-        return code
+            return self._compile_code(ref)
+        # unlike hash(), the digest is the same in every worker
+        return hashlib.sha256(document.encode()).hexdigest()
+
+    @api.ormcache('ref', 'view_digest', 'cache_key', cache='templates.code')
+    def _template_code__(self, ref: int, view_digest: str, cache_key: tuple):
+        """ Memo of the compiled code by version of the template: unlike
+        :meth:`_get_template_version`, it is not invalidated with the templates,
+        only with the registry, so that an invalidation recompiles the changed
+        templates only. """
+        return self._compile_code(ref)
+
+    def _compile_code(self, template: int | str | etree._Element):
+        """ Return the marshallable ``(code, options, def_name, error, compiled
+        code object, digest of the compiled code)``. """
+        code, options, def_name, error = self._generate_code(template)
+        if error:
+            Error, message, stack = error
+            # the class by name, among known ones: the shared values are data
+            if _TEMPLATE_ERRORS.get(Error.__name__) is not Error:
+                Error = UserError if issubclass(Error, UserError) else ValueError
+            return code, dict(options), def_name, (Error.__name__, message, stack), None, None
+        ref = self._get_template_info(template)['id'] if isinstance(template, (int, str)) else None
+        wrap_code = '\n'.join([
+            "def generate_functions(code):",
+            indent_code(code, 1),
+            "    return template_functions",
+        ])
+        filename = f"<{ref}>"
+        digest = hashlib.sha256(f"{filename}\n{wrap_code}".encode()).digest()
+        return code, dict(options), def_name, None, compile(wrap_code, filename, 'exec'), digest
 
     def _generate_code_uncached(self, template: int | str | etree._Element):
         assert isinstance(self, IrQweb)
-        ref = self._get_template_info(template)['id'] if isinstance(template, (int, str)) else None
+        return self.__load_code(self._compile_code(template), template)
 
-        code, options, def_name, error = self._generate_code(template)
+    def __load_code(self, compiled_code: tuple, template):
+        """ Return the functions of the compiled code, they are loaded once per
+        digest. Private (name-mangled): ``safe_eval`` cannot call it. """
+        code, options, def_name, error, compiled, digest = compiled_code
 
         if error:
-            Error, message, stack = error
+            error_name, message, stack = error
+            Error = _TEMPLATE_ERRORS.get(error_name, ValueError)
 
             def not_found_template(self, values, root_values, process):
                 if tools.config['dev_mode']:
@@ -1090,17 +1142,12 @@ class IrQweb(models.AbstractModel):
 
             return {'not_found_template': not_found_template}, 'not_found_template', frozendict(options), ''
 
-        wrap_code = '\n'.join([
-            "def generate_functions(code):",
-            indent_code(code, 1),
-            "    return template_functions",
-        ])
-        compiled = compile(wrap_code, f"<{ref}>", 'exec')
-        globals_dict = self.__prepare_globals()
-        globals_dict['__builtins__'] = globals_dict  # So that unknown/unsafe builtins are never added.
-        unsafe_eval(compiled, globals_dict)
-
-        template_functions = globals_dict['generate_functions'](code)
+        template_functions = _LOADED_CODE.get(digest)
+        if template_functions is None:
+            globals_dict = self.__prepare_globals()
+            globals_dict['__builtins__'] = globals_dict  # So that unknown/unsafe builtins are never added.
+            unsafe_eval(compiled, globals_dict)
+            template_functions = _LOADED_CODE[digest] = globals_dict['generate_functions'](code)
         return template_functions, def_name, frozendict(options), code
 
     def _generate_code(self, template: int | str | etree._Element):
@@ -3147,7 +3194,7 @@ def render(template_name: str | int, values: dict, load: Callable[[str], tuple[e
     class MockRegistry:
         def __init__(self):
             self.db_name = None
-            self._template_code__ = LRU(_REGISTRY_CACHES['templates'])
+            self.ready = False  # no shared memory
 
     registry = MockRegistry()
 
@@ -3206,6 +3253,8 @@ def render(template_name: str | int, values: dict, load: Callable[[str], tuple[e
                 for cache_name, cache_size in _REGISTRY_CACHES.items()
             }
             self.registry = registry
+            self._registry_invalidated = 0
+            self._wrote__ = False
 
     class MockEnv(dict):
         def __init__(self):
