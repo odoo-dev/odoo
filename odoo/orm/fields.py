@@ -661,6 +661,10 @@ class Field[T, C]:
             and self.readonly and not self.inverse and not self.inherited
         ):
             setup_warning(self, "copy attribute has no effect on a readonly non-stored field without inverse")
+        if self.translate and self.compute and not self.store and not self.inverse:
+            # stored computed fields keep their translations, and an inverse may
+            # write translations on another field: translate is useful in both cases
+            setup_warning(self, "translate attribute has no effect on a non-stored computed field without inverse")
         if self.inverse and self.readonly and not self.related:
             setup_warning(self, "inverse of a readonly field is only called from code, use ui_readonly instead")
         if self.default_export_compatible and not self.exportable:
