@@ -1297,6 +1297,7 @@ class AccountMoveLine(models.Model):
 
     @api.depends('product_id')
     def _compute_tax_ids(self):
+        computed_lines = self.browse()
         for line in self:
             if line.display_type in ('line_section', 'line_subsection', 'line_note', 'payment_term', 'cogs') or line.is_imported:
                 continue
@@ -1304,6 +1305,9 @@ class AccountMoveLine(models.Model):
             account_taxes = line.account_id.sudo().tax_ids
             if line.product_id or (line.display_type != 'discount' and (account_taxes or not line.tax_ids)):
                 line.tax_ids = line._get_computed_taxes()
+                computed_lines |= line
+        for move, lines in computed_lines.grouped('move_id').items():
+            move._apply_document_tax_on_new_lines(lines)
 
     def _get_computed_taxes(self):
         self.ensure_one()

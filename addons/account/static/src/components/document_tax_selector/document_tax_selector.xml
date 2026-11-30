@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+    <t t-name="account.DocumentTaxSelector">
+        <div t-if="!this.props.readonly" class="o_document_tax_selector d-flex" t-ref="this.rootRef" t-on-keydown="this.onKeydown">
+            <div t-if="!this.state.editing" class="btn-group">
+                <button type="button"
+                        class="o_document_tax_selector_tag btn btn-sm btn-outline-secondary"
+                        data-tooltip="Apply a tax on all the lines"
+                        t-on-click="this.startEdition"
+                        t-out="this.label"/>
+                <button t-if="this.tax"
+                        type="button"
+                        class="o_document_tax_selector_remove btn btn-sm btn-outline-secondary"
+                        title="Remove from all the lines"
+                        aria-label="Remove from all the lines"
+                        t-on-click="() => this.applyTax(false)">
+                    <i class="oi" data-icon="close_small"/>
+                </button>
+            </div>
+            <div class="o_document_tax_selector_input o_field_many2one" t-att-class="{'d-none': !this.state.editing}">
+                <Many2XAutocomplete t-props="this.autocompleteProps"/>
+            </div>
+        </div>
+    </t>
+</templates>

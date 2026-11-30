@@ -37,6 +37,7 @@ class SaleOrder(models.Model):
     " to manage pricing, product quantities, and status"
     _inherit = [
         "account.document.import.mixin",
+        "account.document.tax.mixin",
         "mail.activity.mixin",
         "mail.thread.subject.suggested",
         "portal.mixin",
@@ -46,6 +47,7 @@ class SaleOrder(models.Model):
     _description = "Sales Order"
     _order = "date_order desc, id desc"
     _check_company_auto = True
+    _document_tax_lines_field = "order_line"
     _mail_post_access = "read"
 
     _date_order_conditional_required = models.Constraint(
@@ -1865,6 +1867,19 @@ class SaleOrder(models.Model):
         lines_to_recompute = self.order_line.filtered(lambda line: not line.display_type)
 
         lines_to_recompute.with_context(recompute_unit_price_on_tax_change=True)._compute_tax_ids()
+
+    def _get_document_tax_type_tax_use(self):
+        return "sale"
+
+    def _get_document_tax_lines_domain(self):
+        return [
+            ("display_type", "=", False),
+            ("is_downpayment", "=", False),
+            ("product_type", "!=", "combo"),
+        ]
+
+    def _is_document_tax_editable(self):
+        return self.state in ("draft", "sent")
 
     def _recompute_prices(self):
         lines_to_recompute = self._get_update_prices_lines()

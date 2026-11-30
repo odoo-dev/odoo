@@ -543,14 +543,18 @@
                         </div>
                         <field name="expected_date" invisible="1"/>  <!-- Needed for the placeholder widget -->
                    </group>
-                   <div>
-                        <field name="document_tax_mode" id="document_tax_mode_mobile" class="tax_mode_badge d-md-none" widget="document_tax_mode_selector" nolabel="True" readonly="state != 'draft'"/>
+                   <div class="d-flex flex-wrap gap-2 d-md-none">
+                        <widget name="document_tax_selector" id="document_tax_selector_mobile" invisible="not document_tax_domain or state not in ('draft', 'sent')"/>
+                        <field name="document_tax_mode" id="document_tax_mode_mobile" class="tax_mode_badge" widget="document_tax_mode_selector" nolabel="True" readonly="state != 'draft'"/>
                     </div>
                 </group>
                 <notebook>
                     <page string="Order Lines" name="order_lines">
                     <div class="position-relative document_tax_mode">
-                        <field name="document_tax_mode" id="document_tax_mode" class="overlap_badge_tab tax_mode_badge d-none d-md-block" widget="document_tax_mode_selector" nolabel="True" readonly="state != 'draft'"/>
+                        <div class="overlap_badge_tab gap-2 d-none d-md-flex">
+                            <widget name="document_tax_selector" id="document_tax_selector" invisible="not document_tax_domain or state not in ('draft', 'sent')"/>
+                            <field name="document_tax_mode" id="document_tax_mode" class="tax_mode_badge" widget="document_tax_mode_selector" nolabel="True" readonly="state != 'draft'"/>
+                        </div>
                     </div>
                         <field
                             name="order_line"

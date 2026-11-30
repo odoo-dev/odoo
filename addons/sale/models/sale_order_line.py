@@ -774,6 +774,9 @@ class SaleOrderLine(models.Model):
                 # If company_id is set, always filter taxes by the company
                 line.tax_ids = result
 
+        for order, lines in self.grouped("order_id").items():
+            order._apply_document_tax_on_new_lines(lines)
+
     def _get_custom_compute_tax_cache_key(self):
         """Provide a hook method to modify the cache key used during taxes computation."""
         return tuple()
