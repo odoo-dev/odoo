@@ -40,6 +40,9 @@ class LoyaltyRule(models.Model):
 
     @api.depends('product_ids', 'product_category_id', 'product_tag_id', 'product_domain')  # TODO later: product tags
     def _compute_valid_product_ids(self):
+        # search the products of all the rules at once, then dispatch them to
+        # each group of rules with its own domain, instead of one search per group
+        domain_by_rules = {}
         for key, rules in self.grouped(lambda rule: (
             tuple(rule.product_ids.ids),
             rule.product_category_id.id,
@@ -47,12 +50,18 @@ class LoyaltyRule(models.Model):
             '' if rule.product_domain in ('[]', "[['sale_ok', '=', True]]") else rule.product_domain,
         )).items():
             if any(key):
-                domain = Domain.AND([[('available_in_pos', '=', True)], rules[:1]._get_valid_product_domain()])
-                rules.valid_product_ids = self.env['product.product'].search(domain, order="id")
+                domain_by_rules[rules] = rules[:1]._get_valid_product_domain()
                 rules.any_product = False
             else:
                 rules.valid_product_ids = self.env['product.product']
                 rules.any_product = True
+        if domain_by_rules:
+            products = self.env['product.product'].search(Domain.AND([
+                [('available_in_pos', '=', True)],
+                Domain.OR(domain_by_rules.values()),
+            ]), order="id")
+            for rules, domain in domain_by_rules.items():
+                rules.valid_product_ids = products.filtered_domain(domain)
 
     @api.depends('code')
     def _compute_promo_barcode(self):
