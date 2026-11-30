@@ -37,6 +37,7 @@ class AccountChartTemplate(models.AbstractModel):
                 'payable_account_id': 'pcg_44111',
                 'tax_exigibility': 'True',
                 'account_stock_valuation_id': 'pcg_31211',
+                'withholding_tax_base_account_id': 'pcg_44971',
             },
         }
 
