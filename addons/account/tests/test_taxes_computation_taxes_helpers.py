@@ -293,6 +293,14 @@ class TestTaxesComputationTaxesHelpers(TestTaxCommon):
         )
         assert_factors(result, [0.0])
 
+        factors = [1000.889310, 2094.345173, 13505.021035, 462.278621, 378.0, 2586.206801]
+        result = sum_and_distribute_amounts_to(
+            amounts=factors,
+            factors=[{'factor': factor} for factor in factors],
+            rounding=0.01,
+        )
+        assert_factors(result, [1000.89, 2094.34, 13505.02, 462.28, 378.0, 2586.21])
+
     def test_export_import_extra_tax_data(self):
         AccountTax = self.env['account.tax']
 

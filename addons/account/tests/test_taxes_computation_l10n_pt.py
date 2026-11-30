@@ -257,6 +257,8 @@ class TestTaxesComputationL10nPt(TestTaxesComputation):
         }
         expected_base_line_tax_details_values_1 = {
             **expected_base_line_tax_details_values_0_common,
+            'delta_total_excluded_currency': 0.01,
+            'total_included_currency': 146.90,
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_0_common['taxes_data'][0],
@@ -319,7 +321,8 @@ class TestTaxesComputationL10nPt(TestTaxesComputation):
         }
         expected_base_line_tax_details_values_7 = {
             **expected_base_line_tax_details_values_23_common,
-            'total_included_currency': 180.69,
+            'delta_total_excluded_currency': 0.0,
+            'total_included_currency': 180.68,
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_23_common['taxes_data'][0],
@@ -622,7 +625,8 @@ class TestTaxesComputationL10nPt(TestTaxesComputation):
         }
         expected_base_line_tax_details_values_1 = {
             **expected_base_line_tax_details_values_0_common,
-            'delta_total_excluded_currency': 0.0,
+            'delta_total_excluded_currency': 0.01,
+            'total_included_currency': 146.90,
             'taxes_data': [
                 {
                     **expected_base_line_tax_details_values_0_common['taxes_data'][0],
@@ -698,8 +702,8 @@ class TestTaxesComputationL10nPt(TestTaxesComputation):
             'raw_total_excluded_currency': 159.1356,
             'raw_total_included_currency': 195.736788,
             'total_excluded_currency': 159.14,
-            'delta_total_excluded_currency': 0.01,
-            'total_included_currency': 195.75,
+            'delta_total_excluded_currency': 0.0,
+            'total_included_currency': 195.74,
             'taxes_data': [
                 {
                     'tax_id': tax_23.id,

@@ -38,27 +38,25 @@ def distribute_amount_to(amount, factors, rounding=None):
     amount = abs(amount)
 
     if rounding:
-        nb_of_errors = round(abs(amount / rounding))
-        remaining_errors = nb_of_errors
-
+        # Largest remainder method:
+        # Each factor first receives the integer part of its share (expressed in number of 'rounding').
+        # Then, the remaining units are given to the factors having the biggest remainders.
+        # That way, no factor is moved by more than one unit from its exact share. For example, a factor
+        # whose share is 37799.9982 cents always receives 37800 cents, whatever the rounding of the others.
+        nb_of_units = round(amount / rounding)
+        remaining_units = nb_of_units
+        remainders = []
         for factor in factors:
-            if not remaining_errors:
-                break
+            share = factor['norm_factor'] * nb_of_units
+            nb_of_units_to_distribute = math.floor(share)
+            remaining_units -= nb_of_units_to_distribute
+            factor['amount'] += amount_sign * nb_of_units_to_distribute * rounding
+            remainders.append((share - nb_of_units_to_distribute, factor))
 
-            norm_factor = factor['norm_factor']
-            nb_of_amount_to_distribute = min(
-                round(norm_factor * nb_of_errors),
-                remaining_errors,
-            )
-
-            remaining_errors -= nb_of_amount_to_distribute
-            factor['amount'] += amount_sign * nb_of_amount_to_distribute * rounding
-
-        # Distribute the remaining cents across the factors.
-        # There are sorted by the biggest first.
-        # Since the factors are normalized, the residual number of cents can't be higher than the number of factors.
-        for index in range(remaining_errors):
-            factors[index]['amount'] += amount_sign * rounding
+        # Since the factors are normalized, the residual number of units can't be higher than the number of factors.
+        # The factors are sorted by the biggest first and 'sorted' is stable so the biggest factor wins in case of tie.
+        for _remainder, factor in sorted(remainders, key=lambda x: x[0], reverse=True)[:remaining_units]:
+            factor['amount'] += amount_sign * rounding
     else:
         # Distribute using the factor first.
         for factor in factors:
@@ -2473,11 +2471,12 @@ class AccountTax(models.Model):
                             discount_base_line,
                             company,
                         )
-                    new_base_line = self._prepare_base_line_for_taxes_computation(
-                        base_line,
-                        discount=raw_discount_amount_currency * 100 / raw_gross_total_excluded_currency_before,
-                        special_type=base_line['special_type'],
-                    )
+
+                    # We are squashing a line into an existing one. Let's keep most of the original values.
+                    new_base_line = {
+                        **base_line,
+                        'discount': raw_discount_amount_currency * 100 / raw_gross_total_excluded_currency_before,
+                    }
                     new_base_lines.append(new_base_line)
                     continue
 
@@ -2615,14 +2614,14 @@ class AccountTax(models.Model):
             base_lines_with_return_lines.append(base_line)
             base_lines_with_return_lines += return_of_merchandise_base_lines
 
-            new_base_line = self._prepare_base_line_for_taxes_computation(
-                base_line,
-                quantity=base_line['quantity'] + sum(
+            # We are squashing a line into an existing one. Let's keep most of the original values.
+            new_base_line = {
+                **base_line,
+                'quantity': base_line['quantity'] + sum(
                     sub_base_line['quantity']
                     for sub_base_line in return_of_merchandise_base_lines
                 ),
-                special_type=base_line['special_type'],
-            )
+            }
             new_base_lines.append(new_base_line)
 
         self._add_tax_details(new_base_lines, company)

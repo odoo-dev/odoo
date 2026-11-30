@@ -887,10 +887,56 @@ class AccountTax(models.Model):
                 tax_details['total_excluded_currency'].set(currency.round(tax_details['raw_total_excluded_currency'].value()))
 
     @api.model
+    def _get_base_lines_total_excluded_globally_factor_amount(
+        self,
+        global_context,
+        base_line,
+        in_foreign_currency=True,
+    ):
+        tax_details = base_line['tax_details']
+        first_batch = tax_details['_batches'][0]
+        taxes_data = first_batch['taxes_data']
+        suffix = '_currency' if in_foreign_currency else ''
+
+        raw_total_excluded = tax_details[f'raw_total_excluded{suffix}'].value()
+
+        if (
+            taxes_data
+            and first_batch['price_include']
+            and not global_context['_apply_tax_on_rounded_base']
+        ):
+            # In case of price-included taxes like 2 x 10% taxes applied on 1000.0,
+            # both tax amounts are computed as 1000 / 1.2 * 0.1 = 83.3333....3333 ≃ 83.33
+            # In that case, we want to use 'rounded_distr' to keep the consistency
+            # between the untaxed amount and the tax amount to keep the same original total amount
+            # at the end.
+            # If we use the raw values, the raw_base_amount_currency will be computed
+            # as 1000 - 83.3333...3333 - 83.3333...3333 = 833.3333...3333 ≃ 833.33
+            # but 833.33 + 83.33 + 83.33 = 999.99 != 1000.0.
+            # So we do the same computation here but using 'rounded_distr' in all cases.
+            raw_total_excluded += self._get_batch_tax_amount(
+                first_batch,
+                field_type='raw',
+                in_foreign_currency=in_foreign_currency,
+            )
+            raw_total_excluded -= self._get_batch_tax_amount(
+                first_batch,
+                field_type='rounded_distr',
+                in_foreign_currency=in_foreign_currency,
+            )
+
+        return raw_total_excluded
+
+    @api.model
     def _set_base_lines_total_excluded_currency_globally(self, global_context, base_lines_grouping_key, base_lines):
         self._sum_and_distribute_amounts_globally(
             items=base_lines,
             get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded_currency'].value(),
+            get_amount=lambda base_line: self._get_base_lines_total_excluded_globally_factor_amount(
+                global_context,
+                base_line,
+                in_foreign_currency=True,
+            ),
             set_value=lambda base_line, amount: base_line['tax_details']['total_excluded_currency'].set(amount),
             rounding=base_lines_grouping_key['currency'].rounding,
         )
@@ -927,6 +973,11 @@ class AccountTax(models.Model):
         self._sum_and_distribute_amounts_globally(
             items=base_lines,
             get_factor=lambda base_line: base_line['tax_details']['raw_total_excluded'].value(),
+            get_amount=lambda base_line: self._get_base_lines_total_excluded_globally_factor_amount(
+                global_context,
+                base_line,
+                in_foreign_currency=False,
+            ),
             set_value=lambda base_line, amount: base_line['tax_details']['total_excluded'].set(amount),
             rounding=global_context['company'].currency_id.rounding,
         )

@@ -411,7 +411,7 @@ class TestTaxesComputation(TestTaxCommon):
                         {
                             'tax_id': tax_7.id,
                             'base_amount_currency': 128.8,
-                            'tax_amount_currency': 9.02,
+                            'tax_amount_currency': 9.01,
                         },
                     ],
                 },
@@ -433,7 +433,7 @@ class TestTaxesComputation(TestTaxCommon):
                         {
                             'tax_id': tax_7.id,
                             'base_amount_currency': 14.0,
-                            'tax_amount_currency': 0.97,
+                            'tax_amount_currency': 0.98,
                         },
                     ],
                 },
