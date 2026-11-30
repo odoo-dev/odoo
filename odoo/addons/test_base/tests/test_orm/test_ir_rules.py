@@ -141,6 +141,37 @@ class TestRules(TransactionCase):
         self.assertEqual([vals['some_ids'] for vals in values], [[self.allowed.id]] * 10)
         self.assertLessEqual(spy.call_count, 1)
 
+    def test_filtered_access_prefetch_no_access_error(self):
+        """ Reading fields on records returned by _filtered_access() must not
+        raise AccessErrors internally: the filtered recordset keeps the
+        forbidden records in its prefetch set, and every field read would
+        otherwise prefetch them, build (and log) an AccessError, and fall back
+        to fetching the single record.
+
+        Column fields are already in cache (the rule evaluation fetched them in
+        sudo), so the issue shows up on non-column fields like x2many. """
+        SomeObj = self.env['test_access_right.some_obj']
+        alloweds = SomeObj.create([{'val': 1, 'categ_id': self.categ.id}] * 10)
+        forbiddens = SomeObj.create([{'val': -1, 'categ_id': self.categ.id}] * 10)
+        # mix them, like a sudo search() would
+        records_sudo = SomeObj.browse([id_ for pair in zip(alloweds.ids, forbiddens.ids) for id_ in pair])
+        self.env['test_access_right.child'].create([{'parent_id': record.id} for record in records_sudo])
+        self.env.invalidate_all()
+
+        records = records_sudo.with_user(self.env.ref('base.public_user'))
+        accessible = records._filtered_access('read')
+        self.assertEqual(accessible, alloweds.with_env(accessible.env))
+
+        IrAccess = self.registry['ir.access']
+        with patch.object(
+            IrAccess, '_make_record_access_error', autospec=True,
+            side_effect=IrAccess._make_record_access_error,
+        ) as spy:
+            for record in accessible:
+                record.child_ids
+
+        self.assertEqual(spy.call_count, 0, "no AccessError should be built while reading accessible records")
+
     def test_access_rule_performance(self):
         env = self.env(user=self.env.ref('base.public_user'))
         Model = env['test_access_right.some_obj']

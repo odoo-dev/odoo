@@ -1761,7 +1761,9 @@ class Field[T]:
 
     def _to_prefetch(self, record: ModelType) -> ModelType:
         """ Return a recordset including ``record`` to prefetch the field. """
-        ids = expand_ids(record.id, record._prefetch_ids)
+        # skip records known to be inaccessible: fetching them would fail
+        access = {} if record.env.su else record.env._access_cache[record._name]
+        ids = expand_ids(record.id, (id_ for id_ in record._prefetch_ids if access.get(id_) is not False))
         field_cache = self._get_cache(record.env)
         prefetch_ids = (id_ for id_ in ids if id_ not in field_cache)
         return record.browse(prefetch_ids)
