@@ -33,6 +33,7 @@ from odoo.tools import (
 from odoo.tools.func import locked, reset_cached_properties
 from odoo.tools.lru import LRU
 from odoo.tools.misc import Collector
+from odoo.tools.shared_memory import get_shared_memory
 from odoo.tools.version_tag_reset import reset_classes_tp_versions_used
 
 from .utils import SUPERUSER_ID, RegistrySetupError, setup_warning
@@ -60,6 +61,7 @@ _REGISTRY_CACHES = {
     'templates.cached_values': 2048, # arbitrary
     'groups': 64,  # see res.groups
 }
+SHARED_LRU_SIZE = 126  # size of the LRU of a cache in the shared memory, which holds its values
 
 # cache invalidation dependencies, as follows:
 # { 'cache_key': ('cache_container_1', 'cache_container_3', ...) }
@@ -73,6 +75,13 @@ _CACHES_BY_KEY = {
 }
 
 _REPLICA_RETRY_TIME = 20 * 60  # 20 minutes
+
+
+def registry_cache_size(name: str) -> int:
+    """ The size of the LRU of the cache ``name`` in a registry: small when the
+    option ``--shared-memory`` gives a size to the cache. """
+    shm = get_shared_memory()
+    return SHARED_LRU_SIZE if shm is not None and name in shm.sizes else _REGISTRY_CACHES[name]
 
 
 def _unaccent(x: SQL | str | psycopg2.sql.Composable) -> SQL | str | psycopg2.sql.Composed:
@@ -353,7 +362,6 @@ class Registry(Mapping[str, type["BaseModel"]]):
         self.registry_sequence: int = -1
         self.registry_caches__: dict[str, tuple[int, MutableMapping]] = {}
         self.registry_cache_lock = threading.RLock()
-        self._template_code__ = LRU(_REGISTRY_CACHES['templates'])  # memo for code templates
 
         from odoo.modules import db  # noqa: PLC0415
         with closing(self.cursor()) as cr:
@@ -1228,8 +1236,8 @@ class Registry(Mapping[str, type["BaseModel"]]):
             db_registry_sequence, db_cache_sequences = self.get_sequences(cr)
             self.registry_sequence = db_registry_sequence
             self.registry_caches__ = {
-                name: (db_cache_sequences.get(name) or 0, LRU(cache_size))
-                for name, cache_size in _REGISTRY_CACHES.items()
+                name: (db_cache_sequences.get(name) or 0, LRU(registry_cache_size(name)))
+                for name in _REGISTRY_CACHES
             }
 
             _logger.debug("Multiprocess load registry signaling: [Registry: %s] %s",
