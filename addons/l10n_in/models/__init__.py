@@ -17,3 +17,4 @@ from . import account_account
 from . import l10n_in_pan_entity
 
 from . import res_groups
+from . import account_document_tax_mixin
