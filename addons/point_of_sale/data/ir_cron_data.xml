@@ -40,4 +40,15 @@
         <field name="interval_type">minutes</field>
         <field name="active" eval="True"/>
     </record>
+
+    <record id="ir_cron_poll_terminal_transactions" model="ir.cron">
+        <field name="name">POS: Poll Terminal Transactions</field>
+        <field name="model_id" ref="point_of_sale.model_pos_terminal_transaction"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_poll_terminal_transactions()</field>
+        <!-- Started on demand when a transaction is tracked; the interval is only a safety net. -->
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
 </odoo>

@@ -15,6 +15,10 @@
  * by overriding the loader_params of the models in the back end
  * in the `pos.session` model
  */
+const TERMINAL_TRANSACTION_CHANNEL = "TERMINAL_TRANSACTION_STATUS";
+// Safety net when the bus stays silent; the server answers from its own polling.
+const TERMINAL_STATUS_CHECK_MS = 30 * 1000;
+
 export class PaymentInterface {
     constructor(pos, payment_method_id) {
         this.setup(pos, payment_method_id);
@@ -28,6 +32,87 @@ export class PaymentInterface {
         this.dialog = pos.dialog;
         this.payment_method_id = payment_method_id;
         this.supports_refunds = true;
+        this.terminalTransactionWaiters = {};
+        this.terminalTransactionStatuses = {};
+    }
+
+    // ----- Server-side polling (see `pos.payment.method._track_terminal_transaction`) -----
+
+    /**
+     * Wait until the server reports a final status for a transaction it polls. The status comes
+     * from the bus; after a reconnection, and every 30 seconds as a safety net, it is fetched.
+     *
+     * @param {string} transactionRef - The provider reference given to `_track_terminal_transaction`
+     * @returns {Promise<{state: string, message: string, result: Object}>} the final status, where
+     * `state` is `success`, `failed`, `cancelled` or `timeout`
+     */
+    waitForTerminalTransaction(transactionRef) {
+        this._listenToTerminalTransactions();
+        const known = this.terminalTransactionStatuses[transactionRef];
+        if (known) {
+            delete this.terminalTransactionStatuses[transactionRef];
+            return Promise.resolve(known);
+        }
+        return new Promise((resolve) => {
+            const check = () => this.fetchTerminalTransactionStatus([transactionRef]);
+            const intervalId = setInterval(check, TERMINAL_STATUS_CHECK_MS);
+            const bus = this.pos.data.bus;
+            bus.addEventListener("BUS:CONNECT", check);
+            this.terminalTransactionWaiters[transactionRef] = (status) => {
+                clearInterval(intervalId);
+                bus.removeEventListener("BUS:CONNECT", check);
+                resolve(status);
+            };
+            // The final status may have been sent before we started listening.
+            check();
+        });
+    }
+
+    /**
+     * Whether the server polls this transaction; false if it is unknown to the server.
+     * Used after a reload to resume a payment the right way.
+     */
+    async isTerminalTransactionTracked(transactionRef) {
+        const statuses = await this.fetchTerminalTransactionStatus([transactionRef]);
+        return Boolean(statuses?.length);
+    }
+
+    async fetchTerminalTransactionStatus(transactionRefs) {
+        try {
+            const statuses = await this.callPaymentMethod("get_terminal_transaction_status", [
+                [this.payment_method_id.id],
+                transactionRefs,
+            ]);
+            statuses.forEach((status) => this.onTerminalTransactionStatus(status));
+            return statuses;
+        } catch {
+            // Offline: the status is fetched again on reconnection.
+            return null;
+        }
+    }
+
+    onTerminalTransactionStatus(status) {
+        if (status.state === "pending") {
+            return;
+        }
+        const waiter = this.terminalTransactionWaiters[status.transaction_ref];
+        if (waiter) {
+            delete this.terminalTransactionWaiters[status.transaction_ref];
+            waiter(status);
+        } else if (this.pos.models["pos.payment"].getBy("uuid", status.payment_uuid)) {
+            // Arrived before `waitForTerminalTransaction` was called for one of our lines.
+            this.terminalTransactionStatuses[status.transaction_ref] = status;
+        }
+    }
+
+    _listenToTerminalTransactions() {
+        // One subscription for every terminal: route each status to its payment method.
+        this.connectWebSocket(TERMINAL_TRANSACTION_CHANNEL, (status) => {
+            const paymentMethod = this.pos.models["pos.payment.method"].get(
+                status.payment_method_id
+            );
+            paymentMethod?.payment_interface?.onTerminalTransactionStatus(status);
+        });
     }
 
     /**

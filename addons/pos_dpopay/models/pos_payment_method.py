@@ -42,11 +42,54 @@ class PosPaymentMethod(models.Model):
         # Only meant for Odoo, DPO Pay must not receive them.
         order_uuid = data.pop('orderUuid', None)
         cancel_reason = data.pop('cancelReason', None)
+        payment_uuid = data.pop('paymentUuid', None)
+        config_id = data.pop('configId', None)
         if endpoint == 'start-transaction':
             data['transactionType'] = self._get_dpopay_transaction_type()
         response = self._execute_dpopay_api_request(data, endpoint)
         self._dpopay_log_transaction(data, endpoint, response, order_uuid=order_uuid, cancel_reason=cancel_reason)
+
+        source_id = data.get('sourceId')
+        if endpoint == 'start-transaction' and payment_uuid and not response.get('errorMessage'):
+            # Only POS versions that send the payment uuid wait for the bus; older ones keep polling.
+            response['backendPolling'] = self._track_terminal_transaction(
+                source_id, config_id=config_id, payment_uuid=payment_uuid)
+        elif endpoint == 'cancel-transaction' and response.get('responseCode'):
+            self._update_terminal_transaction(source_id, 'timeout' if cancel_reason == 'timeout' else 'cancelled')
         return response
+
+    # Server-side polling (see point_of_sale's pos.payment.method)
+
+    def _is_terminal_backend_polling_enabled(self):
+        return self.payment_provider == 'dpopay' or super()._is_terminal_backend_polling_enabled()
+
+    def _terminal_get_transaction_status(self, transaction_ref):
+        if self.payment_provider != 'dpopay':
+            return super()._terminal_get_transaction_status(transaction_ref)
+        status = self.send_dpopay_request({'sourceId': transaction_ref}, 'get-status')
+        error = status.get('errorMessage')
+        description = status.get('resultCodeDescription') or status.get('displayText')
+        if error == 'Transaction not found':
+            return {'state': 'failed', 'message': _("The terminal has no transaction with this reference.")}
+        if error:
+            # Network or API error: try again at the next poll, the deadline bounds the retries.
+            return {'state': 'pending', 'message': error}
+        if status.get('declined') or (status.get('complete') and not status.get('success')):
+            return {'state': 'failed', 'message': description or _("Payment is unsuccessful.")}
+        if status.get('offline'):
+            return {'state': 'failed', 'message': _("DPO Pay terminal is currently offline.")}
+        if not status.get('complete'):
+            return {'state': 'pending'}
+        result = self.send_dpopay_request({'sourceId': transaction_ref}, 'get-result')
+        if not result.get('success') or result.get('errorMessage'):
+            return {'state': 'pending', 'message': result.get('errorMessage')}
+        return {'state': 'success', 'message': description, 'result': result}
+
+    def _terminal_cancel_transaction(self, transaction_ref):
+        if self.payment_provider != 'dpopay':
+            return super()._terminal_cancel_transaction(transaction_ref)
+        response = self.send_dpopay_request({'sourceId': transaction_ref, 'cancelReason': 'timeout'}, 'cancel-transaction')
+        return bool(response.get('responseCode'))
 
     def _dpopay_log_transaction(self, data, endpoint, response, order_uuid=None, cancel_reason=None):
         source_id = data.get('sourceId')

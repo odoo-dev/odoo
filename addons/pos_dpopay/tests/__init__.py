@@ -2,3 +2,4 @@
 
 from . import test_payment_method
 from . import test_transaction_log
+from . import test_backend_polling

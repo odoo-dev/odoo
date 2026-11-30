@@ -75,6 +75,9 @@ export class PaymentDPOPay extends PaymentInterface {
             ).toString(), // Convert amount to smallest currency unit
             sourceId: paymentLine.transaction_id,
             orderUuid: order.uuid,
+            // With these, the server polls the terminal and answers on the bus.
+            paymentUuid: paymentLine.uuid,
+            configId: this.pos.config.id,
         };
 
         const response = await this._callDpoPayMakeRequest(data, "start-transaction");
@@ -89,6 +92,44 @@ export class PaymentDPOPay extends PaymentInterface {
         }
         this.pollingInProgress = true;
         line.setPaymentStatus("waitingCard");
+        if (response.backendPolling) {
+            return await this._waitForBackendPayment(line);
+        }
+        return await this._waitForPaymentToConfirm();
+    }
+
+    /**
+     * The server polls the terminal (see `_track_terminal_transaction`): wait for its final status.
+     */
+    async _waitForBackendPayment(line) {
+        const transactionRef = line.transaction_id;
+        const status = await this.waitForTerminalTransaction(transactionRef);
+        this._removePaymentHandler();
+        if (line.transaction_id !== transactionRef) {
+            return false; // A newer transaction replaced this one.
+        }
+        if (status.state === "success") {
+            this._saveTransactionResult(line, status.result);
+            return true;
+        }
+        if (status.state === "failed") {
+            this._handleError({ errorMessage: status.message }, _t("Payment is unsuccessful."));
+        } else if (status.message) {
+            this._showAlert(status.message);
+        }
+        return false;
+    }
+
+    /**
+     * Resume a payment that was waiting when the POS was reloaded.
+     *
+     * @returns {Promise<boolean|Object>} true or the approved status when paid
+     */
+    async _resumePayment(line) {
+        if (line.transaction_id && (await this.isTerminalTransactionTracked(line.transaction_id))) {
+            this.pollingInProgress = true;
+            return await this._waitForBackendPayment(line);
+        }
         return await this._waitForPaymentToConfirm();
     }
 

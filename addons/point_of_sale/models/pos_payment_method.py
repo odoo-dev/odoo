@@ -1,3 +1,4 @@
+from datetime import timedelta
 from math import copysign
 
 from odoo import Command, _, api, fields, models
@@ -31,6 +32,81 @@ class PosPaymentMethod(models.Model):
         :param str order_uuid: uuid of the POS order being paid
         """
         self.ensure_one()
+
+    # -------------------------------------------------------------------------
+    # Server-side polling of terminal transactions
+    #
+    # A terminal module opts in by overriding `_is_terminal_backend_polling_enabled` and
+    # `_terminal_get_transaction_status` (and `_terminal_cancel_transaction`), then calls
+    # `_track_terminal_transaction` once the terminal accepted a transaction. The server polls
+    # the provider and the POS receives the status on the bus (TERMINAL_TRANSACTION_STATUS)
+    # instead of polling. Modules that don't opt in keep polling from the POS.
+    # -------------------------------------------------------------------------
+
+    def _is_terminal_backend_polling_enabled(self):
+        """Return True when the server polls this method's terminal instead of the POS."""
+        return False
+
+    def _get_terminal_transaction_timeout(self):
+        """Seconds after which a pending transaction is cancelled."""
+        return 180
+
+    def _terminal_get_transaction_status(self, transaction_ref):
+        """Ask the provider for the status of a transaction. To override by terminal modules.
+
+        :return: dict with ``state`` (``pending``, ``success``, ``failed`` or ``cancelled``) and
+            optionally ``message`` and ``result`` (provider data the POS applies to the payment line)
+        """
+        self.ensure_one()
+        return {'state': 'pending'}
+
+    def _terminal_cancel_transaction(self, transaction_ref):
+        """Cancel a transaction on the terminal when it times out. To override by terminal modules."""
+        self.ensure_one()
+        return False
+
+    def _track_terminal_transaction(self, transaction_ref, config_id=None, payment_uuid=None):
+        """Start polling a transaction from the server. Called by terminal modules.
+
+        :param int config_id: POS to notify; every POS using this method if not given
+        :return: True if the server polls the transaction, False if the POS has to.
+        """
+        self.ensure_one()
+        if not transaction_ref or not self._is_terminal_backend_polling_enabled():
+            return False
+        # sudo: POS users start payments but have no access to the tracking records.
+        Transaction = self.env['pos.terminal.transaction'].sudo()
+        if Transaction.search_count([('payment_method_id', '=', self.id), ('transaction_ref', '=', transaction_ref)]):
+            return True
+        Transaction.create({
+            'payment_method_id': self.id,
+            'config_id': self.config_ids.filtered(lambda c: c.id == config_id).id,
+            'transaction_ref': transaction_ref,
+            'payment_uuid': payment_uuid,
+            'deadline': fields.Datetime.now() + timedelta(seconds=self._get_terminal_transaction_timeout()),
+        })
+        Transaction._trigger_polling()
+        return True
+
+    def _update_terminal_transaction(self, transaction_ref, state, message=None, result=None):
+        """Report a status the terminal module learnt by itself (e.g. after a cancel request)."""
+        self.ensure_one()
+        self.env['pos.terminal.transaction'].sudo().search([
+            ('payment_method_id', '=', self.id),
+            ('transaction_ref', '=', transaction_ref),
+        ])._set_state(state, message, result)
+
+    def get_terminal_transaction_status(self, transaction_refs):
+        """Latest status of tracked transactions, for a POS that reconnects or reloads.
+
+        Transactions the server doesn't track are not returned: the POS polls them itself.
+        """
+        self.ensure_one()
+        self.check_access('read')
+        return self.env['pos.terminal.transaction'].sudo().search([
+            ('payment_method_id', '=', self.id),
+            ('transaction_ref', 'in', list(transaction_refs)),
+        ])._get_latest_status()
 
     def _get_external_qr_provider_selection(self):
         return []

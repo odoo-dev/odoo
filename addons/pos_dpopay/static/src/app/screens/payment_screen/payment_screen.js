@@ -15,8 +15,10 @@ patch(PaymentScreen.prototype, {
             if (waitingPaymentLine) {
                 waitingPaymentLine.setPaymentStatus("waitingCard");
                 const payment_status =
-                    await waitingPaymentLine.payment_method_id.payment_interface._waitForPaymentToConfirm();
-                if (payment_status?.resultCode === "00") {
+                    await waitingPaymentLine.payment_method_id.payment_interface._resumePayment(
+                        waitingPaymentLine
+                    );
+                if (payment_status === true || payment_status?.resultCode === "00") {
                     waitingPaymentLine.setPaymentStatus("done");
                 } else if (payment_status?.inProgress) {
                     waitingPaymentLine.setPaymentStatus("waitingCard");
