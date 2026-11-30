@@ -653,3 +653,46 @@ class TestWithholdingAndPensionFundTaxes(TestItEdi):
             withholding_tax = line.tax_ids.filtered(lambda x: x.l10n_it_withholding_type)
             self.assertEqual(self.withholding_purchase_tax_23_base20, withholding_tax)
             self.assertEqual(-4.6, withholding_tax.amount)
+
+    ####################################################
+    # DOCUMENT-WIDE WITHHOLDING
+    ####################################################
+
+    def test_document_tax_withholding(self):
+        """ The withholding is applied on all the lines at once, leaving the pension funds untouched. """
+        vat = self.company.account_sale_tax_id
+        invoice = self._create_invoice(
+            partner_id=self.italian_partner_a,
+            company_id=self.company,
+            invoice_date='2023-10-01',
+            invoice_line_ids=[
+                self._prepare_invoice_line(price_unit=1000.0, tax_ids=vat + self.pension_fund_sale_tax),
+                self._prepare_invoice_line(price_unit=200.0, tax_ids=vat),
+            ],
+        )
+        self.assertFalse(self.enasarco_sale_tax.filtered_domain(invoice.document_tax_domain))
+
+        invoice.apply_document_tax(self.withholding_sale_tax.id)
+        self.assertRecordValues(invoice.invoice_line_ids, [
+            {'tax_ids': (vat + self.pension_fund_sale_tax + self.withholding_sale_tax).ids},
+            {'tax_ids': (vat + self.withholding_sale_tax).ids},
+        ])
+        self.assertEqual(invoice.document_tax_id, self.withholding_sale_tax)
+
+        invoice.apply_document_tax(self.withholding_sale_tax_23_base50.id)
+        self.assertRecordValues(invoice.invoice_line_ids, [
+            {'tax_ids': (vat + self.pension_fund_sale_tax + self.withholding_sale_tax_23_base50).ids},
+            {'tax_ids': (vat + self.withholding_sale_tax_23_base50).ids},
+        ])
+
+        bill = self._create_invoice(
+            move_type='in_invoice',
+            partner_id=self.italian_partner_a,
+            company_id=self.company,
+            invoice_date='2023-10-01',
+            invoice_line_ids=[self._prepare_invoice_line(price_unit=1000.0)],
+        )
+        self.assertEqual(
+            (self.withholding_purchase_tax + self.withholding_sale_tax).filtered_domain(bill.document_tax_domain),
+            self.withholding_purchase_tax,
+        )
