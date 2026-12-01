@@ -1,30 +1,242 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.SearchMessageInput">
-        <div class="o-mail-SearchMessageInput d-flex align-items-center">
-            <SearchInput
-                search="this.messageSearch"
-                accesskey="'Q'"
-                autofocus="true"
-                onClear="() => this.messageSearch.reset()"
-                placeholder="this.inputPlaceholder"
-            />
-            <Dropdown t-if="this.ancestors.inChatter">
-                <button class="btn btn-secondary ms-2" aria-label="Filter Messages" title="Filter Messages">
-                    <i class="oi oi-filled" data-icon="filter_alt" aria-hidden="true"/>
-                </button>
-                <t t-set-slot="content">
-                    <t t-foreach="this.MESSAGE_SEARCH_FILTERS" t-as="searchFilter" t-key="searchFilter.id ?? 'all'">
-                        <DropdownItem onSelected="() => this.onChangeSearchFilter(searchFilter)">
-                            <input type="radio" class="form-check-input ms-0 me-2" t-att-checked="searchFilter.id === this.messageSearch.searchFilter()" t-att-value="searchFilter.id"/>
-                            <t t-out="searchFilter.name"/>
-                        </DropdownItem>
+        <!-- PROPOSAL (channels): the Odoo search view, dressed for chat -->
+        <div t-if="this.channel" class="o-mail-SearchMessageInput position-relative" role="search" t-ref="this.rootRef"
+            t-on-focusin="() => this.onFocusIn()" t-on-focusout="(ev) => this.onFocusOut(ev)">
+            <div class="o-mail-SearchField" t-att-class="{ 'o-focused': this.focused() }" t-on-click="() => this.onClickField()">
+                <i t-if="this.messageSearch.loading()" class="o-mail-SearchField-icon oi oi-spin" data-icon="progress_activity" aria-hidden="true"/>
+                <i t-else="" class="o-mail-SearchField-icon oi" data-icon="search" aria-hidden="true"/>
+                <span class="o-mail-SearchField-body">
+                    <t t-foreach="this.facets" t-as="facet" t-key="facet.id">
+                        <span class="o-mail-SearchFacet" t-att-class="{ 'o-text': facet.id === 'text' }" role="button" tabindex="-1"
+                            t-att-title="facet.id === 'text' ? 'Edit the text' : this.facetTitle(facet)" t-att-aria-label="this.facetTitle(facet)"
+                            t-on-mousedown="(ev) => ev.preventDefault()" t-on-click.stop="() => this.onClickFacet(facet)">
+                            <span class="o-mail-SearchFacet-label" t-att-title="facet.label"><i class="oi" t-att-data-icon="facet.icon" aria-hidden="true"/></span>
+                            <span class="o-mail-SearchFacet-values">
+                                <t t-foreach="facet.items.slice(0, 2)" t-as="value" t-key="value_index">
+                                    <em t-if="!value_first" class="o-mail-SearchFacet-or">or</em>
+                                    <img t-if="value.avatarUrl" class="o-mail-SearchFacet-avatar" t-att-src="value.avatarUrl" alt=""/>
+                                    <span class="o-mail-SearchFacet-value" t-out="facet.id === 'text' ? '“' + value.label + '”' : (facet.items.length > 1 and value.short) or value.label"/>
+                                </t>
+                                <span t-if="facet.items.length > 2" class="o-mail-SearchFacet-more" t-out="'+' + (facet.items.length - 2)"/>
+                            </span>
+                            <button class="o-mail-SearchFacet-remove oi" data-icon="close_small" t-att-aria-label="'Remove ' + facet.label" title="Remove"
+                                t-on-mousedown="(ev) => ev.preventDefault()" t-on-click.stop="() => this.removeFacet(facet)"/>
+                        </span>
                     </t>
+                    <input
+                        t-ref="this.inputRef"
+                        type="text"
+                        class="o-mail-SearchField-input"
+                        t-att-placeholder="this.inputPlaceholder"
+                        t-att-aria-label="this.ariaLabel"
+                        role="combobox"
+                        t-att-aria-expanded="this.mode() ? 'true' : 'false'"
+                        t-model="this.draft"
+                        accesskey="Q"
+                        autocomplete="off"
+                        t-on-input="() => this.onInput()"
+                        t-on-keydown="(ev) => this.onKeydown(ev)"
+                    />
+                </span>
+                <span class="o-mail-SearchField-actions">
+                    <button t-if="this.hasAnything" class="o-mail-SearchField-btn" title="Clear" aria-label="Clear search"
+                        t-on-mousedown="(ev) => ev.preventDefault()" t-on-click.stop="() => this.clearAll()">
+                        <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                    </button>
+                    <span class="o-mail-SearchField-sep" aria-hidden="true"/>
+                    <button class="o-mail-SearchField-btn o-toggle" t-att-class="{ 'o-open': this.mode() === 'panel', 'o-active': this.filterCount }"
+                        title="Filters" aria-label="Filters" t-att-aria-expanded="this.mode() === 'panel' ? 'true' : 'false'"
+                        t-on-mousedown="(ev) => ev.preventDefault()" t-on-click.stop="() => this.togglePanel()">
+                        <i class="oi" data-icon="tune" aria-hidden="true"/>
+                        <span t-if="this.filterCount" class="o-mail-SearchField-count" t-out="this.filterCount"/>
+                    </button>
+                </span>
+            </div>
+
+            <div t-if="this.mode()" class="o-mail-SearchPopover" t-att-class="'o-' + this.mode()" role="listbox" t-on-mousedown="(ev) => ev.target.closest('input') || ev.preventDefault()">
+                <!-- Custom dates -->
+                <t t-if="this.mode() === 'calendar'">
+                    <div class="o-mail-SearchPopover-head">
+                        <button class="o-mail-SearchPopover-back" title="Back" aria-label="Back" t-on-click="() => this.closeCalendar()">
+                            <i class="oi" data-icon="arrow_back" aria-hidden="true"/>
+                        </button>
+                        <span class="flex-grow-1" t-out="this.calendarTitle"/>
+                        <span class="o-mail-SearchSegments o-small">
+                            <button t-att-class="{ 'o-on': this.pickingDate() === 'range' }" t-on-click="() => this.openCalendar('range')">Between</button>
+                            <button t-att-class="{ 'o-on': this.pickingDate() === 'after' }" t-on-click="() => this.openCalendar('after')">After</button>
+                            <button t-att-class="{ 'o-on': this.pickingDate() === 'before' }" t-on-click="() => this.openCalendar('before')">Before</button>
+                        </span>
+                    </div>
+                    <div class="o-mail-SearchPopover-calendar">
+                        <DateTimePicker
+                            type="'date'"
+                            range="this.pickingDate() === 'range'"
+                            maxDate="'today'"
+                            value="this.pickingDate() === 'range' ? this.draftRange() : null"
+                            focusedDateIndex="this.draftRange()[0] ? 1 : 0"
+                            onSelect.bind="this.onSelectDate"
+                        />
+                    </div>
                 </t>
-            </Dropdown>
-            <button t-if="this.ancestors.inChatter" class="btn btn-secondary ms-2" t-on-click="() => this.props.closeSearch?.()" aria-label="Close button">
-                <i class="oi o_searchview_icon cursor-pointer" data-icon="close_small" role="img" aria-label="Close search" title="Close"/>
-            </button>
+
+                <!-- Typing: Odoo's quick rows, with who matches -->
+                <t t-elif="this.mode() === 'quick'">
+                    <div class="o-mail-SearchPopover-body">
+                        <div t-foreach="this.items" t-as="item" t-key="item.key" class="o-mail-SearchQuick" t-att-class="{ 'o-active': this.isActiveItem(item), 'o-child': item.isChild }" role="option" t-on-click="() => item.pick()">
+                            <a t-if="item.isParent" href="#" class="o-mail-SearchQuick-expand" aria-label="Show matches" t-att-aria-expanded="item.isExpanded ? 'true' : 'false'"
+                                t-on-click.stop.prevent="() => this.toggleExpand(item.key)">
+                                <i class="oi" t-att-data-icon="item.isExpanded ? 'arrow_drop_down' : 'arrow_right'" aria-hidden="true"/>
+                            </a>
+                            <t t-if="item.isChild">
+                                <img t-if="item.avatarUrl" class="o-mail-SearchQuick-avatar" t-att-src="item.avatarUrl" alt=""/>
+                                <i t-else="" class="oi o-mail-SearchQuick-icon" t-att-data-icon="item.icon" aria-hidden="true"/>
+                                <span class="text-truncate" t-out="item.label"/>
+                            </t>
+                            <t t-else="">
+                                <i class="oi o-mail-SearchQuick-icon" t-att-data-icon="item.icon" aria-hidden="true"/>
+                                <span class="text-truncate">Search <b t-out="item.field"/> for: <em class="o-mail-SearchQuick-query" t-out="item.query"/></span>
+                                <span t-if="item.avatars and item.avatars.length" class="o-mail-SearchQuick-preview">
+                                    <img t-foreach="item.avatars" t-as="url" t-key="url_index" t-att-src="url" alt=""/>
+                                </span>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+
+                <!-- Focus, nothing set: recent searches -->
+                <t t-elif="this.mode() === 'recent'">
+                    <div class="o-mail-SearchPopover-body">
+                        <div class="o-mail-SearchPopover-title"><i class="oi" data-icon="history" aria-hidden="true"/> Recent</div>
+                        <t t-foreach="this.items" t-as="item" t-key="item.key">
+                            <t t-call="mail.SearchMessageInput.Recent"/>
+                        </t>
+                    </div>
+                </t>
+
+                <!-- Toggle: Filters next to Recent, like Filters / Favorites -->
+                <t t-else="">
+                    <div class="o-mail-SearchPanel">
+                        <div class="o-mail-SearchPanel-filters">
+                            <div class="o-mail-SearchPopover-title"><i class="oi oi-filled o-plum" data-icon="filter_alt" aria-hidden="true"/> Filters</div>
+                            <div t-foreach="this.panelSections" t-as="section" t-key="section.id" class="o-mail-SearchPanel-section" t-att-class="{ 'o-flash': this.flashSection() === section.id }">
+                                <div class="o-mail-SearchPanel-label"><i class="oi" t-att-data-icon="section.icon" aria-hidden="true"/><t t-out="section.label"/></div>
+                                <div t-if="section.id === 'contains'" class="o-mail-SearchPanel-tiles">
+                                    <button t-foreach="this.sectionItems('contains')" t-as="item" t-key="item.key" class="o-mail-SearchTile"
+                                        t-att-class="{ 'o-on': item.checked, 'o-active': this.isActiveItem(item) }" t-att-title="item.title" t-att-aria-pressed="item.checked ? 'true' : 'false'" t-on-click="() => item.pick()">
+                                        <i class="oi" t-att-data-icon="item.icon" aria-hidden="true"/><span t-out="item.label"/>
+                                    </button>
+                                </div>
+                                <div t-elif="section.id === 'date'" class="o-mail-SearchSegments">
+                                    <button t-foreach="this.sectionItems('date')" t-as="item" t-key="item.key"
+                                        t-att-class="{ 'o-on': item.checked, 'o-active': this.isActiveItem(item) }" t-att-title="item.title" t-att-aria-pressed="item.checked ? 'true' : 'false'" t-on-click="() => item.pick()">
+                                        <i t-if="item.icon" class="oi" t-att-data-icon="item.icon" aria-hidden="true"/><t t-else="" t-out="item.label"/>
+                                    </button>
+                                </div>
+                                <!-- Author, Mentions: a dropdown of every member -->
+                                <t t-elif="section.id === 'author' or section.id === 'mentions'">
+                                    <t t-foreach="this.sectionItems(section.id).filter((i) => i.isSelect)" t-as="item" t-key="item.key">
+                                        <button class="o-mail-SearchSelect-toggle" t-att-class="{ 'o-open': item.isOpen, 'o-set': item.selected.length, 'o-active': this.isActiveItem(item) }"
+                                            t-att-aria-expanded="item.isOpen ? 'true' : 'false'" t-on-click="() => item.pick()">
+                                            <span t-if="item.selected.length" class="o-mail-SearchSelect-avatars">
+                                                <img t-foreach="item.selected.slice(0, 3)" t-as="member" t-key="member.id" t-att-src="member.persona.avatarUrl" alt=""/>
+                                            </span>
+                                            <span class="o-mail-SearchSelect-summary text-truncate" t-out="item.summary"/>
+                                            <i class="oi o-mail-SearchSelect-caret" data-icon="expand_more" aria-hidden="true"/>
+                                        </button>
+                                        <div t-if="item.isOpen" class="o-mail-SearchSelect-menu">
+                                            <label class="o-mail-SearchSelect-filter">
+                                                <i class="oi" data-icon="search" aria-hidden="true"/>
+                                                <input type="text" placeholder="Filter members…" t-att-value="this.selectFilter()" autocomplete="off"
+                                                    t-on-input="(ev) => this.onSelectFilter(ev)" t-on-keydown="(ev) => this.onSelectFilterKeydown(ev)"/>
+                                                <span class="o-mail-SearchSelect-count" t-out="(this.channel.member_count ?? this.members.length) + ' members'"/>
+                                            </label>
+                                            <div class="o-mail-SearchSelect-list" t-on-scroll="(ev) => this.onSelectScroll(ev)">
+                                                <t t-foreach="this.sectionItems(section.id).filter((i) => i.isOption)" t-as="option" t-key="option.key">
+                                                    <div t-if="option.divider" class="o-mail-SearchSelect-divider" role="separator"/>
+                                                    <div class="o-mail-SearchSelect-option" t-att-class="{ 'o-checked': option.checked, 'o-active': this.isActiveItem(option) }"
+                                                        role="option" t-att-aria-selected="option.checked ? 'true' : 'false'" t-on-click="() => option.pick()">
+                                                        <span class="o-mail-SearchSelect-check"><i class="oi" data-icon="check" aria-hidden="true"/></span>
+                                                        <img class="o-mail-SearchSelect-avatar" t-att-src="option.avatarUrl" alt=""/>
+                                                        <span class="text-truncate" t-out="option.label"/>
+                                                        <span t-if="option.isSelf" class="o-mail-SearchSelect-you">(you)</span>
+                                                    </div>
+                                                </t>
+                                                <div t-if="!this.sectionItems(section.id).some((i) => i.isOption)" class="o-mail-SearchSelect-empty">No member matches</div>
+                                                <div t-if="this.hasUnloadedMembers and this.channel.fetchMembersState === 'pending'" class="o-mail-SearchSelect-empty">Loading members…</div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </t>
+                                <div t-else="" class="o-mail-SearchPanel-chips">
+                                    <button t-foreach="this.sectionItems(section.id)" t-as="item" t-key="item.key" class="o-mail-SearchChip"
+                                        t-att-class="{ 'o-on': item.checked, 'o-active': this.isActiveItem(item) }" t-att-title="item.title" t-att-aria-pressed="item.checked ? 'true' : 'false'" t-on-click="() => item.pick()">
+                                        <i t-if="item.icon" class="oi" t-att-data-icon="item.icon" aria-hidden="true"/>
+                                        <span t-out="item.label"/>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div t-if="this.sectionItems('recent').length" class="o-mail-SearchPanel-recent">
+                            <div class="o-mail-SearchPopover-title"><i class="oi o-teal" data-icon="history" aria-hidden="true"/> Recent</div>
+                            <t t-foreach="this.sectionItems('recent')" t-as="item" t-key="item.key">
+                                <t t-call="mail.SearchMessageInput.Recent"/>
+                            </t>
+                        </div>
+                    </div>
+                    <div class="o-mail-SearchPopover-foot">
+                        <span class="o-mail-SearchPopover-status" t-out="this.footerText"/>
+                        <button t-if="this.filterCount" class="o-mail-SearchPopover-link" t-on-click="() => this.clearFilters()">Clear filters</button>
+                        <button class="o-mail-SearchPopover-done" t-on-click="() => this.done()">Done</button>
+                    </div>
+                </t>
+            </div>
+        </div>
+
+        <!-- Chatter: unchanged -->
+        <div t-else="" class="o-mail-SearchMessageInput">
+            <div class="d-flex align-items-center">
+                <SearchInput
+                    search="this.messageSearch"
+                    accesskey="'Q'"
+                    autofocus="true"
+                    onClear="() => this.messageSearch.reset()"
+                    onKeydown.bind="this.onKeydownChatter"
+                    placeholder="this.inputPlaceholder"
+                />
+                <Dropdown t-if="this.ancestors.inChatter">
+                    <button class="btn btn-secondary ms-2" aria-label="Filter Messages" title="Filter Messages">
+                        <i class="oi oi-filled" data-icon="filter_alt" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <t t-foreach="this.MESSAGE_SEARCH_FILTERS" t-as="searchFilter" t-key="searchFilter.id ?? 'all'">
+                            <DropdownItem onSelected="() => this.onChangeSearchFilter(searchFilter)">
+                                <input type="radio" class="form-check-input ms-0 me-2" t-att-checked="searchFilter.id === this.messageSearch.searchFilter()" t-att-value="searchFilter.id"/>
+                                <t t-out="searchFilter.name"/>
+                            </DropdownItem>
+                        </t>
+                    </t>
+                </Dropdown>
+                <button t-if="this.ancestors.inChatter" class="btn btn-secondary ms-2" t-on-click="() => this.props.closeSearch?.()" aria-label="Close button">
+                    <i class="oi o_searchview_icon cursor-pointer" data-icon="close_small" role="img" aria-label="Close search" title="Close"/>
+                </button>
+            </div>
         </div>
     </t>
+
+    <!-- A recent search: its facets in small, then its age -->
+    <t t-name="mail.SearchMessageInput.Recent">
+        <div class="o-mail-SearchRecent" t-att-class="{ 'o-active': this.isActiveItem(item) }" role="option" t-on-click="() => item.pick()">
+            <span class="o-mail-SearchRecent-facets">
+                <span t-foreach="item.facets" t-as="facet" t-key="facet.id" class="o-mail-SearchFacet o-small">
+                    <span class="o-mail-SearchFacet-label"><i class="oi" t-att-data-icon="facet.icon" aria-hidden="true"/></span>
+                    <span class="o-mail-SearchFacet-values"><span class="o-mail-SearchFacet-value" t-out="facet.id === 'text' ? '“' + facet.values[0] + '”' : facet.values.join(', ')"/></span>
+                </span>
+            </span>
+            <span class="o-mail-SearchRecent-when" t-out="item.hint"/>
+            <button class="o-mail-SearchRecent-remove oi" data-icon="close_small" aria-label="Remove from recent searches" title="Remove" t-on-click.stop="() => this.removeHistory(item.index)"/>
+        </div>
+    </t>
+
 </templates>

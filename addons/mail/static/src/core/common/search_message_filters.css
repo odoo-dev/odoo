@@ -1,0 +1,1051 @@
+/* PROPOSAL: conversation search. The Odoo search view's structure (facets with a label and
+   values, "Search … for:" rows, a toggle opening Filters next to Favorites/Recent) dressed for
+   chat: icon labels, avatars, chips, tiles and segments. Odoo variables only. */
+
+/* Field ------------------------------------------------------------------- */
+
+/* icon and buttons stay on the first row; only the facets and the text wrap */
+.o-mail-SearchField {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 38px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background-color: var(--o-view-background-color);
+    cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+        border-color: var(--gray-400);
+    }
+    &.o-focused {
+        border-color: var(--o-action);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--o-action) 12%, transparent);
+    }
+}
+
+.o-mail-SearchField-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    min-width: 0;
+}
+
+.o-mail-SearchField-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: 28px;
+    color: var(--gray-500);
+    --oi-font-size: 18px;
+
+    .o-focused > & {
+        color: var(--body-color);
+    }
+}
+
+.o-mail-SearchField-input {
+    flex: 1 1 80px;
+    min-width: 80px;
+    height: 28px;
+    padding: 0 2px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 0.875rem;
+
+    &::placeholder {
+        color: var(--gray-500);
+    }
+}
+
+.o-mail-SearchField-actions {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+}
+
+.o-mail-SearchField-sep {
+    display: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background-color: var(--gray-300);
+
+    .o-mail-SearchField-btn + & {
+        display: block;
+    }
+}
+
+.o-mail-SearchField-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 5px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--gray-600);
+    --oi-font-size: 18px;
+    transition: background-color 0.12s ease, color 0.12s ease;
+
+    &:hover,
+    &.o-open {
+        background-color: var(--gray-200);
+        color: var(--body-color);
+    }
+    &.o-toggle.o-active {
+        background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+        color: var(--primary);
+    }
+}
+
+.o-mail-SearchField-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* Facet: Odoo's structure (label, values, ✕), an icon as label, avatars for people */
+.o-mail-SearchFacet {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    max-width: 100%;
+    height: 26px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background-color: var(--gray-100);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    cursor: pointer;
+    animation: o-mail-SearchFacet-in 0.18s ease-out;
+    transition: border-color 0.12s ease;
+
+    &:hover {
+        border-color: var(--gray-300);
+    }
+    &.o-text {
+        cursor: text;
+    }
+    &.o-small {
+        height: 22px;
+        font-size: 0.75rem;
+        cursor: inherit;
+        animation: none;
+
+        .o-mail-SearchFacet-label {
+            width: 22px;
+            --oi-font-size: 14px;
+        }
+        .o-mail-SearchFacet-values {
+            padding-right: 7px;
+        }
+    }
+}
+
+@keyframes o-mail-SearchFacet-in {
+    from {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+}
+
+.o-mail-SearchFacet-label {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--primary) 14%, var(--o-view-background-color));
+    color: var(--primary);
+    --oi-font-size: 16px;
+}
+
+.o-mail-SearchFacet-values {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding-left: 7px;
+    overflow: hidden;
+}
+
+.o-mail-SearchFacet-avatar {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.o-mail-SearchFacet-value {
+    min-width: 0;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.o-mail-SearchFacet-or {
+    font-size: 0.75rem;
+    font-weight: 600;
+    opacity: 0.5;
+}
+
+.o-mail-SearchFacet-more {
+    padding: 0 5px;
+    border-radius: 9px;
+    background-color: var(--gray-200);
+    color: var(--gray-700);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.o-mail-SearchFacet-remove {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--gray-500);
+    --oi-font-size: 16px;
+
+    &:hover {
+        color: var(--danger);
+    }
+}
+
+/* Popover ----------------------------------------------------------------- */
+
+.o-mail-SearchPopover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    max-height: 72vh;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background-color: var(--o-view-background-color);
+    box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.05);
+    animation: o-mail-SearchPopover-in 0.14s ease-out;
+}
+
+@keyframes o-mail-SearchPopover-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+.o-mail-SearchPopover-body {
+    min-height: 0;
+    padding: 6px;
+    overflow-y: auto;
+}
+
+.o-mail-SearchPopover-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px 8px;
+    color: var(--body-color);
+    font-size: 0.875rem;
+    font-weight: 500;
+    --oi-font-size: 18px;
+
+    .o-plum {
+        color: var(--primary);
+    }
+    .o-teal {
+        color: var(--o-action);
+    }
+}
+
+.o-mail-SearchPopover-foot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 14px;
+    border-top: 1px solid var(--gray-200);
+    background-color: color-mix(in srgb, var(--gray-100) 60%, var(--o-view-background-color));
+}
+
+.o-mail-SearchPopover-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--gray-600);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.o-mail-SearchPopover-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--o-action);
+    font-size: 0.8125rem;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.o-mail-SearchPopover-done {
+    height: 28px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    background-color: var(--o-view-background-color);
+    color: var(--body-color);
+    font-size: 0.8125rem;
+    font-weight: 500;
+
+    &:hover {
+        border-color: var(--gray-400);
+        background-color: var(--gray-100);
+    }
+}
+
+.o-mail-SearchPopover-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 4px;
+    color: var(--gray-700);
+    font-size: 0.8125rem;
+}
+
+.o-mail-SearchPopover-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--gray-600);
+    --oi-font-size: 18px;
+
+    &:hover {
+        background-color: var(--gray-200);
+    }
+}
+
+.o-mail-SearchPopover-calendar {
+    padding: 0 8px 8px;
+}
+
+/* Quick rows: Odoo's "Search author for: mar", ▸ on the left, avatars on the right */
+.o-mail-SearchQuick {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 8px 0 26px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    cursor: pointer;
+
+    &.o-active,
+    &:hover {
+        background-color: var(--gray-100);
+    }
+    &.o-child {
+        min-height: 30px;
+        padding-left: 52px;
+    }
+    b {
+        font-weight: 500;
+    }
+}
+
+.o-mail-SearchQuick-expand {
+    position: absolute;
+    left: 2px;
+    display: flex;
+    justify-content: center;
+    width: 22px;
+    color: var(--gray-600);
+    --oi-font-size: 20px;
+}
+
+.o-mail-SearchQuick-icon {
+    flex-shrink: 0;
+    color: var(--gray-500);
+    --oi-font-size: 18px;
+}
+
+.o-mail-SearchQuick-avatar {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.o-mail-SearchQuick-query {
+    color: var(--primary);
+    font-weight: 500;
+}
+
+/* overlapping avatars: who the row would add */
+.o-mail-SearchQuick-preview {
+    display: flex;
+    flex-shrink: 0;
+    margin-left: auto;
+
+    img {
+        width: 20px;
+        height: 20px;
+        border: 2px solid var(--o-view-background-color);
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    img + img {
+        margin-left: -7px;
+    }
+}
+
+/* A recent search: its facets in small */
+.o-mail-SearchRecent {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &.o-active,
+    &:hover {
+        background-color: var(--gray-100);
+    }
+    &:hover .o-mail-SearchRecent-remove,
+    &.o-active .o-mail-SearchRecent-remove {
+        opacity: 1;
+    }
+}
+
+.o-mail-SearchRecent-facets {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+}
+
+.o-mail-SearchRecent-when {
+    flex-shrink: 0;
+    color: var(--gray-500);
+    font-size: 0.75rem;
+}
+
+.o-mail-SearchRecent-remove {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--gray-500);
+    opacity: 0;
+    --oi-font-size: 16px;
+
+    &:hover {
+        background-color: var(--gray-200);
+    }
+}
+
+/* Panel: Filters next to Recent; stacked when narrow */
+.o-mail-SearchPanel {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.o-mail-SearchPanel-filters {
+    flex: 1 1 300px;
+    min-width: 0;
+    padding: 12px 12px 6px;
+}
+
+.o-mail-SearchPanel-recent {
+    flex: 1 1 200px;
+    min-width: 0;
+    padding: 12px 8px 8px;
+    border-left: 1px solid var(--gray-200);
+}
+
+.o-mail-SearchPanel-filters + .o-mail-SearchPanel-recent:first-child,
+.o-mail-SearchPanel-recent:only-child {
+    border-left: 0;
+}
+
+.o-mail-SearchPanel-section {
+    margin: 0 -6px 4px;
+    padding: 6px 6px 8px;
+    border-radius: 8px;
+    transition: background-color 0.4s ease;
+
+    &.o-flash {
+        background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+    }
+}
+
+.o-mail-SearchPanel-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--gray-600);
+    font-size: 0.75rem;
+    --oi-font-size: 14px;
+}
+
+.o-mail-SearchPanel-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+/* the six content types fit one row, down to phone width */
+.o-mail-SearchPanel-tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+}
+
+/* a toggled control: plum tint, like an active facet */
+.o-mail-SearchChip,
+.o-mail-SearchTile,
+.o-mail-SearchSegments > button {
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+
+    &.o-active {
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--o-action) 35%, transparent);
+    }
+}
+
+/* people and threads: avatar chips */
+.o-mail-SearchChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 10px 0 4px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background-color: var(--o-view-background-color);
+    color: var(--body-color);
+    font-size: 0.8125rem;
+    --oi-font-size: 16px;
+
+    img {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    i {
+        margin-left: 4px;
+        color: var(--gray-500);
+    }
+    &:hover {
+        border-color: var(--gray-400);
+    }
+    &.o-on {
+        border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+        background-color: color-mix(in srgb, var(--primary) 10%, var(--o-view-background-color));
+        color: var(--primary);
+        font-weight: 500;
+
+        i {
+            color: var(--primary);
+        }
+    }
+}
+
+/* Author, Mentions: one dropdown listing every member */
+.o-mail-SearchSelect-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 34px;
+    padding: 0 8px 0 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--o-view-background-color);
+    color: var(--gray-600);
+    font-size: 0.875rem;
+    text-align: left;
+    transition: border-color 0.12s ease;
+
+    &:hover {
+        border-color: var(--gray-400);
+    }
+    &.o-set {
+        color: var(--body-color);
+        font-weight: 500;
+    }
+    &.o-open {
+        border-color: var(--o-action);
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+    &.o-active {
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--o-action) 35%, transparent);
+    }
+}
+
+.o-mail-SearchSelect-avatars {
+    display: flex;
+    flex-shrink: 0;
+
+    img {
+        width: 20px;
+        height: 20px;
+        border: 2px solid var(--o-view-background-color);
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    img + img {
+        margin-left: -7px;
+    }
+}
+
+.o-mail-SearchSelect-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.o-mail-SearchSelect-caret {
+    flex-shrink: 0;
+    color: var(--gray-500);
+    --oi-font-size: 18px;
+    transition: transform 0.15s ease;
+
+    .o-open > & {
+        transform: rotate(180deg);
+    }
+}
+
+.o-mail-SearchSelect-menu {
+    overflow: hidden;
+    border: 1px solid var(--o-action);
+    border-top: 0;
+    border-radius: 0 0 8px 8px;
+    background-color: var(--o-view-background-color);
+}
+
+.o-mail-SearchSelect-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--gray-200);
+    color: var(--gray-500);
+    --oi-font-size: 16px;
+
+    input {
+        flex: 1 1 auto;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font-size: 0.8125rem;
+    }
+}
+
+.o-mail-SearchSelect-count {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+}
+
+.o-mail-SearchSelect-list {
+    max-height: 220px;
+    padding: 4px;
+    overflow-y: auto;
+}
+
+.o-mail-SearchSelect-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    &.o-active,
+    &:hover {
+        background-color: var(--gray-100);
+    }
+    &.o-checked {
+        font-weight: 500;
+    }
+}
+
+.o-mail-SearchSelect-check {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--gray-400);
+    border-radius: 4px;
+    color: transparent;
+    --oi-font-size: 14px;
+
+    .o-checked > & {
+        border-color: var(--o-action);
+        background-color: var(--o-action);
+        color: var(--o-view-background-color);
+    }
+}
+
+.o-mail-SearchSelect-avatar {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.o-mail-SearchSelect-you {
+    color: var(--gray-500);
+}
+
+.o-mail-SearchSelect-divider {
+    margin: 4px 8px;
+    border-top: 1px solid var(--gray-200);
+}
+
+.o-mail-SearchSelect-empty {
+    padding: 8px;
+    color: var(--gray-500);
+    font-size: 0.8125rem;
+}
+
+/* content types: icon tiles */
+.o-mail-SearchTile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    height: 52px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background-color: var(--o-view-background-color);
+    color: var(--gray-600);
+    font-size: 0.6875rem;
+    --oi-font-size: 18px;
+
+    &:hover {
+        border-color: var(--gray-400);
+        color: var(--body-color);
+    }
+    &.o-on {
+        border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+        background-color: color-mix(in srgb, var(--primary) 10%, var(--o-view-background-color));
+        color: var(--primary);
+        font-weight: 500;
+    }
+}
+
+/* dates: one segmented control */
+.o-mail-SearchSegments {
+    display: inline-flex;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    > button {
+        display: inline-flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        background-color: var(--o-view-background-color);
+        color: var(--gray-700);
+        font-size: 0.8125rem;
+        white-space: nowrap;
+        --oi-font-size: 16px;
+
+        & + button {
+            border-left: 1px solid var(--border-color);
+        }
+        &:hover {
+            background-color: var(--gray-100);
+        }
+        &.o-on {
+            background-color: color-mix(in srgb, var(--primary) 12%, var(--o-view-background-color));
+            color: var(--primary);
+            font-weight: 500;
+        }
+    }
+    &.o-small > button {
+        height: 24px;
+        padding: 0 8px;
+        font-size: 0.75rem;
+    }
+}
+
+/* Results bar: count, sort, position and stepper */
+.o-mail-SearchMessageResult-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 40px;
+    border-bottom: 1px solid var(--gray-200);
+    background-color: var(--o-view-background-color);
+    font-size: 0.8125rem;
+
+    .o-mail-SearchMessageResult-sort {
+        gap: 1px;
+        font-size: 0.8125rem;
+        color: var(--gray-700) !important;
+        --oi-font-size: 16px;
+    }
+    .o-mail-SearchMessageResult-step {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background-color: var(--o-view-background-color);
+        color: var(--gray-700);
+
+        &:hover {
+            background-color: var(--gray-100);
+        }
+    }
+}
+
+.o-mail-SearchMessageResult-progress {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    background-color: var(--gray-200);
+
+    &::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 34%;
+        background-color: var(--o-action);
+        animation: o-mail-SearchMessageResult-progress 1.4s ease-in-out infinite;
+    }
+}
+@keyframes o-mail-SearchMessageResult-progress {
+    from {
+        left: -34%;
+    }
+    to {
+        left: 100%;
+    }
+}
+
+.o-mail-SearchMessageResult.o-updating .o-mail-MessageCardList {
+    opacity: 0.5;
+    transition: opacity 0.15s ease;
+}
+
+.o-mail-SearchMessageResult-emptyIcon {
+    width: 48px;
+    height: 48px;
+    background-color: var(--gray-100);
+    color: var(--gray-600);
+    --oi-font-size: 24px;
+}
+
+/* Result cards, grouped by place */
+.o-mail-MessageCardList.o-search {
+    padding: 0 8px 8px;
+}
+
+.o-mail-MessageCard-place {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 12px 4px 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--gray-700);
+    --oi-font-size: 15px;
+}
+
+.o-mail-MessageCard {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    background-color: var(--o-view-background-color);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        border-color: var(--gray-400);
+
+        .o-mail-MessageCard-jumpBtn {
+            opacity: 1;
+        }
+    }
+    &.o-current {
+        border-color: var(--o-action);
+        background-color: color-mix(in srgb, var(--o-action) 8%, var(--o-view-background-color));
+
+        .o-mail-MessageCard-jumpBtn {
+            opacity: 1;
+        }
+    }
+}
+
+.o-mail-MessageCard-avatar {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.o-mail-MessageCard-body {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--gray-800);
+
+    p {
+        margin: 0;
+    }
+    img {
+        display: none;
+    }
+    .o-mail-Message-searchHighlight {
+        padding: 0 2px;
+        border-radius: 3px;
+        background-color: color-mix(in srgb, var(--warning) 35%, transparent);
+        color: inherit;
+    }
+}
+
+.o-mail-MessageCard-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 8px 0 5px;
+    border: 1px solid var(--gray-200);
+    border-radius: 6px;
+    background-color: var(--gray-100);
+    font-size: 0.75rem;
+    color: var(--gray-800);
+    --oi-font-size: 16px;
+
+    .oi {
+        color: var(--gray-600);
+    }
+}
+
+.o-mail-MessageCard-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    object-fit: cover;
+}
+
+.o-mail-MessageCard-jumpBtn {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background-color: var(--o-view-background-color);
+    font-size: 0.75rem;
+    color: var(--o-action);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    --oi-font-size: 14px;
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1;
+        border-color: var(--o-action);
+    }
+}
+
+@media (hover: none) {
+    .o-mail-MessageCard-jumpBtn,
+    .o-mail-SearchRecent-remove {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o-mail-SearchField,
+    .o-mail-SearchFacet,
+    .o-mail-SearchPopover,
+    .o-mail-SearchChip,
+    .o-mail-SearchTile,
+    .o-mail-SearchPanel-section,
+    .o-mail-MessageCard,
+    .o-mail-MessageCard-jumpBtn {
+        transition: none;
+        animation: none;
+    }
+    .o-mail-SearchMessageResult-progress::after {
+        animation: none;
+    }
+}
