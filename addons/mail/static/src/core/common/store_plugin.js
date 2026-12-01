@@ -847,14 +847,16 @@ export class Store extends BaseStore {
      * @param {Thread} thread
      * @param {number} before
      * @param {string|undefined} search_filter
+     * @param {Object|undefined} [search_params] POC: conversation filters
      */
-    async searchMessagesInThread(searchTerm, thread, before, search_filter) {
+    async searchMessagesInThread(searchTerm, thread, before, search_filter, search_params) {
         const { messages } = await this.fetchStoreData(
             thread.getFetchRoute(),
             {
                 ...thread.getFetchParams(),
                 fetch_params: {
                     search_filter,
+                    search_params,
                     search_term: searchTerm,
                     before,
                     // one extra message to know whether there are more results

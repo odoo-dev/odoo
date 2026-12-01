@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- PROPOSAL: one chip per filter, under the search field. The lists open to the left,
+         over the conversation, so the results stay visible and update while you pick. -->
+    <t t-name="mail.SearchMessageFilters">
+        <div class="o-mail-SearchMessageFilters d-flex flex-wrap align-items-center gap-1 pt-2" role="group" aria-label="Filters">
+            <!-- From -->
+            <div class="o-mail-SearchChip" t-att-class="{ 'o-active': this.selectedAuthorCount }">
+                <Dropdown position="'left-start'" menuClass="'o-mail-SearchChip-menu'" onOpened.bind="this.onOpenAuthors" noClasses="true">
+                    <button class="o-mail-SearchChip-toggle" t-att-title="this.fromLabel" aria-haspopup="true">
+                        <i class="o-mail-SearchChip-icon oi" data-icon="person" aria-hidden="true"/>
+                        <span class="o-mail-SearchChip-label" t-out="this.fromLabel"/>
+                        <i t-if="!this.selectedAuthorCount" class="o-mail-SearchChip-caret oi" data-icon="expand_more" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <div class="px-2 pb-1">
+                            <input class="form-control form-control-sm" placeholder="Find a member" t-model="this.memberSearch"/>
+                        </div>
+                        <t t-foreach="this.members" t-as="member" t-key="member.id">
+                            <DropdownItem closingMode="'none'" onSelected="() => this.toggleAuthor(member)" class="'d-flex align-items-center gap-2'" attrs="{ role: 'menuitemcheckbox', 'aria-checked': (this.isAuthorSelected(member)) ? 'true' : 'false' }">
+                                <input type="checkbox" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="this.isAuthorSelected(member)"/>
+                                <img class="rounded o_object_fit_cover" t-att-src="member.persona.avatarUrl" width="20" height="20" alt=""/>
+                                <span class="text-truncate"><t t-out="member.name"/><span t-if="member.isSelf" class="text-muted"> (you)</span></span>
+                            </DropdownItem>
+                        </t>
+                        <t t-if="this.selectedAuthorCount">
+                            <div class="dropdown-divider"/>
+                            <div class="d-flex align-items-center justify-content-between px-3 small text-muted">
+                                <span><t t-out="this.selectedAuthorCount"/> selected</span>
+                                <button class="btn btn-link btn-sm p-0" t-on-click="() => this.facet('from').remove()">Clear</button>
+                            </div>
+                        </t>
+                    </t>
+                </Dropdown>
+                <button t-if="this.selectedAuthorCount" class="o-mail-SearchChip-remove" aria-label="Remove filter: From" title="Remove" t-on-click="() => this.facet('from').remove()">
+                    <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- Date: presets, or a range calendar in the same popover -->
+            <div class="o-mail-SearchChip" t-att-class="{ 'o-active': this.params.date }">
+                <Dropdown position="'left-start'" menuClass="'o-mail-SearchChip-menu o-mail-SearchChip-menu-date'" onOpened.bind="this.onOpenDate" noClasses="true">
+                    <button class="o-mail-SearchChip-toggle" aria-haspopup="true">
+                        <i class="o-mail-SearchChip-icon oi" data-icon="calendar_today" aria-hidden="true"/>
+                        <span class="o-mail-SearchChip-label" t-out="this.dateLabel"/>
+                        <i t-if="!this.params.date" class="o-mail-SearchChip-caret oi" data-icon="expand_more" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <t t-if="this.dateView() === 'presets'">
+                            <DropdownItem onSelected="() => this.clearDate()" class="'d-flex align-items-center gap-2'" attrs="{ role: 'menuitemradio', 'aria-checked': (!this.params.date) ? 'true' : 'false' }">
+                                <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="!this.params.date"/>Any time
+                            </DropdownItem>
+                            <t t-foreach="this.DATE_PRESETS" t-as="preset" t-key="preset.id">
+                                <DropdownItem onSelected="() => this.selectDatePreset(preset)" class="'d-flex align-items-center gap-2'" attrs="{ role: 'menuitemradio', 'aria-checked': (this.params.date?.preset === preset.id) ? 'true' : 'false' }">
+                                    <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="this.params.date?.preset === preset.id"/>
+                                    <t t-out="preset.name"/>
+                                </DropdownItem>
+                            </t>
+                            <div class="dropdown-divider"/>
+                            <DropdownItem closingMode="'none'" onSelected="() => this.openCustomRange()" class="'d-flex align-items-center gap-2'">
+                                <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="this.params.date and !this.params.date.preset"/>
+                                Custom range…
+                                <i class="oi ms-auto" data-icon="chevron_right" aria-hidden="true"/>
+                            </DropdownItem>
+                        </t>
+                        <t t-else="">
+                            <div class="px-2">
+                                <button class="btn btn-link text-reset fw-bold px-1 d-flex align-items-center gap-1" t-on-click="() => this.dateView.set('presets')">
+                                    <i class="oi" data-icon="chevron_left" aria-hidden="true"/>Custom range
+                                </button>
+                                <div class="d-flex gap-2 px-1 pb-1">
+                                    <div class="o-mail-SearchChip-dateField flex-grow-1" t-att-class="{ 'o-focused': this.focusedDateIndex() === 0 }">
+                                        <small>Start</small><span t-out="this.draftLabels[0] or '—'"/>
+                                    </div>
+                                    <div class="o-mail-SearchChip-dateField flex-grow-1" t-att-class="{ 'o-focused': this.focusedDateIndex() === 1 }">
+                                        <small>End</small><span t-out="this.draftLabels[1] or '—'"/>
+                                    </div>
+                                </div>
+                                <DateTimePicker
+                                    type="'date'"
+                                    range="true"
+                                    maxDate="'today'"
+                                    value="this.draftRange()"
+                                    focusedDateIndex="this.focusedDateIndex()"
+                                    onSelect.bind="this.onSelectDate"
+                                />
+                            </div>
+                        </t>
+                    </t>
+                </Dropdown>
+                <button t-if="this.params.date" class="o-mail-SearchChip-remove" aria-label="Remove filter: Date" title="Remove" t-on-click="() => this.clearDate()">
+                    <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- Has: one value, so radios -->
+            <div class="o-mail-SearchChip" t-att-class="{ 'o-active': this.hasOption }">
+                <Dropdown position="'left-start'" menuClass="'o-mail-SearchChip-menu'" noClasses="true">
+                    <button class="o-mail-SearchChip-toggle" aria-haspopup="true">
+                        <i class="o-mail-SearchChip-icon oi" t-att-data-icon="this.hasOption?.icon ?? 'attach_file'" aria-hidden="true"/>
+                        <span class="o-mail-SearchChip-label" t-out="this.hasOption?.chip ?? 'Has'"/>
+                        <i t-if="!this.hasOption" class="o-mail-SearchChip-caret oi" data-icon="expand_more" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <DropdownItem onSelected="() => this.selectHas(undefined)" class="'d-flex align-items-center gap-2'" attrs="{ role: 'menuitemradio', 'aria-checked': (!this.hasOption) ? 'true' : 'false' }">
+                            <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="!this.hasOption"/>Anything
+                        </DropdownItem>
+                        <div class="dropdown-divider"/>
+                        <t t-foreach="this.HAS" t-as="has" t-key="has.id">
+                            <DropdownItem onSelected="() => this.selectHas(has.id)" class="'d-flex align-items-center gap-2'" attrs="{ role: 'menuitemradio', 'aria-checked': (this.params.has === has.id) ? 'true' : 'false' }">
+                                <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="this.params.has === has.id"/>
+                                <i class="oi text-muted" t-att-data-icon="has.icon" aria-hidden="true"/><t t-out="has.name"/>
+                            </DropdownItem>
+                        </t>
+                    </t>
+                </Dropdown>
+                <button t-if="this.hasOption" class="o-mail-SearchChip-remove" aria-label="Remove filter: Has" title="Remove" t-on-click="() => this.selectHas(undefined)">
+                    <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <!-- Mentions me: a toggle -->
+            <div t-if="this.store.self_user" class="o-mail-SearchChip" t-att-class="{ 'o-active': this.params.mentions_me }">
+                <button class="o-mail-SearchChip-toggle" t-att-aria-pressed="(!!this.params.mentions_me) ? 'true' : 'false'" t-on-click="() => this.toggleMentions()">
+                    <i class="o-mail-SearchChip-icon oi" data-icon="alternate_email" aria-hidden="true"/>
+                    <span class="o-mail-SearchChip-label">Mentions me</span>
+                </button>
+                <button t-if="this.params.mentions_me" class="o-mail-SearchChip-remove" aria-label="Remove filter: Mentions me" title="Remove" t-on-click="() => this.toggleMentions()">
+                    <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                </button>
+            </div>
+
+            <button t-if="this.messageSearch.hasSearchParams()" class="o-mail-SearchMessageFilters-clear btn btn-link btn-sm p-0 ms-1" t-on-click="() => this.messageSearch.clearSearchParams()">Clear filters</button>
+        </div>
+    </t>
+</templates>

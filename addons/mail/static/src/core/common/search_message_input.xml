@@ -1,30 +1,140 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.SearchMessageInput">
-        <div class="o-mail-SearchMessageInput d-flex align-items-center">
-            <SearchInput
-                search="this.messageSearch"
-                accesskey="'Q'"
-                autofocus="true"
-                onClear="() => this.messageSearch.reset()"
-                placeholder="this.inputPlaceholder"
-            />
-            <Dropdown t-if="this.ancestors.inChatter">
-                <button class="btn btn-secondary ms-2" aria-label="Filter Messages" title="Filter Messages">
-                    <i class="oi oi-filled" data-icon="filter_alt" aria-hidden="true"/>
+        <!-- PROPOSAL (channels): tokens and text in one field, with an options dropdown -->
+        <div t-if="this.channel" class="o-mail-SearchMessageInput position-relative" role="search">
+            <div class="o-mail-SearchTokens" t-att-class="{ 'o-focused': this.focused() }" t-on-click="() => this.onClickField()">
+                <i t-if="this.messageSearch.loading()" class="o-mail-SearchTokens-icon oi oi-spin" data-icon="autorenew" aria-hidden="true"/>
+                <i t-elif="!this.facets.length" class="o-mail-SearchTokens-icon oi" data-icon="search" aria-hidden="true"/>
+                <span t-foreach="this.facets" t-as="facet" t-key="facet.id" class="o-mail-SearchToken">
+                    <span class="o-mail-SearchToken-label" t-out="facet.op"/>
+                    <span class="o-mail-SearchToken-value">
+                        <t t-foreach="facet.values" t-as="value" t-key="value_index">
+                            <em t-if="value_index" class="o-mail-SearchToken-or"> or </em>
+                            <t t-out="value"/>
+                        </t>
+                    </span>
+                    <button class="o-mail-SearchToken-remove" t-att-aria-label="`Remove ${facet.op}`" title="Remove" t-on-click.stop="() => facet.remove()">
+                        <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                    </button>
+                </span>
+                <input
+                    t-ref="this.inputRef"
+                    type="text"
+                    class="o-mail-SearchTokens-input"
+                    t-att-placeholder="this.facets.length ? '' : this.inputPlaceholder"
+                    t-att-aria-label="this.inputPlaceholder"
+                    t-model="this.draft"
+                    accesskey="Q"
+                    autocomplete="off"
+                    t-on-focus="() => this.onFocus()"
+                    t-on-blur="() => this.onBlur()"
+                    t-on-input="() => this.onInput()"
+                    t-on-keydown="(ev) => this.onKeydown(ev)"
+                />
+                <button t-if="this.draft() or this.facets.length" class="o-mail-SearchTokens-clear" aria-label="Clear search" title="Clear" t-on-click.stop="() => this.clearAll()">
+                    <i class="oi" data-icon="close" aria-hidden="true"/>
                 </button>
-                <t t-set-slot="content">
-                    <t t-foreach="this.MESSAGE_SEARCH_FILTERS" t-as="searchFilter" t-key="searchFilter.id ?? 'all'">
-                        <DropdownItem onSelected="() => this.onChangeSearchFilter(searchFilter)">
-                            <input type="radio" class="form-check-input ms-0 me-2" t-att-checked="searchFilter.id === this.messageSearch.searchFilter()" t-att-value="searchFilter.id"/>
-                            <t t-out="searchFilter.name"/>
-                        </DropdownItem>
+            </div>
+
+            <div t-if="this.mode()" class="o-mail-SearchMenu" role="listbox" t-on-mousedown="(ev) => ev.preventDefault()">
+                <!-- Focus, empty field: what you can search by, then recent searches -->
+                <t t-if="this.mode() === 'options'">
+                    <div class="o-mail-SearchMenu-label">Filter by</div>
+                    <div t-foreach="this.operatorItems" t-as="item" t-key="item.key" class="o-mail-SearchMenu-row" t-att-class="{ 'o-active': this.isActiveItem(item) }" role="option" t-on-click="() => item.pick()">
+                        <span class="o-mail-SearchMenu-icon"><i class="oi" t-att-data-icon="item.op.icon" aria-hidden="true"/></span>
+                        <span class="d-flex flex-column min-w-0 flex-grow-1">
+                            <span t-out="item.op.name"/>
+                            <span class="text-muted small text-truncate" t-out="item.op.hint"/>
+                        </span>
+                        <code class="o-mail-SearchMenu-keyword" t-out="`${item.op.keyword}:`" title="Type this to add the filter"/>
+                    </div>
+                    <t t-if="this.historyItems.length">
+                        <div class="o-mail-SearchMenu-label o-divider d-flex">
+                            <span class="flex-grow-1">Recent</span>
+                            <button class="btn btn-link btn-sm p-0 o-mail-SearchMenu-link" t-on-click="() => this.messageSearch.saveHistory([])">Clear</button>
+                        </div>
+                        <div t-foreach="this.historyItems" t-as="item" t-key="item.key" class="o-mail-SearchMenu-row o-compact" t-att-class="{ 'o-active': this.isActiveItem(item) }" role="option" t-on-click="() => item.pick()">
+                            <i class="oi text-muted" data-icon="history" aria-hidden="true"/>
+                            <span class="d-flex flex-wrap align-items-center gap-1 min-w-0 flex-grow-1">
+                                <span t-foreach="item.tokens" t-as="token" t-key="token.id" class="o-mail-SearchToken o-small">
+                                    <span class="o-mail-SearchToken-label" t-out="token.op"/>
+                                    <span class="o-mail-SearchToken-value"><t t-foreach="token.values" t-as="value" t-key="value_index"><em t-if="value_index" class="o-mail-SearchToken-or"> or </em><t t-out="value"/></t></span>
+                                </span>
+                                <span t-if="item.entry.term" class="text-truncate" t-out="item.entry.term"/>
+                            </span>
+                            <span class="text-muted small text-nowrap" t-out="item.when"/>
+                            <button class="o-mail-SearchMenu-remove" aria-label="Remove from recent searches" title="Remove" t-on-click.stop="() => this.removeHistory(item_index)">
+                                <i class="oi" data-icon="close_small" aria-hidden="true"/>
+                            </button>
+                        </div>
                     </t>
                 </t>
-            </Dropdown>
-            <button t-if="this.ancestors.inChatter" class="btn btn-secondary ms-2" t-on-click="() => this.props.closeSearch?.()" aria-label="Close button">
-                <i class="oi o_searchview_icon cursor-pointer" data-icon="close_small" role="img" aria-label="Close search" title="Close"/>
-            </button>
+
+                <!-- An operator is being typed: its values -->
+                <t t-elif="this.mode() === 'values'">
+                    <div class="o-mail-SearchMenu-label" t-out="this.valuesTitle"/>
+                    <div t-if="!this.items.length" class="o-mail-SearchMenu-empty">No match</div>
+                    <div t-foreach="this.items" t-as="item" t-key="item.key" class="o-mail-SearchMenu-row o-compact" t-att-class="{ 'o-active': this.isActiveItem(item) }" role="option" t-on-click="() => item.pick()">
+                        <t t-if="item.kind === 'member'">
+                            <img class="o-mail-SearchMenu-avatar" t-att-src="item.member.persona.avatarUrl" alt=""/>
+                            <span class="text-truncate"><t t-out="item.member.name"/><span t-if="item.member.isSelf" class="text-muted"> (you)</span></span>
+                        </t>
+                        <t t-else="">
+                            <i class="oi text-muted" t-att-data-icon="item.icon" aria-hidden="true"/>
+                            <span class="text-truncate" t-out="item.label"/>
+                        </t>
+                    </div>
+                </t>
+
+                <!-- Pick dates… -->
+                <t t-elif="this.mode() === 'calendar'">
+                    <div class="o-mail-SearchMenu-label d-flex align-items-center">
+                        <span class="flex-grow-1" t-out="this.pickingDate() === 'range' ? (this.draftRange()[0] ? 'Pick the last day' : 'Pick the first day') : this.pickingDate() === 'after' ? 'Messages after…' : 'Messages before…'"/>
+                        <button class="btn btn-link btn-sm p-0 o-mail-SearchMenu-link" t-on-click="() => this.pickingDate.set(null)">Back</button>
+                    </div>
+                    <div class="px-2">
+                        <DateTimePicker
+                            type="'date'"
+                            range="this.pickingDate() === 'range'"
+                            maxDate="'today'"
+                            value="this.pickingDate() === 'range' ? this.draftRange() : null"
+                            focusedDateIndex="this.draftRange()[0] ? 1 : 0"
+                            onSelect.bind="this.onSelectDate"
+                        />
+                    </div>
+                </t>
+            </div>
+        </div>
+
+        <!-- Chatter: unchanged -->
+        <div t-else="" class="o-mail-SearchMessageInput">
+            <div class="d-flex align-items-center">
+                <SearchInput
+                    search="this.messageSearch"
+                    accesskey="'Q'"
+                    autofocus="true"
+                    onClear="() => this.messageSearch.reset()"
+                    onKeydown.bind="this.onKeydownChatter"
+                    placeholder="this.inputPlaceholder"
+                />
+                <Dropdown t-if="this.ancestors.inChatter">
+                    <button class="btn btn-secondary ms-2" aria-label="Filter Messages" title="Filter Messages">
+                        <i class="oi oi-filled" data-icon="filter_alt" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <t t-foreach="this.MESSAGE_SEARCH_FILTERS" t-as="searchFilter" t-key="searchFilter.id ?? 'all'">
+                            <DropdownItem onSelected="() => this.onChangeSearchFilter(searchFilter)">
+                                <input type="radio" class="form-check-input ms-0 me-2" t-att-checked="searchFilter.id === this.messageSearch.searchFilter()" t-att-value="searchFilter.id"/>
+                                <t t-out="searchFilter.name"/>
+                            </DropdownItem>
+                        </t>
+                    </t>
+                </Dropdown>
+                <button t-if="this.ancestors.inChatter" class="btn btn-secondary ms-2" t-on-click="() => this.props.closeSearch?.()" aria-label="Close button">
+                    <i class="oi o_searchview_icon cursor-pointer" data-icon="close_small" role="img" aria-label="Close search" title="Close"/>
+                </button>
+            </div>
         </div>
     </t>
 </templates>

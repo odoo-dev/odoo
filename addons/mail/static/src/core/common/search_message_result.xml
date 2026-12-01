@@ -1,19 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.SearchMessageResult">
-        <div class="o-mail-SearchMessageResult">
-            <p t-if="this.MESSAGE_FOUND" class="o-mail-SearchMessagesPanel-title py-1 mb-0 fw-bold text-center text-uppercase text-muted smaller">
-                <t t-out="this.MESSAGE_FOUND" />
-            </p>
-            <MessageCardList
-                messages="this.messageSearch.messages()"
-                thread="this.props.thread"
-                mode="'search'"
-                showEmpty="this.messageSearch.messages().length === 0 and this.messageSearch.searched()"
-                onClickJump="() => this.props.onClickJump?.()"
-                loadMore="this.messageSearch.hasMore()"
-                onLoadMoreVisible.bind="this.onLoadMoreVisible"
-            />
+        <div class="o-mail-SearchMessageResult" t-att-class="{ 'o-updating': this.isUpdating }">
+            <t t-if="this.props.thread.channel">
+                <!-- PROPOSAL: before searching, a short hint (options and recent searches are in the field's dropdown) -->
+                <div t-if="!this.messageSearch.isActive()" class="d-flex flex-column align-items-center text-center gap-2 px-4 py-5 text-muted small">
+                    <span class="o-mail-SearchMessageResult-emptyIcon rounded-3 d-flex align-items-center justify-content-center"><i class="oi" data-icon="search" aria-hidden="true"/></span>
+                    Find messages, files and links in <t t-out="this.props.thread.displayName"/>.
+                </div>
+                <t t-else="">
+                    <!-- PROPOSAL: count, sort, position and stepper -->
+                    <div t-if="this.messageSearch.messages().length or this.isUpdating" class="o-mail-SearchMessageResult-bar d-flex align-items-center gap-1 ps-3 pe-2">
+                        <span class="fw-bold text-nowrap me-1" t-out="this.countText"/>
+                        <Dropdown position="'bottom-start'">
+                            <button class="o-mail-SearchMessageResult-sort btn btn-link btn-sm text-reset p-0 d-inline-flex align-items-center">
+                                <t t-out="this.sortName"/><i class="oi" data-icon="expand_more" aria-hidden="true"/>
+                            </button>
+                            <t t-set-slot="content">
+                                <t t-foreach="this.SORT_OPTIONS" t-as="option" t-key="option_index">
+                                    <DropdownItem onSelected="() => this.setSort(option.id)" class="'d-flex align-items-center gap-2'">
+                                        <input type="radio" class="form-check-input m-0 pe-none" tabindex="-1" t-att-checked="this.messageSearch.searchParams().order === option.id"/>
+                                        <t t-out="option.name"/>
+                                    </DropdownItem>
+                                </t>
+                            </t>
+                        </Dropdown>
+                        <span class="ms-auto me-1 text-nowrap text-muted" aria-live="polite" t-out="this.positionText"/>
+                        <button class="o-mail-SearchMessageResult-step" title="Previous result" aria-label="Previous result" t-on-click="() => this.messageSearch.step(-1)">
+                            <i class="oi" data-icon="keyboard_arrow_up" aria-hidden="true"/>
+                        </button>
+                        <button class="o-mail-SearchMessageResult-step" title="Next result" aria-label="Next result" t-on-click="() => this.messageSearch.step(1)">
+                            <i class="oi" data-icon="keyboard_arrow_down" aria-hidden="true"/>
+                        </button>
+                    </div>
+                    <div t-if="this.isUpdating" class="o-mail-SearchMessageResult-progress"/>
+                    <div t-if="this.noResults" class="d-flex flex-column align-items-center text-center gap-2 px-4 py-5">
+                        <span class="o-mail-SearchMessageResult-emptyIcon rounded-3 d-flex align-items-center justify-content-center"><i class="oi" data-icon="search" aria-hidden="true"/></span>
+                        <b>No messages match</b>
+                        <p class="small text-muted mb-0" t-out="this.noResultsText"/>
+                        <button t-if="this.messageSearch.hasSearchParams()" class="btn btn-secondary btn-sm mt-1" t-on-click="() => this.messageSearch.clearSearchParams()">Clear filters</button>
+                    </div>
+                    <MessageCardList t-else=""
+                        messages="this.messageSearch.messages()"
+                        thread="this.props.thread"
+                        mode="'search'"
+                        activeMessage="this.activeMessage"
+                        showEmpty="false"
+                        onClickJump="() => this.props.onClickJump?.()"
+                        onJump="(message) => this.onJumpCard(message)"
+                        loadMore="this.messageSearch.hasMore() and !this.messageSearch.loadingMore()"
+                        onLoadMoreVisible.bind="this.onLoadMoreVisible"
+                    />
+                    <div t-if="this.messageSearch.loadingMore()" class="d-flex justify-content-center align-items-center gap-2 py-2 small text-muted">
+                        <i class="oi oi-spin" data-icon="autorenew" aria-hidden="true"/>Loading more results…
+                    </div>
+                </t>
+            </t>
+            <t t-else="">
+                <p t-if="this.MESSAGE_FOUND" class="o-mail-SearchMessagesPanel-title py-1 mb-0 fw-bold text-center text-uppercase text-muted smaller">
+                    <t t-out="this.MESSAGE_FOUND" />
+                </p>
+                <MessageCardList
+                    messages="this.messageSearch.messages()"
+                    thread="this.props.thread"
+                    mode="'search'"
+                    showEmpty="this.messageSearch.messages().length === 0 and this.messageSearch.searched()"
+                    onClickJump="() => this.props.onClickJump?.()"
+                    loadMore="this.messageSearch.hasMore()"
+                    onLoadMoreVisible.bind="this.onLoadMoreVisible"
+                />
+            </t>
         </div>
     </t>
 </templates>
