@@ -39,10 +39,12 @@ export class CustomIconAction extends BuilderAction {
     async load({ editingElement, params: { mainParam: customParam } }) {
         return new Promise((resolve) => {
             const isCustomActive = customParam === "customActiveIcon";
-            const media = document.createElement("i");
-            media.className = isCustomActive
-                ? getActiveCustomIcons(editingElement)
-                : getInactiveCustomIcons(editingElement);
+            const iconEls = isCustomActive
+                ? getActiveIcons(editingElement)
+                : getInactiveIcons(editingElement);
+            // The media dialog pre-selects the icon and fill of the media it
+            // receives: give it a copy of the icon to replace, if there is one.
+            const media = iconEls[0]?.cloneNode() || document.createElement("i");
             const mediaDialogParams = {
                 visibleTabs: ["ICONS"],
                 media,

@@ -3,6 +3,7 @@ import {
     setupWebsiteBuilderWithSnippet,
 } from "@website/../tests/builder/website_helpers";
 import { expect, test } from "@odoo/hoot";
+import { waitFor, waitForNone } from "@odoo/hoot-dom";
 import { contains } from "@web/../tests/web_test_helpers";
 
 defineWebsiteModels();
@@ -81,4 +82,22 @@ test("custom icons keep their icon and fill when the score changes", async () =>
     await contains("[data-action-id='setIcons'][data-action-param='star']").click();
     expectIcons("active", 2, { icon: "star", filled: true });
     expectIcons("inactive", 3, { icon: "star", filled: false });
+});
+
+test("the media dialog pre-selects the icon to replace", async () => {
+    await setupWebsiteBuilderWithSnippet("s_rating", { loadIframeBundles: true });
+    await contains(":iframe .s_rating").click();
+    const replaceButton = "[data-action-id='customIcon'][data-action-param='customActiveIcon']";
+    const selectedIcon = ".o_select_media_dialog .o_we_attachment_selected";
+
+    await contains(replaceButton).click();
+    await contains(".o_select_media_dialog span[data-icon='favorite']:not(.oi-filled)").click();
+    await contains(replaceButton).click();
+    await waitFor(`${selectedIcon}[data-icon='favorite']:not(.oi-filled)`);
+    expect(selectedIcon).toHaveCount(1);
+
+    // Picking the pre-selected icon closes the dialog and changes nothing.
+    await contains(selectedIcon).click();
+    await waitForNone(".o_select_media_dialog");
+    expectIcons("active", 3, { icon: "favorite", filled: false });
 });
