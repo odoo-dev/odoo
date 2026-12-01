@@ -32,6 +32,7 @@ class TestChannelInternals(MailCommon, HttpCase):
             .create({"name": "Test Partner", "email": "test_customer@example.com", "login": "fndz"})
         )
         cls.test_partner = cls.test_user.partner_id
+        cls._create_portal_user()
         cls.user_employee_nomail = mail_new_test_user(
             cls.env, login='employee_nomail',
             email=False,
@@ -1002,6 +1003,7 @@ class TestChannelInternals(MailCommon, HttpCase):
             "body": "Test",
             "model": "discuss.channel",
             "res_id": channel.id,
+            "subtype_id": self.env.ref("mail.mt_comment").id,
         })
         with self.assertBus(
             [(self.cr.dbname, "discuss.channel", channel.id)],
@@ -1030,6 +1032,37 @@ class TestChannelInternals(MailCommon, HttpCase):
                 body=Markup("<p>Test update</p>"),
                 attachment_ids=[],
             )
+
+    def test_messages_hidden_from_non_employees(self):
+        self.test_channel._add_members(users=self.user_employee + self.user_portal)
+        channel = self.test_channel.with_user(self.user_employee)
+        note = channel.message_post(body="hidden note", message_type="comment", subtype_xmlid="mail.mt_note")
+        with self.mock_bus():
+            reply = channel.message_post(
+                body="visible reply",
+                message_type="comment",
+                parent_id=note.id,
+                subtype_xmlid="mail.mt_comment",
+            )
+            channel._message_update_content(reply, body="edited visible reply")
+        reply_notifs = self._new_bus_notifs.filtered(lambda notif: "visible reply" in notif.message)
+        self.assertEqual(
+            [json.loads(notif.channel) for notif in reply_notifs],
+            [[self.cr.dbname, "discuss.channel", channel.id]] * 2,
+        )
+        self.assertFalse(reply_notifs.filtered(lambda notif: "hidden note" in notif.message))
+        channel.message_post(body="last hidden note", message_type="comment", subtype_xmlid="mail.mt_note")
+        for user, expected in (
+            (self.user_portal, reply),
+            (self.user_employee, channel.message_ids[0]),
+        ):
+            self.authenticate(user.login, user.login)
+            with self.subTest(user=user.name):
+                data = self.make_jsonrpc_request("/mail/data", {"fetch_params": ["channels_as_member"]})
+                self.assertEqual(
+                    {message["id"] for message in data["mail.message"] if message["res_id"] == channel.id},
+                    set(expected.ids),
+                )
 
     def test_member_based_channel_naming(self):
         john = mail_new_test_user(self.env, groups="base.group_user", login="john")

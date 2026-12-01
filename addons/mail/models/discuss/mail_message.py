@@ -56,12 +56,21 @@ class MailMessage(models.Model):
                         message,
                         {"linkedSubChannel": Store.One(sub_channel, ["name"], as_thread=True)},
                     )
-                store.add(sub_channels._get_last_messages())
+                store.add(sub_channels._get_last_messages(store.target))
             # sudo: mail.message: access to parent is allowed
             store.add(
                 self.sudo().filtered(lambda message: message.channel_id),
-                Store.One("parent_id", format_reply=False),
+                Store.One(
+                    "parent_id",
+                    format_reply=False,
+                    predicate=lambda m: not m.parent_id or m.parent_id._filter_for_target(store.target),
+                ),
             )
+
+    def _filter_for_target(self, target):
+        if target.is_internal(self.env):
+            return self
+        return self.filtered_domain(self._get_search_domain_share())
 
     def _bus_channel(self):
         self.ensure_one()
@@ -71,3 +80,9 @@ class MailMessage(models.Model):
         if self.env.user._is_public() and guest:
             return guest
         return super()._bus_channel()
+
+    def _bus_subchannel(self):
+        self.ensure_one()
+        if self.channel_id and not self.filtered_domain(self._get_search_domain_share()):
+            return "internal_users"
+        return super()._bus_subchannel()

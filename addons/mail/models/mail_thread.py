@@ -5042,7 +5042,10 @@ class MailThread(models.AbstractModel):
             # sudo: mail.message.translation - discarding translations of message after editing it
             self.env["mail.message.translation"].sudo().search([("message_id", "=", message.id)]).unlink()
             res.append({"translationValue": False})
-        Store(bus_channel=message._bus_channel()).add(message, res).bus_send()
+        Store(
+            bus_channel=message._bus_channel(),
+            bus_subchannel=message._bus_subchannel(),
+        ).add(message, res).bus_send()
 
     def _clean_empty_message(self, message):
         message.message_link_preview_ids._unlink_and_notify()

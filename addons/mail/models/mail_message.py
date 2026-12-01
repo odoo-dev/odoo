@@ -1384,6 +1384,9 @@ class MailMessage(models.Model):
     def _bus_channel(self):
         return self.env.user
 
+    def _bus_subchannel(self):
+        return None
+
     # ------------------------------------------------------
     # TOOLS
     # ------------------------------------------------------

@@ -219,3 +219,57 @@ class TestDiscussAttachmentController(MailControllerAttachmentCommon):
             # - 200 if PyPDF2 and PyCryptodome are installed (PDF successfully parsed)
             # - 415 if those libs are missing (PDF cannot be processed)
             self.assertIn(response.status_code, [415, 200])
+
+    def test_attachments_of_messages_hidden_from_non_employees(self):
+        channel = self.env["discuss.channel"].create(
+            {"group_public_id": None, "name": "public channel"},
+        )
+        channel._add_members(users=self.user_employee)
+        comment_attachment, note_attachment, pending_attachment = self.env["ir.attachment"].create([
+            {"name": name, "res_id": channel.id, "res_model": "discuss.channel"}
+            for name in ("comment.txt", "note.txt", "pending.txt")
+        ])
+        channel_bus = [self.cr.dbname, "discuss.channel", channel.id]
+        for attachment, subtype_xmlid, bus_channel in (
+            (comment_attachment, "mail.mt_comment", channel_bus),
+            (note_attachment, "mail.mt_note", [*channel_bus, "internal_users"]),
+        ):
+            with self.mock_bus():
+                message = channel.with_user(self.user_employee).message_post(
+                    attachment_ids=attachment.ids,
+                    body=attachment.name,
+                    message_type="comment",
+                    subtype_xmlid=subtype_xmlid,
+                )
+                channel.with_user(self.user_employee)._message_update_content(
+                    message,
+                    body=f"edited {attachment.name}",
+                )
+            content_notifs = self._new_bus_notifs.filtered(
+                lambda notif: attachment.name in notif.message,
+            )
+            self.assertEqual(
+                [
+                    (json.loads(notif.message)["type"], json.loads(notif.channel))
+                    for notif in content_notifs
+                ],
+                [
+                    ("discuss.channel/new_message", bus_channel),
+                    ("mail.record/insert", bus_channel),
+                ],
+            )
+        for user, expected in (
+            (self.user_public, comment_attachment + pending_attachment),
+            (self.user_portal, comment_attachment + pending_attachment),
+            (self.user_employee, comment_attachment + note_attachment + pending_attachment),
+        ):
+            self._authenticate_pseudo_user(user)
+            with self.subTest(user=user.name):
+                data = self.make_jsonrpc_request(
+                    "/discuss/channel/attachments",
+                    {"channel_id": channel.id},
+                )
+                self.assertEqual(
+                    {attachment["id"] for attachment in data["store_data"]["ir.attachment"]},
+                    set(expected.ids),
+                )

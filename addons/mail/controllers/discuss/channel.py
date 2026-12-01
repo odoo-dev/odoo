@@ -4,7 +4,9 @@ from markupsafe import Markup
 from werkzeug.exceptions import NotFound
 
 from odoo import http
+from odoo.fields import Domain
 from odoo.http import request
+from odoo.tools import SQL
 from odoo.addons.mail.controllers.webclient import WebclientController
 from odoo.addons.mail.tools.discuss import add_guest_to_context, Store
 
@@ -27,7 +29,7 @@ class DiscussChannelWebclientController(WebclientController):
         if request.env.context["add_channels_last_message"]:
             # fetch channels data before messages to benefit from prefetching (channel info might
             # prefetch a lot of data that message format could use)
-            store.add(channels._get_last_messages())
+            store.add(channels._get_last_messages(store.target))
 
     @classmethod
     def _process_request_for_all(self, store: Store, name, params):
@@ -169,6 +171,19 @@ class ChannelController(http.Controller):
         ]
         if before:
             domain.append(["id", "<", before])
+        if not request.env.user._is_internal():
+            hidden_messages_domain = (
+                Domain("model", "=", "discuss.channel")
+                & Domain("res_id", "=", channel_id)
+                & ~request.env["mail.message"]._get_search_domain_share()
+            )
+            # sudo: mail.message - can search messages of the channel to exclude attachments hidden from the user
+            hidden_messages = request.env["mail.message"].sudo()._search(hidden_messages_domain)
+            hidden_attachments = SQL(
+                "SELECT attachment_id FROM message_attachment_rel WHERE message_id IN %s",
+                hidden_messages.subselect(),
+            )
+            domain = Domain(domain) & Domain("id", "not any!", hidden_attachments)
         # sudo: ir.attachment - reading attachments of a channel that the current user can access
         attachments = request.env["ir.attachment"].sudo().search(domain, limit=limit, order="id DESC")
         return {
@@ -207,7 +222,7 @@ class ChannelController(http.Controller):
             domain.append(("name", "ilike", search_term))
         sub_channels = request.env["discuss.channel"].search(domain, order="id desc", limit=limit)
         return {
-            "store_data": Store().add(sub_channels).add(sub_channels._get_last_messages()).get_result(),
+            "store_data": Store().add(sub_channels).add(sub_channels._get_last_messages(Store.Target())).get_result(),
             "sub_channel_ids": sub_channels.ids,
         }
 

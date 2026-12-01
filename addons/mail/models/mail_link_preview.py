@@ -100,6 +100,7 @@ class MailLinkPreview(models.Model):
         (message.sudo().message_link_preview_ids - message_link_previews_ok)._unlink_and_notify()
         Store(
             bus_channel=message._bus_channel(),
+            bus_subchannel=message._bus_subchannel(),
         ).add(message, "message_link_preview_ids").bus_send()
 
     @api.model

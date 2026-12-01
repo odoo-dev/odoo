@@ -942,12 +942,14 @@ class DiscussChannel(models.Model):
     def _notify_thread(self, message, msg_vals=False, **kwargs):
         # link message to channel
         rdata = super()._notify_thread(message, msg_vals=msg_vals, **kwargs)
-        payload = {"data": Store(bus_channel=self).add(message).get_result(), "id": self.id}
+        subchannel = message._bus_subchannel()
+        store = Store(bus_channel=self, bus_subchannel=subchannel).add(message)
+        payload = {"data": store.get_result(), "id": self.id}
         if temporary_id := self.env.context.get("temporary_id"):
             payload["temporary_id"] = temporary_id
         if kwargs.get("silent"):
             payload["silent"] = True
-        self._bus_send("discuss.channel/new_message", payload)
+        self._bus_send("discuss.channel/new_message", payload, subchannel=subchannel)
         self._bus_send_attachment_ownership(message)
         return rdata
 
@@ -1629,28 +1631,38 @@ class DiscussChannel(models.Model):
         store = Store().add(channels, channel_fields)
         return store.get_result()
 
-    def _get_last_messages(self):
-        """ Return the last message for each of the given channels."""
+    def _get_last_messages(self, target=None):
+        """Return the last message for each of the given channels, among the messages that can be
+        sent to the given store target, if any."""
         if not self.ids:
             return self.env["mail.message"]
+        domain = Domain("model", "=", "discuss.channel")
+        if target and not target.is_internal(self.env):
+            domain &= self.env["mail.message"]._get_search_domain_share()
         self.env['mail.message'].flush_model()
+        # sudo: mail.message - can build the search of the messages of the channels to find their last one
+        messages_query = self.env["mail.message"].sudo()._search(domain)
         self.env.cr.execute(
-            """
+            SQL(
+                """
                    SELECT last_message_id
                      FROM discuss_channel
         LEFT JOIN LATERAL (
-                              SELECT id
-                                FROM mail_message
-                               WHERE mail_message.model = 'discuss.channel'
+                              SELECT mail_message.id
+                                FROM %(from_clause)s
+                               WHERE %(where_clause)s
                                  AND mail_message.res_id = discuss_channel.id
-                            ORDER BY id DESC
+                            ORDER BY mail_message.id DESC
                                LIMIT 1
                           ) AS t(last_message_id) ON TRUE
                     WHERE discuss_channel.id IN %(ids)s
                  GROUP BY discuss_channel.id, t.last_message_id
                  ORDER BY discuss_channel.id
             """,
-            {"ids": tuple(self.ids)},
+                from_clause=messages_query.from_clause,
+                where_clause=messages_query.where_clause,
+                ids=tuple(self.ids),
+            )
         )
         return self.env["mail.message"].browse([mid for (mid,) in self.env.cr.fetchall() if mid])
 
@@ -1659,7 +1671,15 @@ class DiscussChannel(models.Model):
         message.parent_id = False
 
     def _get_store_message_update_extra_fields(self):
-        return super()._get_store_message_update_extra_fields() + [Store.One("parent_id")]
+        return super()._get_store_message_update_extra_fields() + [
+            Store.One(
+                "parent_id",
+                predicate=lambda m: (
+                    not m.parent_id
+                    or m.parent_id._filter_for_target(Store.Target(m._bus_channel(), m._bus_subchannel()))
+                ),
+            ),
+        ]
 
     # ------------------------------------------------------------
     # COMMANDS

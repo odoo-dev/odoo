@@ -50,7 +50,11 @@ class DiscussChannelRtcSession(models.Model):
             ).bus_send()
         for channel in rtc_sessions.channel_id.filtered(lambda c: len(c.rtc_session_ids) == 1):
             body = Markup('<div data-oe-type="call" class="o_mail_notification"></div>')
-            message = channel.message_post(body=body, message_type="notification")
+            message = channel.message_post(
+                body=body,
+                message_type="notification",
+                subtype_xmlid="mail.mt_comment",
+            )
             # sudo - discuss.call.history: can create call history when call is created.
             self.env["discuss.call.history"].sudo().create(
                 {
