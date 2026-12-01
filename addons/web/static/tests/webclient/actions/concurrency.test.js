@@ -649,6 +649,50 @@ test("switching when doing an action -- search_read slow", async () => {
 });
 
 test.tags("desktop");
+test("switching view while loading a state with a slow client action", async () => {
+    // Same flow as opening Studio: a client action is appended to the current
+    // action stack and the state is loaded, while the client action is slow to start
+    const def = new Deferred();
+    class SlowClientAction extends Component {
+        static template = xml`<div class="o_slow_client_action">Slow client action</div>`;
+        static props = ["*"];
+        setup() {
+            onWillStart(() => def);
+        }
+    }
+    actionRegistry.add("slow_client_action", SlowClientAction);
+
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(3);
+    await runAllTimers(); // wait for the update of the router
+    expect(".o_list_view").toHaveCount(1);
+
+    router.pushState(
+        {
+            action: "slow_client_action",
+            actionStack: [...router.current.actionStack, { action: "slow_client_action" }],
+        },
+        { sync: true, replace: true }
+    );
+    getService("action").loadState();
+    await animationFrame();
+    expect(".o_list_view").toHaveCount(1, { message: "should still display the list view" });
+    expect(getService("action").currentController.virtual).toBe(true);
+
+    // the stack only holds the virtual controller of the list: switching must be ignored
+    await switchView("kanban");
+    await animationFrame();
+    expect(".o_list_view").toHaveCount(1);
+    expect(".o_kanban_view").toHaveCount(0);
+
+    def.resolve();
+    await animationFrame();
+    expect(".o_slow_client_action").toHaveCount(1);
+    expect(".o_list_view").toHaveCount(0);
+    expect(getService("action").currentController.action.tag).toBe("slow_client_action");
+});
+
+test.tags("desktop");
 test("click multiple times to open a record", async () => {
     const def = new Deferred();
     onRpc("web_read", () => def);

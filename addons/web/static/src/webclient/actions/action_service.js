@@ -1669,6 +1669,12 @@ export function makeActionManager(env, router = _router) {
             return;
         }
         const controller = controllerStack[controllerStack.length - 1];
+        if (controller?.virtual) {
+            // a loadState is in progress (e.g. opening Studio): the stack already holds the
+            // virtual controllers of the next state, while the displayed view is about to be
+            // replaced, so there is no view to switch in
+            return;
+        }
         const view = _getView(viewType);
         if (!view) {
             throw new ViewNotFoundError(
