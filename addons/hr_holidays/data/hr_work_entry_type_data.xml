@@ -1044,6 +1044,39 @@
         <field name="count_days_as">calendar</field>
     </record>
 
+<!-- EC : Ecuador -->
+    <!-- Overtime is encoded by HR, not requested by the employees: supplementary hours and work on Saturdays and
+         Sundays, paid with a 50% or 100% surcharge (Labour Code, art. 55) -->
+    <record id="hr_work_entry.ec_work_entry_type_overtime" model="hr.work.entry.type">
+        <field name="requires_allocation">False</field>
+        <field name="request_unit">hour</field>
+        <field name="time_off_selectable">False</field>
+        <field name="include_public_holidays_in_duration">True</field>
+    </record>
+
+    <!-- Annual leave: 15 days a year, one more day per year of service after five years (Labour Code, art. 69) -->
+    <record id="hr_work_entry.ec_work_entry_type_legal_leave" model="hr.work.entry.type">
+        <field name="requires_allocation">True</field>
+        <field name="request_unit">half_day</field>
+        <field name="unit_of_measure">day</field>
+        <field name="country_id" ref="base.ec"/>
+    </record>
+
+    <record id="hr_work_entry.ec_work_entry_type_sick_leave" model="hr.work.entry.type">
+        <field name="requires_allocation">False</field>
+        <field name="request_unit">day</field>
+        <field name="unit_of_measure">day</field>
+        <field name="support_document">True</field>
+        <field name="country_id" ref="base.ec"/>
+    </record>
+
+    <record id="hr_work_entry.ec_work_entry_type_compensatory" model="hr.work.entry.type">
+        <field name="requires_allocation">True</field>
+        <field name="request_unit">hour</field>
+        <field name="unit_of_measure">hour</field>
+        <field name="country_id" ref="base.ec"/>
+    </record>
+
 <!-- GE : Georgia -->
     <!-- Overtime is encoded by HR, not requested by the employees: work beyond the standard time and on the
          public holidays, paid at the increased rate agreed in the contract (Labour Code, art. 27 and 30(4)) -->
