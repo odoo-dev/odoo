@@ -210,6 +210,7 @@
 "l10n_pg_801700","801700","Cash Difference Loss","l10n_pg_801000","True","expense_other","False","False","","Negative discrepancies in petty cash"
 "l10n_pg_801800","801800","Cash Discount Loss","l10n_pg_801000","True","expense_other","False","False","","Discounts granted to customers for early payment"
 "l10n_pg_801900","801900","Sundry Expenses","l10n_pg_801000","True","expense_other","False","False","","Miscellaneous small expenses"
+"l10n_pg_801950","801950","Non-Creditable GST","l10n_pg_801000","True","expense_other","False","False","","GST paid on mixed-use inputs that cannot be claimed because it relates to exempt sales (Note 5 of Form G1)"
 "l10n_pg_901000","901000","Income Tax","","False","expense_other","False","False","","Parent account for income taxes"
 "l10n_pg_901100","901100","Income Tax Expense","l10n_pg_901000","True","expense_other","False","False","","Taxes owed on company profits."
 "l10n_pg_999999","999999","Current Year Earnings","","True","equity_unaffected","False","False","","Final equity account where the current year's profit or loss is closed."
