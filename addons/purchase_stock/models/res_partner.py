@@ -5,6 +5,12 @@ from datetime import timedelta, datetime, time
 from collections import defaultdict
 
 from odoo import api, fields, models
+import logging
+from time import perf_counter
+
+
+_logger = logging.getLogger(__name__)
+
 
 
 class ResPartner(models.Model):
@@ -40,37 +46,28 @@ class ResPartner(models.Model):
     @api.depends('purchase_line_ids')
     def _compute_on_time_rate(self):
         date_order_days_delta = int(self.env['ir.config_parameter'].sudo().get_param('purchase_stock.on_time_delivery_days', default='365'))
-        # prefetching for future filtering and calculation logic
-        order_lines = self.env['purchase.order.line'].search_fetch(
-            domain=[
-                ('partner_id', 'in', self.ids),
-                ('date_order', '>', fields.Date.today() - timedelta(date_order_days_delta)),
-                ('qty_received', '!=', 0),
-                ('order_id.state', '=', 'purchase'),
-                ('product_id', 'in', self.env['product.product'].sudo()._search([('type', '!=', 'service')])),
-            ],
-            field_names=['date_planned', 'partner_id', 'product_uom_qty'],
+        line_domain = [
+            ('partner_id', 'in', self.ids),
+            ('date_order', '>', fields.Date.today() - timedelta(date_order_days_delta)),
+            ('qty_received', '!=', 0),
+            ('order_id.state', '=', 'purchase'),
+            ('product_id', 'in', self.env['product.product'].sudo()._search([('type', '!=', 'service')])),
+        ]
+        # Aggregate in SQL: a partner can have a huge number of lines/moves, and
+        # fetching them all as records exhausts the memory (cache insertion).
+        PurchaseLine = self.env['purchase.order.line']
+        ordered_by_partner = dict(PurchaseLine._read_group(line_domain, ['partner_id'], ['product_uom_qty:sum']))
+        # Days are compared in UTC, like the former `datetime.date()` comparison.
+        move_groups = self.env['stock.move'].with_context(tz='UTC')._read_group(
+            [('purchase_line_id', 'in', PurchaseLine._search(line_domain)), ('state', '=', 'done')],
+            ['purchase_line_id.partner_id', 'purchase_line_id.date_planned:day', 'date:day'],
+            ['quantity:sum'],
         )
-        lines_quantity = defaultdict(lambda: 0)
-        moves = self.env['stock.move'].search_fetch(
-            domain=[
-                ('purchase_line_id', 'in', order_lines.ids),
-                ('state', '=', 'done'),
-            ],
-            field_names=['purchase_line_id', 'date', 'quantity'],
-        )
-        moves = moves.filtered(lambda m: m.date.date() <= m.purchase_line_id.date_planned.date())
-        for move in moves:
-            lines_quantity[move.purchase_line_id.id] += move.quantity
-        partner_dict = {}
-        for line in order_lines:
-            on_time, ordered = partner_dict.get(line.partner_id, (0, 0))
-            ordered += line.product_uom_qty
-            on_time += lines_quantity[line.id]
-            partner_dict[line.partner_id] = (on_time, ordered)
-        seen_partner = self.env['res.partner']
-        for partner, numbers in partner_dict.items():
-            seen_partner |= partner
-            on_time, ordered = numbers
-            partner.on_time_rate = on_time / ordered * 100 if ordered else -1   # use negative number to indicate no data
-        (self - seen_partner).on_time_rate = -1
+        on_time_by_partner = defaultdict(float)
+        for partner, planned_day, done_day, quantity in move_groups:
+            if planned_day and done_day <= planned_day:
+                on_time_by_partner[partner] += quantity
+        for partner in self:
+            ordered = ordered_by_partner.get(partner)
+            # use negative number to indicate no data
+            partner.on_time_rate = on_time_by_partner[partner] / ordered * 100 if ordered else -1
