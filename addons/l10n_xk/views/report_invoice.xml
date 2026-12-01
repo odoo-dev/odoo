@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="l10n_xk_report_invoice_document" inherit_id="account.report_invoice_document">
+        <t t-call="web.external_layout" position="before">
+            <t t-set="xk_fiscal_number_external_layout">
+                <t t-set="xk_company_fiscal_number" t-value="o.company_id.partner_id._get_additional_identifier('XK_EN')"/>
+                <li t-if="xk_company_fiscal_number and o.company_id.account_fiscal_country_id.code == 'XK'">
+                    Fiscal Number: <span t-out="xk_company_fiscal_number"/>
+                </li>
+            </t>
+        </t>
+        <xpath expr="//t[@t-set='address']" position="after">
+            <t t-set="address">
+                <t t-out="address"/>
+                <t t-set="xk_partner_fiscal_number" t-value="o.partner_id.commercial_partner_id._get_additional_identifier('XK_EN')"/>
+                <t t-if="xk_partner_fiscal_number and o.company_id.account_fiscal_country_id.code == 'XK' and o.partner_id._get_preferred_tax_identifier_vals()">
+                    Fiscal Number: <span t-out="xk_partner_fiscal_number"/>
+                </t>
+            </t>
+        </xpath>
+    </template>
+
+    <template id="l10n_xk_company_address_list" inherit_id="web.company_address_list">
+        <xpath expr="//ul[@name='company_address_list']" position="inside">
+            <t t-if="xk_fiscal_number_external_layout" t-out="xk_fiscal_number_external_layout"/>
+        </xpath>
+    </template>
+</odoo>

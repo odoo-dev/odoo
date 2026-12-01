@@ -30,6 +30,7 @@ from odoo.tools.partner_identifier_validation import (
     it_cuc_validate,
     at_en_validate,
     at_steuernummer_validate,
+    xk_en_validate,
 )
 
 from odoo.addons.base.models.res_country import (
@@ -477,6 +478,11 @@ TIN_METADATA = {
         'placeholder': 'XI123456782',
         'category': 'TIN',
         'countries': ['XI'],
+    },
+    'XK_VAT': {
+        'placeholder': '330000001',
+        'category': 'VAT',
+        'countries': ['XK'],
     },
 }
 
@@ -963,6 +969,16 @@ ADDITIONAL_IDENTIFIERS_METADATA = {
         'placeholder': _lt("402118559023"),
         'category': 'EN',
         'countries': ['UZ'],
+    },
+    'XK_EN': {
+        'sequence': 20,
+        'label': _lt('Fiscal Number'),
+        'help': _lt('Kosovo fiscal number: 9 digits starting with 81 (business number) or 6 (tax number), '
+                    'or 10 digits starting with 1 or 2 (personal number).'),
+        'placeholder': '810000001',
+        'category': 'EN',
+        'validation_function': xk_en_validate,
+        'countries': ['XK'],
     },
     'PASSPORT': {
         'label': _lt('Passport'),

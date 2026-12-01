@@ -1824,6 +1824,12 @@
                 "language_regex": "^(vi)$"
             },
             {
+                "name": "l10n_xk",
+                "filemask": "addons/l10n_xk/i18n/*.po",
+                "new_base": "addons/l10n_xk/i18n/l10n_xk.pot",
+                "language_regex": "^(sq|sr@latin)$"
+            },
+            {
                 "name": "l10n_yt",
                 "filemask": "addons/l10n_yt/i18n/*.po",
                 "new_base": "addons/l10n_yt/i18n/l10n_yt.pot",
