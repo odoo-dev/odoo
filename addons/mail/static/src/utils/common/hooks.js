@@ -22,6 +22,7 @@ import { OVERLAY_SYMBOL } from "@web/core/overlay/overlay_container";
 import { useEnv } from "@web/owl2/utils";
 import { makeDraggableHook } from "@web/core/utils/draggable_hook_builder_owl";
 import { useService } from "@web/core/utils/hooks";
+import { debounce } from "@web/core/utils/timing";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { UIPlugin } from "@web/core/ui/ui_plugin";
 
@@ -572,12 +573,99 @@ export function useMessageSelection() {
     return new MessageSelectionState();
 }
 
-export function useMicrophoneVolume() {
+/**
+ * @param {Object} [options]
+ * @param {boolean} [options.playback=false] whether the captured voice is played back
+ *  through the selected speakers while active, so that the user can check both devices.
+ *  With voice activation, only the voice above the detection sensitivity is played back,
+ *  as the other participants of a call would hear it. With push-to-talk, the voice is
+ *  always played back, without having to hold the key.
+ */
+export function useMicrophoneVolume({ playback = false } = {}) {
     let isClosed = false;
     let audioTrack = null;
+    /** @type {HTMLAudioElement|null} */
+    let audioElement = null;
     let disconnectAudioMonitor;
     let audioMonitorPromise;
     const store = useService("mail.store");
+    async function startPlayback(track) {
+        audioElement = new window.Audio();
+        audioElement.srcObject = new MediaStream([track]);
+        await audioElement.setSinkId?.(store.settings.audioOutputDeviceId).catch(() => {});
+        await Promise.resolve(audioElement.play()).catch(() => {});
+    }
+    function stopPlayback() {
+        if (!audioElement) {
+            return;
+        }
+        audioElement.pause();
+        // A media element with an active srcObject is kept alive by the browser.
+        audioElement.srcObject = null;
+        audioElement.load();
+        audioElement = null;
+    }
+    /**
+     * The monitor works on a clone of the track, so disabling the played back track does not
+     * affect the volume shown to the user.
+     *
+     * @param {MediaStreamTrack} track
+     */
+    async function startMonitor(track) {
+        const useVoiceActivation = playback && !store.settings.usePushToTalk;
+        track.enabled = !useVoiceActivation;
+        audioMonitorPromise = monitorAudio(track, {
+            onTic: (value) => {
+                state.value = value;
+            },
+            ...(useVoiceActivation && {
+                onThreshold: (isAboveThreshold) => {
+                    track.enabled = isAboveThreshold;
+                },
+                volumeThreshold: store.settings.voiceActivationThreshold,
+            }),
+            processInterval: 100,
+        });
+        disconnectAudioMonitor = await audioMonitorPromise;
+    }
+    // same delay as when the voice activation settings change during a call
+    const restartMonitor = debounce(async () => {
+        const track = audioTrack;
+        if (!track || !state.isReady) {
+            return;
+        }
+        state.isReady = false;
+        await disconnectAudioMonitor?.();
+        disconnectAudioMonitor = undefined;
+        await startMonitor(track);
+        if (isClosed) {
+            disconnectAudioMonitor?.();
+        }
+        state.isReady = true;
+    }, 500);
+    if (playback) {
+        useOnChange(
+            () => [store.settings.voiceActivationThreshold, store.settings.usePushToTalk],
+            () => audioTrack && restartMonitor(),
+            { initialRun: false }
+        );
+        useOnChange(
+            () => [store.settings.audioOutputDeviceId],
+            (deviceId) => audioElement?.setSinkId?.(deviceId).catch(() => {}),
+            { initialRun: false }
+        );
+        useOnChange(
+            () => [store.settings.audioInputDeviceId],
+            async () => {
+                if (audioTrack) {
+                    // restart the test with the newly selected microphone
+                    await state.toggle();
+                    await state.toggle();
+                }
+            },
+            { initialRun: false }
+        );
+    }
     const state = proxy({
         isReady: true,
         isActive: false,
@@ -589,6 +677,7 @@ export function useMicrophoneVolume() {
             state.isReady = false;
             disconnectAudioMonitor?.();
             disconnectAudioMonitor = undefined;
+            stopPlayback();
             if (audioTrack) {
                 audioTrack.stop();
                 audioTrack = null;
@@ -613,20 +702,22 @@ export function useMicrophoneVolume() {
                 track.stop();
                 return;
             }
-            audioMonitorPromise = monitorAudio(track, {
-                onTic: (value) => {
-                    state.value = value;
-                },
-                processInterval: 100,
-            });
-            disconnectAudioMonitor = await audioMonitorPromise;
+            await startMonitor(track);
             audioTrack = track;
+            if (playback && !isClosed) {
+                await startPlayback(track);
+                if (isClosed) {
+                    stopPlayback();
+                }
+            }
             state.isActive = true;
             state.isReady = true;
         },
     });
     onWillUnmount(async () => {
         isClosed = true;
+        restartMonitor.cancel();
+        stopPlayback();
         await audioMonitorPromise;
         audioTrack?.stop();
         disconnectAudioMonitor?.();

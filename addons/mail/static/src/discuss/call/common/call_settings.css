@@ -19,6 +19,36 @@
     }
 }
 
+/* button and meter on one line, hint under the meter */
+.o-discuss-CallSettings-audioTest {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.25rem;
+}
+
+/* fits both labels so the meter does not move when the test starts or stops */
+.o-discuss-CallSettings-testAudio {
+    min-width: 11em;
+}
+
+.o-discuss-CallSettings-audioTestHint {
+    grid-column: 2;
+}
+
+.o-discuss-CallSettings-volumeMeter {
+    height: 1.5rem;
+    background: linear-gradient(
+        to right,
+        var(--o-success) var(--volume, 0%),
+        var(--o-bs-form-range-track-bg) var(--volume, 0%)
+    );
+    /* rounded vertical segments, spaced out so the last one is never cut off */
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='24'%3E%3Crect width='4' height='24' rx='2'/%3E%3C/svg%3E")
+        left center / 7px 100% space no-repeat;
+}
+
 .o-discuss-CallSettings .o-mail-TabHeader {
     flex-grow: 1;
     justify-content: center;

@@ -14,6 +14,7 @@ import { parseRawValue, toRawValue } from "@mail/utils/common/local_storage";
 import { Settings } from "@mail/core/common/settings_model";
 import { makeRecordFieldLocalId } from "@mail/model/misc";
 import {
+    advanceTime,
     describe,
     expect,
     keyDown,
@@ -23,7 +24,12 @@ import {
     waitForNone,
     waitUntil,
 } from "@odoo/hoot";
-import { contains, getService, mountWithCleanup } from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    getService,
+    mountWithCleanup,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
 import { patch } from "@web/core/utils/patch";
 
 import { isBrowserChrome } from "@web/core/browser/feature_detection";
@@ -117,7 +123,8 @@ test("Renders the call settings", async () => {
     await waitFor(`.o-dropdown-item:text(${browserDefaultLabel}):count(1)`);
     await waitFor("label[aria-label='Enable Push-to-talk']:count(1)");
     await waitFor("input[title='Voice detection sensitivity']:count(1)");
-    await waitFor(".o-discuss-CallSettings button:text('Test'):count(1)");
+    await waitFor(".o-discuss-CallSettings button:text('Test audio'):count(1)");
+    await waitFor(".o-discuss-CallSettings-volumeMeter[role='meter']:count(1)");
     await contains("button[title='Video']:count(1)").click();
     await waitFor("div[aria-label='Camera']:count(1)");
     await waitFor(".o-mail-DeviceSelect-button:has(:text('Click to activate')):count(1)");
@@ -129,6 +136,111 @@ test("Renders the call settings", async () => {
     await waitFor(`.o-dropdown-item:text(${browserDefaultLabel}):count(1)`);
     await waitFor("label span:text('Auto-focus speaker'):count(1)");
     await waitFor("label span:text('Blur video background'):count(1)");
+});
+
+test("audio test plays the microphone back through the selected speakers", async () => {
+    mockGetMedia();
+    const audioElements = [];
+    patchWithCleanup(HTMLMediaElement.prototype, {
+        play() {
+            audioElements.push(this);
+            expect.step("play");
+            return Promise.resolve();
+        },
+        setSinkId(deviceId) {
+            expect.step(`setSinkId:${deviceId}`);
+            return Promise.resolve();
+        },
+    });
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    const store = getService("mail.store");
+    store.settings.audioOutputDeviceId = "mockSpeakerId";
+    await openDiscuss(channelId);
+    await waitFor("[title='Open Actions Menu']:count(1)");
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
+    // available with push-to-talk too, as it is not only about voice detection
+    await contains("label[aria-label='Enable Push-to-talk']:count(1)").click();
+    await contains(".o-discuss-CallSettings-testAudio:text('Test audio'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings-testAudio:text('Stop test'):count(1)");
+    await expect.waitForSteps(["setSinkId:mockSpeakerId", "play"]);
+    expect(audioElements[0].srcObject).toBeInstanceOf(MediaStream);
+    // played back without holding the push-to-talk key
+    expect(audioElements[0].srcObject.getAudioTracks()[0].enabled).toBe(true);
+    store.settings.audioOutputDeviceId = "mockSpeakerId2";
+    await expect.waitForSteps(["setSinkId:mockSpeakerId2"]);
+    await contains(".o-discuss-CallSettings-testAudio:text('Stop test'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings-testAudio:text('Test audio'):count(1)");
+    expect(audioElements[0].srcObject).toBe(null);
+});
+
+test("audio test mutes and deafens in the call, then restores it", async () => {
+    mockGetMedia();
+    patchWithCleanup(HTMLMediaElement.prototype, {
+        play: () => Promise.resolve(),
+        setSinkId: () => Promise.resolve(),
+    });
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    const rtc = getService("discuss.rtc");
+    rtc.microphonePermission = "granted";
+    await openDiscuss(channelId);
+    await waitFor("[title='Open Actions Menu']:count(1)");
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Start Call'):count(1)").click();
+    await waitFor(".o-discuss-Call:count(1)");
+    await waitUntil(() => rtc.selfSession);
+    if (rtc.selfSession.is_muted) {
+        await rtc.unmute();
+    }
+    expect(rtc.selfSession.is_muted).toBe(false);
+    expect(rtc.selfSession.is_deaf).toBe(false);
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
+    await waitFor(
+        ".o-discuss-CallSettings-testAudio[data-tooltip=\"You'll be muted and deafened in the call during the audio test.\"]:count(1)"
+    );
+    await contains(".o-discuss-CallSettings-testAudio:text('Test audio'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings-testAudio:text('Stop test'):count(1)");
+    await waitUntil(() => rtc.selfSession.is_muted && rtc.selfSession.is_deaf);
+    await contains(".o-discuss-CallSettings-testAudio:text('Stop test'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings-testAudio:text('Test audio'):count(1)");
+    await waitUntil(() => !rtc.selfSession.is_muted && !rtc.selfSession.is_deaf);
+});
+
+test("audio test only plays back the voice above the detection sensitivity", async () => {
+    mockGetMedia();
+    const audioElements = [];
+    patchWithCleanup(HTMLMediaElement.prototype, {
+        play() {
+            audioElements.push(this);
+            return Promise.resolve();
+        },
+        setSinkId() {
+            return Promise.resolve();
+        },
+    });
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
+    await contains(".o-discuss-CallSettings-testAudio:text('Test audio'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings-testAudio:text('Stop test'):count(1)");
+    expect(audioElements).toHaveLength(1);
+    const [track] = audioElements[0].srcObject.getAudioTracks();
+    // the mocked microphone is silent, so below the voice detection sensitivity
+    expect(track.enabled).toBe(false);
+    await contains("label[aria-label='Enable Push-to-talk']:count(1)").click();
+    await advanceTime(500);
+    await waitUntil(() => track.enabled);
 });
 
 test("activate push to talk", async () => {

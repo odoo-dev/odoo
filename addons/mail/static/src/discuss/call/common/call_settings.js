@@ -40,20 +40,78 @@ export class CallSettings extends Component {
         this.showCameraPreview = signal(false);
         this.store = useService("mail.store");
         this.rtc = useService("discuss.rtc");
-        this.microphoneVolume = useMicrophoneVolume();
+        this.microphoneVolume = useMicrophoneVolume({ playback: true });
         this.pttExtService = usePlugin(PttExtensionPlugin);
         useListener(window, "keydown", (ev) => this._onKeyDown(ev), { capture: true });
         useListener(window, "keyup", (ev) => this._onKeyUp(ev), { capture: true });
         onWillUnmount(() => (this.store.settings.isRegisteringKey = false));
+        onWillUnmount(() => this.restoreCallAfterAudioTest());
         this.isMobileOS = isMobileOS;
     }
 
+    /**
+     * What the audio test changed in the ongoing call, to undo it once the test stops.
+     */
+    audioTestCallChanges = { muted: false, deafened: false };
+
+    get audioTestTooltip() {
+        return this.rtc.selfSession
+            ? _t("You'll be muted and deafened in the call during the audio test.")
+            : "";
+    }
+
     get stopText() {
-        return _t("Stop");
+        return _t("Stop test");
     }
 
     get testText() {
-        return _t("Test");
+        return _t("Test audio");
+    }
+
+    async onClickTestAudio() {
+        if (this.microphoneVolume.isActive) {
+            await this.microphoneVolume.toggle();
+            await this.restoreCallAfterAudioTest();
+            return;
+        }
+        // before playing back, so that the call and the test do not hear each other
+        await this.silenceCallForAudioTest();
+        await this.microphoneVolume.toggle();
+        if (!this.microphoneVolume.isActive) {
+            // e.g. the microphone permission was denied
+            await this.restoreCallAfterAudioTest();
+        }
+    }
+
+    async silenceCallForAudioTest() {
+        const session = this.rtc.selfSession;
+        if (!session) {
+            return;
+        }
+        if (!session.is_muted) {
+            this.audioTestCallChanges.muted = true;
+            await this.rtc.mute();
+        }
+        if (!session.is_deaf) {
+            this.audioTestCallChanges.deafened = true;
+            await this.rtc.deafen();
+        }
+    }
+
+    async restoreCallAfterAudioTest() {
+        const { muted, deafened } = this.audioTestCallChanges;
+        this.audioTestCallChanges = { muted: false, deafened: false };
+        const session = this.rtc.selfSession;
+        if (!session) {
+            return;
+        }
+        // only undo what the test did: keep what the user changed during the test
+        if (deafened && session.is_deaf) {
+            await this.rtc.undeafen();
+        }
+        if (muted && session.is_muted) {
+            await this.rtc.unmute();
+        }
     }
 
     _onKeyDown(ev) {

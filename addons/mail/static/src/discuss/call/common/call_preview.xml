@@ -48,5 +48,8 @@
                 <i class="oi oi-fw oi-filled" data-icon="settings"/>
             </a>
         </div>
+        <small t-if="this.props.hasSettingsAtBottom and this.state.audioStream" class="o-mail-CallPreview-playbackHint d-block text-center text-muted mt-2">
+            You can hear yourself to check your microphone and speakers.
+        </small>
     </t>
 </templates>
