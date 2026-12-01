@@ -3,7 +3,7 @@ import { localization } from "@web/core/l10n/localization";
 import { clamp } from "@web/core/utils/numbers";
 import { hasTouch } from "@web/core/browser/feature_detection";
 
-import { Component, onMounted, onWillUnmount, signal, t, useProps } from "@odoo/owl";
+import { Component, onWillUnmount, signal, t, useListener, useProps } from "@odoo/owl";
 
 const isScrollSwipable = (scrollables) => ({
     left: !scrollables.filter((e) => e.scrollLeft !== 0).length,
@@ -16,6 +16,7 @@ export const onSwipeType = t.object({
     action: t.function().optional(),
     bgColor: t.string().optional(),
     icon: t.string().optional(),
+    iconClass: t.string().optional(),
     slot: t.object().optional(),
     // name of a slot given to the swiper, rendered instead of `slot`
     slotName: t.string().optional(),
@@ -43,6 +44,10 @@ export class ActionSwiper extends Component {
         swipeThreshold: t.number().optional(),
         // speed (px/ms) above which a shorter swipe (a flick) performs the action
         flickVelocity: t.number().optional(),
+        // furthest distance (px) the content follows the finger, the width by default
+        swipeMaxDistance: t.number().optional(),
+        // let the touch events reach the page until a swipe starts, e.g. for a vertical scroll
+        propagateTouchBeforeSwipe: t.boolean().optional(),
     });
     static swipeDistanceRatio = 4;
     static swipeEffectiveThreshold = 10;
@@ -66,14 +71,8 @@ export class ActionSwiper extends Component {
         this.isVerticalScroll = undefined;
         this.swipedDistance = 0;
         this.isSwipeStarted = false;
-        const _onTouchMove = (ev) => this._onTouchMoveSwipe(ev);
-        const _onTouchEnd = (ev) => this._onTouchEndSwipe(ev);
-        onMounted(() => {
-            if (this.localizedProps) {
-                this.root().addEventListener("touchmove", _onTouchMove, { capture: true });
-                this.root().addEventListener("touchend", _onTouchEnd, { capture: true });
-            }
-        });
+        useListener(this.root, "touchmove", (ev) => this._onTouchMoveSwipe(ev), { capture: true });
+        useListener(this.root, "touchend", (ev) => this._onTouchEndSwipe(ev), { capture: true });
         onWillUnmount(() => {
             browser.clearTimeout(this.actionTimeoutId);
             browser.clearTimeout(this.resetTimeoutId);
@@ -97,7 +96,7 @@ export class ActionSwiper extends Component {
      */
     _onTouchEndSwipe(ev) {
         if (this.isVerticalScroll) {
-            ev.stopPropagation();
+            this.stopTouchPropagation(ev);
             this.isVerticalScroll = undefined;
             return;
         }
@@ -136,7 +135,7 @@ export class ActionSwiper extends Component {
      */
     _onTouchMoveSwipe(ev) {
         if (this.isVerticalScroll) {
-            ev.stopPropagation();
+            this.stopTouchPropagation(ev);
             return;
         }
         if (this.isSwipeEnabled) {
@@ -152,24 +151,25 @@ export class ActionSwiper extends Component {
                     Math.abs(deltaX) < this.constructor.swipeEffectiveThreshold &&
                     Math.abs(deltaY) < this.constructor.swipeEffectiveThreshold
                 ) {
-                    ev.stopPropagation();
+                    this.stopTouchPropagation(ev);
                     return; // not enough movement yet to decide, don't touch native scroll
                 }
 
                 this.isVerticalScroll = Math.abs(deltaX) < Math.abs(deltaY);
                 if (this.isVerticalScroll) {
-                    ev.stopPropagation();
+                    this.stopTouchPropagation(ev);
                     this._reset();
                     return;
                 }
             }
 
+            const maxDistance = this.props.swipeMaxDistance ?? this.containerWidth;
             this.swipedDistance = clamp(
                 ev.touches[0].clientX - this.startX,
-                onLeftSwipe ? -this.containerWidth : 0,
-                onRightSwipe ? this.containerWidth : 0
+                onLeftSwipe ? -maxDistance : 0,
+                onRightSwipe ? maxDistance : 0
             );
-            ev.stopPropagation();
+            this.stopTouchPropagation(ev);
             if (this.isSwipeStarted) {
                 // Prevent the browser to navigate back/forward when using swipe
                 // gestures while still allowing to scroll vertically.
@@ -261,7 +261,22 @@ export class ActionSwiper extends Component {
         );
     }
 
+    /** @param {TouchEvent} ev */
+    stopTouchPropagation(ev) {
+        if (this.isSwipeStarted || !this.props.propagateTouchBeforeSwipe) {
+            ev.stopPropagation();
+        }
+    }
+
     handleSwipe(action) {
+        if (this.props.animationType === "spring") {
+            try {
+                action();
+            } finally {
+                this._reset();
+            }
+            return;
+        }
         this.applyStyle(this.swipedDistance);
         this.actionTimeoutId = browser.setTimeout(async () => {
             if (this.props.animationType === "bounce") {

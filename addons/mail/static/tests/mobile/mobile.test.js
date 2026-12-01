@@ -29,7 +29,7 @@ import {
 import { mockTouch, mockUserAgent } from "@odoo/hoot-mock";
 
 import { location } from "@web/core/browser/browser";
-import { contains, serverState } from "@web/../tests/web_test_helpers";
+import { contains, serverState, swipeLeft, swipeRight } from "@web/../tests/web_test_helpers";
 
 describe.current.tags("mobile");
 defineMailModels();
@@ -188,4 +188,42 @@ test("activity mark done popover buttons do not overlap (mobile)", async () => {
             expect(rects[i].top).toBeGreaterThan(rects[i - 1].bottom);
         }
     }
+});
+
+test("swipe a message to reply (mobile)", async () => {
+    mockTouch(true);
+    mockUserAgent("android");
+    const pyEnv = await startServer();
+    const partnerId = pyEnv["res.partner"].create({ name: "Demo" });
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    pyEnv["mail.message"].create([
+        {
+            author_id: partnerId,
+            body: "Hello from Demo",
+            message_type: "comment",
+            model: "discuss.channel",
+            res_id: channelId,
+        },
+        {
+            author_id: serverState.partnerId,
+            body: "My message",
+            message_type: "comment",
+            model: "discuss.channel",
+            res_id: channelId,
+        },
+    ]);
+    await start();
+    await openDiscuss(channelId);
+    const demoMessage = ".o-mail-Message:contains('Hello from Demo') .o_actionswiper";
+    await swipeRight(demoMessage);
+    await waitFor(".o-mail-Composer:contains('Replying to Demo')");
+    // swiping the message being replied to keeps the reply
+    await swipeRight(demoMessage);
+    await waitFor(".o-mail-Composer:contains('Replying to Demo')");
+    // own messages are aligned right, so they are swiped to the left
+    const ownMessage = ".o-mail-Message:contains('My message') .o_actionswiper";
+    await swipeRight(ownMessage);
+    await waitFor(".o-mail-Composer:contains('Replying to Demo')");
+    await swipeLeft(ownMessage);
+    await waitFor(`.o-mail-Composer:contains('Replying to ${serverState.partnerName}')`);
 });

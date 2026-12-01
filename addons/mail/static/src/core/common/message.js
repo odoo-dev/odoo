@@ -30,6 +30,7 @@ import {
 } from "@odoo/owl";
 import { MessageSearchPlugin, useSearchHighlight } from "@mail/core/common/message_search_plugin";
 
+import { ActionSwiper } from "@web/core/action_swiper/action_swiper";
 import { isMobileOS } from "@web/core/browser/feature_detection";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
@@ -63,6 +64,13 @@ import { computedShallowEqual } from "@mail/utils/common/signal";
 import { PANEL_CONTAINER_TYPE } from "@mail/core/common/action";
 import { QuickReactionAction } from "@mail/core/common/quick_reaction_menu";
 
+// Fixed px rather than the default share of the width, so the swipe stays about 1cm on phones and
+// tablets alike: past the 48px touch target so a sloppy tap or a drifting scroll never replies.
+const SWIPE_REPLY_THRESHOLD = 64; // px
+// The message stops 16px past the threshold: enough to feel the reply is armed while the icon
+// behind it is revealed, without dragging the message off screen.
+const SWIPE_REPLY_MAX_DISTANCE = 80; // px
+
 /** Button of the dropdown of the actions that do not fit in the quick actions of a message. */
 class MoreMessageInlineAction extends CircleInlineAction {
     get classObj() {
@@ -77,6 +85,7 @@ export class Message extends Component {
     static SHADOW_LINK_HOVER_COLOR = "#564b79";
     static components = {
         ActionList,
+        ActionSwiper,
         AttachmentList,
         Composer,
         Dropdown,
@@ -705,6 +714,40 @@ export class Message extends Component {
             markEventHandled(ev, "Message.ClickFailure");
         }
         this.popover.open(ev.target, { message: this.message });
+    }
+
+    getSwiperProps() {
+        const replyAction = this.messageActions.get("reply-to");
+        if (
+            !isMobileOS() ||
+            !this.props.thread?.channel ||
+            !this.props.hasActions ||
+            !this.message.hasActions ||
+            !replyAction
+        ) {
+            return {};
+        }
+        const replySwipe = {
+            action: () => this.onSwipeReply(replyAction),
+            icon: "reply",
+            iconClass: "fs-5 p-2 rounded-circle bg-200",
+        };
+        return {
+            onLeftSwipe: this.isAlignedRight ? replySwipe : undefined,
+            onRightSwipe: this.isAlignedRight ? undefined : replySwipe,
+            animationType: "spring",
+            swipeThreshold: SWIPE_REPLY_THRESHOLD,
+            swipeMaxDistance: SWIPE_REPLY_MAX_DISTANCE,
+            propagateTouchBeforeSwipe: true,
+        };
+    }
+
+    /** @param {import("@mail/core/common/action").Action} replyAction */
+    onSwipeReply(replyAction) {
+        if (this.isEditing || this.message.eq(this.props.thread?.composer.replyToMessage)) {
+            return;
+        }
+        replyAction.onSelected();
     }
 
     /** @param {MouseEvent} [ev] */
