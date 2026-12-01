@@ -1,0 +1,502 @@
+/* Conversation search of channels: the Odoo search view's structure (facets, "Search … for:"
+   rows, Filters next to Recent) built from Bootstrap utilities and Odoo tokens. Only what the
+   utilities can't say lives here. Colors are theme tokens, so dark mode needs no companion. */
+
+/* Field ------------------------------------------------------------------- */
+
+/* icon and buttons stay on the first row; only the facets and the text wrap */
+.o-mail-SearchField {
+    --mail-SearchField-control-size: 2rem;
+
+    min-height: calc(var(--mail-SearchField-control-size) + 2 * var(--o-bs-spacer-1));
+    padding: var(--o-bs-spacer-1);
+    padding-inline-start: var(--o-bs-spacer-2);
+    background-color: var(--o-view-background-color);
+    cursor: text;
+
+    &.o-focused {
+        border-color: var(--o-bs-input-focus-border-color);
+        box-shadow: var(--o-bs-input-focus-box-shadow);
+    }
+}
+
+.o-mail-SearchField-body {
+    gap: var(--o-bs-spacer-1);
+}
+
+/* the facets wrap with the text, as if they were its siblings */
+.o-mail-SearchField-facets {
+    display: contents;
+}
+
+.o-mail-SearchField-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: var(--mail-SearchField-control-size);
+    color: var(--secondary-color);
+
+    .o-focused > & {
+        color: var(--body-color);
+    }
+}
+
+.o-mail-SearchField-input {
+    flex: 1 1 5rem;
+    min-width: 5rem;
+    height: var(--mail-SearchField-control-size);
+    padding: 0;
+    outline: 0; /* the field shows the focus, see .o-focused */
+
+    &::placeholder {
+        color: var(--secondary-color);
+    }
+}
+
+.o-mail-SearchField-btn {
+    min-width: var(--mail-SearchField-control-size);
+    height: var(--mail-SearchField-control-size);
+    padding: 0 var(--o-bs-spacer-1);
+    justify-content: center;
+}
+
+/* Facet: Odoo's search facet, with avatars for people and icons for content */
+.o-mail-SearchFacet {
+    height: var(--mail-SearchField-control-size, 2rem);
+    border: 1px solid transparent;
+    cursor: pointer;
+    animation: o-mail-SearchFacet-in 0.15s ease-out;
+
+    &:hover {
+        border-color: var(--border-color);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--o-bs-focus-ring-color);
+        outline-offset: 1px;
+    }
+    &.o-text {
+        cursor: text;
+    }
+    &.o-small {
+        height: 1.5rem;
+        cursor: inherit;
+        animation: none;
+    }
+}
+
+@keyframes o-mail-SearchFacet-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.o-mail-SearchFacet-avatar {
+    width: 1rem;
+    height: 1rem;
+    object-fit: cover;
+}
+
+.o-mail-SearchFacet-value {
+    max-width: 9rem;
+}
+
+.o-mail-SearchFacet-or {
+    color: var(--secondary-color);
+}
+
+.o-mail-SearchFacet-remove {
+    width: 1.75rem;
+    color: var(--secondary-color);
+
+    &:hover {
+        color: var(--danger);
+    }
+}
+
+/* Popover ----------------------------------------------------------------- */
+
+.o-mail-SearchPopover {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + var(--o-bs-spacer-1));
+    z-index: var(--o-bs-zindex-dropdown);
+    /* short enough to leave some results in view below it */
+    max-height: min(60vh, 34rem);
+    overflow: hidden;
+    box-shadow: var(--o-bs-popover-box-shadow);
+    animation: o-mail-SearchPopover-in 0.12s ease-out;
+}
+
+@keyframes o-mail-SearchPopover-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.o-mail-SearchPopover-back {
+    min-width: 2rem;
+    height: 2rem;
+}
+
+.o-mail-SearchPopover-foot {
+    background-color: var(--tertiary-bg);
+}
+
+/* Quick rows: Odoo's "Search author for: mar", ▸ on the leading side, avatars after */
+.o-mail-SearchQuick {
+    position: relative;
+    min-height: 2.25rem;
+    padding-inline: 1.75rem var(--o-bs-spacer-2);
+    cursor: pointer;
+
+    &.o-active,
+    &:hover {
+        background-color: var(--o-bs-dropdown-link-hover-bg);
+    }
+    &.o-child {
+        min-height: 2rem;
+        padding-inline-start: 3.5rem;
+    }
+}
+
+.o-mail-SearchQuick-expand {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 1.75rem;
+}
+
+.o-mail-SearchQuick-avatar {
+    width: 1.25rem;
+    height: 1.25rem;
+    object-fit: cover;
+}
+
+.o-mail-SearchQuick-query {
+    color: var(--primary-text-emphasis);
+    font-weight: var(--o-bs-font-weight-medium);
+}
+
+/* overlapping avatars: who a row or a dropdown stands for */
+.o-mail-SearchAvatars {
+    img {
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 2px solid var(--o-view-background-color);
+        object-fit: cover;
+    }
+    img + img {
+        margin-inline-start: -0.5rem;
+    }
+}
+
+/* A recent search: its facets in small, its age, its ✕ */
+.o-mail-SearchRecent {
+    min-height: 2.25rem;
+    padding: var(--o-bs-spacer-1);
+    cursor: pointer;
+
+    &.o-active,
+    &:hover {
+        background-color: var(--o-bs-dropdown-link-hover-bg);
+    }
+}
+
+/* shown with its row: hovered, highlighted or reached with the keyboard */
+.o-mail-SearchRecent-remove {
+    min-width: 2rem;
+    height: 2rem;
+    opacity: 0;
+
+    .o-mail-SearchRecent:hover &,
+    .o-mail-SearchRecent.o-active &,
+    .o-mail-SearchRecent:focus-within & {
+        opacity: 1;
+    }
+}
+
+/* Panel: Filters next to Recent; stacked when narrow */
+.o-mail-SearchPanel {
+    min-height: 0;
+}
+
+.o-mail-SearchPanel-filters {
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.o-mail-SearchPanel-recent {
+    flex: 1 1 12rem;
+    min-width: 0;
+    border-inline-start: 1px solid var(--border-color);
+}
+
+.o-mail-SearchPanel-section {
+    margin: 0 calc(-1 * var(--o-bs-spacer-2)) var(--o-bs-spacer-2);
+    padding: var(--o-bs-spacer-1) var(--o-bs-spacer-2) var(--o-bs-spacer-2);
+
+    /* the section of a clicked facet */
+    &.o-flash {
+        background-color: var(--primary-bg-subtle);
+    }
+}
+
+.o-mail-SearchPanel-hint {
+    font-weight: var(--o-bs-font-weight-normal);
+}
+
+/* a highlighted control, while the focus stays in the field (↑ ↓ ← →) */
+.o-mail-SearchChip.o-active,
+.o-mail-SearchSelect-toggle.o-active {
+    outline: 2px solid var(--o-bs-focus-ring-color);
+    outline-offset: 1px;
+}
+
+/* toggle chips: Contains, Date, Threads; "on" like an active facet */
+.o-mail-SearchChip {
+    max-width: 100%;
+
+    &.o-on {
+        border-color: var(--primary-border-subtle);
+        background-color: var(--primary-bg-subtle);
+        color: var(--primary-text-emphasis);
+        font-weight: var(--o-bs-font-weight-medium);
+    }
+}
+
+/* Author, Mentions: a dropdown of every member */
+.o-mail-SearchSelect-toggle {
+    gap: var(--o-bs-spacer-2);
+    min-height: 2.25rem;
+}
+
+.o-mail-SearchSelect-menu {
+    min-width: 16rem;
+}
+
+.o-mail-SearchSelect-list {
+    max-height: 15rem;
+}
+
+.o-mail-SearchSelect-avatar {
+    width: 1.5rem;
+    height: 1.5rem;
+    object-fit: cover;
+}
+
+/* Results ----------------------------------------------------------------- */
+
+/* count, sort, position and stepper */
+.o-mail-SearchMessageResult-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 2.75rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--o-view-background-color);
+    font-size: var(--o-bs-font-size-sm);
+
+    .o-mail-SearchMessageResult-sort {
+        gap: 1px;
+    }
+}
+
+.o-mail-SearchMessageResult-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+}
+
+.o-mail-SearchMessageResult-progress {
+    position: relative;
+    height: 2px;
+    overflow: hidden;
+    background-color: var(--border-color);
+
+    &::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 34%;
+        background-color: var(--o-action);
+        animation: o-mail-SearchMessageResult-progress 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes o-mail-SearchMessageResult-progress {
+    from {
+        left: -34%;
+    }
+    to {
+        left: 100%;
+    }
+}
+
+.o-mail-SearchMessageResult.o-updating .o-mail-MessageCardList {
+    opacity: 0.5;
+    transition: opacity 0.15s ease;
+}
+
+.o-mail-SearchMessageResult-emptyIcon {
+    width: 3rem;
+    height: 3rem;
+    background-color: var(--tertiary-bg);
+    color: var(--secondary-color);
+}
+
+/* Result cards, grouped by place */
+.o-mail-MessageCardList.o-search {
+    padding: 0 var(--o-bs-spacer-2) var(--o-bs-spacer-2);
+}
+
+.o-mail-MessageCard-place {
+    padding: var(--o-bs-spacer-3) var(--o-bs-spacer-1) var(--o-bs-spacer-2);
+    color: var(--secondary-color);
+}
+
+.o-mail-MessageCard {
+    position: relative;
+    display: flex;
+    gap: var(--o-bs-spacer-2);
+    margin-bottom: var(--o-bs-spacer-2);
+    padding: var(--o-bs-spacer-2);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg);
+    background-color: var(--o-view-background-color);
+    font-size: var(--o-bs-font-size-sm);
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--o-bs-input-border-color);
+    }
+    &:focus-visible {
+        outline: 2px solid var(--o-bs-focus-ring-color);
+        outline-offset: 1px;
+    }
+    &.o-current {
+        border-color: var(--o-action);
+        background-color: color-mix(in srgb, var(--o-action) 8%, var(--o-view-background-color));
+    }
+}
+
+.o-mail-MessageCard-avatar {
+    width: 2rem;
+    height: 2rem;
+    flex-shrink: 0;
+    border-radius: var(--border-radius);
+    object-fit: cover;
+}
+
+.o-mail-MessageCard-body {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+
+    p {
+        margin: 0;
+    }
+    img {
+        display: none;
+    }
+    .o-mail-Message-searchHighlight {
+        padding: 0 2px;
+        border-radius: var(--border-radius-sm);
+        background-color: var(--warning-bg-subtle);
+        color: inherit;
+    }
+}
+
+.o-mail-MessageCard-file {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--o-bs-spacer-1);
+    max-width: 100%;
+    height: 1.75rem;
+    padding: 0 var(--o-bs-spacer-2) 0 var(--o-bs-spacer-1);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: var(--tertiary-bg);
+    font-size: var(--o-bs-font-size-sm);
+
+    .oi {
+        color: var(--secondary-color);
+    }
+}
+
+.o-mail-MessageCard-thumb {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: var(--border-radius-sm);
+    object-fit: cover;
+}
+
+/* shown on the hovered, focused or current card */
+.o-mail-MessageCard-jumpBtn {
+    position: absolute;
+    top: var(--o-bs-spacer-1);
+    inset-inline-end: var(--o-bs-spacer-1);
+    min-height: 2rem;
+    opacity: 0;
+
+    .o-mail-MessageCard:hover &,
+    .o-mail-MessageCard:focus-within &,
+    .o-mail-MessageCard.o-current &,
+    &:focus-visible {
+        opacity: 1;
+    }
+}
+
+/* Platform ---------------------------------------------------------------- */
+
+/* direction arrows point the way the text reads */
+.o_rtl {
+    .o-mail-SearchQuick-expand .oi[data-icon="arrow_right"],
+    .o-mail-SearchPopover-back .oi,
+    .o-mail-MessageCard-outIcon {
+        transform: scaleX(-1);
+    }
+}
+
+/* nothing to hover on touch screens: show what hovering reveals */
+@media (hover: none) {
+    .o-mail-MessageCard-jumpBtn,
+    .o-mail-SearchRecent-remove {
+        opacity: 1;
+    }
+}
+
+/* fingers need bigger targets */
+@media (pointer: coarse) {
+    .o-mail-SearchField {
+        --mail-SearchField-control-size: 2.75rem;
+    }
+    .o-mail-SearchFacet-remove,
+    .o-mail-SearchRecent-remove,
+    .o-mail-SearchPopover-back,
+    .o-mail-SearchMessageResult-step {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+    .o-mail-SearchChip,
+    .o-mail-SearchSelect-toggle,
+    .o-mail-MessageCard-jumpBtn,
+    .o-mail-SearchPopover-foot .btn {
+        min-height: 2.75rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o-mail-SearchFacet,
+    .o-mail-SearchPopover,
+    .o-mail-SearchMessageResult-progress::after {
+        animation: none;
+    }
+    .o-mail-SearchMessageResult.o-updating .o-mail-MessageCardList {
+        transition: none;
+    }
+}

@@ -68,7 +68,12 @@ export class Discuss extends Component {
             window,
             "keydown",
             (ev) => {
-                if (getActiveHotkey(ev) === "escape" && !this.thread?.composer?.isFocused) {
+                if (
+                    getActiveHotkey(ev) === "escape" &&
+                    !this.thread?.composer?.isFocused &&
+                    // Escape in the conversation search (or its member dropdowns) is the search's
+                    !ev.target.closest?.(".o-mail-SearchMessageInput, .o-mail-SearchSelect-menu")
+                ) {
                     if (this.thread?.composer) {
                         this.thread.composer.autofocus++;
                     }

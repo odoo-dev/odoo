@@ -1,8 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="mail.MessageCardList">
-        <div class="o-mail-MessageCardList d-flex flex-column" t-att-class="{ 'justify-content-center flex-grow-1': this.props.messages.length === 0 }" t-ref="this.messageListRef">
-            <div class="card mb-2 rounded-4 border border-dark" t-foreach="this.props.messages" t-as="message" t-key="message.id">
+        <div class="o-mail-MessageCardList d-flex flex-column" t-att-class="{ 'justify-content-center flex-grow-1': this.props.messages.length === 0, 'o-search': this.isSearchProposal }" t-ref="this.messageListRef">
+            <t t-foreach="this.props.messages" t-as="message" t-key="message.id">
+            <t t-if="this.isSearchProposal">
+                <t t-set="place" t-value="this.placeSectionAt(message_index)"/>
+                <div t-if="place" class="o-mail-MessageCard-place d-flex align-items-center gap-1 small fw-bold" role="heading" aria-level="3">
+                    <i class="oi" t-att-data-icon="place.isThread ? 'forum' : 'tag'" role="img" aria-hidden="true"/>
+                    <span class="text-truncate" t-out="place.name"/>
+                    <span t-if="place.isThread" class="badge rounded-pill border text-body-secondary fw-normal">Thread</span>
+                </div>
+                <div class="o-mail-MessageCard" t-att-class="{ 'o-current': message.eq(this.props.activeMessage) }" t-att-aria-current="message.eq(this.props.activeMessage) ? 'true' : undefined"
+                    role="article" tabindex="0" t-att-aria-label="this.cardLabel(message)" t-att-data-card-message-id="message.id"
+                    t-on-click="() => this.selectCard(message)" t-on-keydown="(ev) => this.onKeydownCard(ev, message)">
+                    <img class="o-mail-MessageCard-avatar" t-att-src="message.authorAvatarUrl" alt=""/>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex align-items-baseline gap-2 pe-5">
+                            <b class="text-truncate" t-out="message.authorName"/>
+                            <small class="text-body-secondary text-nowrap" t-out="message.dateSimpleWithDay"/>
+                        </div>
+                        <div t-if="message.richBody" class="o-mail-MessageCard-body" t-out="this.highlightedBody(message)"/>
+                        <div t-if="message.attachment_ids.length" class="d-flex flex-wrap gap-1 mt-1">
+                            <span t-foreach="message.attachment_ids" t-as="attachment" t-key="attachment.id" class="o-mail-MessageCard-file">
+                                <img t-if="attachment.isImage" class="o-mail-MessageCard-thumb" t-att-src="attachment.thumbnailUrl" alt=""/>
+                                <i t-else="" class="oi" t-att-data-icon="this.fileIcon(attachment)" role="img" aria-hidden="true"/>
+                                <span class="text-truncate" t-out="attachment.name"/>
+                            </span>
+                        </div>
+                        <!-- stepping stays in the conversation: say how to reach a result in a thread -->
+                        <div t-if="message.eq(this.props.activeMessage) and this.otherThread(message)" class="small text-body-secondary mt-1" t-out="this.threadNote(message)"/>
+                    </div>
+                    <button class="o-mail-MessageCard-jumpBtn btn btn-link btn-sm d-inline-flex align-items-center gap-1"
+                        t-att-aria-label="this.jumpLabel(message)" t-on-click.stop="() => this.onClickJump(message)">
+                        Jump<i t-if="this.otherThread(message)" class="o-mail-MessageCard-outIcon oi" data-icon="north_east" role="img" aria-hidden="true"/>
+                    </button>
+                </div>
+            </t>
+            <div t-else="" class="card mb-2 rounded-4 border border-dark" t-att-data-card-message-id="message.id">
                 <div class="card-body ps-0 py-2 rounded-4">
                     <div class="position-absolute top-0 end-0 z-1 mx-2 my-1 d-flex align-items-center">
                         <a role="button" class="o-mail-MessageCard-jump rounded bg-400 badge opacity-0" t-att-class="{ 'opacity-100 py-1 px-2': this.ui.isSmall() }" t-on-click="() => this.onClickJump(message)">Jump</a>
@@ -13,6 +47,7 @@
                     <Message hasActions="false" message="message" thread="this.props.thread"/>
                 </div>
             </div>
+            </t>
             <span t-if="this.props.loadMore" class="mb-1" t-ref="this.loadMoreRef"/>
             <p t-if="this.props.showEmpty !== undefined ? this.props.showEmpty : this.props.messages.length === 0" t-out="this.emptyText" class="text-center fst-italic text-500 fs-6"/>
         </div>

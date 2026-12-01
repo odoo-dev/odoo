@@ -39,6 +39,15 @@ SHARE_DOMAIN = (
 # Keep in sync with `MESSAGE_SEARCH_FILTERS` in
 # `addons/mail/static/src/core/common/search_message_input.js`.
 MESSAGE_SEARCH_FILTERS = ("messages", "notes", "activities", "changes")
+# PostgreSQL regexes of the conversation search's "Contains" filter, run on mail_message.body.
+# A link: an anchor to an absolute web address, quoted either way.
+MESSAGE_LINK_REGEX = r"""<a\s[^>]*href=["']https?://"""
+# A record link: an anchor to an Odoo record (/odoo/... or the legacy /web#...), relative or
+# absolute, that is not a mention of a partner or a channel (those also point to /odoo/...).
+MESSAGE_RECORD_LINK_REGEX = (
+    r"""<a\s(?![^>]*(o_mail_redirect|o_channel_redirect|o-discuss-mention))"""
+    r"""[^>]*href=["'](https?://[^"'/]+)?/(odoo/|web#)"""
+)
 
 
 def exists_in_cache(records, *, hint_field=''):
@@ -1028,8 +1037,8 @@ class MailMessage(models.Model):
 
     @api.model
     def _message_fetch(
-        self, domain, *, thread=None, search_term=None, search_filter=None, before=None,
-        after=None, around=None, exclude_ids=None, limit=30,
+        self, domain, *, thread=None, search_term=None, search_filter=None, search_params=None,
+        before=None, after=None, around=None, exclude_ids=None, limit=30,
     ):
         """Fetch the messages matching `domain` (and `thread`), newest first.
 
@@ -1041,12 +1050,26 @@ class MailMessage(models.Model):
         domain = Domain(True if domain is None else domain)
         if exclude_ids:
             domain &= Domain("id", "not in", exclude_ids)
+        # POC: conversation search can also look into the threads (sub-channels) of a channel.
+        thread_ids = [thread.id] if thread else []
+        if thread and search_params and search_params.get("include_sub_channels") \
+                and thread._name == "discuss.channel":
+            sub_channel_ids = self.env["discuss.channel"].search(
+                [("parent_channel_id", "=", thread.id)]
+            ).ids
+            # PROPOSAL: `in:` narrows the search to one thread of the channel.
+            if (sub_channel_id := search_params.get("sub_channel_id")) in sub_channel_ids:
+                thread_ids = [sub_channel_id]
+            else:
+                thread_ids += sub_channel_ids
         if thread:
             domain &= (
-                Domain("res_id", "=", thread.id)
+                Domain("res_id", "in", thread_ids)
                 & Domain("model", "=", thread._name)
                 & Domain("message_type", "!=", "user_notification")
             )
+        if search_params:
+            domain &= self._message_fetch_search_params_domain(search_params)
         is_filtered = search_filter in MESSAGE_SEARCH_FILTERS
         if is_filtered:
             def subtype_domain(xmlid):
@@ -1071,24 +1094,34 @@ class MailMessage(models.Model):
             attachment_domain = Domain("name", "ilike", search_term)
             if thread:
                 attachment_domain &= (
-                    Domain("res_model", "=", thread._name) & Domain("res_id", "=", thread.id)
+                    Domain("res_model", "=", thread._name) & Domain("res_id", "in", thread_ids)
                 ) | Domain("res_model", "=", "mail.message")
             message_domain = Domain.OR([
                 # any!: access to attachment is allowed if you have access to the parent model
                 Domain("attachment_ids", "any!", attachment_domain),
-                # any!: the author is shown on every message the user can read
-                Domain("author_id", "any!", Domain("name", "ilike", search_term)),
-                Domain("author_guest_id", "any!", Domain("name", "ilike", search_term)),
                 [("body", "ilike", escape(search_term, quote=False))],
                 [("subject", "ilike", search_term)],
                 [("subtype_id.description", "ilike", search_term)],
             ])
+            if not search_params:
+                # The conversation search filters authors on its own: its text only matches
+                # what the message says, which is also what it highlights.
+                message_domain |= Domain.OR([
+                    # any!: the author is shown on every message the user can read
+                    Domain("author_id", "any!", Domain("name", "ilike", search_term)),
+                    Domain("author_guest_id", "any!", Domain("name", "ilike", search_term)),
+                ])
             message_domain |= Domain("id", "in", self._message_fetch_poll_messages(domain, search_term).ids)
             domain &= message_domain
         if around is not None:
             messages_before = self.search(domain & Domain('id', '<=', around), limit=limit // 2, order="id DESC")
             messages_after = self.search(domain & Domain('id', '>', around), limit=limit // 2, order='id ASC')
             return {**res, "messages": (messages_after + messages_before).sorted('id', reverse=True)}
+        if search_params and search_params.get("order") == "asc":
+            # PROPOSAL: "Oldest first" in the conversation search, paged with after_id.
+            if after_id := search_params.get("after_id"):
+                domain &= Domain("id", ">", int(after_id))
+            return {**res, "messages": self.search(domain, limit=limit, order="id ASC")}
         if before:
             domain &= Domain('id', '<', before)
         if after is not None:
@@ -1097,6 +1130,50 @@ class MailMessage(models.Model):
         if after is not None:
             res["messages"] = res["messages"].sorted('id', reverse=True)
         return res
+
+    def _message_fetch_search_params_domain(self, search_params):
+        """POC: domain of the conversation search filters (Author, Date, Contains, Mentions).
+
+        Each key is translated server-side; the client never sends a domain.
+        """
+        domain = Domain.TRUE
+        if partner_ids := [int(pid) for pid in search_params.get("author_partner_ids") or []]:
+            author_domain = Domain("author_id", "in", partner_ids)
+        else:
+            author_domain = Domain.FALSE
+        if guest_ids := [int(gid) for gid in search_params.get("author_guest_ids") or []]:
+            author_domain |= Domain("author_guest_id", "in", guest_ids)
+        if partner_ids or guest_ids:
+            domain &= author_domain
+        # UTC datetimes computed by the client from the picked days (in the user's timezone)
+        if date_from := search_params.get("date_from"):
+            domain &= Domain("date", ">=", fields.Datetime.to_datetime(date_from))
+        if date_to := search_params.get("date_to"):
+            domain &= Domain("date", "<=", fields.Datetime.to_datetime(date_to))
+        # several "Contains" values are OR-ed, like the filters of one group in a search view
+        has = search_params.get("has") or []
+        has_domains = {
+            # a document: any file that is not an image or a voice/audio message
+            "document": Domain("attachment_ids", "any!", [
+                ("mimetype", "not =like", "image/%"),
+                ("mimetype", "not =like", "audio/%"),
+                ("voice_ids", "=", False),
+            ]),
+            "image": Domain("attachment_ids", "any!", [("mimetype", "=like", "image/%")]),
+            "voice": Domain("attachment_ids", "any!", [("voice_ids", "!=", False)]),
+            "link": Domain.custom(
+                to_sql=lambda table: SQL("%s ~* %s", table.body, MESSAGE_LINK_REGEX),
+            ),
+            "odoo_link": Domain.custom(
+                to_sql=lambda table: SQL("%s ~* %s", table.body, MESSAGE_RECORD_LINK_REGEX),
+            ),
+            "poll": Domain("started_poll_ids", "any!", Domain.TRUE),
+        }
+        if has_domain := [has_domains[h] for h in ([has] if isinstance(has, str) else has) if h in has_domains]:
+            domain &= Domain.OR(has_domain)
+        if mention_ids := [int(pid) for pid in search_params.get("mention_partner_ids") or []]:
+            domain &= Domain("partner_ids", "in", mention_ids)
+        return domain
 
     def _message_fetch_poll_messages(self, domain, search_term):
         # Avoid scanning all polls when there is no message domain to restrict the search.

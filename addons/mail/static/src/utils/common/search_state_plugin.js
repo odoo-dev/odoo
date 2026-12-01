@@ -123,7 +123,9 @@ export class SearchStatePlugin extends Plugin {
         }
         if (this.fetch && !skipFetch) {
             await this.sequential(async (abortSignal) => {
-                if (!this.isActive()) {
+                // PROPOSAL: a queued fetch for a term already replaced would set `loading`
+                // that nothing clears (its `finally` only clears for the current term).
+                if (!this.isActive() || this.searchTerm() !== term) {
                     return;
                 }
                 this.loading.set(true);
