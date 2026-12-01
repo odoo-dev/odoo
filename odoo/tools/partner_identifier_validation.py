@@ -25,6 +25,8 @@ PK_CN_RE = re.compile(r'\d{13}')
 SG_PEPPOL_PREFIX_RE = re.compile(r'(?P<uen_prefix>SGUEN|SGUXN)|(?P<other_prefix>SGTST|SGGST|[A-Z]{2}UID)')
 # AT TIN: 9-digit
 AT_TIN_RE = re.compile(r'\d{9}')
+# XK Fiscal Number: 9 digits starting with 81 (business) or 6 (tax), or 10 digits starting with 1 or 2 (personal)
+XK_EN_RE = re.compile(r'81\d{7}|6\d{8}|[12]\d{9}')
 
 
 # ===========================================================
@@ -76,6 +78,14 @@ def sg_uen_validate(value):
 def th_branch_code_validate(value):
     """Validate a Thai branch code (exactly 5 digits)."""
     if not TH_BRANCH_CODE_RE.fullmatch(value):
+        raise InvalidFormat()
+    return value
+
+
+def xk_en_validate(value):
+    """Normalize and validate a Kosovo fiscal number."""
+    value = NON_DIGIT_RE.sub('', value)
+    if not XK_EN_RE.fullmatch(value):
         raise InvalidFormat()
     return value
 

@@ -123,6 +123,7 @@ _ref_vat = frozendict({
     'uz': _lt('123456789 (TIN) or 12345678901234 (PINFL)'),
     've': 'V-12345678-1, V123456781, V-12.345.678-1',
     'xi': 'XI123456782',
+    'xk': '330000001',
     'sa': _lt('310175397400003 [Fifteen digits, first and last digits should be "3"]'),
 })
 
@@ -2389,6 +2390,12 @@ class ResPartner(models.Model):
         """
         vat = vat.strip()
         return bool(self.__check_vat_vn_re.match(vat))
+
+    _check_vat_xk_re = re.compile(r'^3\d{8}$')
+
+    def check_vat_xk(self, vat):
+        """Check Kosovo VAT number: 9 digits starting with 3"""
+        return bool(self._check_vat_xk_re.match(vat))
 
     def format_vat_al(self, vat):
         vat_prefix, vat_number = split_vat(vat)
