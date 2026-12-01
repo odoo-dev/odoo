@@ -88,3 +88,18 @@ class TestUBLRS(TestUBLCommon):
             self.get_xml_tree_from_string(refund_xml),
             self.get_xml_tree_from_string(expected_xml)
         )
+
+    def test_export_credit_note_billing_reference(self):
+        invoice = self._create_invoice_rs("out_invoice")
+        refund = invoice._reverse_moves([{'invoice_date': '2017-01-05'}])
+        refund.action_post()
+        refund_xml, _ = self.env['account.edi.xml.ubl.rs']._export_invoice(refund)
+        tree = self.get_xml_tree_from_string(refund_xml)
+        nsmap = {
+            'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+            'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+        }
+        reference = tree.find('./cac:BillingReference/cac:InvoiceDocumentReference', nsmap)
+        self.assertEqual(reference.findtext('./cbc:ID', namespaces=nsmap), invoice.name)
+        self.assertEqual(reference.findtext('./cbc:IssueDate', namespaces=nsmap), '2017-01-01')
+        self.assertEqual(tree.findtext('./cac:InvoicePeriod/cbc:DescriptionCode', namespaces=nsmap), '0')
