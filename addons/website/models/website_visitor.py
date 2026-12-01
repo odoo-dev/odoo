@@ -200,6 +200,12 @@ class WebsiteVisitor(models.Model):
         :return: a tuple containing the visitor id and the upsert result (either
             `inserted` or `updated).
         """
+
+        visitor = self.sudo().search([('access_token', '=', access_token)], limit=1)
+        if visitor and not visitor.try_lock_for_update(allow_referencing=True):
+            # Another request is updating this visitor right now: don't wait, don't update.
+            return visitor.id, 'updated'
+
         create_values = {
             'access_token': access_token,
             'lang_id': request.lang.id,
