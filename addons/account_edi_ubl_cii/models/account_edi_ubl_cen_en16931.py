@@ -20,6 +20,16 @@ class AccountEdiUBLCenEn16931(models.AbstractModel):
             if isinstance(note['_text'], str):
                 note['_text'] = note['_text'][:1024]
 
+    def _ubl_add_delivery_nodes(self, vals):
+        # EXTENDS account.edi.ubl
+        # DELIVERY INFORMATION (BG-13) occurs at most once.
+        super()._ubl_add_delivery_nodes(vals)
+        if not self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+            return
+        document_node = vals['document_node']
+        if isinstance(document_node['cac:Delivery'], list):
+            document_node['cac:Delivery'] = document_node['cac:Delivery'][0] if document_node['cac:Delivery'] else None
+
     def _ubl_get_partner_address_node(self, vals, partner):
         # EXTENDS account.edi.ubl
         node = super()._ubl_get_partner_address_node(vals, partner)

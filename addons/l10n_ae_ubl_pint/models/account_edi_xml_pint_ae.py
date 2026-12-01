@@ -35,11 +35,8 @@ class AccountEdiXmlPintAe(models.AbstractModel):
     # -------------------------------------------------------------------------
 
     def _init_invoice_export_values(self, invoice):
-        """ The transaction type flags (BTAE-02), exported as cbc:ProfileExecutionID. Also the
-        currency as 'currency_id', which the tax and monetary totals nodes read.
-        """
+        """ The transaction type flags (BTAE-02), exported as cbc:ProfileExecutionID. """
         vals = super()._init_invoice_export_values(invoice)
-        vals['currency_id'] = vals['currency']
         vals['l10n_ae_transaction_type_code'] = vals['invoice'].l10n_ae_transaction_type_ids._get_flags_code()
         return vals
 
@@ -399,7 +396,6 @@ class AccountEdiXmlPintAe(models.AbstractModel):
         vals['document_node']['cac:DiscrepancyResponse'] = {
             'cbc:ResponseCode': {'_text': vals['invoice'].l10n_ae_credit_note_reason},
         }
-        self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_ae_buyer_customer_party_node(vals)
         self._ubl_add_ae_seller_supplier_party_node(vals)
 

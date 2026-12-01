@@ -843,6 +843,9 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_party_tax_scheme_nodes(self, vals):
         vals['party_node']['cac:PartyTaxScheme'] = []
 
+        if self._need_party_tax_scheme_nodes(vals):
+            self._ubl_add_party_tax_scheme_nodes_vat_gst(vals)
+
     def _ubl_add_party_legal_entity_nodes_iso_6523_icd(self, vals):
         nodes = vals['party_node']['cac:PartyLegalEntity']
         partner = vals['party_vals']['partner']
@@ -860,6 +863,7 @@ class AccountEdiUBL(models.AbstractModel):
 
     def _ubl_add_party_legal_entity_nodes(self, vals):
         vals['party_node']['cac:PartyLegalEntity'] = []
+        self._ubl_add_party_legal_entity_nodes_iso_6523_icd(vals)
 
     def _ubl_add_party_contact_node(self, vals):
         partner = vals['party_vals']['partner']
@@ -1162,10 +1166,22 @@ class AccountEdiUBL(models.AbstractModel):
             due_date_node['_text'] = vals['invoice'].invoice_date_due
 
     def _ubl_add_invoice_type_code_node(self, vals):
-        vals['document_node']['cbc:InvoiceTypeCode'] = {'_text': None}
+        # UNTDID 1001: 380 (commercial invoice), 389 (self-billed invoice).
+        node = vals['document_node']['cbc:InvoiceTypeCode'] = {'_text': None}
+
+        if self._is_document(vals, 'invoice'):
+            node['_text'] = 380
+        elif self._is_document(vals, 'self_invoice'):
+            node['_text'] = 389
 
     def _ubl_add_credit_note_type_code_node(self, vals):
-        vals['document_node']['cbc:CreditNoteTypeCode'] = {'_text': None}
+        # UNTDID 1001: 381 (credit note), 261 (self-billed credit note).
+        node = vals['document_node']['cbc:CreditNoteTypeCode'] = {'_text': None}
+
+        if self._is_document(vals, 'credit_note'):
+            node['_text'] = 381
+        elif self._is_document(vals, 'self_credit_note'):
+            node['_text'] = 261
 
     def _ubl_add_order_type_code_node(self, vals):
         vals['document_node']['cbc:OrderTypeCode'] = {'_text': None}
@@ -1180,7 +1196,8 @@ class AccountEdiUBL(models.AbstractModel):
         vals['document_node']['cbc:DocumentCurrencyCode'] = {'_text': vals['company'].currency_id.name}
 
     def _ubl_add_document_currency_code_node(self, vals):
-        vals['document_node']['cbc:DocumentCurrencyCode'] = {'_text': None}
+        # The currency in which the document is issued and in which all monetary amounts are expressed.
+        self._ubl_add_document_currency_code_node_foreign_currency(vals)
 
     def _ubl_add_tax_currency_code_node_company_currency(self, vals):
         vals['document_node']['cbc:TaxCurrencyCode'] = {'_text': vals['company'].currency_id.name}
@@ -1189,7 +1206,11 @@ class AccountEdiUBL(models.AbstractModel):
         vals['document_node']['cbc:TaxCurrencyCode'] = {'_text': None}
 
     def _ubl_add_tax_currency_code_node(self, vals):
-        vals['document_node']['cbc:TaxCurrencyCode'] = {'_text': None}
+        # The currency used for tax accounting and reporting, only when it differs from the document currency.
+        if vals['currency'] != vals['company'].currency_id:
+            self._ubl_add_tax_currency_code_node_company_currency(vals)
+        else:
+            self._ubl_add_tax_currency_code_node_empty(vals)
 
     def _ubl_add_buyer_reference_node(self, vals):
         vals['document_node']['cbc:BuyerReference'] = {'_text': None}
@@ -1284,8 +1305,39 @@ class AccountEdiUBL(models.AbstractModel):
             'cac:PayerFinancialAccount': self._ubl_get_payment_means_payer_financial_account_node_from_payer_bank(vals, mandate.partner_bank_id),
         }
 
+    def _ubl_add_payment_means_nodes_all_invoices(self, vals):
+        invoice = vals['invoice']
+        nodes = vals['document_node']['cac:PaymentMeans']
+
+        if invoice.move_type == 'out_invoice':
+            if invoice.partner_bank_id:
+                payment_means_code, payment_means_name = 30, 'credit transfer'
+            else:
+                payment_means_code, payment_means_name = 'ZZZ', 'mutually defined'
+        else:
+            payment_means_code, payment_means_name = 57, 'standing agreement'
+
+        partner_bank = invoice.partner_bank_id
+        payment_means_node = {
+            'cbc:PaymentMeansCode': {
+                '_text': payment_means_code,
+                'name': payment_means_name,
+            },
+            'cbc:PaymentID': {'_text': invoice.payment_reference or invoice.name},
+        }
+
+        if partner_bank:
+            payment_means_node['cac:PayeeFinancialAccount'] = self._ubl_get_payment_means_payee_financial_account_node_from_partner_bank(vals, partner_bank)
+        else:
+            payment_means_node['cac:PayeeFinancialAccount'] = None
+
+        nodes.append(payment_means_node)
+
     def _ubl_add_payment_means_nodes(self, vals):
         vals['document_node']['cac:PaymentMeans'] = []
+
+        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+            self._ubl_add_payment_means_nodes_all_invoices(vals)
 
     def _ubl_get_payment_terms_node_from_payment_term(self, vals, payment_term):
         note = payment_term.note and html2plaintext(payment_term.note) or None
@@ -1869,6 +1921,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_tax_currency_code_node(vals)
         self._ubl_add_buyer_reference_node(vals)
         self._ubl_add_order_reference_node(vals)
+        self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
         self._ubl_add_delivery_nodes(vals)
@@ -1892,6 +1945,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_tax_currency_code_node(vals)
         self._ubl_add_buyer_reference_node(vals)
         self._ubl_add_order_reference_node(vals)
+        self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
         self._ubl_add_delivery_nodes(vals)
@@ -1914,6 +1968,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_tax_currency_code_node(vals)
         self._ubl_add_buyer_reference_node(vals)
         self._ubl_add_order_reference_node(vals)
+        self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
         self._ubl_add_delivery_nodes(vals)
@@ -2116,9 +2171,43 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_values_customer(vals, customer)
         self._ubl_add_values_delivery(vals, delivery)
 
+        # The amounts nodes also read the currencies under these keys.
+        vals['currency_id'] = vals['currency']
+        vals['company_currency'] = vals['company'].currency_id
+
         base_lines, vals['tax_lines'] = invoice._get_rounded_base_and_tax_lines()
         vals['base_lines'] = self._preprocess_base_lines(invoice, base_lines)
+        self._ubl_prepare_base_lines(vals)
         return vals
+
+    def _ubl_prepare_base_lines(self, vals):
+        """ Prepare vals['base_lines'] for the export: split the emptying taxes into their own base lines,
+        set up the sub-dictionaries collecting the UBL values along the process and round the tax details.
+
+        :param vals: Some custom data.
+        """
+        AccountTax = self.env['account.tax']
+        company = vals['company']
+
+        # Manage taxes for emptying.
+        vals['base_lines'] = self._ubl_turn_emptying_taxes_as_new_base_lines(
+            base_lines=vals['base_lines'],
+            company=company,
+            vals=vals,
+        )
+
+        # Sub-dictionaries to store UBL-related values along the whole process.
+        vals['_ubl_values'] = {}
+        for base_line in vals['base_lines']:
+            base_line['_ubl_values'] = {}
+
+        # Global rounding of tax_details using 6 digits.
+        AccountTax._round_raw_total_excluded(vals['base_lines'], company)
+        AccountTax._round_raw_total_excluded(vals['base_lines'], company, in_foreign_currency=False)
+        AccountTax._add_and_round_raw_gross_total_excluded_and_discount(vals['base_lines'], company)
+        AccountTax._add_and_round_raw_gross_total_excluded_and_discount(vals['base_lines'], company, in_foreign_currency=False)
+        AccountTax._round_raw_gross_total_excluded_and_discount(vals['base_lines'], company)
+        AccountTax._round_raw_gross_total_excluded_and_discount(vals['base_lines'], company, in_foreign_currency=False)
 
     def _export_invoice(self, invoice):
         """ Generates an UBL 2.1 xml for a given invoice, using the new dict_to_xml helpers. """
