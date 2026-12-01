@@ -16,9 +16,10 @@ from odoo.http.session import (
     update_device_fingerprint,
 )
 from odoo.tests import tagged
-from odoo.tools import config, mute_logger
+from odoo.tools import SQL, config, mute_logger
 
 from .test_common import TestHttpBase
+from odoo.addons.base.models import res_device
 from odoo.addons.test_http.utils import (
     TEST_IP,
     USER_AGENT_android_chrome,
@@ -140,6 +141,19 @@ class TestDevice(TestHttpBase):
         self.assertEqual(len(devices), 1)
         self.assertEqual(len(logs), 1)
         self.assertEqual(len(res.session['_devices']), 1)
+
+    @mute_logger('odoo.sql_db')
+    def test_detection_device_readonly_insert_failure(self):
+        """ Failing to insert the device log must not fail a served request. """
+        self.authenticate(self.user_admin.login, self.user_admin.login)
+        with patch.object(res_device, 'SQL', lambda *args, **kwargs: SQL("SELECT 1/0")), \
+            self.assertLogs('odoo.addons.base.models.res_device', 'WARNING') as capture:
+            res = self.hit('2024-01-01 08:00:00', '/test_http/greeting-public')
+        self.assertEqual(res.status_code, 200)
+        self.assertRegex(capture.output[0], r"Failed to insert device log for user \d+")
+
+        _sessions, _devices, logs = self.get_devices(self.user_admin)
+        self.assertEqual(len(logs), 0)
 
     def test_detection_device_according_to_time(self):
         self.authenticate(self.user_admin.login, self.user_admin.login)

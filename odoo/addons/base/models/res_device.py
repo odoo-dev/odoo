@@ -3,6 +3,8 @@
 import logging
 from datetime import datetime, timedelta
 
+import psycopg2
+
 from odoo import api, fields, models, tools
 from odoo.http import request
 from odoo.http.session import (
@@ -85,8 +87,13 @@ class ResDeviceLog(models.Model):
             _logger.info('User %(user_id)d inserts device log: %(session_identifier)s - %(ip_address)s - %(user_agent)s', info)
 
         def insert_device_log_in_new_cursor():
-            with self.env.registry.cursor() as cr:
-                insert_device_log(cr)
+            # the device log is a trace, it must not fail the request that
+            # has already been served (e.g. the primary database is down)
+            try:
+                with self.env.registry.cursor() as cr:
+                    insert_device_log(cr)
+            except psycopg2.Error:
+                _logger.warning("Failed to insert device log for user %d", user_id, exc_info=True)
 
         if self.env.cr.readonly:
             if module.current_test and self.env.cr.readonly:
