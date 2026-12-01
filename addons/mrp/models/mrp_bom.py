@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from odoo import api, fields, models, _, Command
 from odoo.exceptions import UserError, ValidationError
 from odoo.osv.expression import AND, OR
 from odoo.tools import float_round
 from odoo.tools.misc import clean_context
+
+from .product import ProductProduct
 
 
 class MrpBom(models.Model):
@@ -126,6 +128,7 @@ class MrpBom(models.Model):
     @api.constrains('active', 'product_id', 'product_tmpl_id', 'bom_line_ids')
     def _check_bom_cycle(self):
         subcomponents_dict = dict()
+        line_cache = {}
 
         def _check_cycle(components, finished_products):
             """
@@ -144,11 +147,11 @@ class MrpBom(models.Model):
                 if component not in subcomponents_dict:
                     products_to_find |= component
 
-            bom_find_result = self._bom_find(products_to_find)
+            bom_find_result = self._bom_find(products_to_find.with_prefetch(components._prefetch_ids))
             for component in components:
                 if component not in subcomponents_dict:
                     bom = bom_find_result[component]
-                    subcomponents = bom.bom_line_ids.filtered(lambda l: not l._skip_bom_line(component)).product_id
+                    subcomponents = bom._get_cycle_check_components(component, line_cache)
                     subcomponents_dict[component] = subcomponents
                 subcomponents = subcomponents_dict[component]
                 if subcomponents:
@@ -168,12 +171,61 @@ class MrpBom(models.Model):
             if bom.bom_line_ids.bom_product_template_attribute_value_ids:
                 grouped_by_components = defaultdict(lambda: self.env['product.product'])
                 for finished in finished_products:
-                    components = bom.bom_line_ids.filtered(lambda l: not l._skip_bom_line(finished)).product_id
+                    components = bom._get_cycle_check_components(finished, line_cache)
                     grouped_by_components[components] |= finished
                 for components, finished in grouped_by_components.items():
                     _check_cycle(components, finished)
             else:
                 _check_cycle(bom.bom_line_ids.product_id, finished_products)
+
+    def _get_cycle_check_components(self, product, line_cache):
+        """Return `self.bom_line_ids.filtered(lambda l: not l._skip_bom_line(product)).product_id`.
+
+        Without never attribute values, the standard `_skip_bom_line` keeps a line:
+            - without attribute value: always;
+            - with a 'no_variant' attribute value: never;
+            - otherwise: iff `product` matches all the line's distinct attributes (see
+              `_match_all_variant_values`).
+
+        Index lines by attribute value in `line_cache` to avoid scanning every line for every
+        variant. Use the original filter when matching methods are overridden.
+        """
+        if not self:
+            return self.env['product.product']
+        try:
+            can_batch_match = (
+                product
+                and product._name == 'product.product'
+                and self.env['mrp.bom.line']._skip_bom_line.__func__ is MrpBomLine._skip_bom_line
+                and self._skip_for_no_variant.__func__ is MrpBom._skip_for_no_variant
+                and product._match_all_variant_values.__func__ is ProductProduct._match_all_variant_values
+            )
+        except AttributeError:
+            can_batch_match = False
+        if not can_batch_match:
+            return self.bom_line_ids.filtered(lambda line: not line._skip_bom_line(product)).product_id
+
+        if self not in line_cache:
+            # components are read below from subsets of the lines (own prefetch set): load them at once
+            self.bom_line_ids.fetch(['product_id'])
+            lines_by_value, attribute_counts = defaultdict(list), {}
+            for index, line in enumerate(self.bom_line_ids):
+                values = line.bom_product_template_attribute_value_ids
+                if not any(value.attribute_id.create_variant == 'no_variant' for value in values):
+                    attribute_counts[index] = len(values.attribute_id)
+                    for value_id in set(values._ids):
+                        lines_by_value[value_id].append(index)
+            unrestricted = {index: 0 for index, count in attribute_counts.items() if not count}
+            line_cache[self] = (self.bom_line_ids._ids, lines_by_value, attribute_counts, unrestricted,
+                                self.bom_line_ids.product_id._ids)
+
+        bom_line_ids, lines_by_value, attribute_counts, unrestricted, component_ids = line_cache[self]
+        matches = Counter(unrestricted)
+        matches.update(index for value_id in set(product.product_template_attribute_value_ids._ids)
+                       for index in lines_by_value.get(value_id, ()))
+        return self.env['mrp.bom.line'].browse([
+            bom_line_ids[index] for index in sorted(matches) if matches[index] == attribute_counts[index]
+        ]).product_id.with_prefetch(component_ids)
 
     @api.constrains('product_id', 'product_tmpl_id', 'bom_line_ids', 'byproduct_ids', 'operation_ids')
     def _check_bom_lines(self):
