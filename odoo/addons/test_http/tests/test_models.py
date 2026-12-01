@@ -1,9 +1,10 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from http import HTTPStatus
+from unittest.mock import patch
 
 from odoo.tests import tagged
 from odoo.tests.common import Like, new_test_user
-from odoo.tools import mute_logger
+from odoo.tools import config, mute_logger
 
 from .test_common import TestHttpBase
 from odoo.addons.test_http.utils import HtmlTokenizer
@@ -105,6 +106,29 @@ class TestHttpModels(TestHttpBase):
             [rec.msg % rec.args for rec in capture_sql_db.records],
             [Like('bad query:...UPDATE "test_http_galaxy"...ERROR: cannot execute UPDATE in a read-only transaction')],
         )
+
+    def test_models6_db_readonly(self):
+        milky_way = self.env.ref('test_http.milky_way')
+
+        with patch.dict(config.options, {'db_readonly': True}):
+            # read/write routes are served with a read-only cursor
+            res = self.url_open('/odoo')
+            res.raise_for_status()
+
+            with self.assertLogs('odoo.http', 'WARNING') as capture_http, \
+                 mute_logger('odoo.sql_db'):
+                res = self.url_open(f'/test_http/{milky_way.id}/setname?readonly=0', {
+                    'name': "Wilky May",
+                    'csrf_token': self.csrf_token(),
+                })
+
+        self.assertEqual(res.status_code, HTTPStatus.SERVICE_UNAVAILABLE)
+        self.assertIn("The database is in read-only mode for maintenance", res.text)
+        self.assertEqual(capture_http.output, [
+            Like("...The database is in read-only mode for maintenance, changes cannot be saved."),
+        ])
+        milky_way.invalidate_recordset()
+        self.assertEqual(milky_way.name, "Milky Way")
 
     def test_models5_max_upload_too_large(self):
         res = self.url_open('/test_http/1/setname', {

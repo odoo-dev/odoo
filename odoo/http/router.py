@@ -34,7 +34,7 @@ except ImportError:
 
 import odoo.modules.db
 from odoo.api import Environment
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ReadonlyServerError, UserError
 from odoo.modules.module import (
     Manifest,
     initialize_sys_path,
@@ -416,14 +416,16 @@ def serve_db(request: Request) -> Response:
             layer.update_parent()
 
         # keep on using the RO cursor when a replica route matched,
-        # and for serve fallback
-        if request.bearer_readonly or replica:
+        # for serve fallback, and on a read-only server
+        if request.bearer_readonly or replica or config['db_readonly']:
             threading.current_thread().cursor_mode = 'ro'
             try:
                 return retrying(serve_func, env=request.env)
             except ReadOnlySqlTransaction as exc:
                 if request.bearer_readonly:
                     raise _update_served_exception(request, exc)
+                if config['db_readonly']:
+                    raise _update_served_exception(request, ReadonlyServerError()) from exc
                 # although the controller is marked replica, it
                 # attempted a write operation, try again on the primary
                 _logger.warning("%s, retrying with a read/write cursor", exc.args[0].rstrip(), exc_info=True)

@@ -141,6 +141,7 @@ class TestConfigManager(TransactionCase):
             'db_maxconn_gevent': None,
             'db_system': 'postgres',
             'db_template': 'template0',
+            'db_readonly': False,
             'db_replica_host': None,
             'db_replica_port': None,
             'db_app_name': 'odoo-{pid}',
@@ -263,6 +264,7 @@ class TestConfigManager(TransactionCase):
             'db_maxconn_gevent': 100,
             'db_system': 'postgres',
             'db_template': 'backup1706',
+            'db_readonly': False,
             'db_replica_host': 'db2.localhost',
             'db_replica_port': 2038,
             'db_app_name': 'odoo-{pid}',
@@ -426,6 +428,7 @@ class TestConfigManager(TransactionCase):
 
             # new options since 14.0
             'db_maxconn_gevent': None,
+            'db_readonly': False,
             'db_replica_host': None,
             'db_replica_port': None,
             'db_app_name': 'odoo-{pid}',
@@ -571,6 +574,7 @@ class TestConfigManager(TransactionCase):
             'db_maxconn_gevent': 100,
             'db_system': 'postgres',
             'db_template': 'backup1706',
+            'db_readonly': False,
             'db_replica_host': 'db2.localhost',
             'db_replica_port': 2038,
             'db_app_name': 'myapp{pid}',
@@ -702,6 +706,7 @@ class TestConfigManager(TransactionCase):
             'db_maxconn_gevent': 100,
             'db_system': 'postgres',
             'db_template': 'backup1706',
+            'db_readonly': False,
             'db_replica_host': 'db2.localhost',
             'db_replica_port': 2038,
             'db_app_name': 'envapp',
@@ -786,6 +791,19 @@ class TestConfigManager(TransactionCase):
         # Remove this test once there's a new option that also start with --st
         _, options = self.parse_reset(['--st'])
         self.assertTrue(options['stop_after_init'])
+
+    def test_14_db_readonly(self):
+        _, options = self.parse_reset(['--db_readonly', '--max-cron-threads', '4'])
+        self.assertTrue(options['db_readonly'])
+        self.assertEqual(options['max_cron_threads'], 0)
+        self.assertFalse(options['list_db'])
+
+    @patch('optparse.OptionParser.error')
+    def test_14_db_readonly_incompatible_with_update(self, error):
+        self.parse_reset(['--db_readonly', '-d', 'db1', '-i', 'base'])
+        self.parse_reset(['--db_readonly', '-d', 'db1', '-u', 'base'])
+        self.parse_reset(['--db_readonly', '-d', 'db1', '--reinit', 'base'])
+        error.assert_has_calls(3 * [call("Cannot use -i/--init, -u/--update or --reinit with --db_readonly")])
 
     def test_15_addons_path_glob(self):
         with tempfile.TemporaryDirectory() as temp_dir:

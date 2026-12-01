@@ -415,6 +415,10 @@ class configmanager:
                          help="specify the database host")
         group.add_option("--db_replica_host", dest="db_replica_host", my_default=None, env_name='PGHOST_REPLICA',
                          help="specify the replica host")
+        group.add_option("--db_readonly", dest="db_readonly", action="store_true", my_default=False,
+                         help="serve the databases without ever writing in them, e.g. while they are "
+                              "upgraded or under maintenance on another server; implies no cron "
+                              "threads and no database manager")
         group.add_option("--db_port", dest="db_port", my_default=None, env_name='PGPORT',
                          help="specify the database port", type="int")
         group.add_option("--db_replica_port", dest="db_replica_port", my_default=None, env_name='PGPORT_REPLICA',
@@ -758,6 +762,12 @@ class configmanager:
 
         if len(self['db_name']) > 1 and (self['init'] or self['update']):
             self.parser.error("Cannot use -i/--init or -u/--update with multiple databases in the -d/--database/db_name")
+
+        if self['db_readonly']:
+            if self['init'] or self['update'] or self['reinit']:
+                self.parser.error("Cannot use -i/--init, -u/--update or --reinit with --db_readonly")
+            self._runtime_options['max_cron_threads'] = 0
+            self._runtime_options['list_db'] = False
 
         # ensure default server wide modules are present
         if not self['server_wide_modules']:

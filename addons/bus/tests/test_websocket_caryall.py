@@ -18,6 +18,7 @@ except ImportError:
 
 from odoo.api import Environment
 from odoo.tests import mute_logger, new_test_user
+from odoo.tools import config
 
 from odoo.addons.bus import websocket as websocket_module
 from odoo.addons.bus.bus_dispatcher import BusDispatcher, ChannelTopic, dispatch
@@ -35,6 +36,11 @@ from odoo.addons.bus.websocket import (
 
 
 class TestWebsocketCaryall(WebsocketCase):
+    def test_db_readonly(self):
+        with patch.dict(config.options, {'db_readonly': True}), \
+             self.assertRaisesRegex(ws.WebSocketBadStatusException, "Handshake status 503"):
+            self.websocket_connect()
+
     def test_lifecycle_hooks(self):
         events = []
         with patch.object(Websocket, '_Websocket__event_callbacks', defaultdict(set)):

@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import json
 import logging
+from contextlib import closing
 from functools import partial
 from unittest.mock import patch
 
@@ -8,6 +9,7 @@ import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_REPEATABLE_READ
 
 from odoo import api
+from odoo.exceptions import ReadonlyServerError
 from odoo.modules.registry import Registry
 from odoo.sql_db import db_connect
 from odoo.tests import common, tagged
@@ -368,6 +370,20 @@ class TestRealCursor(BaseCase):
             cr.execute('SHOW transaction_read_only')
             self.assertEqual(cr.fetchone(), ('on',))
             self.assertTrue(cr._cnx.readonly)
+
+    def test_readonly_server(self):
+        with patch.dict(config.options, {'db_readonly': True}):
+            with self.assertRaisesRegex(ReadonlyServerError, "read-only mode for maintenance"):
+                self.registry.cursor()
+
+            with self.registry.cursor(readonly=True) as cr:
+                cr.execute('SHOW transaction_read_only')
+                self.assertEqual(cr.fetchone(), ('on',))
+
+            # connections opened without the registry are read-only too (e.g. bus)
+            with closing(db_connect(self.registry.db_name).cursor()) as cr:
+                cr.execute('SHOW transaction_read_only')
+                self.assertEqual(cr.fetchone(), ('on',))
 
     def test_locked_registry_no_transaction(self):
         from odoo.orm.environments import Transaction  # noqa: PLC0415

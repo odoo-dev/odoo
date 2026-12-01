@@ -96,6 +96,20 @@ class LockError(UserError):
     http_status = 409  # Conflict
 
 
+class ReadonlyServerError(UserError):
+    """Write attempted on a server running in read-only mode.
+
+    .. admonition:: Example
+
+        The server runs with ``--db_readonly`` while the database is
+        upgraded or under maintenance, and a user tries to save a record.
+    """
+    http_status = 503  # Service Unavailable
+
+    def __init__(self, message="The database is in read-only mode for maintenance, changes cannot be saved."):
+        super().__init__(message)
+
+
 class ValidationError(UserError):
     """Violation of python constraints.
 

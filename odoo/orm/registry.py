@@ -21,7 +21,7 @@ from operator import attrgetter
 import psycopg2.sql
 
 from odoo import sql_db
-from odoo.exceptions import ConcurrencyError
+from odoo.exceptions import ConcurrencyError, ReadonlyServerError
 from odoo.tools import (
     SQL,
     OrderedSet,
@@ -180,7 +180,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
                 # The transaction 'cr' defines a critical section for multi-worker concurrency
                 # control. It uses a shared lock to avoid registry updates while loading modules,
                 # and an exclusive lock when updating the registry.
-                cr = exit_stack.enter_context(registry.cursor())
+                cr = exit_stack.enter_context(registry.cursor(readonly=config['db_readonly']))
                 assert lock_wait >= 0
                 cr.execute(f"SET SESSION lock_timeout = '{int(lock_wait)}s'")
 
@@ -190,7 +190,9 @@ class Registry(Mapping[str, type["BaseModel"]]):
                     logger_level = logging.WARNING
                     cr.execute("SELECT pg_advisory_lock_shared(hashtext('registry_loading'))", log_exceptions=False)
                     logger_level = logging.ERROR
-                    if db.is_initialized(cr):
+                    # a read-only server never updates the database, even if
+                    # another server left it partially upgraded
+                    if not config['db_readonly'] and db.is_initialized(cr):
                         # check whether we have a partially upgraded database that needs updating;
                         # PostgreSQL will detect deadlocks if several processes have the shared
                         # lock and try to acquire the exclusive lock
@@ -256,8 +258,9 @@ class Registry(Mapping[str, type["BaseModel"]]):
                         cr.commit()
                     except Exception:
                         cr.rollback()
-                        reset_modules_state(cr)
-                        cr.commit()
+                        if not config['db_readonly']:
+                            reset_modules_state(cr)
+                            cr.commit()
                         raise
                     if registry.loaded:
                         break
@@ -356,7 +359,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
         self._template_code__ = LRU(_REGISTRY_CACHES['templates'])  # memo for code templates
 
         from odoo.modules import db  # noqa: PLC0415
-        with closing(self.cursor()) as cr:
+        with closing(self.cursor(readonly=config['db_readonly'])) as cr:
             self.has_unaccent = db.has_unaccent(cr)
             self.has_trigram = db.has_trigram(cr)
 
@@ -1204,7 +1207,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
     def setup_signaling(self) -> None:
         """ Setup the inter-process signaling on this registry. """
         assert self.registry_sequence < 0 and not self.registry_caches__, "Setup signaling already performed"
-        with self.cursor() as cr:
+        with self.cursor(readonly=config['db_readonly']) as cr:
             # The `orm_signaling_registry` sequence indicates when the registry
             # must be reloaded.
             # The `orm_signaling_...` sequences indicates when caches must
@@ -1280,7 +1283,11 @@ class Registry(Mapping[str, type["BaseModel"]]):
                 replica database. Acquire a read-only cursor on the
                 primary database in case no replica exists or the
                 connection failed.
+            :raise ReadonlyServerError: when requesting a read/write
+                cursor on a server running with ``--db_readonly``.
         """
+        if not readonly and config['db_readonly']:
+            raise ReadonlyServerError()
         if readonly and self._db_readonly is not None:
             if (
                 self._db_readonly_failed_time is None

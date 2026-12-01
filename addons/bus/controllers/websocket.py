@@ -2,8 +2,11 @@
 
 import json
 
+from werkzeug.exceptions import ServiceUnavailable
+
 from odoo.http import Controller, request, route
 from odoo.http.session import SessionExpiredException
+from odoo.tools import config
 
 from odoo.addons.bus.websocket import WebsocketConnectionHandler
 
@@ -18,6 +21,11 @@ class WebsocketController(Controller):
             connect. Connections with an outdated version will result in the
             websocket being closed. See :attr:`WebsocketConnectionHandler._VERSION`.
         """
+        if config['db_readonly']:
+            # notifications come from writes, a read-only server has none to
+            # deliver; the client silently retries with an increasing delay
+            e = "The database is in read-only mode for maintenance."
+            raise ServiceUnavailable(e)
         return WebsocketConnectionHandler.open_connection(request, version)
 
     @route('/websocket/health', type='http', auth='none', save_session=False)

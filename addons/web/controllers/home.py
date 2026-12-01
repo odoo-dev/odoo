@@ -65,7 +65,9 @@ class Home(Controller):
         # Restore the user on the environment, it was lost due to auth="none"
         request.update_env(user=request.session.uid)
         try:
-            if request.env.user:
+            # the bootstrap hook has side effects (e.g. onboarding) that a
+            # read-only server cannot perform
+            if request.env.user and not config['db_readonly']:
                 request.env.user._on_webclient_bootstrap()
             context = request.env['ir.http'].webclient_rendering_context()
 

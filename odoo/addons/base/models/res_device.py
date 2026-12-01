@@ -61,6 +61,8 @@ class ResDeviceLog(models.Model):
 
             :param request: Request or WebsocketRequest object
         """
+        if tools.config['db_readonly']:
+            return
         device = update_device(request.session, request)
         if not device:
             return

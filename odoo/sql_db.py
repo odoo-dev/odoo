@@ -870,6 +870,8 @@ def db_connect(to: str, allow_uri=False, readonly=False) -> Connection:
     global _Pool, _Pool_readonly  # noqa: PLW0603 (global-statement)
 
     maxconn = (tools.config['db_maxconn_gevent'] if hasattr(odoo, 'evented') and odoo.evented else 0) or tools.config['db_maxconn']
+    # a read-only server must never write, whatever the connection is used for
+    readonly = readonly or tools.config['db_readonly']
     if readonly:
         if _Pool_readonly is None:
             _Pool_readonly = ConnectionPool(int(maxconn), readonly=True)

@@ -926,7 +926,7 @@ class PreforkServer(CommonServer):
                 return
             for registry in registries.values():
                 try:
-                    with contextlib.closing(registry.cursor()) as cr:
+                    with contextlib.closing(registry.cursor(readonly=config['db_readonly'])) as cr:
                         # check signaling by instantiating an environment
                         api.Environment(cr, api.SUPERUSER_ID, {})
                 except Exception as e:  # noqa: BLE001
