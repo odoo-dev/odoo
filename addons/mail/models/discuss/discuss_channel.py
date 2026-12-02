@@ -9,9 +9,10 @@ import psycopg2
 from markupsafe import Markup
 
 from odoo import Command, SUPERUSER_ID, _, api, fields, models, tools
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.modules.registry import Registry
+from odoo.sql_db import expected_unique_violation
 from odoo.tools import BinaryBytes, email_normalize, format_list, html_escape
 from odoo.tools.misc import OrderedSet, hash_sign, limited_field_access_token
 from odoo.tools.sql import SQL
@@ -2070,8 +2071,9 @@ class DiscussChannel(models.Model):
             channel = channel.with_env(self.env)
             channel._broadcast(self.env.user)
             return channel
+        index_name = self._member_indices_unique.full_name(self)
         try:
-            with self.env.cr.savepoint():
+            with expected_unique_violation(index_name):
                 channel = self.create(
                     {
                         "channel_member_ids": [Command.create(data) for data in create_members],
@@ -2080,9 +2082,11 @@ class DiscussChannel(models.Model):
                         "name": ", ".join(partners.mapped("name")),
                     },
                 )
-        except psycopg2.errors.UniqueViolation:
-            # the chat was created concurrently, join it rather than failing on its unique index
-            return self._get_or_create_chat(partners_to)
+        except psycopg2.errors.UniqueViolation as e:
+            if e.diag.constraint_name != index_name:
+                raise
+            # this transaction cannot see the chat: the retried request joins it
+            raise ConcurrencyError("The chat was created by a concurrent transaction") from e
         channel._broadcast(partners.with_context(active_test=True).user_ids)
         return channel
 

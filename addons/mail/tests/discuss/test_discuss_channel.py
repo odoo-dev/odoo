@@ -7,15 +7,15 @@ from PIL import Image
 from markupsafe import Markup
 from psycopg2 import errors
 
-from odoo import Command, fields
+from odoo import Command, fields, sql_db
 from odoo.addons.base.models.avatar_mixin import get_random_ui_color_from_seed
 from odoo.addons.bus.tests.common import BusResult, pop_store_version
 from odoo.addons.mail.models.discuss.discuss_channel import group_avatar
 from odoo.addons.mail.tests.common import MailCommon, mail_new_test_user
 from odoo.addons.mail.tools.discuss import Store
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError, ValidationError
 from odoo.tests import HttpCase, users
-from odoo.tools import BinaryBytes, convert_file, html_escape, mute_logger
+from odoo.tools import SQL, BinaryBytes, convert_file, html_escape, mute_logger
 
 
 class TestChannelInternals(MailCommon, HttpCase):
@@ -1777,28 +1777,32 @@ class TestChannelInternals(MailCommon, HttpCase):
             self.partner_employee | self.test_partner,
         )
 
-    @mute_logger("odoo.sql_db")
     @users("employee")
-    def test_chat_is_joined_when_created_concurrently(self):
-        chat = self.env["discuss.channel"]._get_or_create_chat(self.test_partner.ids)
-        Channel = self.registry["discuss.channel"]
-        search_fetch = Channel.search_fetch
-        searches = []
+    def test_chat_created_concurrently_is_retried(self):
+        partners = self.env.user.partner_id | self.test_partner
+        member_indices = self.env["discuss.channel"]._member_indices(partners, self.env["mail.guest"])
+        # a concurrent request commits the chat after this transaction started: it cannot see it
+        self.env.execute_query(SQL("SELECT 1"))
+        with sql_db.db_connect(self.env.cr.dbname).cursor() as other:
+            other.execute(SQL(
+                "INSERT INTO discuss_channel (name, channel_type, member_indices) VALUES ('Chat', 'chat', %s)",
+                member_indices,
+            ))
+            other.commit()
 
-        def search_fetch_missing_the_chat(records, *args, **kwargs):
-            # Simulate a concurrent request committing the chat right after this search.
-            searches.append(records)
-            if len(searches) == 1:
-                return records.browse()
-            return search_fetch(records, *args, **kwargs)
+        def delete_elsewhere():
+            with sql_db.db_connect(self.env.cr.dbname).cursor() as other:
+                other.execute(SQL("DELETE FROM discuss_channel WHERE member_indices = %s", member_indices))
+                other.commit()
 
-        self.patch(Channel, "search_fetch", search_fetch_missing_the_chat)
-        same_chat = self.env["discuss.channel"]._get_or_create_chat(self.test_partner.ids)
-        self.assertEqual(same_chat, chat)
-        self.assertEqual(
-            same_chat.channel_member_ids.partner_id,
-            self.partner_employee | self.test_partner,
-        )
+        self.addCleanup(delete_elsewhere)
+        # the retried request finds the chat
+        with (
+            self.assertNoLogs("odoo.sql_db", "ERROR"),
+            self.assertRaisesRegex(ConcurrencyError, "chat was created by a concurrent transaction"),
+            self.env.cr.savepoint(),
+        ):
+            self.env["discuss.channel"]._get_or_create_chat(self.test_partner.ids)
 
     @mute_logger("odoo.sql_db")
     def test_chat_cannot_be_duplicated_with_same_partners(self):
