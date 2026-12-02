@@ -883,12 +883,12 @@ class SlideSlide(models.Model):
             existing_sudo.invalidate_recordset(['quiz_attempts_count'])
 
         new_slides = self_sudo - existing_sudo.mapped('slide_id')
-        return SlidePartnerSudo.create([{
+        return SlidePartnerSudo._upsert([{
             'slide_id': new_slide.id,
             'channel_id': new_slide.channel_id.id,
             'partner_id': target_partner.id,
             'quiz_attempts_count': 1 if quiz_attempts_inc else 0,
-            'vote': 0} for new_slide in new_slides])
+            'vote': 0} for new_slide in new_slides], key=SlidePartnerSudo._slide_partner_uniq, update=False)
 
     def action_mark_completed(self):
         if any(not slide.can_self_mark_completed for slide in self):
@@ -909,12 +909,12 @@ class SlideSlide(models.Model):
         existing_sudo.write({'completed': True})
 
         new_slides = uncompleted_slides.sudo() - existing_sudo.mapped('slide_id')
-        SlidePartnerSudo.create([{
+        SlidePartnerSudo._upsert([{
             'slide_id': new_slide.id,
             'channel_id': new_slide.channel_id.id,
             'partner_id': target_partner.id,
             'vote': 0,
-            'completed': True} for new_slide in new_slides])
+            'completed': True} for new_slide in new_slides], key=SlidePartnerSudo._slide_partner_uniq, update=False)
 
     def action_mark_uncompleted(self):
         if any(not slide.can_self_mark_uncompleted for slide in self):
