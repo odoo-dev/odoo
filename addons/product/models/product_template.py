@@ -406,9 +406,14 @@ class ProductTemplate(models.Model):
 
     @api.depends('company_id')
     def _compute_currency_id(self):
-        main_company = self.env['res.company']._get_main_company()
-        for template in self:
-            template.currency_id = template.company_id.sudo().currency_id.id or main_company.currency_id.id
+        main_currency_id = self.env['res.company']._get_main_company().currency_id.id
+        companies = self.company_id.sudo()
+        if not companies:
+            self.currency_id = main_currency_id
+            return
+        currency_by_company = {c.id: c.currency_id.id or main_currency_id for c in companies}
+        for company, templates in self.grouped('company_id').items():
+            templates.currency_id = currency_by_company.get(company.id, main_currency_id)
 
     def _compute_sql_currency_id(self, table):
         main_company = self.env['res.company']._get_main_company()
@@ -418,8 +423,13 @@ class ProductTemplate(models.Model):
     @api.depends_context('company')
     def _compute_cost_currency_id(self):
         env_currency_id = self.env.company.currency_id.id
-        for template in self:
-            template.cost_currency_id = template.company_id.sudo().currency_id.id or env_currency_id
+        companies = self.company_id.sudo()
+        if not companies:
+            self.cost_currency_id = env_currency_id
+            return
+        currency_by_company = {c.id: c.currency_id.id or env_currency_id for c in companies}
+        for company, templates in self.grouped('company_id').items():
+            templates.cost_currency_id = currency_by_company.get(company.id, env_currency_id)
 
     def _compute_sql_cost_currency_id(self, table):
         return SQL("COALESCE(%s, %s)", table.company_id.currency_id, self.env.company.currency_id.id)

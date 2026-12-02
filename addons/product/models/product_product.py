@@ -1045,10 +1045,12 @@ class ProductProduct(models.Model):
     @api.depends('name', 'default_code', 'product_tmpl_id', 'purchase_ok')
     @api.depends_context('display_default_code', 'seller_id', 'company_id', 'partner_id', 'formatted_display_name', 'lang')
     def _compute_display_name(self):
+        display_default_code = self.env.context.get('display_default_code', True)
+        formatted_display_name = self.env.context.get('formatted_display_name')
 
         def get_display_name(name, code):
-            if self.env.context.get('display_default_code', True) and code:
-                if self.env.context.get('formatted_display_name'):
+            if display_default_code and code:
+                if formatted_display_name:
                     return f'{name}\t--{code}--'
                 return f'[{code}] {name}'
             return name
@@ -1064,9 +1066,24 @@ class ProductProduct(models.Model):
         # check access and use superuser
         self.check_access("read")
 
-        product_template_ids = self.sudo().product_tmpl_id.ids
+        seller_id = self.env.context.get('seller_id')
+        default_sellers = self.env['product.supplierinfo'].sudo().browse(seller_id) if seller_id else ()
+
+        if not default_sellers and not partner_ids:
+            products_sudo = self.sudo()
+            products_sudo.product_tmpl_id.fetch(['name'])
+            for product in products_sudo:
+                ptavs = product.product_template_attribute_value_ids
+                name = product.name
+                if ptavs:
+                    variant = ptavs._get_combination_name()
+                    if variant:
+                        name = f"{name} ({variant})"
+                product.display_name = get_display_name(name, product.default_code if display_default_code else False)
+            return
 
         if partner_ids:
+            product_template_ids = self.sudo().product_tmpl_id.ids
             # prefetch the fields used by the `display_name`
             supplier_info = self.env['product.supplierinfo'].sudo().search_fetch(
                 [('product_tmpl_id', 'in', product_template_ids), ('partner_id', 'in', partner_ids),
@@ -1078,10 +1095,11 @@ class ProductProduct(models.Model):
                 supplier_info_by_template.setdefault(r.product_tmpl_id, []).append(r)
 
         for product in self.sudo():
-            variant = product.product_template_attribute_value_ids._get_combination_name()
+            ptavs = product.product_template_attribute_value_ids
+            variant = ptavs._get_combination_name() if ptavs else False
 
             name = variant and "%s (%s)" % (product.name, variant) or product.name
-            sellers = self.env['product.supplierinfo'].sudo().browse(self.env.context.get('seller_id')) or []
+            sellers = default_sellers or []
             if not sellers and partner_ids:
                 product_supplier_info = supplier_info_by_template.get(product.product_tmpl_id, [])
                 sellers = [x for x in product_supplier_info if x.product_id and x.product_id == product]
