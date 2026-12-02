@@ -59,6 +59,18 @@ class TestL10nFrPdpXmlCiiImport(TestL10nFrPdpCommon):
             {'price_subtotal': 400.0, 'price_total': 480.0},
         ])
 
+    def test_final_invoice_import_preserves_posted_downpayment(self):
+        self.percent_tax(20.0)
+        downpayment_invoice = self._import_invoice_as_attachment_on('facturx_fr_in_downpayment_invoice')
+        downpayment_invoice.action_post()
+        payable = downpayment_invoice.line_ids.filtered(lambda line: line.display_type == 'payment_term')
+        original_balance = payable.balance
+
+        final_invoice = self._import_invoice_as_attachment_on('facturx_fr_in_final_invoice_prepaid_amount')
+
+        self.assertIn(-200.0, final_invoice.invoice_line_ids.mapped('price_subtotal'))
+        self.assertEqual(payable.balance, original_balance)
+
     # Tests below tests unusuals invoice line.
     # People can ends up with weird invoices that were validated by the Approved Plateform
     # At the end, the imported line subtotal should match LineTotalAmount

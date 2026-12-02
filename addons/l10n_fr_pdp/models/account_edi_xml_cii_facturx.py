@@ -138,13 +138,21 @@ class AccountEdiXmlCII(models.AbstractModel):
                     ('company_id', '=', collected_values['company'].id),
                     ('commercial_partner_id', '=', collected_values['customer_values']['customer'].id),
                 ]).grouped('ref')
-                downpayment_lines = self.env['account.move.line']
+                downpayment_line_vals = []
                 for downpayments in grouped_downpayments.values():
                     downpayment = downpayments[0]
                     for line in downpayment.invoice_line_ids:
-                        downpayment_lines |= line.copy({'quantity': -line.quantity if downpayment.move_type == 'in_invoice' else line.quantity})
-                collected_values['downpayment_lines'] = downpayment_lines
+                        downpayment_line_vals.extend(line.copy_data({
+                            'move_id': invoice.id,
+                            'quantity': -line.quantity if downpayment.move_type == 'in_invoice' else line.quantity,
+                        }))
 
+                if downpayment_line_vals:
+                    downpayment_lines = self.env['account.move.line'].create([
+                        {'move_id': invoice.id, 'display_type': 'line_note'}
+                        for _ in downpayment_line_vals
+                    ])
+                    collected_values['downpayment_lines'] = list(zip(downpayment_lines, downpayment_line_vals))
                 # logging
                 formatted_amount = formatLang(self.env, prepaid_amount, currency_obj=currency)
                 collected_values['logs'].append(_("A downpayment of %s was detected.", formatted_amount))
@@ -168,4 +176,5 @@ class AccountEdiXmlCII(models.AbstractModel):
                 invoice._disable_discount_precision(),
                 invoice._sync_dynamic_lines(container),
             ):
-                downpayment_lines.move_id = invoice.id
+                for line, vals in downpayment_lines:
+                    line.write(vals)
