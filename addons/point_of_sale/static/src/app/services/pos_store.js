@@ -20,6 +20,7 @@ import { OpeningControlPopup } from "@point_of_sale/app/components/popups/openin
 import { OrderDetailsDialog } from "@point_of_sale/app/screens/ticket_screen/order_details_dialog/order_details_dialog";
 import { ProductConfiguratorPopup } from "@point_of_sale/app/components/popups/product_configurator_popup/product_configurator_popup";
 import { ComboConfiguratorPopup } from "@point_of_sale/app/components/popups/combo_configurator_popup/combo_configurator_popup";
+import { computeComboConfigSignature } from "@point_of_sale/app/models/pos_order_line";
 import {
     makeAwaitable,
     ask,
@@ -1206,8 +1207,8 @@ export class PosStore extends WithLazyGetterTrap {
             return;
         }
 
-        keepGoing = await this.handleComboProduct(values, order, configure, opts);
-        if (keepGoing === false) {
+        const comboLineIdsList = await this.handleComboProduct(values, order, configure, opts);
+        if (comboLineIdsList === false) {
             return;
         }
 
@@ -1231,16 +1232,20 @@ export class PosStore extends WithLazyGetterTrap {
         // Handle price unit
         this.handlePriceUnit(values, order, vals.price_unit);
 
-        const line = this.data.models["pos.order.line"].create({ ...values, order_id: order });
-        line.setOptions(options);
-        this.selectOrderLine(order, line);
-        if (configure) {
-            this.numberBuffer.reset();
+        // One combo set per configuration chosen in the combo configurator
+        const linesValues = comboLineIdsList.length
+            ? comboLineIdsList.map((comboLineIds) => ({ ...values, combo_line_ids: comboLineIds }))
+            : [values];
+        for (const lineValues of linesValues) {
+            const line = this.data.models["pos.order.line"].create({
+                ...lineValues,
+                order_id: order,
+            });
+            line.setOptions(options);
+            this.selectOrderLine(order, line);
+            // Merge orderline if needed
+            this.tryMergeOrderline(order, line, merge);
         }
-        let selectedOrderline = order.getSelectedOrderline();
-        // Merge orderline if needed
-        this.tryMergeOrderline(order, line, merge, selectedOrderline);
-        selectedOrderline = order.getSelectedOrderline();
         this.processOrderlineConfiguration(order, values, linesWithExtraConfigs);
         if (configure) {
             this.numberBuffer.reset();
@@ -1311,7 +1316,12 @@ export class PosStore extends WithLazyGetterTrap {
 
         if (to_merge_orderline) {
             to_merge_orderline.merge(line);
-            line.delete();
+            if (line.combo_line_ids.length) {
+                // Remove the whole combo set (children and their linked lines)
+                order.removeOrderline(line);
+            } else {
+                line.delete();
+            }
             this.selectOrderLine(order, to_merge_orderline);
         } else if (!selectedOrderline) {
             this.selectOrderLine(order, order.getLastOrderline());
@@ -1337,65 +1347,191 @@ export class PosStore extends WithLazyGetterTrap {
     // It will return the combo prices and the selected products
     // ---
     // This actions cannot be handled inside pos_order.js or pos_order_line.js
+    /**
+     * @returns {Promise<false|Array>} false if the user cancelled, otherwise the
+     * `combo_line_ids` of each combo set to create (empty if the product is not a combo)
+     */
     async handleComboProduct(values, order, configure = true, opts = {}) {
-        const compleValue = (comboPrices) => {
-            values.combo_line_ids = comboPrices.map((comboItem) => [
-                "create",
-                {
-                    product_id: comboItem.combo_item_id.product_id,
-                    tax_ids: comboItem.combo_item_id.product_id.taxes_id.map((tax) => [
-                        "link",
-                        tax,
-                    ]),
-                    combo_item_id: comboItem.combo_item_id,
-                    price_unit: comboItem.price_unit,
-                    price_type: "original",
-                    order_id: order,
-                    qty: comboItem.qty * values.qty,
-                    attribute_value_ids: comboItem.attribute_value_ids?.map((attr) => [
-                        "link",
-                        attr,
-                    ]),
-                    custom_attribute_value_ids: Object.entries(
-                        comboItem.attribute_custom_values
-                    ).map(([id, cus]) => [
+        if (values.product_tmpl_id.isCombo() && configure) {
+            let configs;
+            if (values?.payload && Object.keys(values?.payload).length) {
+                configs = [{ items: values.payload }];
+            } else {
+                configs = await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
+                    productTemplate: values.product_tmpl_id,
+                    multiConfig: true,
+                });
+                if (!configs) {
+                    return false;
+                }
+            }
+
+            // Product template of combo should not have more than 1 variant.
+            const variant = values.product_tmpl_id.product_variant_ids[0];
+            return configs.map(({ items: [childLineConf, extraLines] }) =>
+                this.buildComboLineIds(
+                    order,
+                    variant.getComboPrice(childLineConf, extraLines, order.pricelist_id),
+                    values.qty
+                )
+            );
+        } else if (!configure && opts.comboOpts) {
+            return [this.buildComboLineIds(order, opts.comboOpts, values.qty)];
+        }
+        return [];
+    }
+
+    /**
+     * Commands creating the children of a combo parent line of quantity `parentQty`.
+     */
+    buildComboLineIds(order, comboPrices, parentQty) {
+        return comboPrices.map((comboItem) => [
+            "create",
+            {
+                product_id: comboItem.combo_item_id.product_id,
+                tax_ids: comboItem.combo_item_id.product_id.taxes_id.map((tax) => ["link", tax]),
+                combo_item_id: comboItem.combo_item_id,
+                price_unit: comboItem.price_unit,
+                price_type: "original",
+                order_id: order,
+                qty: comboItem.qty * parentQty,
+                attribute_value_ids: comboItem.attribute_value_ids?.map((attr) => ["link", attr]),
+                custom_attribute_value_ids: Object.entries(comboItem.attribute_custom_values).map(
+                    ([id, cus]) => [
                         "create",
                         {
                             custom_product_template_attribute_value_id:
                                 this.data.models["product.template.attribute.value"].get(id),
                             custom_value: cus,
                         },
-                    ]),
-                },
-            ]);
-        };
-        if (values.product_tmpl_id.isCombo() && configure) {
-            const payload =
-                values?.payload && Object.keys(values?.payload).length
-                    ? values.payload
-                    : await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
-                          productTemplate: values.product_tmpl_id,
-                          line: opts.line,
-                      });
+                    ]
+                ),
+            },
+        ]);
+    }
 
-            if (!payload) {
-                return false;
+    comboPricesSignature(comboPrices) {
+        return computeComboConfigSignature(
+            comboPrices.map((comboItem) => ({
+                comboItemId: comboItem.combo_item_id.id,
+                attributeIds: (comboItem.attribute_value_ids || []).map((a) => a.id),
+                customValues: Object.entries(comboItem.attribute_custom_values || {}).map(
+                    ([id, value]) => [Number(id), value]
+                ),
+                qty: comboItem.qty,
+            }))
+        );
+    }
+
+    /**
+     * Open the combo configurator on all the combo sets displayed with `line` (one
+     * configuration per unit) and apply the result to the order.
+     */
+    async editComboGroup(order, line) {
+        const groupLines = order.getComboGroupLines(line);
+        const configs = await makeAwaitable(this.dialog, ComboConfiguratorPopup, {
+            productTemplate: line.parentLine.product_id.product_tmpl_id,
+            lines: groupLines,
+            multiConfig: true,
+        });
+        if (!configs) {
+            return false;
+        }
+        const parent = line.parentLine;
+        const created = this.applyComboConfigurations(order, groupLines, configs);
+        const remaining = groupLines.filter((l) => order.lines.includes(l));
+        this.selectOrderLine(
+            order,
+            remaining.includes(parent) ? parent : remaining[0] || created[0]
+        );
+        return true;
+    }
+
+    /**
+     * Update the combo sets of a group so that they match `configs`. The children of an
+     * existing set are never rewritten: a set whose configuration changes is replaced by
+     * another one (fiscal modules such as the Belgian blackbox track changes per line uuid
+     * and cannot correct a combo whose children changed under the same line).
+     * 1. keep: a configuration unchanged from its origin set stays in it;
+     * 2. merge: a changed configuration identical to a set of the group with the same notes
+     *    as its origin set goes to that set;
+     * 3. create: otherwise a new set is created, with the notes of the origin set;
+     * 4. delete: sets left without configuration are removed.
+     *
+     * @param {Array} groupLines combo parent lines of the group
+     * @param {Array<{ items: Array, originLineUuid?: string }>} configs from the configurator
+     * @returns {Array} the created combo parent lines
+     */
+    applyComboConfigurations(order, groupLines, configs) {
+        const variant = groupLines[0].product_id;
+        const countByLine = new Map(groupLines.map((line) => [line, 0]));
+        const sigByLine = new Map(groupLines.map((l) => [l, l.getComboConfigSignature()]));
+        const notesKey = (line) =>
+            JSON.stringify([line?.getNote() || "", line?.getCustomerNote() || ""]);
+        const toCreate = new Map();
+
+        for (const { items, originLineUuid } of configs) {
+            const [included, extra] = items;
+            const comboPrices = variant.getComboPrice(included, extra, order.pricelist_id);
+            const sig = this.comboPricesSignature(comboPrices);
+            const origin = groupLines.find((l) => l.uuid === originLineUuid);
+            if (origin && sigByLine.get(origin) === sig) {
+                countByLine.set(origin, countByLine.get(origin) + 1);
+                continue;
             }
-
-            // Product template of combo should not have more than 1 variant.
-            const [childLineConf, comboExtraLines] = payload;
-            const comboPrices = values.product_tmpl_id.product_variant_ids[0].getComboPrice(
-                childLineConf,
-                comboExtraLines,
-                order.pricelist_id
+            const notes = notesKey(origin);
+            const sameLines = groupLines.filter(
+                (l) => sigByLine.get(l) === sig && notesKey(l) === notes
             );
-
-            compleValue(comboPrices);
-        } else if (!configure && opts.comboOpts) {
-            compleValue(opts.comboOpts);
+            const target = sameLines.find((l) => countByLine.get(l) > 0) || sameLines[0];
+            if (target) {
+                countByLine.set(target, countByLine.get(target) + 1);
+                continue;
+            }
+            const key = JSON.stringify([sig, notes]);
+            if (!toCreate.has(key)) {
+                toCreate.set(key, { comboPrices, origin, count: 0 });
+            }
+            toCreate.get(key).count++;
         }
 
-        return true;
+        const created = [...toCreate.values()].map(({ comboPrices, origin, count }) =>
+            this.createComboSet(order, origin || groupLines[0], comboPrices, count, {
+                copyNotes: Boolean(origin),
+            })
+        );
+
+        for (const [line, count] of countByLine) {
+            if (count === 0) {
+                order.removeOrderline(line);
+            } else if (count !== line.qty) {
+                line.setQuantity(count, true);
+            }
+        }
+        return created;
+    }
+
+    /**
+     * Create a combo set of `templateLine`'s product, with its price, discount and, when
+     * `copyNotes` is set, its notes.
+     */
+    createComboSet(order, templateLine, comboPrices, qty, { copyNotes = false } = {}) {
+        const line = this.data.models["pos.order.line"].create({
+            order_id: order,
+            product_id: templateLine.product_id,
+            qty,
+            price_unit: templateLine.price_unit,
+            price_type: templateLine.price_type,
+            discount: templateLine.discount,
+            tax_ids: templateLine.product_id.taxes_id.map((tax) => ["link", tax]),
+            combo_line_ids: this.buildComboLineIds(order, comboPrices, qty),
+            ...(copyNotes && {
+                note: templateLine.note,
+                customer_note: templateLine.customer_note,
+            }),
+        });
+        line.setFullProductName();
+        return line;
     }
 
     // In case of configurable product a popup will be shown to the user

@@ -1,6 +1,8 @@
 import { usePos } from "@point_of_sale/app/hooks/pos_hook";
 import { Component, computed, usePlugin } from "@odoo/owl";
 import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
+import { ComboGroupOrderline } from "@point_of_sale/app/components/orderline/combo_group_orderline";
+import { ComboSetOrderline } from "@point_of_sale/app/components/orderline/combo_set_orderline";
 import { useService } from "@web/core/utils/hooks";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
@@ -15,6 +17,8 @@ export class OrderSummary extends Component {
     static template = "point_of_sale.OrderSummary";
     static components = {
         Orderline,
+        ComboGroupOrderline,
+        ComboSetOrderline,
         OrderDisplay,
     };
 
@@ -39,14 +43,57 @@ export class OrderSummary extends Component {
         return this.pos.getOrder();
     }
 
+    /**
+     * How to display the combo sets of the order: the sets of a same group (see
+     * `PosOrder.getComboGroupLines`) are displayed as one line by the first set of the group
+     * (header, then each set followed by its children), the other lines of the group
+     * display nothing. Groups made of a single combo set are displayed as usual.
+     *
+     * @returns {{ groups: Map, hidden: Set }} `groups` maps the first set of each group to
+     * the group, `hidden` contains the other lines of the groups
+     */
+    get comboDisplay() {
+        const groups = new Map();
+        const hidden = new Set();
+        for (const line of this.currentOrder.lines) {
+            if (!line.combo_line_ids.length || groups.has(line) || hidden.has(line)) {
+                continue;
+            }
+            const group = this.currentOrder.getComboGroupLines(line);
+            if (group.length === 1) {
+                continue;
+            }
+            groups.set(group[0], group);
+            for (const comboSet of group) {
+                if (comboSet !== group[0]) {
+                    hidden.add(comboSet);
+                }
+                comboSet.combo_line_ids.forEach((child) => hidden.add(child));
+            }
+        }
+        return { groups, hidden };
+    }
+
     clickLine(ev, orderline) {
         ev.stopPropagation();
         this.numberBuffer.reset();
 
-        if (!orderline.isSelected()) {
+        if (!orderline.isSelected() || this.currentOrder.getSelectedComboGroup()) {
             this.pos.selectOrderLine(this.currentOrder, orderline);
         } else {
             this.pos.getOrder().uiState.selected_orderline_uuid = null;
+        }
+    }
+
+    clickComboGroup(ev, line) {
+        ev.stopPropagation();
+        this.numberBuffer.reset();
+        const order = this.currentOrder;
+        if (order.getSelectedComboGroup()?.includes(line)) {
+            order.uiState.selected_orderline_uuid = null;
+            order.uiState.selected_combo_group_uuid = undefined;
+        } else {
+            order.selectComboGroup(line);
         }
     }
 
@@ -61,7 +108,7 @@ export class OrderSummary extends Component {
 
         // Prevent if already sent to kitchen
         if (typeof order.id === "number") {
-            if (orderline.prep_line_ids.length > 0) {
+            if (orderline.prep_line_ids.length > 0 || orderline.isComboSentToKitchen()) {
                 this.dialog.add(AlertDialog, {
                     title: _t("Cannot edit orderline"),
                     body: _t(
@@ -70,6 +117,11 @@ export class OrderSummary extends Component {
                 });
                 return false;
             }
+        }
+
+        // Combo: all the combo sets displayed together are edited at once
+        if (orderline.combo_line_ids.length) {
+            return await this.pos.editComboGroup(order, orderline);
         }
 
         // Init orderline
@@ -83,7 +135,7 @@ export class OrderSummary extends Component {
 
         // Configurable product
         const beforeValues = { ...values };
-        let keepGoing = await this.pos.handleConfigurableProduct(
+        const keepGoing = await this.pos.handleConfigurableProduct(
             values,
             productTemplate,
             {
@@ -91,14 +143,6 @@ export class OrderSummary extends Component {
             },
             true
         );
-        if (keepGoing === false) {
-            return false;
-        }
-
-        // Combo product
-        keepGoing = await this.pos.handleComboProduct(values, order, true, {
-            line: orderline,
-        });
         if (keepGoing === false) {
             return false;
         }
@@ -127,12 +171,6 @@ export class OrderSummary extends Component {
         if (values.product_id) {
             orderline.product_id = values.product_id;
         }
-        if (values.combo_line_ids !== undefined) {
-            while (orderline.combo_line_ids.length > 0) {
-                this.pos.models["pos.order.line"].delete(orderline.combo_line_ids[0]);
-            }
-            orderline.combo_line_ids = values.combo_line_ids || [];
-        }
         if (values.price_unit !== undefined) {
             orderline.price_unit = values.price_unit;
         }
@@ -146,6 +184,11 @@ export class OrderSummary extends Component {
     async updateSelectedOrderline({ buffer, key }) {
         const order = this.pos.getOrder();
         const selectedLine = order.getSelectedOrderline();
+        // On the header of a group of combos, only the discount can be changed
+        if (order.getSelectedComboGroup() && this.pos.numpadMode !== "discount") {
+            this.numberBuffer.reset();
+            return;
+        }
         if (key == "-" && !this.pos.accessRight.canNegateQuantity) {
             this.numberBuffer.reset();
             return;
@@ -214,7 +257,7 @@ export class OrderSummary extends Component {
                 title: _t("Set the new discount"),
             });
             if (inputNumber) {
-                await this.pos.setDiscountFromUI(selectedLine, inputNumber);
+                await this.setDiscount(selectedLine, inputNumber);
             }
             return;
         } else if (
@@ -264,11 +307,21 @@ export class OrderSummary extends Component {
                 if (selectedLine.combo_parent_id) {
                     selectedLine = selectedLine.combo_parent_id;
                 }
-                this.pos.setDiscountFromUI(selectedLine, val);
+                this.setDiscount(selectedLine, val);
             } else if (numpadMode === "price" && val !== "remove") {
                 this.setLinePrice(selectedLine, val);
             }
         }
+    }
+
+    /**
+     * Set the discount of `line`, or of all the combo sets of the selected group of combos.
+     */
+    async setDiscount(line, val) {
+        const lines = this.currentOrder.getSelectedComboGroup() || [line];
+        // Start all the updates at once: the sets must not be seen with different discounts
+        // (they would no longer be grouped) by a following numpad input.
+        await Promise.all(lines.map((l) => this.pos.setDiscountFromUI(l, val)));
     }
 
     async setLinePrice(line, price) {

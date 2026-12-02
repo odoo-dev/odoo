@@ -1,9 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="point_of_sale.OrderSummary">
+		<t t-set="comboDisplay" t-value="this.comboDisplay"/>
 		<OrderDisplay order="this.currentOrder" t-slot-scope="scope">
 			<t t-set="line" t-value="scope.line" />
-			<Orderline line="line"
+			<t t-if="comboDisplay.groups.has(line)">
+				<t t-set="comboGroup" t-value="comboDisplay.groups.get(line)"/>
+				<ComboGroupOrderline group="comboGroup"
+					onClick="(ev, duration) => this.clickComboGroup(ev, line)"
+					onLongPress="(ev, duration) => this.onOrderlineLongPress(ev, line)"/>
+				<t t-foreach="comboGroup" t-as="comboSet" t-key="comboSet.uuid">
+					<ComboSetOrderline line="comboSet"
+						onClick="(ev, duration) => this.clickLine(ev, comboSet)"
+						onLongPress="(ev, duration) => this.onOrderlineLongPress(ev, comboSet)"/>
+					<t t-foreach="comboSet.combo_line_ids" t-as="child" t-key="child.uuid">
+						<Orderline line="child" class="{ 'ms-5': true }"
+							onClick="(ev, duration) => this.clickLine(ev, child)"
+							onLongPress="(ev, duration) => this.onOrderlineLongPress(ev, child)"/>
+					</t>
+				</t>
+			</t>
+			<Orderline t-elif="!comboDisplay.hidden.has(line)" line="line"
 				onClick="(ev, duration) => this.clickLine(ev, line)"
 				onLongPress="(ev, duration) => this.onOrderlineLongPress(ev, line)">
 			</Orderline>

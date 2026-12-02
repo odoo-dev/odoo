@@ -5,6 +5,25 @@ import { _t } from "@web/core/l10n/translation";
 import { localization as l10n } from "@web/core/l10n/localization";
 import { PosOrderlineAccounting } from "./accounting/pos_order_line_accounting";
 
+/**
+ * Signature of a combo configuration (what one unit of combo contains), independent of the
+ * prices and of the way the items are split in lines.
+ *
+ * @param {Array<{ comboItemId: number, attributeIds: number[], customValues: Array<[number, string]>, qty: number }>} entries
+ */
+export function computeComboConfigSignature(entries) {
+    const qtyByKey = {};
+    for (const entry of entries) {
+        const key = JSON.stringify([
+            entry.comboItemId,
+            [...entry.attributeIds].sort((a, b) => a - b),
+            [...entry.customValues].sort((a, b) => a[0] - b[0]),
+        ]);
+        qtyByKey[key] = (qtyByKey[key] || 0) + entry.qty;
+    }
+    return JSON.stringify(Object.entries(qtyByKey).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 export class PosOrderline extends PosOrderlineAccounting {
     static pythonModel = "pos.order.line";
 
@@ -282,6 +301,9 @@ export class PosOrderline extends PosOrderlineAccounting {
     }
 
     canBeMergedWith(orderline) {
+        if (this.combo_line_ids.length || orderline.combo_line_ids.length) {
+            return this.canComboBeMergedWith(orderline);
+        }
         const ProductPrice = this.models["decimal.precision"].find(
             (dp) => dp.name === "Product Price"
         );
@@ -319,6 +341,88 @@ export class PosOrderline extends PosOrderlineAccounting {
         );
     }
 
+    /**
+     * Two combo parent lines can be merged when they represent the same configuration
+     * (same children per unit of combo) and none of them has been sent to the kitchen.
+     */
+    canComboBeMergedWith(orderline) {
+        return (
+            !this.combo_parent_id &&
+            !orderline.combo_parent_id &&
+            this.combo_line_ids.length > 0 &&
+            orderline.combo_line_ids.length > 0 &&
+            this.getProduct().id === orderline.getProduct().id &&
+            this.getNote() === orderline.getNote() &&
+            this.getCustomerNote() === orderline.getCustomerNote() &&
+            this.getDiscount() === orderline.getDiscount() &&
+            this.price_type === orderline.price_type &&
+            this.full_product_name === orderline.full_product_name &&
+            this.currency.isZero(this.price_unit - orderline.price_unit) &&
+            !this.refunded_orderline_id &&
+            !orderline.refunded_orderline_id &&
+            !this.isComboSentToKitchen() &&
+            !orderline.isComboSentToKitchen() &&
+            this.getComboSignature() === orderline.getComboSignature()
+        );
+    }
+
+    /**
+     * Identify the configuration of a combo parent line: its children per unit of combo,
+     * with their attributes and unit price.
+     */
+    getComboSignature() {
+        const parentQty = this.qty || 1;
+        const children = this.combo_line_ids.map((child) =>
+            JSON.stringify([
+                child.combo_item_id?.id,
+                child.product_id.id,
+                child.qty / parentQty,
+                child.attribute_value_ids.map((a) => a.id).sort(),
+                child.custom_attribute_value_ids
+                    .map((c) => [c.custom_product_template_attribute_value_id?.id, c.custom_value])
+                    .sort(),
+                this.currency.round(child.price_unit),
+                child.getNote(),
+            ])
+        );
+        return JSON.stringify(children.sort());
+    }
+
+    /**
+     * Signature of the configuration of a combo parent line, comparable with the one of a
+     * configuration coming from the combo configurator, see `computeComboConfigSignature`.
+     */
+    getComboConfigSignature() {
+        const parentQty = this.qty || 1;
+        return computeComboConfigSignature(
+            this.combo_line_ids.map((child) => ({
+                comboItemId: child.combo_item_id?.id,
+                attributeIds: child.attribute_value_ids.map((a) => a.id),
+                customValues: child.custom_attribute_value_ids.map((c) => [
+                    c.custom_product_template_attribute_value_id?.id,
+                    c.custom_value,
+                ]),
+                qty: child.qty / parentQty,
+            }))
+        );
+    }
+
+    /**
+     * Combo parent lines sharing this key are displayed and edited together as one line.
+     */
+    getComboGroupKey() {
+        return JSON.stringify([
+            this.product_id.id,
+            this.getDiscount(),
+            this.price_type,
+            this.isComboSentToKitchen(),
+        ]);
+    }
+
+    isComboSentToKitchen() {
+        return this.getAllLinesInCombo().some((line) => line.prep_line_ids?.length > 0);
+    }
+
     isPosGroupable() {
         const unit_groupable = this.product_id.uom_id
             ? this.product_id.uom_id.is_pos_groupable
@@ -328,7 +432,11 @@ export class PosOrderline extends PosOrderlineAccounting {
 
     merge(orderline) {
         this.order_id.assertEditable();
-        this.setQuantity(this.getQuantity() + orderline.getQuantity());
+        // A combo parent price is computed from its children: never recompute it from the qty.
+        this.setQuantity(
+            this.getQuantity() + orderline.getQuantity(),
+            Boolean(this.combo_line_ids.length)
+        );
     }
 
     setUnitPrice(price) {

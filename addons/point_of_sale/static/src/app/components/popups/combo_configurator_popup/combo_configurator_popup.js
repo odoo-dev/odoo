@@ -7,6 +7,7 @@ import { useService } from "@web/core/utils/hooks";
 import { ProductProduct } from "@point_of_sale/app/models/product_product";
 import { PosOrderline } from "@point_of_sale/app/models/pos_order_line";
 import { ProductTemplate } from "@point_of_sale/app/models/product_template";
+import { _t } from "@web/core/l10n/translation";
 
 export class ComboConfiguratorPopup extends Component {
     static template = "point_of_sale.ComboConfiguratorPopup";
@@ -17,47 +18,29 @@ export class ComboConfiguratorPopup extends Component {
         close: t.function(),
         title: t.string().optional(),
         line: t.instanceOf(PosOrderline).optional(),
+        // Combo parent lines to edit: each unit of each line is a configuration
+        lines: t.array(t.instanceOf(PosOrderline)).optional(),
         values: t.object().optional(),
+        // When set, the user can configure several combos at once (navigation, add, remove)
+        // and the payload is a list of `{ items: [included, extra], originLineUuid }`.
+        multiConfig: t.boolean().optional(false),
     });
 
     setup() {
         this.pos = usePos();
         this.ui = useService("ui");
 
-        let combo = {};
-        let selected = undefined;
-        let configuration = {};
-
-        // We either have this.props.line (editing an existing combo line)
-        // or this.props.values (configuring a new combo to add from pre chosen values)
-        // or neither (new combo from scratch)
-        if (this.props.line) {
-            combo = { ...this.props.line?.selectedComboIds };
-            selected = this.props.line?.getAllLinesInCombo()?.reduce((acc, value) => {
-                if (!value.combo_item_id) {
-                    return acc;
-                }
-
-                acc[value.combo_item_id.id] = 1 + (acc[value.combo_item_id.id] || 0);
-                return acc;
-            }, {});
-            configuration = this.props.line?.getAllLinesInCombo().reduce((acc, line) => {
-                if (!line.combo_item_id) {
-                    return acc;
-                }
-
-                acc[line.combo_item_id.id] = {
-                    attribute_value_ids: line.attribute_value_ids.map((a) => a.id),
-                    price_extra: line.extra_price,
-                    attribute_custom_values: line.custom_attribute_value_ids.reduce((acc, val) => {
-                        acc[val.custom_product_template_attribute_value_id.id] = val.custom_value;
-                        return acc;
-                    }, {}),
-                };
-                return acc;
-            }, {});
+        let configs;
+        if (this.props.lines?.length) {
+            configs = this.props.lines.flatMap((line) =>
+                Array.from({ length: Math.max(1, Math.round(Math.abs(line.qty))) }, () =>
+                    this.configFromLine(line)
+                )
+            );
+        } else if (this.props.line) {
+            configs = [this.configFromLine(this.props.line)];
         } else if (this.props.values) {
-            selected = Object.values(this.props.values).reduce((acc, value) => {
+            const selected = Object.values(this.props.values).reduce((acc, value) => {
                 for (const [key, val] of Object.entries(value)) {
                     if (key === "upsell") {
                         continue;
@@ -66,31 +49,68 @@ export class ComboConfiguratorPopup extends Component {
                 }
                 return acc;
             }, {});
-            configuration = this.configurationFromValues;
+            configs = [this.makeConfig(selected, this.configurationFromValues)];
+        } else {
+            configs = [this.makeConfig()];
         }
 
-        this.state = proxy({
-            combo,
-            configuration,
-            qty: Object.fromEntries(
-                this.props.productTemplate.combo_ids.map((combo) => [
-                    combo.id,
-                    Object.fromEntries(
-                        combo.combo_item_ids.map((item) => [
-                            item.id,
-                            (selected && selected[item.id]) || 0,
-                        ])
-                    ),
-                ])
-            ),
-        });
+        this.state = proxy({ configs, index: 0 });
 
         onWillStart(() => {
-            this.autoSelectSingleChoices();
+            this.state.configs.forEach((config) => this.autoSelectSingleChoices(config));
             if (!this.hasMultipleChoices() || this.autoConfirmApplicableCombo) {
                 this.confirm();
             }
         });
+    }
+
+    /**
+     * @param {Object} [selected] qty per combo item id
+     * @param {Object} [configuration] attributes per combo item id
+     * @param {string} [originLineUuid] combo parent line this configuration comes from
+     */
+    makeConfig(selected = {}, configuration = {}, originLineUuid = undefined) {
+        const config = {
+            qty: Object.fromEntries(
+                this.props.productTemplate.combo_ids.map((combo) => [
+                    combo.id,
+                    Object.fromEntries(
+                        combo.combo_item_ids.map((item) => [item.id, selected[item.id] || 0])
+                    ),
+                ])
+            ),
+            configuration,
+            originLineUuid,
+        };
+        this.autoSelectSingleChoices(config);
+        return config;
+    }
+
+    configFromLine(line) {
+        const parentQty = Math.abs(line.qty) || 1;
+        const selected = {};
+        const configuration = {};
+        for (const child of line.getAllLinesInCombo()) {
+            if (!child.combo_item_id) {
+                continue;
+            }
+            const itemId = child.combo_item_id.id;
+            // Children quantities are proportional to the parent: keep the qty per combo unit
+            selected[itemId] = (selected[itemId] || 0) + Math.abs(child.qty) / parentQty;
+            configuration[itemId] = {
+                attribute_value_ids: child.attribute_value_ids.map((a) => a.id),
+                price_extra: child.extra_price,
+                attribute_custom_values: child.custom_attribute_value_ids.reduce((acc, val) => {
+                    acc[val.custom_product_template_attribute_value_id.id] = val.custom_value;
+                    return acc;
+                }, {}),
+            };
+        }
+        return this.makeConfig(selected, configuration, line.uuid);
+    }
+
+    get currentConfig() {
+        return this.state.configs[this.state.index];
     }
 
     get title() {
@@ -158,13 +178,13 @@ export class ComboConfiguratorPopup extends Component {
         return items.length > 1 || combo.qty_max > 1 || items[0]?.product_id?.isConfigurable();
     }
 
-    autoSelectSingleChoices() {
+    autoSelectSingleChoices(config = this.currentConfig) {
         this.props.productTemplate.combo_ids.forEach((combo) => {
             if (
                 combo.combo_item_ids.length === 1 &&
                 !combo.combo_item_ids[0].product_id.isConfigurable()
             ) {
-                this.state.qty[combo.id][combo.combo_item_ids[0].id] = 1;
+                config.qty[combo.id][combo.combo_item_ids[0].id] = 1;
             }
         });
     }
@@ -174,10 +194,15 @@ export class ComboConfiguratorPopup extends Component {
     }
 
     isConfirmButtonEnabled() {
-        return Object.keys(this.state.qty).every((comboId) => {
+        return this.state.configs.every((config) => this.isConfigValid(config));
+    }
+
+    isConfigValid(config) {
+        return Object.keys(config.qty).every((comboId) => {
             const combo = this.pos.models["product.combo"].get(comboId);
             return (
-                combo.included_qty == 0 || this.totalQuantityForCombo(comboId) >= combo.included_qty
+                combo.included_qty == 0 ||
+                this.totalQuantityForCombo(comboId, config) >= combo.included_qty
             );
         });
     }
@@ -193,12 +218,12 @@ export class ComboConfiguratorPopup extends Component {
         return extraPrice > 0 ? `+ ${formattedPrice}` : `- ${formattedPrice}`;
     }
 
-    getSelectedComboItems() {
+    getSelectedComboItems(config = this.currentConfig) {
         const itemsIncluded = [];
         const itemsExtra = [];
         const comboFreeQtyTracker = {};
-        const configurationKeys = Object.keys(this.state.configuration);
-        Object.values(this.state.qty).forEach((comboItems) => {
+        const configurationKeys = Object.keys(config.configuration);
+        Object.values(config.qty).forEach((comboItems) => {
             Object.entries(comboItems)
                 .filter(([, qty]) => qty > 0)
                 .forEach(([itemId, qty]) => {
@@ -211,8 +236,8 @@ export class ComboConfiguratorPopup extends Component {
                     }
 
                     const idStr = String(comboItemId.id);
-                    const comboConfigurationsKeys = configurationKeys.filter((key) =>
-                        String(key).startsWith(idStr)
+                    const comboConfigurationsKeys = configurationKeys.filter(
+                        (key) => key === idStr || key.startsWith(`${idStr}_`)
                     );
                     if (comboConfigurationsKeys.length === 0) {
                         comboConfigurationsKeys.push(comboItemId.id);
@@ -241,7 +266,7 @@ export class ComboConfiguratorPopup extends Component {
                             const includedQty = Math.min(keyQty, remainingFreeQty);
                             itemsIncluded.push({
                                 combo_item_id: comboItemId,
-                                configuration: this.state.configuration[key],
+                                configuration: config.configuration[key],
                                 qty: includedQty,
                             });
                             comboFreeQtyTracker[comboId] += includedQty;
@@ -250,14 +275,14 @@ export class ComboConfiguratorPopup extends Component {
                             if (extraQty > 0) {
                                 itemsExtra.push({
                                     combo_item_id: comboItemId,
-                                    configuration: this.state.configuration[key],
+                                    configuration: config.configuration[key],
                                     qty: extraQty,
                                 });
                             }
                         } else {
                             itemsExtra.push({
                                 combo_item_id: comboItemId,
-                                configuration: this.state.configuration[key],
+                                configuration: config.configuration[key],
                                 qty: keyQty,
                             });
                         }
@@ -272,7 +297,7 @@ export class ComboConfiguratorPopup extends Component {
         const productTmpl = product.product_tmpl_id;
         const combo = combo_item.combo_id;
         if (
-            !this.state.qty[combo.id][combo_item.id] &&
+            !this.currentConfig.qty[combo.id][combo_item.id] &&
             this.pos.isProductSnoozed(productTmpl) &&
             !(await this.pos.canAddProductToCurrentOrder(productTmpl))
         ) {
@@ -285,28 +310,34 @@ export class ComboConfiguratorPopup extends Component {
         }
     }
 
-    resetSingleQtyMaxCombo(combo) {
+    resetSingleQtyMaxCombo(combo, config = this.currentConfig) {
         if (combo.qty_max === 1) {
-            for (const itemId in this.state.qty[combo.id]) {
-                this.state.qty[combo.id][itemId] = 0;
+            for (const itemId in config.qty[combo.id]) {
+                config.qty[combo.id][itemId] = 0;
             }
         }
     }
 
     async onClickSimpleProduct(combo_item, combo) {
-        this.resetSingleQtyMaxCombo(combo);
-        if (this.totalQuantityForCombo(combo.id) < combo.qty_max) {
-            this.state.qty[combo.id][combo_item.id] += 1;
+        const config = this.currentConfig;
+        this.resetSingleQtyMaxCombo(combo, config);
+        if (this.totalQuantityForCombo(combo.id, config) < combo.qty_max) {
+            config.qty[combo.id][combo_item.id] += 1;
         }
     }
 
     async onClickConfigurableProduct(product, combo_item, combo) {
+        // Keep a reference: the user may navigate to another configuration meanwhile
+        const config = this.currentConfig;
         const isSingleQtyChoice = combo.qty_max === 1;
-        if (this.totalQuantityForCombo(combo.id) < combo.qty_max || isSingleQtyChoice) {
-            if (this.state.qty[combo.id][combo_item.id] > 0 && !isSingleQtyChoice) {
-                this.state.qty[combo.id][combo_item.id] += 1;
+        if (this.totalQuantityForCombo(combo.id, config) < combo.qty_max || isSingleQtyChoice) {
+            if (config.qty[combo.id][combo_item.id] > 0 && !isSingleQtyChoice) {
+                config.qty[combo.id][combo_item.id] += 1;
             } else {
-                const allLines = this.props.line?.getAllLinesInCombo() || [];
+                const originLine =
+                    config.originLineUuid &&
+                    this.pos.models["pos.order.line"].getBy("uuid", config.originLineUuid);
+                const allLines = originLine?.getAllLinesInCombo() || [];
                 const line = allLines
                     .filter((l) => l.combo_item_id)
                     .find((l) => l.combo_item_id.id === combo_item.id);
@@ -319,46 +350,57 @@ export class ComboConfiguratorPopup extends Component {
                 });
 
                 if (payload) {
-                    this.resetSingleQtyMaxCombo(combo);
-                    this.state.configuration[combo_item.id] = payload;
-                    this.state.qty[combo.id][combo_item.id] = 1;
+                    this.resetSingleQtyMaxCombo(combo, config);
+                    config.configuration[combo_item.id] = payload;
+                    config.qty[combo.id][combo_item.id] = 1;
                 }
             }
         }
     }
 
     confirm() {
-        this.props.getPayload(this.getSelectedComboItems());
+        if (this.props.multiConfig) {
+            this.props.getPayload(
+                this.state.configs.map((config) => ({
+                    items: this.getSelectedComboItems(config),
+                    originLineUuid: config.originLineUuid,
+                }))
+            );
+        } else {
+            this.props.getPayload(this.getSelectedComboItems());
+        }
         this.props.close();
     }
 
     showQuantityButtons(combo_item) {
         return (
-            this.state.qty[combo_item.combo_id.id][combo_item.id] && combo_item.combo_id.qty_max > 1
+            this.currentConfig.qty[combo_item.combo_id.id][combo_item.id] &&
+            combo_item.combo_id.qty_max > 1
         );
     }
 
     setQuantity(combo_item, quantity) {
         //Make sure quantity is within the bounds [0, combo_id.qty_max]
         const combo_id = combo_item.combo_id;
+        const config = this.currentConfig;
         const maxQtyAvailable =
             combo_id.qty_max -
-            this.totalQuantityForCombo(combo_id.id) +
-            this.state.qty[combo_id.id][combo_item.id];
+            this.totalQuantityForCombo(combo_id.id, config) +
+            config.qty[combo_id.id][combo_item.id];
         quantity = Math.max(0, Math.min(quantity, maxQtyAvailable));
-        this.state.qty[combo_id.id][combo_item.id] = quantity;
+        config.qty[combo_id.id][combo_item.id] = quantity;
     }
 
-    totalQuantityForCombo(comboId) {
-        return Object.values(this.state.qty[comboId]).reduce((total, qty) => total + qty, 0);
+    totalQuantityForCombo(comboId, config = this.currentConfig) {
+        return Object.values(config.qty[comboId]).reduce((total, qty) => total + qty, 0);
     }
 
-    computeComboExtraPrice(combo) {
-        const extraQty = this.totalQuantityForCombo(combo.id) - combo.included_qty;
+    computeComboExtraPrice(combo, config = this.currentConfig) {
+        const extraQty = this.totalQuantityForCombo(combo.id, config) - combo.included_qty;
         const extraQtyPrice = extraQty > 0 ? extraQty * combo.base_price : 0;
 
         const comboChoicesExtraPrices = combo.combo_item_ids.reduce((acc, comboItem) => {
-            const qty = this.state.qty[combo.id][comboItem.id];
+            const qty = config.qty[combo.id][comboItem.id];
             const extraPrice = comboItem.extra_price;
             return acc + qty * extraPrice;
         }, 0);
@@ -366,12 +408,18 @@ export class ComboConfiguratorPopup extends Component {
     }
 
     formatTotalPrice(productTemplate) {
-        const basePrice = productTemplate.list_price;
-        const extraPrice = productTemplate.combo_ids.reduce(
-            (acc, combo) => acc + this.computeComboExtraPrice(combo),
+        // Total of all the configurations
+        const total = this.state.configs.reduce(
+            (acc, config) =>
+                acc +
+                productTemplate.list_price +
+                productTemplate.combo_ids.reduce(
+                    (sum, combo) => sum + this.computeComboExtraPrice(combo, config),
+                    0
+                ),
             0
         );
-        return this.pos.formatCurrency(basePrice + extraPrice);
+        return this.pos.formatCurrency(total);
     }
 
     getSelectedComboItemsText(combo) {
@@ -380,5 +428,44 @@ export class ComboConfiguratorPopup extends Component {
                   combo.included_qty
               }`
             : "1";
+    }
+
+    get showConfigNavigation() {
+        return this.props.multiConfig || this.state.configs.length > 1;
+    }
+
+    get isLastConfig() {
+        return this.state.index === this.state.configs.length - 1;
+    }
+
+    onClickPrevious() {
+        if (this.state.index > 0) {
+            this.state.index--;
+        }
+    }
+
+    onClickNext() {
+        if (!this.isLastConfig) {
+            this.state.index++;
+        }
+    }
+
+    onClickAddConfig() {
+        const config = this.makeConfig();
+        this.autoSelectSingleChoices(config);
+        this.state.configs.push(config);
+        this.state.index = this.state.configs.length - 1;
+    }
+
+    onClickRemoveConfig() {
+        if (this.state.configs.length <= 1) {
+            return;
+        }
+        this.state.configs.splice(this.state.index, 1);
+        this.state.index = Math.min(this.state.index, this.state.configs.length - 1);
+    }
+
+    get saveText() {
+        return this.props.line || this.props.lines?.length ? _t("Save") : _t("Add to order");
     }
 }

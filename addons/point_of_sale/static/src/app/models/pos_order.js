@@ -57,6 +57,8 @@ export class PosOrder extends PosOrderAccounting {
             booked: false,
             screen_data: {},
             selected_orderline_uuid: undefined,
+            // Set when the header of a group of combos is selected (uuid of its first combo set)
+            selected_combo_group_uuid: undefined,
             selected_paymentline_uuid: undefined,
             // Pos restaurant specific to most proper way is to override this
             TipScreen: {
@@ -249,6 +251,23 @@ export class PosOrder extends PosOrderAccounting {
         return true;
     }
 
+    /**
+     * All the combo parent lines of the group of `line` (see `getComboGroupKey`), in order.
+     */
+    getComboGroupLines(line) {
+        const parent = line.parentLine;
+        if (!parent.combo_line_ids.length) {
+            return [parent];
+        }
+        const key = parent.getComboGroupKey();
+        return this.lines.filter(
+            (l) =>
+                !l.combo_parent_id &&
+                l.combo_line_ids.length > 0 &&
+                (l === parent || l.getComboGroupKey() === key)
+        );
+    }
+
     getLastOrderline() {
         const orderlines = this.lines;
         return this.lines.at(orderlines.length - 1);
@@ -407,11 +426,35 @@ export class PosOrder extends PosOrderAccounting {
     }
 
     selectOrderline(line) {
+        this.uiState.selected_combo_group_uuid = undefined;
         if (line) {
             this.uiState.selected_orderline_uuid = line.uuid;
         } else {
             this.uiState.selected_orderline_uuid = undefined;
         }
+    }
+
+    /**
+     * Select the header of the group of combos of `line`: its first combo set is the selected
+     * orderline, and the group is flagged as selected.
+     */
+    selectComboGroup(line) {
+        const first = this.getComboGroupLines(line)[0];
+        this.selectOrderline(first);
+        this.uiState.selected_combo_group_uuid = first.uuid;
+    }
+
+    /**
+     * @returns {Array|null} the combo parent lines of the selected group header, if any
+     */
+    getSelectedComboGroup() {
+        const uuid = this.uiState.selected_combo_group_uuid;
+        if (!uuid || uuid !== this.uiState.selected_orderline_uuid) {
+            return null;
+        }
+        const line = this.getSelectedOrderline();
+        const group = line ? this.getComboGroupLines(line) : [];
+        return group.length > 1 ? group : null;
     }
 
     deselectOrderline() {
