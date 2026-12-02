@@ -2,9 +2,9 @@
 id: triage-quant
 title: Triage archive/test_quant.py
 kind: triage
-status: open
-owner:
-since:
+status: in-progress
+owner: arm
+since: 2026-12-02
 updated: 2026-12-02
 bucket: 2 + 5
 size: 68 tests / 1921 lines
