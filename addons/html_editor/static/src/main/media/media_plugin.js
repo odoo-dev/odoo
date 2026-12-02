@@ -65,8 +65,8 @@ export class MediaPlugin extends Plugin {
                 id: "insertMedia",
                 title: _t("Media"),
                 description: this.config.allowVideo
-                    ? _t("Insert image, icon or video")
-                    : _t("Insert image or icon"),
+                    ? _t("Insert image or video")
+                    : _t("Insert image"),
                 icon: "image",
                 run: (params, context = {}) =>
                     this.openMediaDialog({
@@ -122,11 +122,14 @@ export class MediaPlugin extends Plugin {
             )}, A, LI) > :is(${ICON_SELECTOR})`,
     };
 
-    setup() {
-        this.availableTabs = [
-            ...Object.values(TABS),
-            ...this.getResource("media_dialog_extra_tabs"),
-        ];
+    /**
+     * Computed on demand (resources are ready before any plugin setup) rather
+     * than in `setup`: other plugins may read it before this plugin is set up,
+     * e.g. the powerbox reading the keywords of `getInsertMediaPowerboxItem`
+     * when this plugin is placed after it (see the website builder).
+     */
+    get availableTabs() {
+        return [...Object.values(TABS), ...this.getResource("media_dialog_extra_tabs")];
     }
 
     getInsertMediaPowerboxItem() {
@@ -134,7 +137,7 @@ export class MediaPlugin extends Plugin {
         return {
             categoryId: "media",
             commandId: "insertMedia",
-            // Evaluation is deferred because this.availableTabs is only ready after setup.
+            // Evaluation is deferred because resources are not ready yet when this is built.
             get keywords() {
                 return self.availableTabs.map((tab) => tab.title);
             },
