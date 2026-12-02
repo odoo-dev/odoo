@@ -43,6 +43,21 @@ const QUICK_CREATE_FIELD_TYPES = ["char", "boolean", "many2one", "selection", "m
 
 // -----------------------------------------------------------------------------
 
+export const kanbanControllerProps = {
+    ...standardViewProps,
+    editable: t.boolean().optional(),
+    forceGlobalClick: t.boolean().optional(false),
+    onSelectionChanged: t.function().optional(),
+    readonly: t.boolean().optional(),
+    Compiler: t.function(),
+    Model: t.function(),
+    Renderer: t.function(),
+    buttonTemplate: t.string(),
+    archInfo: t.object(),
+    createRecord: t.function().optional(() => () => {}),
+    selectRecord: t.function().optional(() => () => {}),
+};
+
 export class KanbanController extends Component {
     static template = `web.KanbanView`;
     static components = {
@@ -58,20 +73,7 @@ export class KanbanController extends Component {
         SelectionBox,
     };
     static ProgressBarStateClass = ProgressBarState;
-    props = useProps({
-        ...standardViewProps,
-        editable: t.boolean().optional(),
-        forceGlobalClick: t.boolean().optional(false),
-        onSelectionChanged: t.function().optional(),
-        readonly: t.boolean().optional(),
-        Compiler: t.function(),
-        Model: t.function(),
-        Renderer: t.function(),
-        buttonTemplate: t.string(),
-        archInfo: t.object(),
-        createRecord: t.function().optional(() => () => {}),
-        selectRecord: t.function().optional(() => () => {}),
-    });
+    props = useProps(kanbanControllerProps);
 
     rootRef = signal.ref();
 

@@ -246,12 +246,14 @@ class HTML_Editor(Controller):
         for attachment in Attachment.browse(ids):
             # in-document URLs are html-escaped, a straight search will not
             # find them
-            url = tools.html_escape(attachment.local_url)
-            views = Views.search([
-                "|",
-                ('arch_db', 'like', '"%s"' % url),
-                ('arch_db', 'like', "'%s'" % url)
-            ])
+            urls = {tools.html_escape(url) for url in (attachment.local_url, attachment.image_src) if url}
+            # the private images are inserted with an access token
+            views = Views.search(Domain.OR(
+                Domain('arch_db', 'like', f'{quote}{url}{end}')
+                for url in urls
+                for quote in ('"', "'")
+                for end in (quote, '?access_token=')
+            ))
 
             if views:
                 removal_blocked_by[attachment.id] = views.read(['name'])
