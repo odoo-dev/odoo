@@ -20,6 +20,13 @@ const threadPatch = {
             const fallback = this.store.inPublicPage ? menu.channelTab : menu.chatTab;
             sidebarState.activeTab = this.channel?.primaryMessagingMenuTab ?? fallback;
         }
+        const tab = sidebarState.activeTab;
+        if (tab && this.channel?.primaryMessagingMenuTab?.eq(tab)) {
+            const discuss = this.store.discuss;
+            const lastChannelIdByTabId = { ...discuss.lastChannelIdByTabId };
+            lastChannelIdByTabId[tab.id] = this.channel.id;
+            discuss.lastChannelIdByTabId = lastChannelIdByTabId;
+        }
     },
 };
 patch(Thread.prototype, threadPatch);

@@ -35,6 +35,8 @@ export class DiscussApp extends Record {
     isActive = false;
     isMemberPanelOpenByDefault = this.localStorage(true);
     lastActiveId = this.localStorage(undefined);
+    /** Channel last opened in each sidebar tab, re-opened when the tab is selected again. */
+    lastChannelIdByTabId = this.localStorage({});
     thread = fields.One("mail.thread", { inverse: "discussAppAsThread" });
     hasRestoredThread = false;
     sidebarWidth = this.localStorage(SIDEBAR_WIDTH);

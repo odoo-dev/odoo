@@ -14,6 +14,9 @@ import {
     waitStoreFetch,
     MENU_ACTIVE_IDS,
 } from "@mail/../tests/mail_test_helpers";
+import { DiscussApp } from "@mail/core/public_web/discuss_app/discuss_app_model";
+import { makeRecordFieldLocalId } from "@mail/model/misc";
+import { toRawValue } from "@mail/utils/common/local_storage";
 import { describe, expect, test, waitFor } from "@odoo/hoot";
 import { animationFrame, press, rightClick } from "@odoo/hoot-dom";
 import { mockDate } from "@odoo/hoot-mock";
@@ -25,6 +28,7 @@ import {
     serverState,
 } from "@web/../tests/web_test_helpers";
 
+import { browser } from "@web/core/browser/browser";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { rpc } from "@web/core/network/rpc";
 import { getOrigin } from "@web/core/utils/urls";
@@ -725,4 +729,59 @@ test("Muted group chats show notification counter from mentions-only", async () 
     rpc("/discuss/settings/mute", { minutes: -1, channel_id: channelId_2 });
     await contains(".o-mail-MessagingMenuItem:has(:text('Sales Team')) .badge", { count: 0 });
     await contains(".o-mail-MessagingMenuItem:has(:text('Development Team')) .badge:text('1')");
+});
+
+test("switching sidebar tab re-opens the last conversation of that tab", async () => {
+    const pyEnv = await startServer();
+    const partnerId = pyEnv["res.partner"].create({ name: "Demo" });
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: partnerId }),
+        ],
+        channel_type: "chat",
+    });
+    await start();
+    await openDiscuss(channelId);
+    await contains(".o-mail-DiscussContent-threadName", { value: "General" });
+    await click(".o-mail-MessagingMenu-tab[data-id='chat']");
+    await contains(".o-mail-DiscussContent:text(No conversation selected.)");
+    await click(".o-mail-NotificationItem:has(:text('Demo'))");
+    await contains(".o-mail-DiscussContent-threadName", { value: "Demo" });
+    await click(".o-mail-MessagingMenu-tab[data-id='channel']");
+    await contains(".o-mail-DiscussContent-threadName", { value: "General" });
+    await click(".o-mail-MessagingMenu-tab[data-id='chat']");
+    await contains(".o-mail-DiscussContent-threadName", { value: "Demo" });
+});
+
+test("last conversation of a sidebar tab is remembered across reloads", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    browser.localStorage.setItem(
+        makeRecordFieldLocalId(DiscussApp.localId(), "lastChannelIdByTabId"),
+        toRawValue({ channel: channelId })
+    );
+    await start();
+    await openDiscuss(MENU_ACTIVE_IDS.CHAT);
+    await contains(".o-mail-DiscussContent:text(No conversation selected.)");
+    await click(".o-mail-MessagingMenu-tab[data-id='channel']");
+    await contains(".o-mail-DiscussContent-threadName", { value: "General" });
+});
+
+test("switching sidebar tab does not re-open a left conversation", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    await start();
+    await openDiscuss(channelId);
+    await contains(".o-mail-DiscussContent-threadName", { value: "General" });
+    await click("[title='Channel Actions']");
+    await click(".o-dropdown-item:contains('Leave Conversation')");
+    await click(".o_dialog button:text('Leave Conversation')");
+    await contains(".o-mail-DiscussContent:text(No conversation selected.)");
+    await click(".o-mail-MessagingMenu-tab[data-id='chat']");
+    await contains(".o-mail-MessagingMenu-tab.active[data-id='chat']");
+    await click(".o-mail-MessagingMenu-tab[data-id='channel']");
+    await contains(".o-mail-MessagingMenu-tab.active[data-id='channel']");
+    await contains(".o-mail-DiscussContent:text(No conversation selected.)");
 });

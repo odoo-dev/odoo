@@ -2,12 +2,40 @@ import { MessagingMenuUIState } from "@mail/core/public_web/messaging_menu/messa
 
 import { patch } from "@web/core/utils/patch";
 
+/** Whether `channel` still belongs to `tab`, so that selecting the tab can re-open it. */
+function canReopenInTab(channel, tab) {
+    return (
+        channel?.primaryMessagingMenuTab?.eq(tab) &&
+        (channel.self_member_id?.is_pinned || channel.isLocallyPinned)
+    );
+}
+
 const messagingMenuUIStateModelPatch = {
     selectTab(tab) {
         super.selectTab(tab);
-        if (this.id === "discuss.sidebar") {
-            this.store.discuss.thread = null;
-            this.store.discuss.setActiveURL(`discuss.tab_${tab.id}`);
+        if (this.id !== "discuss.sidebar") {
+            return;
+        }
+        const discuss = this.store.discuss;
+        const channelId = this.store.env.services.ui.isSmall
+            ? undefined
+            : discuss.lastChannelIdByTabId[tab.id];
+        const channel = channelId && this.store["discuss.channel"].get(channelId);
+        if (canReopenInTab(channel, tab)) {
+            channel.setAsDiscussThread();
+            return;
+        }
+        discuss.thread = null;
+        discuss.setActiveURL(`discuss.tab_${tab.id}`);
+        if (channelId && !channel) {
+            this._openLastChannelOfTab(tab, channelId);
+        }
+    },
+    /** Open the last channel of `tab` once fetched, unless the user moved on meanwhile. */
+    async _openLastChannelOfTab(tab, channelId) {
+        const channel = await this.store["discuss.channel"].getOrFetch(channelId);
+        if (canReopenInTab(channel, tab) && this.activeTab?.eq(tab) && !this.store.discuss.thread) {
+            channel.setAsDiscussThread();
         }
     },
     _isReadyForInitialLoad() {
