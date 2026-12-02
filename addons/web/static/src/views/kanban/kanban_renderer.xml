@@ -15,7 +15,7 @@
                     <t t-set="isGroupProcessing" t-value="this.isProcessing(group.id)" />
                     <div class="o_kanban_group"
                         t-att-class="this.getGroupClasses(group, isGroupProcessing)"
-                        t-attf-class="{{ !this.uiService.isSmall and group.isFolded ? 'opacity-trigger-hover' : '' }}"
+                        t-attf-class="{{ this.isColumnFolded(group) ? 'opacity-trigger-hover' : '' }}"
                         t-att-data-id="group.id"
                         t-on-click="(ev) => this.onGroupClick(group, ev)"
                     >
@@ -25,6 +25,7 @@
                             deleteGroup="(group) => this.deleteGroup(group)"
                             dialogClose="this.dialogClose"
                             group="group"
+                            isColumnFolded="this.isColumnFolded(group)"
                             list="this.props.list"
                             quickCreateState="this.props.quickCreateState"
                             scrollTop="this.props.scrollTop"

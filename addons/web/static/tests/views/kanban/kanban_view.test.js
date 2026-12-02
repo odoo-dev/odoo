@@ -2892,6 +2892,7 @@ test("delete a column in grouped on m2o", async () => {
     });
 });
 
+test.tags("desktop");
 test("create a column, delete it and create another one", async () => {
     await mountView({
         type: "kanban",
@@ -7769,6 +7770,33 @@ test("Should load grouped kanban with folded column", async () => {
     await contains(".o_kanban_load_more button").click();
     expect(".o_kanban_load_more").toHaveCount(0, { message: "Shouldn't have a load more button" });
     expect(".o_kanban_record").toHaveCount(4, { message: "Should have 4 loaded record" });
+});
+
+test.tags("mobile");
+test("empty column is displayed folded and unfolds on click (mobile)", async () => {
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        arch: `
+            <kanban default_group_by="product_id">
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                    </t>
+                </templates>
+            </kanban>`,
+    });
+    await quickCreateKanbanColumn();
+    await editKanbanColumnName("empty column");
+    await validateKanbanColumn();
+
+    expect(".o_kanban_group.o_column_folded").toHaveCount(1);
+    expect(getKanbanColumn(2)).toHaveClass("o_column_folded");
+    expect(queryAll(".o_kanban_quick_add", { root: getKanbanColumn(2) })).toHaveCount(0);
+
+    await contains(getKanbanColumn(2)).click();
+    expect(".o_kanban_group.o_column_folded").toHaveCount(0);
+    expect(queryAll(".o_kanban_quick_add", { root: getKanbanColumn(2) })).toHaveCount(1);
 });
 
 test("kanban records are middle clickable by default", async () => {

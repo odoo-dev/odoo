@@ -30,6 +30,7 @@ export class KanbanHeader extends Component {
         deleteGroup: t.function(),
         dialogClose: t.array(),
         group: t.object(),
+        isColumnFolded: t.boolean(),
         list: t.object(),
         quickCreateState: t.instanceOf(QuickCreateState),
         scrollTop: t.function(),

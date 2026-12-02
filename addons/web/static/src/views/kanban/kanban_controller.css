@@ -328,8 +328,8 @@
         .o_kanban_record.o_draggable {
             display: none !important;
         }
-        /* don't visually fold on smaller screens (aka. mobile) */
-        @media screen and (min-width: 768px), print and (min-width: 188mm) {
+        /* on screen, KanbanRenderer.isColumnFolded decides which columns are folded */
+        @media screen, print and (min-width: 188mm) {
             --KanbanGroup-padding-h: 0;
 
             &, .o_column_unfold {
@@ -373,7 +373,10 @@
         .o_kanban_group,
         .o_column_quick_create {
             scroll-snap-align: center;
-            overflow-y: scroll;
+
+            &:not(.o_column_folded) {
+                overflow-y: scroll;
+            }
         }
     }
 

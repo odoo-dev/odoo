@@ -89,6 +89,7 @@ export class KanbanRenderer extends Component {
         this.state = proxy({
             selectionAvailable: false,
             processedIds: [],
+            expandedEmptyGroups: [],
             columnQuickCreateIsFolded:
                 !this.props.list.isGrouped || this.props.list.groups.length > 0,
         });
@@ -427,7 +428,7 @@ export class KanbanRenderer extends Component {
         if (!group.count) {
             classes.push("o_kanban_no_records");
         }
-        if (!this.uiService.isSmall && group.isFolded) {
+        if (this.isColumnFolded(group)) {
             classes.push("o_column_folded", "flex-basis-0");
         }
         if (this.props.progressBarState && !group.isFolded) {
@@ -440,6 +441,26 @@ export class KanbanRenderer extends Component {
             }
         }
         return classes.join(" ");
+    }
+
+    /**
+     * On small screens, folded groups are displayed unfolded (their records are
+     * loaded on demand), but empty groups are displayed folded, so that the user
+     * doesn't have to swipe through them. They are unfolded on click.
+     *
+     * @param {RelationalGroup} group
+     * @returns {boolean}
+     */
+    isColumnFolded(group) {
+        if (!this.uiService.isSmall) {
+            return group.isFolded;
+        }
+        return (
+            !group.count &&
+            !this.props.list.model.useSampleModel &&
+            this.props.quickCreateState.id !== group.id &&
+            !this.state.expandedEmptyGroups.includes(group.serverValue)
+        );
     }
 
     getGroupUnloadedCount(group) {
@@ -557,7 +578,12 @@ export class KanbanRenderer extends Component {
     // ------------------------------------------------------------------------
 
     async onGroupClick(group, ev) {
-        if (!this.uiService.isSmall && group.isFolded) {
+        if (!this.isColumnFolded(group)) {
+            return;
+        }
+        if (this.uiService.isSmall) {
+            this.state.expandedEmptyGroups = [...this.state.expandedEmptyGroups, group.serverValue];
+        } else {
             this.lastOpenedGroupId = group.id;
             await group.toggle();
             this.props.scrollTop();
