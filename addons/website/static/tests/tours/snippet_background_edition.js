@@ -9,6 +9,7 @@ import {
     registerWebsitePreviewTour,
 } from "@website/js/tours/tour_utils";
 import { setIframeInput } from "@html_editor/../tests/tours/helpers/iframe_input";
+import { selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const snippets = [
     {
@@ -131,11 +132,7 @@ registerWebsitePreviewTour(
 
         // Set background image and save.
         changeOption("Text - Image", "button[data-action-id='toggleBgImage']"),
-        {
-            content: "Click on image",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='test.png']",
-            run: "click",
-        },
+        selectImage("test.png"),
         ...clickOnSave(),
         {
             content: "Check that the image is set",
@@ -232,11 +229,7 @@ registerWebsitePreviewTour(
 
         // Now, add an image on top of that color combination + gradient
         changeOption("Text - Image", "button[data-action-id='toggleBgImage']"),
-        {
-            trigger: ".o_existing_attachment_cell .o_button_area",
-            content: "Select an image in the media dialog",
-            run: "click",
-        },
+        selectImage("test.png"),
         {
             trigger: `:iframe .${snippets[0].id}.o_cc1`,
             async run({ waitUntil }) {

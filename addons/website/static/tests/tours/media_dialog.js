@@ -5,6 +5,14 @@ import {
     changeImageShape,
     openPowerbox,
 } from "@website/js/tours/tour_utils";
+import {
+    closeMediaManager,
+    confirmMediaManager,
+    importImageLink,
+    imageCard,
+    MEDIA_MANAGER,
+    selectImage,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "website_media_dialog_undraw",
@@ -140,10 +148,15 @@ registerWebsitePreviewTour(
             async run() {
                 await document.fonts.ready;
                 const ICON_WIDTH = 21;
-                const failures = [...this.anchor
-                    .closest(".font-icons-icons")
-                    .querySelectorAll(".font-icons-icon")]
-                    .filter((iconEl) => parseInt(getComputedStyle(iconEl, '::before').width) !== ICON_WIDTH)
+                const failures = [
+                    ...this.anchor
+                        .closest(".font-icons-icons")
+                        .querySelectorAll(".font-icons-icon"),
+                ]
+                    .filter(
+                        (iconEl) =>
+                            parseInt(getComputedStyle(iconEl, "::before").width) !== ICON_WIDTH
+                    )
                     .map((iconEl) => iconEl.dataset.icon);
 
                 if (failures.length) {
@@ -178,6 +191,7 @@ registerWebsitePreviewTour(
     ]
 );
 
+// Disabled in test_ui.py, see task-6089891.
 registerWebsitePreviewTour(
     "website_media_dialog_image_shape",
     {
@@ -219,8 +233,9 @@ registerWebsitePreviewTour(
     ]
 );
 
+// Disabled in test_ui.py, see task-6089891.
 registerWebsitePreviewTour(
-    "website_media_dialog_insert_media",
+    "website_media_dialog_insert_icon",
     {
         edition: true,
     },
@@ -258,8 +273,16 @@ registerWebsitePreviewTour(
     ]
 );
 
+// WARNING: coverage removed with the media manager, to add back.
+// The "website_media_dialog_insert_file" tour went through the documents of
+// the media dialog, which the media manager does not have: a document inserted
+// from the "Media" command of the powerbox, then reopened on the documents with
+// a double click on its file box.
+// Add it back as a tour or a hoot test through the media manager once it
+// inserts documents.
+
 registerWebsitePreviewTour(
-    "website_media_dialog_insert_file",
+    "website_media_dialog_insert_media",
     {
         edition: true,
     },
@@ -274,44 +297,17 @@ registerWebsitePreviewTour(
             trigger: ":iframe .s_text_block p",
             run: "editor test",
         },
-        {
-            content: "Show the powerbox",
-            trigger: ":iframe .s_text_block p:last-child",
-            async run(actions) {
-                await actions.editor(`/`);
-                const wrapwrap = this.anchor.closest("#wrapwrap");
-                wrapwrap.dispatchEvent(
-                    new InputEvent("input", {
-                        inputType: "insertText",
-                        data: "/",
-                    })
-                );
-            },
-        },
+        openPowerbox(":iframe .s_text_block p:last-child"),
         {
             content: "Click on the media item from powerbox",
             trigger: "div.o-we-command-name:contains('Media')",
             run: "click",
         },
+        selectImage("landscape_md_1.jpg"),
+        confirmMediaManager(),
         {
-            content: "Click on the 'Documents' tab",
-            trigger: ".o_select_media_dialog button.nav-link:contains('Documents')",
-            run: "click",
-        },
-        {
-            content: "Click on the first document",
-            trigger: ".o_select_media_dialog .o_existing_attachment_cell .o_button_area",
-            run: "click",
-        },
-        {
-            content:
-                "Verify that the document was inserted and reopen the media dialog with a double click",
-            trigger: ":iframe .s_text_block p > .o_file_box",
-            run: "dblclick",
-        },
-        {
-            content: "Verify that the dialog opened on the Documents tab",
-            trigger: ".o_select_media_dialog button.nav-link.active:contains('Documents')",
+            content: "Verify that the image was inserted",
+            trigger: ":iframe .s_text_block p img[alt='landscape_md_1.jpg']",
         },
     ]
 );
@@ -332,41 +328,33 @@ registerWebsitePreviewTour(
             trigger: ":iframe .s_text_image img",
             run: "dblclick",
         },
-        {
-            content: "Click on the toolbar's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
-        {
-            content: "Edit input field value",
-            trigger: ".o_we_url_input",
-            run: "edit website/static/src/img/backgrounds/city.jpg",
-        },
-        {
-            content: "Click on the toolbar's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
+        ...importImageLink("/website/static/src/img/backgrounds/city.jpg"),
+        selectImage("city.jpg"),
         {
             content: "Open the media dialog from the snippet",
-            trigger: ":iframe .s_text_image img",
+            trigger: ":iframe .s_text_image img[alt='city.jpg']",
             run: "dblclick",
         },
         {
-            content: "Click on remove attachment",
-            trigger: ".o_we_attachment_selected [data-icon='delete'].oi-filled:not(:visible)",
+            content: "Open the menu of the attachment",
+            trigger: `${imageCard("city.jpg")} .o_dropdown_kanban button`,
+            run: "click",
+        },
+        {
+            content: "Remove the attachment",
+            trigger: ".o-dropdown--kanban-record-menu .dropdown-item:contains(Delete)",
             run: "click",
         },
         {
             content: "Confirm the removal of the attachment",
-            trigger: ".btn:contains('Delete')",
+            trigger: ".modal:not(.o_inactive_modal) .modal-footer .btn:contains(Delete)",
             run: "click",
         },
         {
-            content: "Click 'Discard' to close the media dialog",
-            trigger: ".modal:not(.o_inactive_modal) .o_select_media_dialog .btn:contains(Discard)",
-            run: "click",
+            content: "Wait for the attachment to be removed",
+            trigger: `${MEDIA_MANAGER} .o_kanban_renderer:not(:has(img[alt='city.jpg']))`,
         },
+        closeMediaManager(),
         ...clickOnSave(),
         {
             content: "Ensure the image is replaced with a placeholder thumbnail",

@@ -3,6 +3,10 @@
 import { insertSnippet, registerWebsitePreviewTour } from "@website/js/tours/tour_utils";
 import { patch } from "@web/core/utils/patch";
 import { Vimeo } from "@html_editor/main/media/video/providers/vimeo";
+import {
+    selectVideo,
+    waitForMediaManager,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 let unpatchThumbnailUrl;
 registerWebsitePreviewTour(
@@ -38,20 +42,12 @@ registerWebsitePreviewTour(
             trigger: "button[data-action-id='toggleBgVideo']",
             run: "click",
         },
+        waitForMediaManager(),
         {
-            content: "Click on the first sample video in the modal.",
-            trigger: "#video-suggestion .o_sample_video",
-            run: "click",
+            content: "Check that the background videos are listed.",
+            trigger: ".modal .o_searchview_facet:contains(Background videos)",
         },
-        {
-            content: "Check the video is select.",
-            trigger: "textarea.is-valid",
-        },
-        {
-            content: "Click on the 'Add' button to apply the selected video as the background.",
-            trigger: ".modal-footer button.btn-primary",
-            run: "click",
-        },
+        selectVideo("Vimeo - 528686125"),
         {
             content: "Verify that the video is set as the background of the snippet.",
             trigger: ":iframe #wrap section.o_background_video",

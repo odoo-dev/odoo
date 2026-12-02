@@ -5,6 +5,7 @@ import {
     registerWebsitePreviewTour,
     goBackToBlocks,
 } from "@website/js/tours/tour_utils";
+import { selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const snippet = {
     id: "s_text_image",
@@ -35,12 +36,7 @@ registerWebsitePreviewTour(
             trigger: ":iframe .s_text_image img",
             run: "dblclick",
         },
-        {
-            content: "Pick new image",
-            trigger:
-                '.o_select_media_dialog .o_button_area[aria-label="landscape_md_1.jpg"]',
-            run: "click",
-        },
+        selectImage("landscape_md_1.jpg"),
         goBackToBlocks(),
         {
             content: "Add new image to grid",
@@ -48,24 +44,14 @@ registerWebsitePreviewTour(
                 ".o_block_tab:not(.o_we_ongoing_insertion) #snippet_content .o_snippet[name='Image'].o_draggable .o_snippet_thumbnail",
             run: "drag_and_drop :iframe .s_text_image .row.o_grid_mode",
         },
-        {
-            content: "Pick new image",
-            trigger:
-                '.o_select_media_dialog .o_button_area[aria-label="s_banner_default_image2.webp"]',
-            run: "click",
-        },
+        selectImage("s_banner_default_image2.webp"),
         {
             content: "Replace new image",
             trigger:
                 ':iframe .s_text_image .o_grid_item_image img[src*="s_banner_default_image2.webp"]',
             run: "dblclick",
         },
-        {
-            content: "Pick new image",
-            trigger:
-                '.o_select_media_dialog .o_button_area[aria-label="landscape_md_1.jpg"]',
-            run: "click",
-        },
+        selectImage("landscape_md_1.jpg"),
         ...clickOnSave(),
     ]
 );

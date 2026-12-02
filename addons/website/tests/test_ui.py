@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+import unittest
 from unittest.mock import patch
 
 from werkzeug.urls import url_encode
@@ -10,6 +11,7 @@ from odoo import http
 from odoo.addons.base.tests.common import HttpCaseWithUserDemo
 from odoo.addons.html_editor.controllers.main import HTML_Editor
 from odoo.addons.website.tests.common import HttpCaseWithWebsiteUser, set_url_code
+from odoo.addons.website.tools import create_image_attachment
 from odoo.fields import Command
 from odoo.tools import mute_logger
 
@@ -638,21 +640,17 @@ class TestUi(HttpCaseWithWebsiteUser):
     def test_34_website_page_breadcrumb(self):
         self.start_tour(self.env['website'].get_client_action_url("/contactus", False), 'website_page_breadcrumb', login='admin')
 
+    @unittest.skip("task-6089891: enable it once the icons have their own picker")
     def test_website_media_dialog_image_shape(self):
         self.start_tour(self.env['website'].get_client_action_url("/", True), 'website_media_dialog_image_shape', login='admin')
 
-    def test_website_media_dialog_insert_media(self):
-        self.start_tour(self.env['website'].get_client_action_url("/", True), "website_media_dialog_insert_media", login="admin")
+    @unittest.skip("task-6089891: enable it once the icons have their own picker")
+    def test_website_media_dialog_insert_icon(self):
+        self.start_tour(self.env['website'].get_client_action_url("/", True), "website_media_dialog_insert_icon", login="admin")
 
-    def test_website_media_dialog_insert_file(self):
-        # Ensure at least one document exists for the step that chooses one
-        self.env['ir.attachment'].create({
-            'name': 'doc.txt',
-            'raw': b'Text',
-            'mimetype': 'text/plain',
-            'public': True,
-        })
-        self.start_tour(self.env['website'].get_client_action_url('/', True), "website_media_dialog_insert_file", login="admin")
+    def test_website_media_dialog_insert_media(self):
+        create_image_attachment(self.env, '/web/image/website.landscape_md_1', 'landscape_md_1.jpg')
+        self.start_tour(self.env['website'].get_client_action_url("/", True), "website_media_dialog_insert_media", login="admin")
 
     def test_website_text_font_size(self):
         self.start_tour(self.env['website'].get_client_action_url("/", True), 'website_text_font_size', login='admin', timeout=300)

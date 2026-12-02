@@ -5,6 +5,10 @@ import {
     registerWebsitePreviewTour,
     changeImageShape,
 } from "@website/js/tours/tour_utils";
+import {
+    selectImage,
+    waitForMediaManager,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 const videoId = "Dpq87YCHmJc";
 const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
@@ -15,6 +19,53 @@ const embedUrl = `https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0`;
  */
 registerWebsitePreviewTour(
     "test_replace_media",
+    {
+        edition: true,
+    },
+    () => [
+        ...insertSnippet({
+            name: "Title - Image",
+            id: "s_picture",
+            groupName: "Images",
+        }),
+        {
+            content: "select image",
+            trigger: ":iframe .s_picture figure img",
+            run: "click",
+        },
+        {
+            content: "ensure image size is displayed",
+            trigger:
+                ".o_customize_tab [data-container-title='Image'] .o_hb_options_container_header:contains('kb')",
+        },
+        ...changeImageShape(),
+        {
+            content: "Open MediaDialog from an image",
+            trigger: "button[data-action-id='replaceMedia']",
+            run: "click",
+        },
+        waitForMediaManager(),
+        selectImage("sample.svg"),
+        {
+            content: "ensure the svg does have a shape",
+            trigger: ":iframe .s_picture figure img[data-shape]",
+        },
+        {
+            content: "ensure image size is displayed",
+            trigger: ".o_customize_tab [data-container-title='Image'] span[title='Size']",
+        },
+        {
+            trigger: ".o_hb_image_size_info[title=Size]:contains(0.6 kB)",
+        },
+    ]
+);
+
+/**
+ * The media replacement flow with icons.
+ * Disabled in test_media.py, see task-6089891.
+ */
+registerWebsitePreviewTour(
+    "test_replace_media_icon",
     {
         edition: true,
     },
@@ -56,30 +107,6 @@ registerWebsitePreviewTour(
         ...changeImageShape(),
         {
             content: "Open MediaDialog from an image",
-            trigger: "button[data-action-id='replaceMedia']",
-            run: "click",
-        },
-        {
-            trigger: ".o_select_media_dialog .o_load_done_msg",
-        },
-        {
-            content: "select svg",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='sample.svg']",
-            run: "click",
-        },
-        {
-            content: "ensure the svg does have a shape",
-            trigger: ":iframe .s_picture figure img[data-shape]",
-        },
-        {
-            content: "ensure image size is displayed",
-            trigger: ".o_customize_tab [data-container-title='Image'] span[title='Size']",
-        },
-        {
-            trigger: ".o_hb_image_size_info[title=Size]:contains(0.6 kB)",
-        },
-        {
-            content: "replace image",
             trigger: "button[data-action-id='replaceMedia']",
             run: "click",
         },

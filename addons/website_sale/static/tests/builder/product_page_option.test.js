@@ -5,9 +5,16 @@ import {
     dataURItoBlob,
     defineModels,
     fields,
+    MockServer,
     models,
     onRpc,
 } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    PNG_DATA_URL,
+    videoCard,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
@@ -97,14 +104,14 @@ test("Product page options", async () => {
     const base64Image =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5" +
         "AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYIIA";
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            mimetype: "image/png",
-            image_src: "/web/image/hoot.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
+    MockServer.env["ir.attachment"].create({
+        name: "hoot.png",
+        mimetype: "image/png",
+        type: "binary",
+        public: true,
+        local_url: "/web/image/hoot.png",
+        image_src: "/web/image/hoot.png",
+    });
     onRpc("/html_editor/get_image_info", () => {
         expect.step("get_image_info");
         return {
@@ -124,9 +131,10 @@ test("Product page options", async () => {
 
     await contains(":iframe .product_detail_img", { visible: false }).click();
     await contains("[data-action-id=replaceMedia]").click();
-    await contains(".o_select_media_dialog .o_existing_attachment_cell button").click();
+    await waitForMediaManager();
+    await contains(`${card("hoot.png")} .o_kanban_image`).click();
     await expect.waitForSteps(["get_image_info"]);
-    await waitForNone(".o_select_media_dialog");
+    await waitForNone(".modal");
 
     expect(":iframe #product_detail_main img[src^='data:image/webp;base64,']").toHaveCount(1);
     expect(":iframe img").toHaveCount(2);
@@ -156,4 +164,56 @@ test("Product page options", async () => {
     await contains("[data-action-id=websiteConfig].o_we_buy_now_btn").click();
     await contains("button#o_wsale_image_layout").click();
     await expect.waitForSteps(["theme_customize_data", "theme_customize_data_get"]);
+});
+
+/** Add media to a product: open the media manager from the options of its page. */
+async function openProductMediaManager() {
+    onRpc("ir.attachment", "web_create_image_variants", () => []);
+    await setupWebsiteBuilder(`
+        <main>
+            <div class="o_wsale_product_page">
+                <section id="product_detail">
+                    <h1>Chair</h1>
+                    <div id="product_detail_main" data-image-layout="carousel">
+                        <div class="js_product js_add_cart_variants"><i data-product-id="13"></i></div>
+                    </div>
+                </section>
+            </div>
+        </main>`);
+    await contains(":iframe #product_detail h1").click();
+    await contains("[data-action-id=productAddImage]").click();
+    await waitForMediaManager();
+}
+
+test("add an image to the product", async () => {
+    onRpc("/shop/product/extra-media", async (request) => {
+        const { params } = await request.json();
+        expect.step("extra-media");
+        expect(params.media).toEqual([{ id: 2 }]);
+    });
+    await openProductMediaManager();
+    await contains(`${card("logo.png")} .o_kanban_image`).click();
+    await contains(".modal .o_select_button:enabled").click();
+    await expect.waitForSteps(["extra-media"]);
+});
+
+test("add images and videos to the product", async () => {
+    onRpc("https://img.youtube.com/vi/*", () => dataURItoBlob(PNG_DATA_URL), { pure: true });
+    onRpc("/shop/product/extra-media", async (request) => {
+        const { params } = await request.json();
+        expect.step("extra-media");
+        expect(params.product_product_id).toBe("13");
+        const [image, video] = params.media;
+        expect(params.media).toHaveLength(2);
+        expect(image).toEqual({ id: 2 });
+        expect(video.name).toBe("YouTube - dQw4w9WgXcQ");
+        expect(video.video_url).toMatch(/youtube\.com\/embed\/dQw4w9WgXcQ/);
+        expect(video.image_1920).toBe(PNG_DATA_URL.split(",")[1]);
+    });
+    await openProductMediaManager();
+    await contains(`${videoCard("YouTube - dQw4w9WgXcQ")} .o_kanban_image`).click();
+    await contains(`${card("logo.png")} .o_kanban_image`).click();
+    await contains(".modal .o_select_button:enabled").click();
+    await contains(".o_video_options_dialog .modal-footer .btn-primary").click();
+    await expect.waitForSteps(["extra-media"]);
 });

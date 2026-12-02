@@ -7,6 +7,7 @@ import {
     clickToolbarButton,
     waitForEditMode,
 } from "@website/js/tours/tour_utils";
+import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const testPngImage =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAD0lEQVQIHQEEAPv/AIdaewLIAV0IjhGPAAAAAElFTkSuQmCC";
@@ -175,24 +176,10 @@ registry.category("web_tour.tours").add("course_publisher_standard", {
         },
         ...clickOnEditAndWaitEditMode(),
         ...changeImage(":iframe img.o_wslides_course_pict"),
-        {
-            content: 'eLearning: click "Add URL" to trigger URL box',
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
-        {
-            content: "eLearning: add a bioutifoul URL",
-            trigger: "input.o_we_url_input",
-            run: "edit https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg/800px-ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg",
-        },
-        {
-            trigger: ".o_we_url_success",
-        },
-        {
-            content: 'eLearning: click "Add URL" really adding image',
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
+        ...importImageLink(
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg/800px-ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg"
+        ),
+        selectImage("800px-ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg"),
         {
             content: "eLearning: is the Corgi set ?",
             trigger:

@@ -62,12 +62,12 @@ registerWebsitePreviewTour("blog", {}, () => [
         run: "click",
     },
     {
-        trigger: ".o_select_media_dialog .o_we_search",
+        trigger: ".modal .media-manager-kanban-view .o_searchview_input",
         content: _t('Search for an image. (eg: type "business")'),
         tooltipPosition: "top",
     },
     {
-        trigger: ".o_select_media_dialog .o_existing_attachment_cell:first .o_button_area",
+        trigger: ".modal .o_kanban_record:not(.o_kanban_ghost):first .o_kanban_image",
         content: _t("Choose an image from the library."),
         tooltipPosition: "top",
         run: "click",

@@ -23,6 +23,10 @@ import { TranslationPlugin } from "@website/builder/plugins/translation/translat
 import { dummyBase64Img } from "@html_builder/../tests/helpers";
 import { firstLeaf } from "@html_editor/utils/dom_traversal";
 import { renderStaticFileBox } from "@html_editor/main/media/media_dialog/document_selector";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 
 defineWebsiteModels();
 
@@ -937,48 +941,12 @@ describe("translate images", () => {
                 style="">
         </div>`;
 
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 10,
-            name: "img1.jpeg",
-            mimetype: "image/jpeg",
-            description: false,
-            checksum: "fed1943c3afc3fc06513cb0bd47efe33ee093fb5",
-            url: false,
-            type: "binary",
-            res_id: 0,
-            res_model: "ir.ui.view",
-            public: true,
-            access_token: false,
-            image_src: "/web/image/10-fed1943c/img1.jpeg",
-            image_width: 1920,
-            image_height: 1280,
-            original_id: false,
-        },
-        {
-            id: 20,
-            name: "img2.jpeg",
-            mimetype: "image/jpeg",
-            description: false,
-            checksum: "cead14c69cd60b55c0193959a9d3ad701f58efe8",
-            url: false,
-            type: "binary",
-            res_id: 0,
-            res_model: "ir.ui.view",
-            public: true,
-            access_token: false,
-            image_src: "/web/image/20-cead14c6/img2.jpeg",
-            image_width: 1920,
-            image_height: 1281,
-            original_id: false,
-        },
-    ]);
-
     test("can double click on image to translate it", async () => {
         await setupSidebarBuilderForTranslation({ websiteContent: baseImgHTML });
         await contains(".modal .btn:contains(Ok, never show me this again)").click();
         await contains(":iframe img").dblclick();
-        expect(".modal .o_select_media_dialog").toBeVisible();
+        await waitForMediaManager();
+        expect(".modal .media-manager-kanban-view").toBeVisible();
     });
 
     test("translating an image keeps the alt and title attributes", async () => {
@@ -989,7 +957,8 @@ describe("translate images", () => {
         await contains(":iframe img").click();
         await waitSidebarUpdated();
         await contains("[data-action-id='translateMediaSrc']").click();
-        await contains(".modal .o_existing_attachment_cell .o_button_area").click();
+        await waitForMediaManager();
+        await contains(`${card("logo.png")} .o_kanban_image`).click();
         await waitSidebarUpdated();
         expect("[data-action-id='translateAttribute'][data-action-param='alt'] input").toHaveValue(
             "alt"
@@ -1013,7 +982,8 @@ describe("translate images", () => {
             "[data-action-id='translateAttribute'][data-action-param='title'] input"
         ).edit("title translated");
         await contains("[data-action-id='translateMediaSrc']").click();
-        await contains(".modal .o_existing_attachment_cell .o_button_area").click();
+        await waitForMediaManager();
+        await contains(`${card("logo.png")} .o_kanban_image`).click();
         await waitSidebarUpdated();
         expect("[data-action-id='translateAttribute'][data-action-param='alt'] input").toHaveValue(
             "alt translated"
@@ -1031,7 +1001,8 @@ describe("translate images", () => {
         await contains(":iframe img").click();
         await waitSidebarUpdated();
         await contains("[data-action-id='translateMediaSrc']").click();
-        await contains(".modal .o_existing_attachment_cell .o_button_area").click();
+        await waitForMediaManager();
+        await contains(`${card("logo.png")} .o_kanban_image`).click();
         await waitSidebarUpdated();
         expect(":iframe img.o_modified_image_to_save").toHaveAttribute(
             "data-shape",

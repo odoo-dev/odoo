@@ -1,3 +1,4 @@
+import { Domain } from "@web/core/domain";
 import { animationFrame, before, click, press, queryOne, tick, waitFor } from "@odoo/hoot";
 import { unmockedOrm } from "@web/../tests/_framework/module_set.hoot";
 import {
@@ -227,6 +228,27 @@ export class IrAttachment extends webModels.IrAttachment {
     generate_access_token(ids) {
         return [ids].flat().map((id) => `token_${id}`);
     }
+}
+
+/**
+ * Whether the domain matches an ir.attachment, by default a public binary png
+ * not linked to any record.
+ */
+export function matchesAttachment(domain, values = {}) {
+    return new Domain(domain).contains({
+        name: "image.png",
+        mimetype: "image/png",
+        type: "binary",
+        url: false,
+        public: true,
+        res_model: false,
+        res_id: 0,
+        original_id: false,
+        res_field: false,
+        key: false,
+        create_uid: 999,
+        ...values,
+    });
 }
 
 /**

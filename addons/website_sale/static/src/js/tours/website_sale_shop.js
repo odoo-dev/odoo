@@ -56,7 +56,7 @@ registry.category("web_tour.tours").add("website_sale.onboarding_tour", {
         },
         {
             isActive: ["robot"],
-            trigger: ".o_select_media_dialog .modal-footer .btn-secondary",
+            trigger: ".modal:has(.media-manager-kanban-view) .o_form_button_cancel",
             run: "click",
         },
         {

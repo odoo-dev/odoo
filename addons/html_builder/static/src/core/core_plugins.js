@@ -2,6 +2,8 @@ import {
     MAIN_PLUGINS as MAIN_EDITOR_PLUGINS,
     NO_EMBEDDED_COMPONENTS_FALLBACK_PLUGINS,
 } from "@html_editor/plugin_sets";
+import { MediaManagerPlugin } from "@html_editor/backend/media_manager/media_manager_plugin";
+import { MediaPlugin } from "@html_editor/main/media/media_plugin";
 import { removePlugins } from "@html_builder/utils/utils";
 import { AnchorPlugin } from "./anchor/anchor_plugin";
 import { BuilderActionsPlugin } from "./builder_actions_plugin";
@@ -60,7 +62,7 @@ export const MAIN_PLUGINS = [
     ...removePlugins(
         [...MAIN_EDITOR_PLUGINS, ...NO_EMBEDDED_COMPONENTS_FALLBACK_PLUGINS],
         mainEditorPluginsToRemove
-    ),
+    ).map((P) => (P === MediaPlugin ? MediaManagerPlugin : P)),
     BuilderActionsPlugin,
     BuilderComponentPlugin,
     BuilderContentEditablePlugin,

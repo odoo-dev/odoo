@@ -6,56 +6,75 @@ import {
 
 import { FileSelectorControlPanel } from "@html_editor/main/media/media_dialog/file_selector";
 import { patch } from "@web/core/utils/patch";
+import {
+    MEDIA_MANAGER,
+    selectImage,
+    waitForMediaManager,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
-let patchWithError = false;
+/**
+ * The images uploaded by the tours: the icon has a format that is not supported.
+ */
+function getTestFiles() {
+    const getFileFromB64 = (fileData) => {
+        const binary = atob(fileData[2]);
+        let len = binary.length;
+        const arr = new Uint8Array(len);
+        while (len--) {
+            arr[len] = binary.charCodeAt(len);
+        }
+        return new File([arr], fileData[1], { type: fileData[0] });
+    };
+
+    return [
+        getFileFromB64([
+            "image/vnd.microsoft.icon",
+            "icon.ico",
+            "AAABAAEAAQEAAAEAIAAwAAAAFgAAACgAAAABAAAAAgAAAAEAIAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAA==",
+        ]),
+        getFileFromB64([
+            "image/webp",
+            "image.webp",
+            "UklGRhwAAABXRUJQVlA4TBAAAAAvE8AEAAfQhuh//wMR0f8A",
+        ]),
+        getFileFromB64([
+            "image/png",
+            "image.png",
+            "iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAApElEQVR42u3RAQ0AAAjDMO5fNCCDkC5z0HTVrisFCBABASIgQAQEiIAAAQJEQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAQECBAgAgJEQIAIyPcGFY7HnV2aPXoAAAAASUVORK5CYII=",
+        ]),
+        getFileFromB64([
+            "image/jpeg",
+            "image.jpeg",
+            "/9j/4AAQSkZJRgABAQAAAQABAAD//gAfQ29tcHJlc3NlZCBieSBqcGVnLXJlY29tcHJlc3P/2wCEAA0NDQ0ODQ4QEA4UFhMWFB4bGRkbHi0gIiAiIC1EKjIqKjIqRDxJOzc7STxsVUtLVWx9aWNpfZeHh5e+tb75+f8BDQ0NDQ4NDhAQDhQWExYUHhsZGRseLSAiICIgLUQqMioqMipEPEk7NztJPGxVS0tVbH1pY2l9l4eHl761vvn5///CABEIAEsASwMBIgACEQEDEQH/xAAVAAEBAAAAAAAAAAAAAAAAAAAABv/aAAgBAQAAAACHAAAAAAAAAAAAAAAAH//EABUBAQEAAAAAAAAAAAAAAAAAAAAH/9oACAECEAAAAKYAAAB//8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/2gAIAQMQAAAAngAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAGD/2gAIAQEAAT8ASf/EABQRAQAAAAAAAAAAAAAAAAAAAED/2gAIAQIBAT8AT//EABQRAQAAAAAAAAAAAAAAAAAAAED/2gAIAQMBAT8AT//Z",
+        ]),
+    ];
+}
+
 const patchMediaDialog = () =>
     patch(FileSelectorControlPanel.prototype, {
         async onChangeFileInput() {
-            const getFileFromB64 = (fileData) => {
-                const binary = atob(fileData[2]);
-                let len = binary.length;
-                const arr = new Uint8Array(len);
-                while (len--) {
-                    arr[len] = binary.charCodeAt(len);
-                }
-                return new File([arr], fileData[1], { type: fileData[0] });
-            };
-
-            let files = [
-                getFileFromB64([
-                    "image/vnd.microsoft.icon",
-                    "icon.ico",
-                    "AAABAAEAAQEAAAEAIAAwAAAAFgAAACgAAAABAAAAAgAAAAEAIAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAA==",
-                ]),
-                getFileFromB64([
-                    "image/webp",
-                    "image.webp",
-                    "UklGRhwAAABXRUJQVlA4TBAAAAAvE8AEAAfQhuh//wMR0f8A",
-                ]),
-                getFileFromB64([
-                    "image/png",
-                    "image.png",
-                    "iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAAApElEQVR42u3RAQ0AAAjDMO5fNCCDkC5z0HTVrisFCBABASIgQAQEiIAAAQJEQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAREQIAICBABASIgQAQECBAgAgJEQIAIyPcGFY7HnV2aPXoAAAAASUVORK5CYII=",
-                ]),
-                getFileFromB64([
-                    "image/jpeg",
-                    "image.jpeg",
-                    "/9j/4AAQSkZJRgABAQAAAQABAAD//gAfQ29tcHJlc3NlZCBieSBqcGVnLXJlY29tcHJlc3P/2wCEAA0NDQ0ODQ4QEA4UFhMWFB4bGRkbHi0gIiAiIC1EKjIqKjIqRDxJOzc7STxsVUtLVWx9aWNpfZeHh5e+tb75+f8BDQ0NDQ4NDhAQDhQWExYUHhsZGRseLSAiICIgLUQqMioqMipEPEk7NztJPGxVS0tVbH1pY2l9l4eHl761vvn5///CABEIAEsASwMBIgACEQEDEQH/xAAVAAEBAAAAAAAAAAAAAAAAAAAABv/aAAgBAQAAAACHAAAAAAAAAAAAAAAAH//EABUBAQEAAAAAAAAAAAAAAAAAAAAH/9oACAECEAAAAKYAAAB//8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/2gAIAQMQAAAAngAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAGD/2gAIAQEAAT8ASf/EABQRAQAAAAAAAAAAAAAAAAAAAED/2gAIAQIBAT8AT//EABQRAQAAAAAAAAAAAAAAAAAAAED/2gAIAQMBAT8AT//Z",
-                ]),
-            ];
-
+            let files = getTestFiles();
             if (!this.props.multiSelect) {
-                if (patchWithError) {
-                    files = [files[0]];
-                } else {
-                    files = [files[2]];
-                }
+                files = [files[2]];
             }
             await this.props.uploadFiles(files);
         },
     });
 
 let unpatchMediaDialog = null;
+
+const insertSnippetsSteps = () => [
+    ...insertSnippet({
+        id: "s_text_image",
+        name: "Text - Image",
+        groupName: "Content",
+    }),
+    ...insertSnippet({
+        id: "s_image_gallery",
+        name: "Image Gallery",
+        groupName: "Images",
+    }),
+];
 
 const setupSteps = function () {
     return [
@@ -66,18 +85,25 @@ const setupSteps = function () {
                 unpatchMediaDialog = patchMediaDialog();
             },
         },
-        ...insertSnippet({
-            id: "s_text_image",
-            name: "Text - Image",
-            groupName: "Content",
-        }),
-        ...insertSnippet({
-            id: "s_image_gallery",
-            name: "Image Gallery",
-            groupName: "Images",
-        }),
+        ...insertSnippetsSteps(),
     ];
 };
+
+/**
+ * Upload files from the media manager, as a test cannot select local files.
+ *
+ * @param {(files: File[]) => File[]} [filterFiles] the files to upload, among
+ *      the test files
+ */
+function uploadFiles(filterFiles = (files) => files) {
+    return {
+        content: "Upload the files",
+        trigger: `${MEDIA_MANAGER} .media-manager-side-panel-buttons button:contains(Upload)`,
+        async run({ inputFiles }) {
+            await inputFiles(`${MEDIA_MANAGER} .o_file_input`, filterFiles(getTestFiles()));
+        },
+    };
+}
 
 const formatErrorMsg =
     "format is not supported. Try with: .gif, .jpe, .jpeg, .jpg, .png, .svg, .webp";
@@ -88,7 +114,7 @@ registerWebsitePreviewTour(
         edition: true,
     },
     () => [
-        ...setupSteps(),
+        ...insertSnippetsSteps(),
         // 1. Check multi image upload
         {
             content: "click on dropped snippet",
@@ -97,21 +123,12 @@ registerWebsitePreviewTour(
         },
         ...unfoldOptionsGroup("Image Gallery"),
         {
-            content: "click on add images to open image dialog (in multi mode)",
+            content: "click on add images to open the media manager (in multi mode)",
             trigger: "button[data-action-id='addImage']:not([data-action-param])",
             run: "click",
         },
-        {
-            content: "manually trigger input change",
-            trigger: ".o_select_media_dialog .o_upload_media_button",
-            run() {
-                // This will trigger upload of dummy files for test purpose, as a
-                // test can't select local files to upload into the input.
-                document.body
-                    .querySelector(".o_select_media_dialog .o_file_input")
-                    .dispatchEvent(new Event("change"));
-            },
-        },
+        waitForMediaManager(),
+        uploadFiles(),
         {
             content: "check upload progress bar is correctly shown (1)",
             trigger: `.o_we_progressbar:contains('icon.ico'):contains('${formatErrorMsg}')`,
@@ -136,9 +153,13 @@ registerWebsitePreviewTour(
             trigger: ".o_notification:count(1)",
         },
         {
-            content: "close media dialog",
-            trigger: ".modal-footer .btn-secondary",
+            content: "close the media manager",
+            trigger: `${MEDIA_MANAGER} .o_form_button_cancel`,
             run: "click",
+        },
+        {
+            content: "toaster should disappear after a few seconds",
+            trigger: "body:not(:has(.o_we_progressbar))",
         },
         // 2. Check success single image upload
         {
@@ -147,36 +168,34 @@ registerWebsitePreviewTour(
             run: "click",
         },
         {
-            content: "click on replace media to open image dialog",
+            content: "click on replace media to open the media manager",
             trigger: "button[data-action-id='replaceMedia']",
             run: "click",
         },
-        {
-            content: "manually trigger input change",
-            trigger: ".o_select_media_dialog .o_upload_media_button",
-            run() {
-                // This will trigger upload of dummy files for test purpose, as a
-                // test can't select local files to upload into the input.
-                document.body
-                    .querySelector(".o_select_media_dialog .o_file_input")
-                    .dispatchEvent(new Event("change"));
-            },
-        },
+        waitForMediaManager(),
+        // (renamed: the same image is not uploaded twice)
+        uploadFiles((files) =>
+            files
+                .filter((file) => file.name === "image.png")
+                .map((file) => new File([file], "replacement.png", { type: file.type }))
+        ),
         {
             content: "check upload progress bar is correctly shown",
-            trigger: ".o_we_progressbar:contains('image.png')",
+            trigger: ".o_we_progressbar:contains('replacement.png')",
         },
         {
             content: "there should only have one notification toaster",
             trigger: ".o_notification:count(1)",
         },
         {
-            content: "media dialog has closed after the upload",
-            trigger: "body:not(:has(.o_select_media_dialog))",
-        },
-        {
             content: "the upload progress toast was updated",
-            trigger: ".o_we_progressbar:contains('image.png') .o_notification_indicator_success",
+            trigger:
+                ".o_we_progressbar:contains('replacement.png') .o_notification_indicator_success",
+        },
+        selectImage("replacement.png"),
+        {
+            content: "the uploaded image replaced the image",
+            trigger: ":iframe #wrap img[alt='replacement.png']",
         },
         {
             content:
@@ -190,38 +209,19 @@ registerWebsitePreviewTour(
             run: "click",
         },
         {
-            content: "click on replace media to open image dialog",
+            content: "click on replace media to open the media manager",
             trigger: "button[data-action-id='replaceMedia']",
             run: "click",
         },
-        {
-            content: "manually trigger input change",
-            trigger: ".o_select_media_dialog .o_upload_media_button",
-            run() {
-                patchWithError = true;
-                // This will trigger upload of dummy files for test purpose, as a
-                // test can't select local files to upload into the input.
-                document.body
-                    .querySelector(".o_select_media_dialog .o_file_input")
-                    .dispatchEvent(new Event("change"));
-            },
-        },
+        waitForMediaManager(),
+        uploadFiles((files) => files.filter((file) => file.name === "icon.ico")),
         {
             content: "check upload progress bar is correctly shown",
             trigger: `.o_we_progressbar:contains('icon.ico'):contains('${formatErrorMsg}')`,
         },
         {
-            trigger: "body",
-            run() {
-                patchWithError = false;
-            },
-        },
-        {
             content: "there should only have one notification toaster",
             trigger: ".o_notification:count(1)",
-            run() {
-                unpatchMediaDialog();
-            },
         },
     ]
 );

@@ -5,6 +5,7 @@ import {
     registerWebsitePreviewTour,
     addLanguage,
 } from "@website/js/tours/tour_utils";
+import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 function changeImage(path, url) {
     return [
@@ -13,24 +14,8 @@ function changeImage(path, url) {
             trigger: path,
             run: "dblclick",
         },
-        {
-            content: 'Click "Add URL"',
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
-        {
-            content: "Add an image URL",
-            trigger: "input.o_we_url_input",
-            run: `edit ${url}`,
-        },
-        {
-            trigger: ".o_we_url_success",
-        },
-        {
-            content: 'Click "Add URL" really adding image',
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
+        ...importImageLink(url),
+        selectImage(url.split("/").at(-1)),
     ];
 }
 

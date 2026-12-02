@@ -185,9 +185,6 @@ export class WebsiteBuilder extends Component {
                   ...registry.category("builder-plugins").getAll(),
                   ...registry.category("website-plugins").getAll(),
               ];
-        const builderPluginsToRemove = [
-            // Currently empty.
-        ];
         const pluginsBlockedInTranslationMode = [
             "PowerboxPlugin",
             "SearchPowerboxPlugin",
@@ -197,13 +194,9 @@ export class WebsiteBuilder extends Component {
             "ListPlugin",
             "FontFamilyPlugin",
         ];
-        const pluginsToRemove = this.props.translation
-            ? [...builderPluginsToRemove, ...pluginsBlockedInTranslationMode]
-            : builderPluginsToRemove;
-        const coreBuilderPlugins = removePlugins(
-            this.props.translation ? MAIN_PLUGINS : CORE_PLUGINS,
-            pluginsToRemove
-        );
+        const coreBuilderPlugins = this.props.translation
+            ? removePlugins(MAIN_PLUGINS, pluginsBlockedInTranslationMode)
+            : CORE_PLUGINS;
         const Plugins = [...coreBuilderPlugins, ...(websitePlugins || [])];
         builderProps.Plugins = Plugins;
         builderProps.onEditorLoad = (editor) => {

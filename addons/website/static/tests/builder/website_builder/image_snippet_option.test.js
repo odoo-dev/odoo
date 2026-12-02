@@ -1,5 +1,9 @@
 import { expect, test } from "@odoo/hoot";
-import { contains, onRpc } from "@web/../tests/web_test_helpers";
+import { contains, MockServer } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { patch } from "@web/core/utils/patch";
 import {
     defineWebsiteModels,
@@ -16,19 +20,21 @@ import { BlockTabPlugin } from "@html_builder/plugins/block_tab_plugin";
 
 defineWebsiteModels();
 
-test("Drag & drop an 'Image' snippet opens the dialog to select an image", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
+/** An image of the media library, that can be converted to webp. */
+function addLibraryImage() {
+    MockServer.env["ir.attachment"].create({
+        name: "logo2.png",
+        mimetype: "image/png",
+        type: "binary",
+        public: true,
+        local_url: "/web/static/img/logo2.png",
+        image_src: "/web/static/img/logo2.png",
+    });
+}
 
+test("Drag & drop an 'Image' snippet opens the dialog to select an image", async () => {
     const { getEditableContent } = await setupWebsiteBuilder(`<div><p>Text</p></div>`);
+    addLibraryImage();
     const contentEl = getEditableContent();
     expect(contentEl).toHaveInnerHTML(`<div><p>Text</p></div>`);
     expect(".o_website_builder_sidebar [data-icon='undo']").not.toBeEnabled();
@@ -44,13 +50,12 @@ test("Drag & drop an 'Image' snippet opens the dialog to select an image", async
     expect(".o_website_builder_sidebar [data-icon='undo']").not.toBeEnabled();
 
     await drop(getDragHelper());
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(".o_select_media_dialog").toHaveCount(1);
+    await waitForMediaManager();
     expect(".o_website_builder_sidebar [data-icon='undo']").not.toBeEnabled();
 
-    await contains(".o_select_media_dialog .o_button_area[aria-label='logo']").click();
+    await contains(`${card("logo2.png")} .o_kanban_image`).click();
     await waitForEndOfOperation();
-    expect(".o_select_media_dialog").toHaveCount(0);
+    expect(".modal").toHaveCount(0);
 
     expect(":iframe div img[src^='data:image/webp;base64,']").toHaveCount(1);
     expect(":iframe img").toHaveCount(1);
@@ -74,12 +79,11 @@ test("Drag & drop an 'Image' snippet does not add a commit in the history if we 
     expect(".o_website_builder_sidebar [data-icon='undo']").not.toBeEnabled();
 
     await drop(getDragHelper());
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(".o_select_media_dialog").toHaveCount(1);
+    await waitForMediaManager();
     expect(".o_website_builder_sidebar [data-icon='undo']").not.toBeEnabled();
 
-    await contains(".o_select_media_dialog button.btn-close").click();
-    expect(".o_select_media_dialog").toHaveCount(0);
+    await contains(".modal button.btn-close").click();
+    expect(".modal").toHaveCount(0);
     await waitForEndOfOperation();
 
     expect(contentEl).toHaveInnerHTML(`<div><p>Text</p></div>`);
@@ -104,25 +108,15 @@ test("Check that all the `on_snippet_dropped_handlers` work with the correct sni
         },
     });
     addBuilderPlugin(AddClassOnSnippetDroppedPlugin);
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-
     const { waitSidebarUpdated } = await setupWebsiteBuilder(`<div><p>Text</p></div>`);
+    addLibraryImage();
     const { moveTo, drop } = await contains(
         ".o_website_builder_sidebar [name='Image'] .o_snippet_thumbnail"
     ).drag();
     await moveTo(":iframe .oe_drop_zone");
     await drop(getDragHelper());
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await contains(".o_select_media_dialog .o_button_area[aria-label='logo']").click();
+    await waitForMediaManager();
+    await contains(`${card("logo2.png")} .o_kanban_image`).click();
     await waitSidebarUpdated();
     await expect.waitForSteps(["snippet-added"]);
     expect(":iframe img").toHaveClass("snippet-added");

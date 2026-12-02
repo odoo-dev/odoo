@@ -1,11 +1,16 @@
 import { expect, test } from "@odoo/hoot";
-import { queryAll, queryAllTexts, waitFor } from "@odoo/hoot-dom";
+import { queryAll } from "@odoo/hoot-dom";
 import {
     defineWebsiteModels,
     setupWebsiteBuilderWithSnippet,
 } from "@website/../tests/builder/website_helpers";
 import { getInnerContent } from "@html_builder/../tests/helpers";
 import { contains } from "@web/../tests/web_test_helpers";
+import {
+    getCardNames,
+    VIDEO_CARD,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 
 defineWebsiteModels();
 
@@ -71,8 +76,11 @@ test("A logo can only be replaced by an image", async () => {
     await setupWebsiteBuilderWithSnippet("s_references_carousel", { loadIframeBundles: true });
     sizeLogos();
     await contains(":iframe .s_references_carousel_item img:first").dblclick();
-    await waitFor(".o_select_media_dialog");
-    expect(queryAllTexts(".o_select_media_dialog .nav-link")).toEqual(["Images"]);
+    await waitForMediaManager();
+    expect(getCardNames()).toEqual(["banner.png", "logo.png", "link.png"]);
+    expect(VIDEO_CARD).toHaveCount(0);
+    expect(".modal .btn-import-url").toHaveCount(1);
+    expect(".modal .btn-import-video-url").toHaveCount(0);
 });
 
 test("Add a reference from the snippet options", async () => {

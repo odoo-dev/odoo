@@ -13,8 +13,12 @@ import {
     waitForNone,
     setInputRange,
 } from "@odoo/hoot-dom";
-import { contains, onRpc } from "@web/../tests/web_test_helpers";
-import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_dialog/file_selector";
+import { contains, MockServer, onRpc } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    PNG_DATA_URL,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
@@ -41,64 +45,38 @@ test("click on Image shouldn't open toolbar", async () => {
 });
 
 test("Double click on image and replace it", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
     const { waitSidebarUpdated } = await setupWebsiteBuilder(
         `<div><img class=a_nice_img src='${dummyBase64Img}'></div>`
     );
     expect(".modal-content").toHaveCount(0);
     await dblclick(":iframe img.a_nice_img");
-    await animationFrame();
-    expect(".modal-content:contains(Select a media) .o_upload_media_button").toHaveCount(1);
+    await waitForMediaManager();
+    expect(".modal .media-manager-side-panel button:contains(Upload)").toHaveCount(1);
     expect("div.o-tooltip").toHaveCount(0);
-    await contains(".o_select_media_dialog .o_button_area[aria-label='logo']").click();
+    await contains(`${card("logo.png")} .o_kanban_image`).click();
     await waitSidebarUpdated();
-    await waitForNone(".o_select_media_dialog");
-    expect(".o_select_media_dialog").toHaveCount(0);
+    await waitForNone(".modal");
     expect(":iframe img").toHaveClass("o_modified_image_to_save");
     expect(".o_hb_options_container[data-container-title='Image']").toHaveCount(1);
 });
 
-test("media dialog requests website logo attachments", async () => {
-    onRpc("ir.attachment", "search_read", ({ kwargs = {} }) => {
-        expect(kwargs.domain.slice(0, 8)).toEqual([
-            "|",
-            "&",
-            ["res_model", "=", "website"],
-            "&",
-            ["res_id", "=", 1],
-            "&",
-            ["res_field", "=", false],
-            ["mimetype", "in", IMAGE_MIMETYPES],
-        ]);
-        return [
-            {
-                id: 1,
-                name: "logo",
-                mimetype: "image/png",
-                image_src: "/web/image/website/1/logo",
-                access_token: false,
-                public: true,
-            },
-        ];
-    });
-
+test("media dialog lists the website logo", async () => {
     await setupWebsiteBuilder(`<div><img class=a_nice_img src='${dummyBase64Img}'></div>`);
+    // the copy of the logo of the website, not bound to its field (see
+    // `_ensure_logo_media_attachment`)
+    MockServer.env["ir.attachment"].create({
+        name: "website_logo_copy.png",
+        mimetype: "image/png",
+        type: "binary",
+        res_model: "website",
+        res_id: 1,
+        res_field: false,
+        local_url: PNG_DATA_URL,
+        image_src: PNG_DATA_URL,
+    });
     await dblclick(":iframe img.a_nice_img");
-    await waitFor(".o_select_media_dialog");
-
-    expect(".o_select_media_dialog .o_existing_attachment_cell img").toHaveAttribute(
-        "data-src",
-        "/web/image/website/1/logo?height=256"
-    );
+    await waitForMediaManager();
+    expect(card("website_logo_copy.png")).toHaveCount(1);
 });
 
 test("simple click on Image", async () => {

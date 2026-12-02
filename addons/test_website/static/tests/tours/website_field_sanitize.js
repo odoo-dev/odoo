@@ -1,4 +1,9 @@
 import { clickOnSave, registerWebsitePreviewTour } from "@website/js/tours/tour_utils";
+import {
+    confirmVideoOptions,
+    importVideoLink,
+    selectVideo,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 // As admin, add a YouTube video iframe in a `sanitize_overridable` HTML field.
 registerWebsitePreviewTour(
@@ -12,16 +17,9 @@ registerWebsitePreviewTour(
             trigger: `.o_block_tab:not(.o_we_ongoing_insertion) #snippet_content .o_snippet[name="Video"].o_draggable .o_snippet_thumbnail`,
             run: "drag_and_drop :iframe .o_test_website_description",
         },
-        {
-            content: "Add a video URL",
-            trigger: ".o_select_media_dialog #o_video_text",
-            run: `edit https://www.youtube.com/watch?v=G8b4UZIcTfg`,
-        },
-        {
-            content: "Add the video",
-            trigger: ".o_select_media_dialog .modal-footer .btn-primary",
-            run: "click",
-        },
+        ...importVideoLink("https://www.youtube.com/watch?v=G8b4UZIcTfg"),
+        selectVideo("YouTube - G8b4UZIcTfg"),
+        confirmVideoOptions(),
         ...clickOnSave(),
         {
             content: "Check that the video was correctly saved",
