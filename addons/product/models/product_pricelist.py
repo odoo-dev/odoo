@@ -6,6 +6,7 @@ from typing import Literal
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
+from odoo.tools import SQL
 
 
 class ProductPricelist(models.Model):
@@ -461,25 +462,53 @@ class ProductPricelist(models.Model):
         # `partner_ids` might be ID from inactive users. We should use active_test
         # as we will do a search() later (real case for website public user).
         Partner = self.env['res.partner'].with_context(active_test=False)
-
-        # if no specific property, try to find a fitting pricelist
+        fallback_pl = Partner._fields['specific_property_product_pricelist'].get_company_dependent_fallback(Partner)
         result = {}
-        remaining_partner_ids = []
-        for partner in Partner.browse(partner_ids):
-            if partner.specific_property_product_pricelist._get_partner_pricelist_multi_filter_hook():
-                result[partner.id] = partner.specific_property_product_pricelist
-            else:
-                remaining_partner_ids.append(partner.id)
+        remaining_by_country = defaultdict(list)
 
-        if remaining_partner_ids:
-            # group partners by country, and find a pricelist for each country
-            remaining_partners = self.env['res.partner'].browse(remaining_partner_ids)
-            partners_by_country = remaining_partners.grouped('country_id')
-            country_ids = remaining_partners.country_id.ids
+        saved_partner_ids = [pid for pid in partner_ids if isinstance(pid, int)] if not fallback_pl else []
+        orm_partner_ids = [pid for pid in partner_ids if not isinstance(pid, int)] if not fallback_pl else list(partner_ids)
+
+        if saved_partner_ids:
+            Partner.browse(saved_partner_ids).flush_recordset(['specific_property_product_pricelist', 'country_id'])
+            rows = self.env.execute_query(SQL(
+                """
+                SELECT id, (specific_property_product_pricelist ->> %s)::int, country_id
+                  FROM res_partner
+                 WHERE id = ANY(%s)
+                """,
+                str(self.env.company.id),
+                saved_partner_ids,
+            ))
+            explicit_pl_ids = {pl_id for _, pl_id, _ in rows if pl_id}
+            valid_pricelists = {
+                pl.id: pl
+                for pl in self.browse(list(explicit_pl_ids)).exists()._get_partner_pricelist_multi_filter_hook()
+            } if explicit_pl_ids else {}
+            seen_ids = set()
+            for partner_id, pl_id, country_id in rows:
+                seen_ids.add(partner_id)
+                if pl_id and (pl := valid_pricelists.get(pl_id)):
+                    result[partner_id] = pl
+                else:
+                    remaining_by_country[country_id or False].append(partner_id)
+            for partner_id in saved_partner_ids:
+                if partner_id not in seen_ids:
+                    remaining_by_country[False].append(partner_id)
+
+        if orm_partner_ids:
+            for partner in Partner.browse(orm_partner_ids):
+                if partner.specific_property_product_pricelist._get_partner_pricelist_multi_filter_hook():
+                    result[partner.id] = partner.specific_property_product_pricelist
+                else:
+                    remaining_by_country[partner.country_id.id or False].append(partner.id)
+
+        if remaining_by_country:
+            country_ids = [cid for cid in remaining_by_country if cid]
             pricelists_by_country_id = self._get_country_pricelist_multi(country_ids)
-            for country, partners in partners_by_country.items():
-                pl = pricelists_by_country_id[country.id]
-                result.update(dict.fromkeys(partners._ids, pl))
+            for country_id, p_ids in remaining_by_country.items():
+                pl = pricelists_by_country_id[country_id]
+                result.update(dict.fromkeys(p_ids, pl))
 
         return result
 

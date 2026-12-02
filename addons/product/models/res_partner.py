@@ -1,5 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from collections import defaultdict
+
 from odoo import api, fields, models
 
 
@@ -49,8 +51,11 @@ class ResPartner(models.Model):
     @api.depends_context('company', 'country_code')
     def _compute_product_pricelist(self):
         res = self.env['product.pricelist']._get_partner_pricelist_multi(self._ids)
-        for partner in self:
-            partner.property_product_pricelist = res.get(partner.id)
+        partners_by_pricelist = defaultdict(list)
+        for partner_id in self._ids:
+            partners_by_pricelist[res.get(partner_id)].append(partner_id)
+        for pricelist, partner_ids in partners_by_pricelist.items():
+            self.browse(partner_ids).property_product_pricelist = pricelist
 
     def _inverse_product_pricelist(self):
         defaults = self.env['product.pricelist']._get_country_pricelist_multi(self.country_id.ids)
