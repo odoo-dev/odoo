@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="witcher_potion_view_list" model="ir.ui.view">
+        <field name="name">witcher.potion.list</field>
+        <field name="model">witcher.potion</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="complexity"/>
+                <field name="alchemist_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="witcher_potion_view_form" model="ir.ui.view">
+        <field name="name">witcher.potion.form</field>
+        <field name="model">witcher.potion</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group name="main">
+                            <field name="name"/>
+                            <field name="complexity"/>
+                            <field name="alchemist_id"/>
+                        </group>
+                        <group name="other">
+                            <field name="effect_description"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Ingredients" name="ingredients">
+                            <field name="ingredient_ids" widget="many2many_tags"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="witcher_potion_action" model="ir.actions.act_window">
+        <field name="name">Potions</field>
+        <field name="res_model">witcher.potion</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="witcher_menu_root" name="Witcher" sequence="10"/>
+    <menuitem id="witcher_menu_potion" name="Potions" parent="witcher_menu_root"
+              action="witcher_potion_action" sequence="10"/>
+</odoo>

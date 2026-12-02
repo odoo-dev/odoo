@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="witcher_potion_view_list_inherit_concurrency" model="ir.ui.view">
+        <field name="name">witcher.potion.list.inherit.concurrency</field>
+        <field name="model">witcher.potion</field>
+        <field name="inherit_id" ref="witcher.witcher_potion_view_list"/>
+        <field name="arch" type="xml">
+            <field name="alchemist_id" position="after">
+                <field name="stock"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="witcher_potion_demo" model="witcher.potion">
+        <field name="name">Swallow</field>
+        <field name="complexity">medium</field>
+        <field name="effect_description">Speeds up healing</field>
+    </record>
+
+    <record id="witcher_brew_attempt_view_list" model="ir.ui.view">
+        <field name="name">witcher.brew.attempt.list</field>
+        <field name="model">witcher.brew.attempt</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0"
+                  decoration-success="state == 'committed'"
+                  decoration-warning="state == 'rolled_back'"
+                  decoration-danger="state == 'lock_refused'"
+                  decoration-info="state == 'running'">
+                <field name="create_date" string="Time"/>
+                <field name="potion_id"/>
+                <field name="request_ref"/>
+                <field name="try_number"/>
+                <field name="mode"/>
+                <field name="stock_read"/>
+                <field name="stock_written"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="witcher_potion_view_form_inherit_concurrency" model="ir.ui.view">
+        <field name="name">witcher.potion.form.inherit.concurrency</field>
+        <field name="model">witcher.potion</field>
+        <field name="inherit_id" ref="witcher.witcher_potion_view_form"/>
+        <field name="arch" type="xml">
+            <sheet position="before">
+                <header>
+                    <button name="action_brew_optimistic" type="object" class="btn-primary"
+                            string="Brew (optimistic, auto-retry)"/>
+                    <button name="action_brew_lock" type="object"
+                            string="Brew (pessimistic, lock)"/>
+                    <button name="action_reset_stock" type="object"
+                            string="Reset stock"/>
+                </header>
+            </sheet>
+            <xpath expr="//sheet/group" position="before">
+                <div class="alert alert-info" role="alert">
+                    Open this potion in two browser tabs and click the same
+                    "Brew" button in both tabs, less than 5 seconds apart.
+                    Each brew reads the stock, waits 5 seconds, then saves stock + 1.
+                </div>
+            </xpath>
+            <group name="other" position="inside">
+                <field name="stock"/>
+            </group>
+            <page name="ingredients" position="before">
+                <page string="Concurrency journal" name="brew_attempts">
+                    <field name="brew_attempt_ids" context="{'list_view_ref': 'witcher_concurrency.witcher_brew_attempt_view_list'}"/>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <record id="witcher_brew_attempt_action" model="ir.actions.act_window">
+        <field name="name">Concurrency journal</field>
+        <field name="res_model">witcher.brew.attempt</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="witcher_menu_brew_attempt" name="Concurrency journal" parent="witcher.witcher_menu_root"
+              action="witcher_brew_attempt_action" sequence="20"/>
+</odoo>
