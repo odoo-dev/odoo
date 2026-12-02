@@ -58,9 +58,9 @@ class PropertiesBaseDefinition(models.Model):
         )
         if not definition_record:
             field = self.env["ir.model.fields"].sudo()._get(model_name, field_name)
-            definition_record = self.sudo().create(
-                {
-                    "properties_field_id": field.id,
-                },
+            definition_record = self.sudo()._upsert(
+                [{"properties_field_id": field.id}],
+                key=self._unique_properties_field_id,
+                update=False,
             )
         return definition_record.id

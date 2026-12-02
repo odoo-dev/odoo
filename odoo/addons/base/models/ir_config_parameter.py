@@ -85,7 +85,8 @@ class IrConfig_Parameter(models.Model):
         old_value, id_ = self._get(key, type_)
         value_ = False if value is None else str(value)
         if not id_:
-            self.create({'key': key, 'value': value_})
+            # a concurrent transaction may create the same parameter
+            self._upsert([{'key': key, 'value': value_}], key=self._key_uniq, update=False)
         elif old_value != value:
             self.browse(id_).write({'value': value_})
         if old_value is not None:

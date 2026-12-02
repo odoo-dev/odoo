@@ -11,8 +11,8 @@ class ResUsersSettings(models.Model):
 
     user_id = fields.Many2one("res.users", string="User", required=True, index=False, ondelete="cascade", domain=[("res_users_settings_id", "=", False)])
 
-    _unique_user_id = models.Constraint(
-        'UNIQUE(user_id)',
+    _unique_user_id = models.UniqueIndex(
+        '(user_id)',
         "One user should only have one user settings.",
     )
 
@@ -25,7 +25,7 @@ class ResUsersSettings(models.Model):
     def _find_or_create_for_user(self, user):
         settings = user.sudo().res_users_settings_ids
         if not settings:
-            settings = self.sudo().create({'user_id': user.id})
+            settings = self.sudo()._upsert([{'user_id': user.id}], key=self._unique_user_id, update=False)
         return settings
 
     def _res_users_settings_format(self, fields_to_format=None):
