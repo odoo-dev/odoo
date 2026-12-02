@@ -1,12 +1,37 @@
 import { MediaPlugin } from "@html_editor/main/media/media_plugin";
-import { getRecordDomain } from "@html_editor/main/media/media_manager/domain_helper";
+import { Domain } from "@web/core/domain";
+import { _t } from "@web/core/l10n/translation";
+import {
+    getRecordDomain,
+    IMAGES_DOMAIN,
+    VIDEOS_DOMAIN,
+} from "@html_editor/main/media/media_manager/domain_helper";
+import {
+    VIDEO_CLASS,
+    VIDEO_ELEMENT_SELECTOR,
+    VIDEO_URL_MIMETYPES,
+} from "@html_editor/main/media/video/video_providers";
+import { applyMediaClasses } from "@html_editor/main/media/media_dialog/media_dialog_utils";
+import { DocumentSelector } from "@html_editor/main/media/media_dialog/document_selector";
+import { IconSelector } from "@html_editor/main/media/media_dialog/icon_selector";
+import { ImageSelector } from "@html_editor/main/media/media_dialog/image_selector";
+import { VideoSelector } from "@html_editor/main/media/media_dialog/video_selector";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
+import { chooseVideoOptions } from "@html_editor/main/media/video/video_options_dialog/video_options_dialog";
 import { loadImage } from "@html_editor/utils/image_processing";
+import { closestElement } from "@html_editor/utils/dom_traversal";
+import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
 import {
     getBaseResId,
     getMediaManagerDialogProps,
     MediaManagerDialog,
 } from "./media_manager_dialog";
+
+/** The media of each kind, see `allowedMediaTypes` of `openMediaManager`. */
+const MEDIA_TYPE_DOMAINS = {
+    [IMAGE_TYPE]: IMAGES_DOMAIN,
+    [VIDEO_TYPE]: VIDEOS_DOMAIN,
+};
 
 /**
  * @typedef {((recordInfo: Object) => Array|undefined)[]} media_manager_domain_providers
@@ -17,11 +42,38 @@ import {
  */
 
 /**
+ * @typedef {((params: { url: string, options?: Object }) => HTMLElement|undefined)[]} media_manager_video_element_providers
+ * Build the element of a video chosen in the media manager, with its options
+ * (see VideoPlugin). The videos are only listed when there is a provider.
+ */
+
+/**
  * Opens the media manager instead of the media dialog. The media manager relies
  * on backend views (SelectCreateDialog, kanban view), so this plugin is only
  * part of the backend assets: the editors of the frontend keep the MediaPlugin.
  */
 export class MediaManagerPlugin extends MediaPlugin {
+    resources = {
+        ...this.resources,
+        user_commands: this.resources.user_commands.map((command) =>
+            command.id === "insertMedia"
+                ? {
+                      ...command,
+                      description: this.config.allowVideo
+                          ? _t("Insert image or video")
+                          : _t("Insert image"),
+                  }
+                : command
+        ),
+    };
+
+    /** @override the media manager has neither icons nor documents */
+    getMediaKeywords() {
+        return this.getAvailableMediaTypes().map((type) =>
+            type === VIDEO_TYPE ? _t("Videos") : _t("Images")
+        );
+    }
+
     /**
      * @param {Object} recordInfo the edited record ({ resModel, resId, ... })
      * @returns {Array} the domain of the media to list, see
@@ -38,6 +90,65 @@ export class MediaManagerPlugin extends MediaPlugin {
     }
 
     /**
+     * The kinds of media the media manager can list and import here: the
+     * images when the editor allows them, and the videos when it can insert
+     * them.
+     *
+     * @returns {import("@html_editor/main/media/media_manager/helpers").MediaType[]}
+     */
+    getAvailableMediaTypes() {
+        const mediaTypes = this.config.allowImage ? [IMAGE_TYPE] : [];
+        if (this.getResource("media_manager_video_element_providers").length) {
+            mediaTypes.push(VIDEO_TYPE);
+        }
+        return mediaTypes;
+    }
+
+    /**
+     * As the media dialog: a private attachment is displayed with an access
+     * token, for the readers who cannot access it (e.g. website visitors).
+     *
+     * @param {string} src
+     * @param {Object} record the chosen attachment
+     * @returns {Promise<string>}
+     */
+    async getAccessibleSrc(src, record) {
+        if (record.public || record.url) {
+            return src;
+        }
+        let accessToken = record.access_token;
+        if (!accessToken) {
+            [accessToken] = await this.services.orm.call("ir.attachment", "generate_access_token", [
+                record.id,
+            ]);
+        }
+        return `${src}?access_token=${encodeURIComponent(accessToken)}`;
+    }
+
+    /**
+     * As the media dialog: the chosen media gets the classes and style of the
+     * replaced one, and those of its kind (see `applyMediaClasses`).
+     *
+     * @param {HTMLElement} el the chosen media
+     * @param {HTMLElement|null} mediaToReplace
+     */
+    inheritMediaClasses(el, mediaToReplace) {
+        const isVideo = el.classList.contains(VIDEO_CLASS);
+        if (!isVideo && el.tagName !== "IMG") {
+            // e.g. an embedded video: its component renders it
+            return;
+        }
+        const Component = isVideo ? VideoSelector : ImageSelector;
+        applyMediaClasses(el, {
+            oldMediaNode: mediaToReplace,
+            Component,
+            otherComponents: [ImageSelector, VideoSelector, IconSelector, DocumentSelector].filter(
+                (OtherComponent) => OtherComponent !== Component
+            ),
+        });
+    }
+
+    /**
      * @override
      * Opens the media manager, or the old media dialog with
      * `params.useOldMediaDialog`.
@@ -50,26 +161,53 @@ export class MediaManagerPlugin extends MediaPlugin {
     }
 
     /**
-     * Opens the media manager to insert or replace images.
+     * Opens the media manager to insert or replace media.
      *
      * @param {Object} [params]
-     * @param {HTMLElement} [params.node] the image to replace
-     * @param {boolean} [params.multiSelect] whether several images can be
-     *      chosen. By default, only when no image is replaced.
+     * @param {HTMLElement} [params.node] the media to replace
+     * @param {import("@html_editor/main/media/media_manager/helpers").MediaType[]} [params.allowedMediaTypes]
+     *      the kinds of media that can be chosen and imported (IMAGE_TYPE,
+     *      VIDEO_TYPE), among the available ones. By default, the kind of the
+     *      replaced media, the images for a custom `save` callback (e.g. of a
+     *      builder option), or all the available ones.
+     * @param {boolean} [params.multiSelect] whether several media can be
+     *      chosen. By default, only when inserting media: not when a media is
+     *      replaced or for a custom `save`.
      * @param {Object} [params.searchDefaults] the filters of the search view
      *      active by default, e.g. `{ my_media_filter: 1 }` (as the
      *      `search_default_*` keys of a context)
+     * @param {Object} [params.videoOptions] the options of the chosen videos
+     *      (autoplay, loop, hideControls, ...), not set by the user then (e.g.
+     *      a background video).
      * @param {Function} [params.save] called with the chosen element (their
      *      list with `multiSelect`), the chosen attachments, `undefined` (the
-     *      tab of the media dialog) and the replaced image, instead of
-     *      inserting the chosen images.
+     *      tab of the media dialog) and the replaced media, instead of
+     *      inserting the chosen media.
      * @param {HTMLElement} [editableEl] the editable of the edited record
      */
     openMediaManager(params = {}, editableEl = null) {
+        const videoElementProviders = this.getResource("media_manager_video_element_providers");
         const recordInfo = this.getRecordInfo(editableEl);
-        let mediaToReplace = params.node || null;
-        const domain = this.getDomain(recordInfo);
-        const multiSelect = params.multiSelect ?? !mediaToReplace;
+        const availableMediaTypes = this.getAvailableMediaTypes();
+        // A video is replaced by a video, an image by an image.
+        const videoToReplace =
+            availableMediaTypes.includes(VIDEO_TYPE) &&
+            closestElement(params.node, VIDEO_ELEMENT_SELECTOR);
+        let mediaToReplace = videoToReplace || params.node || null;
+        let defaultMediaTypes = availableMediaTypes;
+        if (videoToReplace) {
+            defaultMediaTypes = [VIDEO_TYPE];
+        } else if (mediaToReplace || params.save) {
+            defaultMediaTypes = [IMAGE_TYPE];
+        }
+        const allowedMediaTypes = (params.allowedMediaTypes ?? defaultMediaTypes).filter((type) =>
+            availableMediaTypes.includes(type)
+        );
+        const domain = Domain.and([
+            this.getDomain(recordInfo),
+            Domain.or(allowedMediaTypes.map((type) => MEDIA_TYPE_DOMAINS[type])),
+        ]).toList();
+        const multiSelect = params.multiSelect ?? !(mediaToReplace || params.save);
         const dialogProps = getMediaManagerDialogProps(recordInfo);
         const searchDefaults = Object.entries(params.searchDefaults ?? {}).map(([name, value]) => [
             `search_default_${name}`,
@@ -79,6 +217,10 @@ export class MediaManagerPlugin extends MediaPlugin {
             ...dialogProps,
             context: { ...dialogProps.context, ...Object.fromEntries(searchDefaults) },
             domain,
+            allowedMediaTypes,
+            ...(this.config.onAttachmentChange && {
+                onAttachmentChange: this.config.onAttachmentChange,
+            }),
             multiSelect,
             onSelected: async (resIds, records) => {
                 if (!records.length) {
@@ -86,10 +228,44 @@ export class MediaManagerPlugin extends MediaPlugin {
                 }
                 const elements = [];
                 for (const record of records) {
-                    const imageEl = await loadImage(record.local_url);
+                    if (VIDEO_URL_MIMETYPES.includes(record.mimetype)) {
+                        const options =
+                            params.videoOptions ??
+                            (
+                                await chooseVideoOptions(this.dependencies.dialog.addDialog, {
+                                    url: record.url,
+                                })
+                            )?.options;
+                        if (!options) {
+                            // the user discarded the options of this video
+                            continue;
+                        }
+                        const videoEl = this.createVideoElement(videoElementProviders, {
+                            url: record.url,
+                            options,
+                        });
+                        if (videoEl) {
+                            elements.push(videoEl);
+                        }
+                        continue;
+                    }
+                    const src = record.image_src || record.local_url;
+                    // as the media dialog: with the name of the file
+                    const imageEl = await loadImage(src);
+                    imageEl.src = await this.getAccessibleSrc(src, record);
                     imageEl.alt = record.display_name ?? "";
+                    // linked to the edited record when it is saved, see
+                    // `extractUnmappedAttachmentsIds`
+                    imageEl.dataset.attachmentId = record.id;
                     elements.push(imageEl);
                 }
+                for (const el of elements) {
+                    this.inheritMediaClasses(el, mediaToReplace);
+                }
+                // as the media dialog: e.g. the image processing of the builder
+                await this.triggerAsync("on_will_save_media_dialog_handlers", elements, {
+                    node: mediaToReplace,
+                });
                 if (params.save) {
                     // same arguments as the media dialog (without its tab)
                     const selection = multiSelect ? elements : elements[0];
@@ -103,6 +279,20 @@ export class MediaManagerPlugin extends MediaPlugin {
                 }
             },
         });
+    }
+
+    /**
+     * @param {media_manager_video_element_providers} providers
+     * @param {{ url: string, options?: Object }} params
+     * @returns {HTMLElement|undefined}
+     */
+    createVideoElement(providers, params) {
+        for (const provider of providers) {
+            const videoEl = provider(params);
+            if (videoEl) {
+                return videoEl;
+            }
+        }
     }
 }
 

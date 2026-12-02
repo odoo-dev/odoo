@@ -44,6 +44,7 @@
                 <field name="name"/>
                 <field name="description"/>
                 <field name="local_url"/>
+                <field name="image_src"/>
                 <field name="image_width"/>
                 <field name="image_height"/>
                 <field name="url"/>
@@ -63,6 +64,10 @@
                                      t-att-alt="record.description.raw_value or record.name.raw_value"
                                      t-att-width="record.image_width.value"
                                      t-att-height="record.image_height.value"/>
+                                <!-- the videos of the platforms (see SUPPORTED_VIDEO_URL_MIMETYPES) -->
+                                <t t-elif="record.type.raw_value == 'url' and record.mimetype.value.startsWith('video/x-')">
+                                    <field name="url" widget="media_manager_video_thumbnail"/>
+                                </t>
                                 <div t-else="" class="o_image o_image_thumbnail" t-att-data-mimetype="record.mimetype.value"/>
                             </div>
                         </aside>

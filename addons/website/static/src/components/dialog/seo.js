@@ -10,7 +10,7 @@ import { isVisible } from "@web/core/utils/ui";
 import { CheckBox } from "@web/core/checkbox/checkbox";
 import { MediaDialog } from "@html_editor/main/media/media_dialog/media_dialog";
 import { getMimetype } from "@html_editor/utils/image";
-import { PLATFORMS } from "@html_editor/main/media/media_dialog/video_selector";
+import { PLATFORMS } from "@html_editor/main/media/video/video_providers";
 import { WebsiteDialog } from "./dialog";
 import {
     Component,

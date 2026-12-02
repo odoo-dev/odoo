@@ -40,7 +40,7 @@ export class ProductAddImageAction extends BaseProductPageAction {
     getMediaDialogProps({ editingElement, loadPromiseResolveFunction }) {
         return {
             addFieldImage: true,
-            multiImages: true,
+            multiSelect: true,
             visibleTabs: ["IMAGES", "VIDEOS"],
             node: editingElement,
             // Kinda hack-ish but the regular save does not get the information we need

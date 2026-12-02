@@ -12,12 +12,19 @@ import {
     setInputFiles,
     test,
     waitFor,
+    waitForNone,
 } from "@odoo/hoot";
 import { mockDate } from "@odoo/hoot-mock";
+import {
+    IMAGE_MIMETYPES,
+    IMAGE_TYPE,
+    VIDEO_TYPE,
+} from "@html_editor/main/media/media_manager/helpers";
 import {
     contains,
     editSearch,
     getFacetTexts,
+    makeServerError,
     MockServer,
     onRpc,
     removeFacet,
@@ -30,14 +37,17 @@ import {
     defineMediaManagerModels,
     EDITED_PARTNER_ID,
     getCardNames,
+    openMediaManagerFromImageToolbar,
     openMediaManagerFromPowerbox,
     openPartnerForm,
     PARTNER_IMAGES,
+    PARTNER_WITH_IMAGE_ID,
     PNG_DATA_URL,
     TAGS,
+    videoCard,
     waitForMediaManager,
+    YOUTUBE_URL,
 } from "./media_manager_test_helpers";
-import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
 
 describe.current.tags("desktop");
 defineMediaManagerModels();
@@ -94,9 +104,7 @@ function mockUploadRoute() {
             mimetype: "image/png",
             type: "binary",
             res_model: params.res_model,
-            // the server keeps the -1 of a new record, the mock server only
-            // accepts the ids of existing records
-            res_id: params.res_id > 0 ? params.res_id : false,
+            res_id: params.res_id,
             local_url: PNG_DATA_URL,
             image_src: PNG_DATA_URL,
         });
@@ -154,6 +162,25 @@ describe("images", () => {
         await toggleMenuItem("Tags");
         expect(".modal .o_kanban_group").toHaveCount(2);
         expect(".modal .o_kanban_group:contains(Banner) img[alt='banner.png']").toHaveCount(1);
+    });
+});
+
+describe("videos", () => {
+    test("cards show the thumbnail of the platform, with a play icon", async () => {
+        await openMediaManager();
+        const youtube = videoCard("YouTube - dQw4w9WgXcQ");
+        // (hoot replaces the src of the external images)
+        await waitFor(`${youtube} .o_video_thumbnail img`);
+        expect(`${youtube} .o_video_thumbnail img`).toHaveAttribute("alt", "YouTube - dQw4w9WgXcQ");
+        expect(`${youtube} .o_video_thumbnail_play`).toHaveCount(1);
+    });
+
+    test("a platform without thumbnail only shows the play icon", async () => {
+        await openMediaManager();
+        const loom = videoCard("Loom - 1234abcd");
+        expect(`${loom} .o_video_thumbnail_play`).toHaveCount(1);
+        await animationFrame();
+        expect(`${loom} .o_video_thumbnail img`).toHaveCount(0);
     });
 });
 
@@ -421,7 +448,9 @@ describe("upload", () => {
         await openMediaManager({ resId: false });
         await contains(`${SIDE_PANEL} button:contains(Upload)`).click();
         await setInputFiles([new File(["x"], "uploaded.png", { type: "image/png" })]);
-        await expect.waitForSteps(["upload uploaded.png on res.partner,-1"]);
+        await expect.waitForSteps(["upload uploaded.png on res.partner,false"]);
+        // not linked to the record until it is saved, but listed
+        await waitFor(card("uploaded.png"));
     });
 
     test("drop files on the images: only the images are uploaded", async () => {
@@ -488,14 +517,133 @@ describe("upload", () => {
         expect.verifySteps([]);
     });
 
+    test("import a video from the url of a platform", async () => {
+        onRpc("/html_editor/attachment/add_url", async (request) => {
+            const { params } = await request.json();
+            expect.step("add_url");
+            expect(params).toEqual({
+                url: YOUTUBE_URL,
+                res_model: "res.partner",
+                res_id: EDITED_PARTNER_ID,
+                name: "YouTube - dQw4w9WgXcQ",
+                mimetype: "video/x-youtube",
+            });
+            return {};
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveAttribute("placeholder", "Video url...");
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toHaveClass("btn-primary");
+        expect(`${SIDE_PANEL} .btn-import-url`).toHaveClass("btn-secondary");
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        expect.verifySteps(["add_url"]);
+    });
+
+    test("after importing a link, the url input is empty and has no status", async () => {
+        onRpc("/html_editor/attachment/add_url", () => ({}));
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await animationFrame();
+        expect(`${SIDE_PANEL} input[name=url]`).not.toBeVisible();
+
+        // import another link
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveValue("");
+        expect(`${SIDE_PANEL} input[name=url]`).toBeEnabled();
+        expect(`${SIDE_PANEL} .o_we_url_success`).toHaveCount(0);
+    });
+
+    test("a loader is displayed and the button disabled while a link is imported", async () => {
+        const uploadDone = Promise.withResolvers();
+        onRpc("/html_editor/attachment/add_url", async () => {
+            expect.step("add_url");
+            await uploadDone.promise;
+            return {};
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toBeEnabled();
+
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await expect.waitForSteps(["add_url"]);
+        await animationFrame();
+        expect(`${SIDE_PANEL} .o_we_url_loading`).toHaveCount(1);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).not.toBeEnabled();
+        expect(`${SIDE_PANEL} .btn-import-url`).not.toBeEnabled();
+
+        uploadDone.resolve();
+        await waitForNone(`${SIDE_PANEL} .o_we_url_loading`);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toBeEnabled();
+        expect(`${SIDE_PANEL} .btn-import-url`).toBeEnabled();
+        expect(`${SIDE_PANEL} input[name=url]`).not.toBeVisible();
+    });
+
+    test("the url can be corrected when its import fails on the server", async () => {
+        expect.errors(1);
+        onRpc("/html_editor/attachment/add_url", () => {
+            throw makeServerError({ message: "Unreachable" });
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await waitFor(".o_error_dialog");
+        expect.verifyErrors(["Unreachable"]);
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveValue(YOUTUBE_URL);
+        expect(`${SIDE_PANEL} input[name=url]`).toBeEnabled();
+    });
+
+    test("switch the url input from an image link to a video link", async () => {
+        onRpc("/html_editor/attachment/add_url", () => expect.step("add_url"));
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-url`).click();
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveAttribute("placeholder", "Image url...");
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        // the other button switches the input, it does not import the link
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveAttribute("placeholder", "Video url...");
+        expect(`${SIDE_PANEL} input[name=url]`).toHaveValue(YOUTUBE_URL);
+        expect.verifySteps([]);
+    });
+
+    test("the media types and the multi selection are given by the params", async () => {
+        const { editor } = await openPartnerForm();
+        editor.shared.media.openMediaDialog({
+            allowedMediaTypes: [VIDEO_TYPE],
+            multiSelect: false,
+        });
+        await waitForMediaManager();
+        expect(getCardNames()).toEqual([]);
+        expect(".modal .o_select_button").toHaveCount(0);
+        expect(`${SIDE_PANEL} button:contains(Upload)`).toHaveCount(0);
+        expect(`${SIDE_PANEL} .btn-import-url`).toHaveCount(0);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toHaveCount(1);
+    });
+
     test("the filters active by default are given by the params", async () => {
         const { editor } = await openPartnerForm();
         editor.shared.media.openMediaDialog({
+            allowedMediaTypes: [IMAGE_TYPE],
             searchDefaults: { my_media_filter: 1 },
         });
         await waitForMediaManager();
         expect(getFacetTexts()).toEqual(["My Media"]);
         // partner.jpg was created by OdooBot
         expect(getCardNames()).toEqual(["banner.png", "logo.png", "link.png"]);
+    });
+
+    test("no video link to import when replacing an image", async () => {
+        await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+        await openMediaManagerFromImageToolbar("img[alt='old']");
+        expect(`${SIDE_PANEL} .btn-import-url`).toHaveCount(1);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toHaveCount(0);
     });
 });

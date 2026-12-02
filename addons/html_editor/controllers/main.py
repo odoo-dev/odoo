@@ -18,7 +18,7 @@ from odoo.http.stream import STATIC_CACHE_LONG
 from odoo.tools.image import image_process
 from odoo.tools.mimetypes import guess_mimetype
 
-from ..models.ir_attachment import SUPPORTED_IMAGE_MIMETYPES
+from ..models.ir_attachment import SUPPORTED_IMAGE_MIMETYPES, SUPPORTED_VIDEO_URL_MIMETYPES
 from ..tools import search_icons
 from .svg_utils import get_shape_svg, make_shaped_image, update_svg_colors
 from odoo.addons.iap.tools import iap_tools
@@ -75,8 +75,22 @@ def get_existing_attachment(IrAttachment, vals):
     return IrAttachment.search(domain, limit=1) or None
 
 
-def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view'):
-    """Create and return a new attachment."""
+def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view', mimetype=None):
+    """Create and return a new attachment.
+
+    :param mimetype: only for an url attachment: the mimetype of a third party
+        video platform (see SUPPORTED_VIDEO_URL_MIMETYPES).
+    """
+    # The platform of the url is only checked by the editor. The url may have
+    # no scheme (e.g. "www.youtube.com/watch?v=..."), but no other than http(s).
+    if mimetype and (
+        data
+        or not url
+        or mimetype not in SUPPORTED_VIDEO_URL_MIMETYPES
+        or urlparse(url).scheme not in ('', 'http', 'https')
+    ):
+        raise UserError(IrAttachment.env._("Only the url of a video platform can be given a mimetype."))
+
     if name.lower().endswith('.bmp'):
         # Avoid mismatch between content type and mimetype, see commit msg
         name = name[:-4]
@@ -100,6 +114,13 @@ def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False
         attachment_data['raw'] = data
         if url:
             attachment_data['url'] = url
+    elif url and mimetype:
+        # A video platform page, there is no content type to check.
+        attachment_data.update({
+            'type': 'url',
+            'url': url,
+            'mimetype': mimetype,
+        })
     elif url:
         attachment_data.update({
             'type': 'url',
@@ -394,9 +415,9 @@ class HTML_Editor(Controller):
         return attachment._get_media_info()
 
     @route(['/web_editor/attachment/add_url', '/html_editor/attachment/add_url'], type='jsonrpc', auth='user', methods=['POST'], website=True)
-    def add_url(self, url, res_id=False, res_model='ir.ui.view', **kwargs):
+    def add_url(self, url, res_id=False, res_model='ir.ui.view', name='', mimetype=None, **kwargs):
         self._clean_context()
-        attachment = attachment_create(request.env['ir.attachment'], url=url, res_id=res_id, res_model=res_model)
+        attachment = attachment_create(request.env['ir.attachment'], name=name, url=url, res_id=res_id, res_model=res_model, mimetype=mimetype)
         return attachment._get_media_info()
 
     @route(['/web_editor/modify_image/<model("ir.attachment"):attachment>', '/html_editor/modify_image/<model("ir.attachment"):attachment>'], type="jsonrpc", auth="user", website=True)

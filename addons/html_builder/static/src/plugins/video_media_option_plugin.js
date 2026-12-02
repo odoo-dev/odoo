@@ -1,5 +1,5 @@
 import { Plugin } from "@html_editor/plugin";
-import { PLATFORMS } from "@html_editor/main/media/media_dialog/video_selector";
+import { PLATFORMS } from "@html_editor/main/media/video/video_providers";
 import { registry } from "@web/core/registry";
 
 class VideoMediaOptionPlugin extends Plugin {
