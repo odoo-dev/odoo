@@ -75,8 +75,8 @@ class AccountReport(models.Model):
     )
     column_ids = fields.One2many(string="Columns", comodel_name='account.report.column', inverse_name='report_id')
     root_report_id = fields.Many2one(string="Root Report", comodel_name='account.report', index='btree_not_null', help="The report this report is a variant of.")
-    variant_report_ids = fields.One2many(string="Variants", comodel_name='account.report', inverse_name='root_report_id', domain=[('active', '=', True)])
-    section_report_ids = fields.Many2many(string="Sections", comodel_name='account.report', relation="account_report_section_rel", column1="main_report_id", column2="sub_report_id", domain=[('active', '=', True)])
+    variant_report_ids = fields.One2many(string="Variants", comodel_name='account.report', inverse_name='root_report_id')
+    section_report_ids = fields.Many2many(string="Sections", comodel_name='account.report', relation="account_report_section_rel", column1="main_report_id", column2="sub_report_id")
     section_main_report_ids = fields.Many2many(string="Section Of", comodel_name='account.report', relation="account_report_section_rel", column1="sub_report_id", column2="main_report_id")
     use_sections = fields.Boolean(
         string="Composite Report",
@@ -236,7 +236,7 @@ class AccountReport(models.Model):
         # using it as their root (would create confusion). The root report filters are only used as some kind of default values.
         # When a report is a section, it can also get its default filter values from its parent composite report. This only happens when we're sure
         # the report is not used as a section of multiple reports, nor as a standalone report.
-        for report in self.sorted(lambda x: not x.section_report_ids):
+        for report in self.sorted(lambda x: not x.section_report_ids.filtered('active')):
             # Reports are sorted in order to first treat the composite reports, in case they need to compute their filters a the same time
             # as their sections
             is_accessible = self.env['ir.actions.client'].search_count([('context', 'ilike', f"'report_id': {report.id}"), ('tag', '=', 'account_report')])
@@ -258,10 +258,10 @@ class AccountReport(models.Model):
             elif not report.availability_condition:
                 report.availability_condition = 'always'
 
-    @api.depends('section_report_ids')
+    @api.depends('section_report_ids.active')
     def _compute_use_sections(self):
         for report in self:
-            report.use_sections = bool(report.section_report_ids)
+            report.use_sections = bool(report.section_report_ids.filtered('active'))
 
     @api.depends('groupby')
     def _compute_user_groupby(self):
