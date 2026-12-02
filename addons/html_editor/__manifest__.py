@@ -23,11 +23,13 @@ This addon provides an extensible, maintainable editor.
             "html_editor/static/src/main/media/video/abstract_third_party_video.js",
             "html_editor/static/src/main/media/video/providers/**/*",
             "html_editor/static/src/main/media/video/utils.js",
+            "html_editor/static/src/main/media/video/video_providers.js",
         ],
         'web.assets_frontend_lazy': [
             ('remove', 'html_editor/static/src/main/media/video/abstract_third_party_video.js'),
             ('remove', 'html_editor/static/src/main/media/video/providers/**/*'),
             ('remove', 'html_editor/static/src/main/media/video/utils.js'),
+            ('remove', 'html_editor/static/src/main/media/video/video_providers.js'),
         ],
         'web.assets_frontend': [
             'html_editor/static/src/scss/css_variables.scss',
@@ -121,6 +123,7 @@ This addon provides an extensible, maintainable editor.
             ('remove', 'html_editor/static/src/main/media/video/abstract_third_party_video.js'),
             ('remove', 'html_editor/static/src/main/media/video/providers/**/*'),
             ('remove', 'html_editor/static/src/main/media/video/utils.js'),
+            ('remove', 'html_editor/static/src/main/media/video/video_providers.js'),
         ],
         "web.assets_web_dark": [
             'html_editor/static/src/**/*.dark.css',
