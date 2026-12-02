@@ -17,16 +17,10 @@ class VerifactuIssuer(models.Model):
     chain_sequence_id = fields.Many2one(comodel_name='ir.sequence')
 
     def _get_or_create(self, company, obligado_partner):
-        issuer = self.sudo().search([
-            ('company_id', '=', company.id),
-            ('obligado_partner_id', '=', obligado_partner.id),
-        ], limit=1)
-        if not issuer:
-            issuer = self.sudo().create({
-                'company_id': company.id,
-                'obligado_partner_id': obligado_partner.id,
-            })
-        return issuer
+        return self.sudo()._upsert([{
+            'company_id': company.id,
+            'obligado_partner_id': obligado_partner.id,
+        }], key=self._unique_issuer_per_obligado, update=False)
 
     def _get_chain_sequence(self):
         self.ensure_one()
