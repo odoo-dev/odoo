@@ -5,6 +5,24 @@ from odoo import api, models
 from math import floor
 
 
+class _AdaptedPosData(dict):
+    """Mapping exposing ``data[model]['records']`` lazily when ``data`` loads models on demand."""
+
+    def __init__(self, metadata):
+        super().__init__()
+        self._metadata = metadata
+
+    def __getitem__(self, key):
+        return self._metadata[key]['records']
+
+    def get(self, key, default=None):
+        entry = self._metadata.get(key)
+        return entry['records'] if entry is not None else default
+
+    def __contains__(self, key):
+        return key in self._metadata
+
+
 class PosLoadMixin(models.AbstractModel):
     _name = 'pos.load.mixin'
     _description = "PoS data loading mixin"
@@ -79,11 +97,11 @@ class PosLoadMixin(models.AbstractModel):
         return False
 
     @api.model
-    def _load_pos_data_domain_and_dependencies(self, data):
-        adapted_data = {model: d['records'] for model, d in data.items()}
+    def _load_pos_data_domain_and_dependencies(self, data, domain=None):
+        adapted_data = _AdaptedPosData(data) if hasattr(data, '_ensure') else {model: d['records'] for model, d in data.items()}
         fields = self._load_pos_data_fields(data["pos.config"]["records"] if data.get("pos.config") else None)
         return {
-            'domain': self._load_pos_data_domain(adapted_data),
+            'domain': domain if domain else self._load_pos_data_domain(adapted_data),
             'dependencies': self._load_pos_data_dependencies(),
             'fields': fields,
             'relations': self._load_data_relations(fields),
@@ -91,10 +109,11 @@ class PosLoadMixin(models.AbstractModel):
 
     @api.model
     def _load_pos_metadata(self, data, search_params={}):
-        result = self._load_pos_data_domain_and_dependencies(data)
+        domain = search_params.get('domain', False)
+        result = self._load_pos_data_domain_and_dependencies(data, domain=domain)
         data[self._name] = {
             **result,
-            'records': self.search(domain=search_params.get('domain', False) or result['domain'],
+            'records': self.search(domain=domain or result['domain'],
                                    limit=search_params.get('limit', False),
                                    offset=search_params.get('offset', 0))
         }

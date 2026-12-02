@@ -145,18 +145,28 @@ class ProductTemplate(models.Model):
         ]
 
     def _load_pos_metadata(self, data, search_params={}):
-        result = self._load_pos_data_domain_and_dependencies(data)
+        domain = search_params.get('domain', False)
+        result = self._load_pos_data_domain_and_dependencies(data, domain=domain)
         config = data['pos.config']['records'][0]
         limit_count = config._get_limited_product_count()
-        query = self._search(search_params.get('domain', False) or result['domain'], bypass_access=True)
+        query = self._search(domain or result['domain'], bypass_access=True)
         sql = self._get_load_product_template_sql(query, limit_count)
         product_tmpl_ids = [r[0] for r in self.env.execute_query(sql)]
-        products = self._load_product_with_domain([('id', 'in', product_tmpl_ids)])
+        context = {'display_default_code': False, 'active_test': True, 'bin_size': True, **self.env.context}
+        products = self.with_context(context).browse(product_tmpl_ids)
 
-        product_combo = products.filtered(lambda p: p['type'] == 'combo')
-        products |= product_combo.combo_ids.combo_item_ids.product_id.product_tmpl_id
-        # Ensure optional products are loaded when configured.
-        products |= products.pos_optional_product_ids
+        if product_tmpl_ids:
+            product_combo = self.with_context(context).search([('id', 'in', product_tmpl_ids), ('type', '=', 'combo')])
+            if product_combo:
+                products |= product_combo.combo_ids.combo_item_ids.product_id.product_tmpl_id
+            # Ensure optional products are loaded when configured.
+            self.flush_model(['pos_optional_product_ids'])
+            optional_ids = [r[0] for r in self.env.execute_query(SQL(
+                "SELECT DISTINCT dest_id FROM pos_product_optional_rel WHERE src_id = ANY(%s)",
+                products.ids,
+            ))]
+            if optional_ids:
+                products |= self.with_context(context).search([('id', 'in', optional_ids)])
         # Ensure products from loaded orders are loaded
         products |= data['pos.order.line']['records'].product_id.product_tmpl_id
 
@@ -376,7 +386,8 @@ class ProductTemplate(models.Model):
                 WHERE %s
             ORDER BY product_template.is_favorite DESC NULLS LAST,
                 CASE WHEN product_template.type = 'service' THEN 1 ELSE 0 END DESC,
-                product_template.write_date DESC
+                product_template.write_date DESC,
+                product_template.id DESC
             LIMIT %s
             """,
             query.from_clause,
