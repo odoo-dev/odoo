@@ -1,21 +1,26 @@
 import {
     animationFrame,
+    beforeEach,
     click,
     describe,
     edit,
     expect,
     hover,
     manuallyDispatchProgrammaticEvent,
+    queryAllTexts,
     queryOne,
     setInputFiles,
     test,
     waitFor,
 } from "@odoo/hoot";
+import { mockDate } from "@odoo/hoot-mock";
 import {
     contains,
     editSearch,
+    getFacetTexts,
     MockServer,
     onRpc,
+    removeFacet,
     toggleMenuItem,
     toggleSearchBarMenu,
     validateSearch,
@@ -57,6 +62,16 @@ async function clickStar(name) {
     await animationFrame();
 }
 
+const FILTER_BUTTON = `${SIDE_PANEL} .media-manager-side-panel-filters button`;
+
+async function clickSidePanelFilter(label) {
+    await contains(`${FILTER_BUTTON}:contains(${label})`).click();
+}
+
+async function resetSidePanelFilters() {
+    await contains(`${SIDE_PANEL} .o_media_manager_reset_filters`).click();
+}
+
 /** Type in the tags input of the opened card menu, then pick a suggestion. */
 async function addTag(text, suggestion) {
     await contains(`${CARD_MENU} .o_media_tags_menu input`).click();
@@ -87,6 +102,10 @@ function mockUploadRoute() {
         return MockServer.env["ir.attachment"].read([id], ["name", "mimetype", "image_src"])[0];
     });
 }
+
+beforeEach(() => {
+    mockDate("2026-11-17 10:00:00");
+});
 
 describe("images", () => {
     test("cards show the tags and the favorite star", async () => {
@@ -129,6 +148,138 @@ describe("favorites", () => {
         await openMediaManager();
         await clickStar("banner.png");
         expect(".modal .o_select_button").toHaveAttribute("disabled");
+    });
+});
+
+describe("side panel filters", () => {
+    test("the filters of the search view are switches, all off by default", async () => {
+        await openMediaManager();
+        expect(queryAllTexts(FILTER_BUTTON)).toEqual(["My Media", "Favorites", "Last 7 Days"]);
+        expect(`${FILTER_BUTTON}.active`).toHaveCount(0);
+        expect(getFacetTexts()).toEqual([]);
+    });
+
+    test("filter the favorites, then switch the filter off", async () => {
+        await openMediaManager();
+        await clickSidePanelFilter("Favorites");
+        expect(`${FILTER_BUTTON}:contains(Favorites)`).toHaveClass("active");
+        expect(getFacetTexts()).toEqual(["Favorites"]);
+        // logo.webp is a favorite too, but an optimized copy: never displayed
+        expect(getCardNames()).toEqual(["logo.png"]);
+
+        await clickSidePanelFilter("Favorites");
+        expect(`${FILTER_BUTTON}.active`).toHaveCount(0);
+        expect(getFacetTexts()).toEqual([]);
+        expect(getCardNames()).toEqual(PARTNER_IMAGES);
+    });
+
+    test("the media uploaded by me", async () => {
+        await openMediaManager();
+        await clickSidePanelFilter("My Media");
+        expect(getCardNames()).toEqual(["banner.png", "logo.png", "link.png"]);
+    });
+
+    test("the media uploaded in the last 7 days", async () => {
+        onRpc("ir.attachment", "web_search_read", ({ kwargs }) => {
+            const isFiltered = JSON.stringify(kwargs.domain).includes('["create_date",">","-7d"]');
+            expect.step(isFiltered ? "last 7 days" : "all");
+        });
+        await openMediaManager();
+        await clickSidePanelFilter("Last 7 Days");
+        // (the relative dates are only computed by the server)
+        await expect.waitForSteps(["all", "last 7 days"]);
+    });
+
+    test("the filters are also in the search menu", async () => {
+        await openMediaManager();
+        await toggleSearchBarMenu();
+        await toggleMenuItem("Favorites");
+        expect(`${FILTER_BUTTON}:contains(Favorites)`).toHaveClass("active");
+    });
+
+    test("reset the side panel filters and tags, but not the rest of the search", async () => {
+        await openMediaManager();
+        await editSearch("png");
+        await validateSearch();
+        await clickSidePanelFilter("My Media");
+        await clickSidePanelFilter("Favorites");
+        await contains(
+            `${SIDE_PANEL} .media-manager-side-panel-tags button:contains(Logo)`
+        ).click();
+        expect(getFacetTexts()).toHaveLength(4);
+
+        await resetSidePanelFilters();
+        expect(`${FILTER_BUTTON}.active`).toHaveCount(0);
+        expect(`${SIDE_PANEL} .media-manager-side-panel-tags button.active`).toHaveCount(0);
+        expect(getFacetTexts()).toEqual(["Attachment\npng"]);
+    });
+});
+
+describe("side panel tags", () => {
+    const TAG_BUTTON = `${SIDE_PANEL} .media-manager-side-panel-tags button`;
+    const tagButton = (name) => `${TAG_BUTTON}:contains(${name})`;
+
+    /** The media manager, with logo.png tagged "Logo" too. */
+    async function openMediaManagerWithTags() {
+        const { editor } = await openPartnerForm();
+        MockServer.env["ir.attachment"].write([2], { media_tag_ids: [[4, TAGS.logo]] });
+        await openMediaManagerFromPowerbox(editor);
+    }
+
+    test("the tags are switches, all off by default", async () => {
+        await openMediaManager();
+        expect(queryAllTexts(TAG_BUTTON)).toEqual(["Banner", "Logo"]);
+        expect(`${TAG_BUTTON}.active`).toHaveCount(0);
+        expect(getFacetTexts()).toEqual([]);
+        expect(getCardNames()).toEqual(PARTNER_IMAGES);
+    });
+
+    test("switch several tags on and off: the media with any of them are listed", async () => {
+        await openMediaManagerWithTags();
+        await contains(tagButton("Banner")).click();
+        expect(tagButton("Banner")).toHaveClass("active");
+        expect(getFacetTexts()).toEqual(["Banner"]);
+        expect(getCardNames()).toEqual(["banner.png"]);
+
+        await contains(tagButton("Logo")).click();
+        expect(`${TAG_BUTTON}.active`).toHaveCount(2);
+        expect(getFacetTexts()).toEqual(["Banner\nor\nLogo"]);
+        expect(getCardNames()).toEqual(["banner.png", "logo.png"]);
+
+        await contains(tagButton("Banner")).click();
+        expect(tagButton("Banner")).not.toHaveClass("active");
+        expect(tagButton("Logo")).toHaveClass("active");
+        expect(getFacetTexts()).toEqual(["Logo"]);
+        expect(getCardNames()).toEqual(["logo.png"]);
+
+        await contains(tagButton("Logo")).click();
+        expect(`${TAG_BUTTON}.active`).toHaveCount(0);
+        expect(getFacetTexts()).toEqual([]);
+        expect(getCardNames()).toEqual(PARTNER_IMAGES);
+    });
+
+    test("removing the facet of the tags switches them off", async () => {
+        await openMediaManagerWithTags();
+        await contains(tagButton("Banner")).click();
+        await contains(tagButton("Logo")).click();
+        await removeFacet("Banner or Logo");
+        expect(`${TAG_BUTTON}.active`).toHaveCount(0);
+        expect(getCardNames()).toEqual(PARTNER_IMAGES);
+    });
+
+    test("a tag created from a card menu is added to the switches", async () => {
+        await openMediaManager();
+        await contains(tagButton("Banner")).click();
+        await openCardMenu("banner.png");
+        await addTag("Hero", "Create");
+        await waitFor(tagButton("Hero"));
+        expect(queryAllTexts(TAG_BUTTON)).toEqual(["Banner", "Hero", "Logo"]);
+        // the switches already on stay on
+        expect(tagButton("Banner")).toHaveClass("active");
+
+        await contains(tagButton("Hero")).click();
+        expect(getFacetTexts()).toEqual(["Banner\nor\nHero"]);
+        expect(getCardNames()).toEqual(["banner.png"]);
     });
 });
 
