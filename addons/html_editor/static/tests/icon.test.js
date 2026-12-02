@@ -448,7 +448,8 @@ test("icon toolbar when only an icon is selected", async () => {
     ).toHaveCount(1);
 });
 
-test("should remove empty inline attribute when it contains visible content", async () => {
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("should remove empty inline attribute when it contains visible content", async () => {
     await testEditor({
         contentBefore: `<p><font style="color: rgb(255, 0, 0);">[abc]</font></p>`,
         stepFunction: async (editor) => {

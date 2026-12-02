@@ -1,4 +1,12 @@
 import { expect, test, describe } from "@odoo/hoot";
+import {
+    card,
+    defineMediaManagerViews,
+    IrAttachment,
+    MediaTag,
+    ResPartner,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { contains, dataURItoBlob, onRpc } from "@web/../tests/web_test_helpers";
 import { patch } from "@web/core/utils/patch";
 import { dummyBase64Img, dummyCORSSrc, setupCORSProtectedImg, setupHTMLBuilder } from "./helpers";
@@ -6,6 +14,8 @@ import { ImageShapeOptionPlugin } from "@html_builder/plugins/image/image_shape_
 import { ImageToolOptionPlugin } from "@html_builder/plugins/image/image_tool_option_plugin";
 
 describe.current.tags("desktop");
+
+defineMediaManagerViews();
 
 test("Size should not be displayed on CORS protected images", async () => {
     setupCORSProtectedImg();
@@ -35,25 +45,17 @@ test("Transfer all options before processing image at image replace", async () =
         },
     });
     onRpc("/html_editor/get_image_info", () => ({}));
-    const { waitSidebarUpdated } = await setupHTMLBuilder(`
-        <div class="test-options-target">
+    const { waitSidebarUpdated } = await setupHTMLBuilder(
+        `<div class="test-options-target">
             <img src="${dummyBase64Img}"/>
-        </div>
-    `);
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/jpeg",
-            image_src: dummyCORSSrc,
-            access_token: false,
-            public: true,
-        },
-    ]);
+        </div>`,
+        { customModels: { IrAttachment, MediaTag, ResPartner } }
+    );
     await contains(":iframe img").click();
     await waitSidebarUpdated();
     await contains("[data-action-id=replaceMedia]").click();
-    await contains(".o_we_existing_attachments .o_button_area").click();
+    await waitForMediaManager();
+    await contains(`${card("logo.png")} .o_kanban_image`).click();
     await waitSidebarUpdated();
 });
 

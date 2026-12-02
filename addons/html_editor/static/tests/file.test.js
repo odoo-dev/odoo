@@ -13,7 +13,7 @@ import {
     queryOne,
     waitFor,
 } from "@odoo/hoot-dom";
-import { onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { setupEditor, testEditor } from "./_helpers/editor";
 import { deleteBackward, insertText, undo } from "./_helpers/user_actions";
 import { getContent, setSelection } from "./_helpers/selection";
@@ -372,57 +372,6 @@ test("should remove contenteditable=false on backspace", async () => {
         contentBefore: `<p>a<span contenteditable="false">test</span>[]</p>`,
         stepFunction: deleteBackward,
         contentAfter: `<p>a[]</p>`,
-    });
-});
-
-describe("document tab in media dialog", () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "file.txt",
-            mimetype: "text/plain",
-            public: true,
-            image_src: "",
-        },
-    ]);
-
-    describe("without File nor EmbeddedFile plugin", () => {
-        test("Document tab is not available by default", async () => {
-            const { editor } = await setupEditor("<p>[]<br></p>", {
-                config: { excludePlugins: [FilePlugin] },
-            });
-            execCommand(editor, "insertMedia");
-            await animationFrame();
-            expect(".nav-link:contains('Documents')").toHaveCount(0);
-        });
-    });
-
-    describe("with EmbeddedFile plugin", () => {
-        test("file upload via media dialog inserts a file card in the editable", async () => {
-            const { editor } = await setupEditor("<p>[]<br></p>", {
-                config: configWithEmbeddedFile,
-            });
-            execCommand(editor, "insertMedia");
-            await animationFrame();
-            await click(".nav-link:contains('Documents')");
-            await animationFrame();
-            await click(".o_we_attachment_highlight .o_button_area");
-            // wait for the embedded component to be mounted
-            await waitFor('[data-embedded="file"] .o_file_name:contains("file.txt")');
-            expect('[data-embedded="file"]').toHaveCount(1);
-        });
-    });
-
-    describe("with File plugin (no embedded component)", () => {
-        test("file upload via media dialog inserts a link in the editable", async () => {
-            const { editor } = await setupEditor("<p>[]<br></p>");
-            execCommand(editor, "insertMedia");
-            await animationFrame();
-            await click(".nav-link:contains('Documents')");
-            await animationFrame();
-            await click(".o_we_attachment_highlight .o_button_area");
-            expect(".odoo-editor-editable .o_file_box a:contains('file.txt')").toHaveCount(1);
-        });
     });
 });
 

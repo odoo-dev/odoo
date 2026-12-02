@@ -21,7 +21,25 @@ import { patch } from "@web/core/utils/patch";
 
 describe.current.tags("desktop");
 
-test("should add an icon from the media modal dialog", async () => {
+test("should delete text forward", async () => {
+    const keyPress = async (editor, key) => {
+        await manuallyDispatchProgrammaticEvent(editor.editable, "keydown", { key });
+        await manuallyDispatchProgrammaticEvent(editor.editable, "keyup", { key });
+    };
+    const { getEditor } = await setupHTMLBuilder(`<p>abc</p><p>def</p>`);
+    const editor = getEditor();
+    const p = editor.editable.querySelector("p");
+    editor.shared.selection.setSelection({ anchorNode: p, anchorOffset: 1 });
+    await keyPress(editor, "delete");
+    // paragraphs get merged
+    expect(p).toHaveInnerHTML("abcdef");
+    await keyPress(editor, "delete");
+    // following character gets deleted
+    expect(p).toHaveInnerHTML("abcef");
+});
+
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("should add an icon from the media modal dialog", async () => {
     const { getEditor } = await setupHTMLBuilder(`<p>x</p>`);
     const editor = getEditor();
     const p = editor.document.querySelector("p");
@@ -40,23 +58,6 @@ test("should add an icon from the media modal dialog", async () => {
     expect(p).toHaveInnerHTML(
         `x<span class="oi" data-icon="favorite" contenteditable="false">\u200b</span>`
     );
-});
-
-test("should delete text forward", async () => {
-    const keyPress = async (editor, key) => {
-        await manuallyDispatchProgrammaticEvent(editor.editable, "keydown", { key });
-        await manuallyDispatchProgrammaticEvent(editor.editable, "keyup", { key });
-    };
-    const { getEditor } = await setupHTMLBuilder(`<p>abc</p><p>def</p>`);
-    const editor = getEditor();
-    const p = editor.editable.querySelector("p");
-    editor.shared.selection.setSelection({ anchorNode: p, anchorOffset: 1 });
-    await keyPress(editor, "delete");
-    // paragraphs get merged
-    expect(p).toHaveInnerHTML("abcdef");
-    await keyPress(editor, "delete");
-    // following character gets deleted
-    expect(p).toHaveInnerHTML("abcef");
 });
 
 test("isUnsplittable should not crash when called with text node argument", async () => {

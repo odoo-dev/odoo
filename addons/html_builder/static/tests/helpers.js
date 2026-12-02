@@ -16,11 +16,11 @@ import { Component, onMounted, proxy, signal, t, useProps, xml } from "@odoo/owl
 import {
     contains,
     defineModels,
-    defineWebModels,
     models,
     mountWithCleanup,
     onRpc,
     waitUntilIdle,
+    webModels,
 } from "@web/../tests/web_test_helpers";
 import { loadBundle } from "@web/core/assets";
 import { isBrowserFirefox } from "@web/core/browser/feature_detection";
@@ -234,9 +234,11 @@ export async function setupHTMLBuilder(
         patchImages = true,
         builderProps,
         config,
+        customModels = {},
     } = {}
 ) {
-    defineWebModels();
+    // a model extending a web model has to replace it
+    defineModels({ ...webModels, ...customModels });
     defineModels([IrUiView]);
 
     if (patchImages) {

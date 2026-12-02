@@ -1,4 +1,4 @@
-import { animationFrame, before, click, press, queryOne, waitFor } from "@odoo/hoot";
+import { animationFrame, before, click, press, queryOne, tick, waitFor } from "@odoo/hoot";
 import { unmockedOrm } from "@web/../tests/_framework/module_set.hoot";
 import {
     defineModels,
@@ -27,6 +27,8 @@ export const PNG_DATA_URL =
 
 export const EDITED_PARTNER_ID = 101;
 export const OTHER_PARTNER_ID = 102;
+/** A partner whose notes contain an image. */
+export const PARTNER_WITH_IMAGE_ID = 103;
 
 // -----------------------------------------------------------------------------
 // Views: the real ones, as defined by html_editor
@@ -116,6 +118,11 @@ export class ResPartner extends webModels.ResPartner {
         { id: serverState.odoobotId, name: "OdooBot", active: false },
         { id: EDITED_PARTNER_ID, name: "Edited partner", comment: "<p>Some notes</p>" },
         { id: OTHER_PARTNER_ID, name: "Other partner", comment: "<p>Other notes</p>" },
+        {
+            id: PARTNER_WITH_IMAGE_ID,
+            name: "Partner with an image",
+            comment: `<p><img class="img-fluid" src="${PNG_DATA_URL}" alt="old"></p>`,
+        },
     ];
 }
 
@@ -260,6 +267,15 @@ export async function openMediaManagerFromPowerbox(editor) {
     await insertText(editor, "/media");
     await expectElementCount(".o-we-powerbox", 1);
     await press("Enter");
+    await waitForMediaManager();
+}
+
+/** Replace an image of the notes from the toolbar. */
+export async function openMediaManagerFromImageToolbar(imageSelector = "img") {
+    await click(`[name='comment'] .odoo-editor-editable ${imageSelector}`);
+    await tick(); // selectionchange
+    await waitFor(".o-we-toolbar");
+    await click(".o-we-toolbar button[name='replace_image']");
     await waitForMediaManager();
 }
 

@@ -1,6 +1,6 @@
 import { EDITABLE_MEDIA_CLASS } from "@html_editor/utils/dom_info";
 import { describe, expect, test } from "@odoo/hoot";
-import { click, dblclick, press, waitFor, waitForNone } from "@odoo/hoot-dom";
+import { click, press, queryOne, waitFor, waitForNone } from "@odoo/hoot-dom";
 import { animationFrame, tick } from "@odoo/hoot-mock";
 import {
     contains,
@@ -11,6 +11,8 @@ import {
     patchWithCleanup,
 } from "@web/../tests/web_test_helpers";
 import { session } from "@web/session";
+import { MediaManagerPlugin } from "@html_editor/backend/media_manager/media_manager_plugin";
+import { MediaPlugin } from "@html_editor/main/media/media_plugin";
 import { cleanHints } from "../_helpers/dispatch";
 import { base64Img, setupEditor, testEditor } from "../_helpers/editor";
 import { getContent } from "../_helpers/selection";
@@ -18,62 +20,84 @@ import { expectElementCount } from "../_helpers/ui_expectations";
 import { deleteBackward, deleteForward, insertText } from "../_helpers/user_actions";
 import { delay } from "@web/core/utils/concurrency";
 import { ImageCrop } from "@html_editor/main/media/image_crop";
-import { ImageSelector } from "@html_editor/main/media/media_dialog/image_selector";
+import {
+    card,
+    defineMediaManagerModels,
+    PNG_DATA_URL,
+    waitForMediaManager,
+} from "../media_manager/media_manager_test_helpers";
 
-test("Can replace an image", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    await setupEditor(`<p> <img class="img-fluid" src="/web/static/img/logo.png"> </p>`);
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(1);
-    await click("img");
-    await tick(); // selectionchange
-    await waitFor(".o-we-toolbar");
-    expect("button[name='replace_image']").toHaveCount(1);
-    await click("button[name='replace_image']");
-    await animationFrame();
-    await click(".o_existing_attachment_cell .o_button_area");
-    await animationFrame();
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-    expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
+describe("media manager", () => {
+    defineMediaManagerModels();
+
+    test.tags("focus required");
+    test("Selection is collapsed after the image after replacing it", async () => {
+        const { el } = await setupEditor(
+            `<p>abc<img class="img-fluid" src="/web/static/img/logo.png">def</p>`
+        );
+        await click("img");
+        await waitFor(".o-we-toolbar");
+        await click("button[name='replace_image']");
+        await waitForMediaManager();
+        await click(`${card("logo.png")} .o_kanban_image`);
+        await waitFor(".odoo-editor-editable img[data-attachment-id='2']");
+        expect(getContent(el).replace(/<img.*?>/, "<img>")).toBe("<p>abc<img>[]def</p>");
+    });
+
+    test.tags("focus required");
+    test("Can insert an image, and selection should be collapsed after it", async () => {
+        const { editor, el } = await setupEditor("<p>a[]bc</p>");
+        await insertText(editor, "/image");
+        await expectElementCount(".o-we-powerbox", 1);
+        await press("Enter");
+        await waitForMediaManager();
+        await contains(`${card("logo.png")} .o_kanban_image`).click();
+        await contains(".modal .o_select_button:enabled").click();
+        await waitFor(".odoo-editor-editable img[data-attachment-id='2']");
+        expect(".odoo-editor-editable img").toHaveAttribute("src", PNG_DATA_URL);
+        expect(getContent(el).replace(/<img.*?>/, "<img>")).toBe("<p>a<img>[]bc</p>");
+    });
+
+    // On mobile, the search input is hidden behind the control panel toggle.
+    test.tags("desktop");
+    test("press escape to close the media manager", async () => {
+        const { editor, el } = await setupEditor("<p>a[]bc</p>");
+        await insertText(editor, "/image");
+        await waitFor(".o-we-powerbox");
+        await press("Enter");
+        await waitForMediaManager();
+        expect(".modal .o_searchview_input").toBeFocused();
+
+        await press("escape");
+        await waitForNone(".modal");
+        expect(getContent(el)).toBe("<p>a[]bc</p>");
+    });
+
+    test("double-click on an image of the media manager replaces the image only once", async () => {
+        patchWithCleanup(MediaManagerPlugin.prototype, {
+            onSaveMediaDialog(element) {
+                expect.step(`save ${element.dataset.attachmentId}`);
+                return super.onSaveMediaDialog(...arguments);
+            },
+        });
+        await setupEditor(`<p><img class="img-fluid" src="/web/static/img/logo.png"></p>`);
+        await click("img");
+        await waitFor(".o-we-toolbar");
+        await click("button[name='replace_image']");
+        await waitForMediaManager();
+        // the second click of a double-click, after the first one is handled
+        const cardImage = queryOne(`${card("logo.png")} .o_kanban_image`);
+        await click(cardImage);
+        await animationFrame();
+        await click(cardImage);
+        await waitForNone(".modal");
+        expect(".odoo-editor-editable img").toHaveAttribute("data-attachment-id", "2");
+        expect.verifySteps(["save 2"]);
+    });
 });
 
-test("Replace an image with link by a document should remove the link", async () => {
-    onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
-        {
-            id: 1,
-            name: "file.txt",
-            mimetype: "text/plain",
-            public: true,
-            image_src: "",
-        },
-    ]);
-    await setupEditor(
-        `<p><a href="http://test.com"><img class="img-fluid" src="/web/static/img/logo.png"></a></p>`
-    );
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(1);
-    await click("img");
-    await tick(); // selectionchange
-    await waitFor(".o-we-toolbar");
-    expect("button[name='replace_image']").toHaveCount(1);
-    await click("button[name='replace_image']");
-    await animationFrame();
-    await click(".nav-link:contains('Documents')");
-    await animationFrame();
-    await click(".o_we_attachment_highlight .o_button_area");
-    expect(".odoo-editor-editable .o_file_box a:contains('file.txt')").toHaveCount(1);
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-    expect("p a[href='http://test.com']").toHaveCount(0);
-});
-
-test("Replace an image by icon should remove invalid classes", async () => {
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("Replace an image by icon should remove invalid classes", async () => {
     onRpc("ir.attachment", "search_read", () => []);
     await setupEditor(`<p><img class="img-fluid w-100" src="/web/static/img/logo.png"></p>`);
     expect("img[src='/web/static/img/logo.png']").toHaveCount(1);
@@ -94,32 +118,8 @@ test("Replace an image by icon should remove invalid classes", async () => {
     expect("p > span[data-icon='mail']").not.toHaveClass("w-100");
 });
 
-test.tags("focus required");
-test("Selection is collapsed after the image after replacing it", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    const { el } = await setupEditor(
-        `<p>abc<img class="img-fluid" src="/web/static/img/logo.png">def</p>`
-    );
-    await click("img");
-    await waitFor(".o-we-toolbar");
-    expect("button[name='replace_image']").toHaveCount(1);
-    await click("button[name='replace_image']");
-    await animationFrame();
-    await click(".o_existing_attachment_cell .o_button_area");
-    await animationFrame();
-    expect(getContent(el).replace(/<img.*?>/, "<img>")).toBe("<p>abc<img>[]def</p>");
-});
-
-test("should not preserve image styles when replacing an image with an icon", async () => {
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("should not preserve image styles when replacing an image with an icon", async () => {
     onRpc("ir.attachment", "search_read", () => []);
     const { el } = await setupEditor(
         `<p><img class="img-fluid" src="/web/static/img/logo.png" style="width: 25%; transform: scaleX(2) scaleY(1);"></p>`
@@ -140,7 +140,8 @@ test("should not preserve image styles when replacing an image with an icon", as
     );
 });
 
-test("should not preserve image shape classes when replacing an image with an icon", async () => {
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("should not preserve image shape classes when replacing an image with an icon", async () => {
     onRpc("ir.attachment", "search_read", () => []);
     const { el } = await setupEditor(
         `<p><img class="img-fluid rounded rounded-circle shadow img-thumbnail" src="/web/static/img/logo.png"></p>`
@@ -160,48 +161,11 @@ test("should not preserve image shape classes when replacing an image with an ic
     );
 });
 
-test.tags("focus required");
-test("Can insert an image, and selection should be collapsed after it", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    const { editor, el } = await setupEditor("<p>a[]bc</p>");
-    await insertText(editor, "/image");
-    await animationFrame();
-    await expectElementCount(".o-we-powerbox", 1);
-    await press("Enter");
-    await animationFrame();
-    await click(".o_existing_attachment_cell .o_button_area");
-    await animationFrame();
-    expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
-    expect(getContent(el).replace(/<img.*?>/, "<img>")).toBe("<p>a<img>[]bc</p>");
-});
-
-test("press escape to close media dialog", async () => {
-    onRpc("ir.attachment", "search_read", () => []);
-    const { editor, el } = await setupEditor("<p>a[]bc</p>");
-    await insertText(editor, "/image");
-    await waitFor(".o-we-powerbox");
-    await press("Enter");
-    await animationFrame();
-    expect(".modal .o_select_media_dialog .o_we_search").toBeFocused();
-
-    await press("escape");
-    await animationFrame();
-    expect(".modal .o_select_media_dialog").toHaveCount(0);
-    expect(getContent(el)).toBe("<p>a[]bc</p>");
-});
-
 describe("Powerbox search keywords", () => {
-    test("Image and Icon are keywords for the Media command", async () => {
-        const { editor } = await setupEditor("<p>[]<br></p>");
+    test("Image and Icon are keywords for the Media command of the media dialog", async () => {
+        const { editor } = await setupEditor("<p>[]<br></p>", {
+            config: { includePlugins: [MediaPlugin], excludePlugins: [MediaManagerPlugin] },
+        });
         await insertText(editor, "/");
         for (const word of ["image", "icon"]) {
             await insertText(editor, word);
@@ -385,61 +349,6 @@ test("Image cropper disappear on backspace", async () => {
     press("backspace");
     await waitForNone(".o_we_crop_widget", { timeout: 1500 });
     expect("img.o_we_cropper_img").toHaveCount(0);
-});
-
-test("double-click on image in Media Dialog executes onClickAttachment only once", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-
-    let executionCount = 0;
-    patchWithCleanup(ImageSelector.prototype, {
-        selectAttachment(attachment) {
-            executionCount++;
-            return super.selectAttachment(attachment);
-        },
-    });
-
-    await setupEditor(`<p><img class="img-fluid" src="/web/static/img/logo.png"></p>`);
-    await click("img");
-    await waitFor(".o-we-toolbar");
-    await click("button[name='replace_image']");
-    await animationFrame();
-    await dblclick(".o_existing_attachment_cell .o_button_area");
-    expect(executionCount).toBe(1);
-});
-
-test("should show a loader and disable the button while uploading from URL", async () => {
-    onRpc("ir.attachment", "search_read", () => []);
-    const uploadPromise = Promise.withResolvers();
-    patchWithCleanup(ImageSelector.prototype, {
-        async validateUrl() {
-            return { isValidUrl: true, isValidFileFormat: true };
-        },
-        uploadUrl: () => uploadPromise.promise,
-    });
-    const { editor } = await setupEditor("<p>a[]bc</p>");
-    await insertText(editor, "/image");
-    await waitFor(".o-we-powerbox");
-    await press("Enter");
-    await contains(".o_upload_media_url_button").click();
-    await contains(".o_we_url_input").edit("https://www.odoo.com/image.png", { confirm: false });
-    await waitFor(".o_we_url_success");
-
-    await click(".o_upload_media_url_button");
-    await animationFrame();
-    expect(".o_upload_media_url_button").not.toBeEnabled();
-    expect(".o_we_url_loading").toHaveCount(1);
-
-    uploadPromise.resolve();
-    await waitForNone(".o_we_url_loading");
 });
 
 test("file larger than 3/4 of the max upload size is not uploaded", async () => {
