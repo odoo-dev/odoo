@@ -1,20 +1,20 @@
 id,name,model_id,group_id/id,operation,domain
 ir_rule_hr_expense_manager_1,Manager Expense,hr.expense,hr_expense.group_hr_expense_user,crud,
 ir_rule_hr_expense_approver,Team Approver Expense,hr.expense,hr_expense.group_hr_expense_team_approver,crud,"['|', '|', '|', '|',
-                ('employee_id.user_id', '=', user.id),
-                ('employee_id.department_id.manager_id.user_id', '=', user.id),
-                ('employee_id', 'child_of', user.employee_ids.ids),
-                ('employee_id.expense_manager_id', '=', user.id),
-                ('manager_id', '=', user.id)]"
+                ('employee_id.user_id', 'in.expr', 'user'),
+                ('employee_id.department_id.manager_id.user_id', 'in.expr', 'user'),
+                ('employee_id', 'child_of.expr', 'user.employee_ids.ids'),
+                ('employee_id.expense_manager_id', 'in.expr', 'user'),
+                ('manager_id', 'in.expr', 'user')]"
 ir_rule_hr_expense_employee,Employee Expense,hr.expense,base.group_user,crud,"[
-                '|', '&', ('employee_id.expense_manager_id', '=', user.id), ('state', 'in', ['draft', 'submitted', 'approved', 'refused']),
-                     '&', ('employee_id.user_id', '=', user.id), ('state', '=', 'draft')
+                '|', '&', ('employee_id.expense_manager_id', 'in.expr', 'user'), ('state', 'in', ['draft', 'submitted', 'approved', 'refused']),
+                     '&', ('employee_id.user_id', 'in.expr', 'user'), ('state', '=', 'draft')
             ]"
 ir_rule_hr_expense_employee_not_draft,Employees can't modify an expense that is not in draft state,hr.expense,base.group_user,r,"[
-                '|', '&', ('employee_id.user_id', '=', user.id), ('state', '!=', 'draft'),
-                     '&', ('employee_id.expense_manager_id', '=', user.id), ('state', 'in', ['submitted', 'approved', 'refused'])
+                '|', '&', ('employee_id.user_id', 'in.expr', 'user'), ('state', '!=', 'draft'),
+                     '&', ('employee_id.expense_manager_id', 'in.expr', 'user'), ('state', 'in', ['submitted', 'approved', 'refused'])
             ]"
-hr_expense_comp_rule,Expense multi company rule,hr.expense,,crud,"[('company_id', 'in', company_ids)]"
+hr_expense_comp_rule,Expense multi company rule,hr.expense,,crud,"[('company_id', 'in.expr', 'companies')]"
 access_mail_activity_type_expense_user,mail.activity.type.expense.user,mail.activity.type,hr_expense.group_hr_expense_manager,crud,
 access_hr_expense_refuse_wizard,access.hr.expense.refuse.wizard,hr.expense.refuse.wizard,hr_expense.group_hr_expense_team_approver,cru,
 access_hr_expense_approve_duplicate,access.hr.expense.approve.duplicate,hr.expense.approve.duplicate,hr_expense.group_hr_expense_team_approver,cru,
