@@ -62,7 +62,6 @@ class TestProductPictureController(HttpCase):
         with MockRequest(self.product.env, website=self.website):
             self.WebsiteSaleController.add_product_media(
                 [{"id": attachment.id} for attachment in self.attachments],
-                "image",
                 self.product.id,
                 self.product.product_tmpl_id.id,
             )
@@ -109,7 +108,6 @@ class TestProductPictureController(HttpCase):
         with MockRequest(product_template.env, website=self.website):
             self.WebsiteSaleController.add_product_media(
                 [{"id": self.attachments[0].id}],
-                "image",
                 False,
                 product_template.id,
                 [product_template_attribute_line.product_template_value_ids[0].id],
@@ -256,7 +254,6 @@ class TestProductPictureController(HttpCase):
         ):
             self.WebsiteSaleController.add_product_media(
                 [{"id": id_} for id_ in url_attachments.ids],
-                "image",
                 self.product.id,
                 self.product.product_tmpl_id.id,
             )
@@ -344,7 +341,6 @@ class TestProductVideoUpload(HttpCase):
                         "image_1920": self.mock_b64_image,
                     }
                 ],
-                "video",
                 self.product.id,
                 self.product.product_tmpl_id.id,
             )
@@ -366,6 +362,27 @@ class TestProductVideoUpload(HttpCase):
         # Verify that the video was added as part of the media
         self.assertEqual(len(self.product.product_template_image_ids), 2)
 
+    def test_upload_videos_and_images_together(self):
+        """The images come first: a video cannot become the product's main media."""
+        image = self.env["ir.attachment"].create({
+            "name": "image.png",
+            "raw": base64.b64decode(self.mock_b64_image),
+            "public": True,
+        })
+        videos = [
+            {"name": f"Video {i}", "video_url": f"https://www.youtube.com/embed/{i}"}
+            for i in range(2)
+        ]
+        with MockRequest(self.product.env, website=self.website):
+            self.WebsiteSaleController.add_product_media(
+                [*videos, {"id": image.id}], self.product.id, self.product.product_tmpl_id.id
+            )
+        self.assertEqual(
+            self.product.product_template_image_ids.mapped("name"),
+            ["image.png", "Video 0", "Video 1"],
+        )
+        self.assertTrue(self.product.image_1920)
+
     def test_upload_video_without_main_image(self):
         """Uploading a video without a main image should raise a validation error.
 
@@ -380,7 +397,6 @@ class TestProductVideoUpload(HttpCase):
             with self.assertRaises(ValidationError):
                 self.WebsiteSaleController.add_product_media(
                     [{"video_url": "", "name": "Invalid Video"}],
-                    "video",
                     self.product.id,
                     self.product.product_tmpl_id.id,
                 )
@@ -397,7 +413,6 @@ class TestProductVideoUpload(HttpCase):
                             "image_1920": "not-a-valid-image",
                         }
                     ],
-                    "video",
                     self.product.id,
                     self.product.product_tmpl_id.id,
                 )

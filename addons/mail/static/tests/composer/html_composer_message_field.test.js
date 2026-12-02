@@ -1,13 +1,17 @@
 import { getContent, setSelection } from "@html_editor/../tests/_helpers/selection";
 import { insertText } from "@html_editor/../tests/_helpers/user_actions";
-import { FileSelector } from "@html_editor/main/media/media_dialog/file_selector";
-import { uploadService } from "@html_editor/main/media/media_dialog/upload_progress_toast/upload_service";
+import {
+    card,
+    defineMediaManagerViews,
+    getMediaManagerViews,
+    MediaTag,
+    PNG_DATA_URL,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { HtmlComposerMessageField } from "@mail/views/web/fields/html_composer_message_field/html_composer_message_field";
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import {
-    manuallyDispatchProgrammaticEvent,
     press,
-    queryAll,
     queryAllTexts,
     queryOne,
     setInputFiles,
@@ -17,8 +21,11 @@ import {
 import { animationFrame } from "@odoo/hoot-mock";
 import {
     contains,
+    defineModels,
+    defineParams,
     getService,
     makeMockServer,
+    MockServer,
     mockService,
     mountView,
     onRpc,
@@ -28,7 +35,6 @@ import { patch } from "@web/core/utils/patch";
 import {
     click,
     contains as mailContains,
-    defineMailModels,
     hover,
     mailModels,
     onRpcBefore,
@@ -43,7 +49,42 @@ import { htmlInsertText } from "../mail_test_helpers_html";
 // Need this hack to use the arch in mountView(...)
 mailModels.MailComposeMessage._views = {};
 
-defineMailModels([]);
+class IrAttachment extends mailModels.IrAttachment {
+    _views = getMediaManagerViews();
+}
+
+defineMediaManagerViews();
+defineParams({ suite: "mail" }, "replace");
+defineModels({ ...mailModels, IrAttachment, MediaTag });
+
+/** The upload route of the editor, creating the attachment on the server. */
+function mockUploadRoute() {
+    onRpc("/html_editor/attachment/add_data", async (request) => {
+        const { params } = await request.json();
+        const id = MockServer.env["ir.attachment"].create({
+            name: params.name,
+            mimetype: "image/jpeg",
+            type: "binary",
+            res_model: params.res_model,
+            // -1 for a new composer, as the server does
+            res_id: params.res_id,
+            local_url: PNG_DATA_URL,
+            image_src: PNG_DATA_URL,
+        });
+        expect.step(`upload ${params.name}`);
+        return MockServer.env["ir.attachment"].read([id], ["name", "mimetype", "image_src"])[0];
+    });
+}
+
+/** Upload an image in the opened media manager, then insert it. */
+async function uploadAndInsertImage(name) {
+    await waitForMediaManager();
+    await contains(".modal .media-manager-side-panel button:contains(Upload)").click();
+    await setInputFiles([new File(["x"], name, { type: "image/jpeg" })]);
+    await contains(`${card(name)} .o_kanban_image`).click();
+    await contains(".modal .o_select_button:enabled").click();
+    await waitForNone(".modal .media-manager-kanban-view");
+}
 
 let htmlEditor;
 beforeEach(() => {
@@ -56,16 +97,6 @@ beforeEach(() => {
 });
 
 test("media dialog: upload", async function () {
-    const { promise: isUploaded, resolve: resolveUpload } = Promise.withResolvers();
-    patch(FileSelector.prototype, {
-        async onUploaded() {
-            await super.onUploaded(...arguments);
-            resolveUpload();
-        },
-    });
-
-    mockService("upload", uploadService);
-
     const { env } = await makeMockServer();
     const resId = env["mail.compose.message"].create({
         display_name: "Some Composer",
@@ -73,35 +104,15 @@ test("media dialog: upload", async function () {
         attachment_ids: [],
     });
 
-    let newAttachmentId;
+    mockUploadRoute();
     onRpc("web_save", ({ args }) => {
         expect.step("web_save");
         const createVals = args[1];
         expect(createVals.attachment_ids[0][0]).toBe(4); // link command
-        expect(createVals.attachment_ids[0][1]).toBe(newAttachmentId); // on attachment id "5"
+        expect(env["ir.attachment"].browse(createVals.attachment_ids[0][1])[0].name).toBe(
+            "test.jpg"
+        );
     });
-    onRpc("/html_editor/attachment/add_data", () => {
-        const attachment = {
-            name: "test.jpg",
-            description: false,
-            mimetype: "image/jpeg",
-            checksum: "7951a43bbfb08fd742224ada280913d1897b89ab",
-            url: false,
-            type: "binary",
-            res_id: 0,
-            res_model: "mail.compose.message",
-            public: false,
-            access_token: false,
-            image_src: "/web/image/1-a0e63e61/test.jpg",
-            image_width: 1,
-            image_height: 1,
-            original_id: false,
-        };
-        newAttachmentId = env["ir.attachment"].create(attachment);
-        attachment.id = newAttachmentId;
-        return attachment;
-    });
-
     onRpc("ir.attachment", "generate_access_token", () => ["129a52e1-6bf2-470a-830e-8e368b022e13"]);
     await mountView({
         type: "form",
@@ -123,27 +134,11 @@ test("media dialog: upload", async function () {
     await press("Enter");
 
     // upload test
-    await mailContains(".modal-title", { text: "Select a media" });
-    await waitForNone("[name='attachment_ids'] .o_attachment[title='test.jpg']");
-    const fileInputs = queryAll(".o_select_media_dialog input.d-none.o_file_input");
-    const fileB64 =
-        "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==";
-    const fileBytes = new Uint8Array(
-        atob(fileB64)
-            .split("")
-            .map((char) => char.charCodeAt(0))
-    );
-    // redefine 'files' so we can put mock data in through js
-    fileInputs.forEach((input) =>
-        Object.defineProperty(input, "files", {
-            value: [new File(fileBytes, "test.jpg", { type: "image/jpeg" })],
-        })
-    );
-    fileInputs.forEach((input) => {
-        manuallyDispatchProgrammaticEvent(input, "change");
-    });
-
-    await isUploaded;
+    await waitForMediaManager();
+    expect(".modal-title").toHaveText("Select a media");
+    expect("[name='attachment_ids'] .o_attachment[title='test.jpg']").toHaveCount(0);
+    await uploadAndInsertImage("test.jpg");
+    expect.verifySteps(["upload test.jpg"]);
     await waitFor("[name='attachment_ids'] .o_attachment[title='test.jpg']:count(1)");
 
     await contains(".o_form_button_save").click();
@@ -268,29 +263,7 @@ describe("Remove attachments", () => {
     });
 
     test("should remove image from html editor if removed from attachment list", async () => {
-        patch(FileSelector.prototype, {
-            async onUploaded() {
-                await super.onUploaded(...arguments);
-                expect.step("Image Uploaded");
-            },
-        });
-        onRpc("/html_editor/attachment/add_data", () => ({
-            id: 1,
-            name: "test.jpg",
-            description: false,
-            mimetype: "image/jpeg",
-            checksum: "7951a43bbfb08fd742224ada280913d1897b89ab",
-            url: false,
-            type: "binary",
-            res_id: 0,
-            res_model: "mail.compose.message",
-            public: false,
-            access_token: false,
-            image_src: "/web/image/1-a0e63e61/test.jpg",
-            image_width: 1,
-            image_height: 1,
-            original_id: false,
-        }));
+        mockUploadRoute();
         onRpc("ir.attachment", "generate_access_token", () => [
             "129a52e1-6bf2-470a-830e-8e368b022e13",
         ]);
@@ -304,18 +277,13 @@ describe("Remove attachments", () => {
         setSelection({ anchorNode, anchorOffset: 0 });
         await insertText(htmlEditor, "/image");
         await press("Enter");
-        await animationFrame();
-        const fileInput = queryOne(".o_select_media_dialog input.d-none.o_file_input");
-        Object.defineProperty(fileInput, "files", {
-            value: [new File([], "test.jpg", { type: "image/jpeg" })],
-        });
-        manuallyDispatchProgrammaticEvent(fileInput, "change");
-        await expect.waitForSteps(["Image Uploaded"]);
+        await uploadAndInsertImage("test.jpg");
+        expect.verifySteps(["upload test.jpg"]);
         await waitFor("[name='attachment_ids'] a:contains('test.jpg')");
-        await waitFor(".modal .odoo-editor-editable img[data-attachment-id='1']");
+        await waitFor(".modal .odoo-editor-editable img[data-attachment-id]");
         await click("[name='attachment_ids'] button:has(i[data-icon='close'])");
         await waitForNone("[name='attachment_ids'] a:contains('test.jpg')");
-        await waitForNone(".modal .odoo-editor-editable img[data-attachment-id='1']");
+        await waitForNone(".modal .odoo-editor-editable img[data-attachment-id]");
     });
 });
 

@@ -140,7 +140,8 @@ test("HtmlMail don't have access to column commands", async function () {
     await expectElementCount(".o-we-powerbox", 0);
 });
 
-test("HtmlMail add icon and save inline html", async function () {
+// TODO task-6089891: enable it once the icons have their own picker.
+test.skip("HtmlMail add icon and save inline html", async function () {
     enableTransitions();
     useCustomStyleRules(
         `.test-icon-inline .note-editable .oi {

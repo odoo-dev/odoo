@@ -1,5 +1,5 @@
 import { Plugin } from "@html_editor/plugin";
-import { TABS } from "@html_editor/main/media/media_dialog/media_dialog_utils";
+import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
 import { registry } from "@web/core/registry";
 import { BaseProductPageAction } from "./product_page_option_plugin";
 import { BuilderAction } from "@html_builder/core/builder_action";
@@ -41,13 +41,12 @@ export class ProductAddImageAction extends BaseProductPageAction {
         return {
             addFieldImage: true,
             multiSelect: true,
-            visibleTabs: ["IMAGES", "VIDEOS"],
+            allowedMediaTypes: [IMAGE_TYPE, VIDEO_TYPE],
             node: editingElement,
             // Kinda hack-ish but the regular save does not get the information we need
-            save: async (imgEls, selectedMedia, activeTab) => {
+            save: async (mediaEls, selectedMedia) => {
                 if (selectedMedia.length) {
-                    const type = activeTab === TABS["IMAGES"].id ? "image" : "video";
-                    loadPromiseResolveFunction({ imgEls, selectedMedia, type });
+                    loadPromiseResolveFunction({ mediaEls, selectedMedia });
                 }
             },
         };
@@ -56,8 +55,8 @@ export class ProductAddImageAction extends BaseProductPageAction {
         if (!loadResult) {
             return BuilderAction.cancelReload;
         }
-        const { imgEls, selectedMedia, type } = loadResult;
-        await this.extraMediaSave(el, type, selectedMedia, imgEls);
+        const { mediaEls, selectedMedia } = loadResult;
+        await this.extraMediaSave(el, selectedMedia, mediaEls);
     }
 }
 

@@ -3,6 +3,7 @@ import { registry } from "@web/core/registry";
 import { PRODUCT_PAGE_OPTION_SELECTOR } from "./product_page_option";
 import { rpc } from "@web/core/network/rpc";
 import { isImageCorsProtected } from "@html_editor/utils/image";
+import { getVideoThumbnailUrl, VIDEO_CLASS } from "@html_editor/main/media/video/video_providers";
 import { WebsiteConfigAction, PreviewableWebsiteConfigAction } from "@website/builder/plugins/customize_website_plugin";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { generateImageVariants } from "@web/core/utils/image_library";
@@ -248,41 +249,46 @@ export class BaseProductPageAction extends BuilderAction {
         return wSaleUtils.getSelectedAttributeValues(containerEl);
     }
 
-    async extraMediaSave(el, type, attachments, extraImageEls) {
-        if (type === "image") {
-            for (const index in attachments) {
-                const attachment = attachments[index];
-                if (attachment.mimetype.startsWith("image/")) {
-                    if (["image/gif", "image/svg+xml"].includes(attachment.mimetype)) {
-                        continue;
-                    }
-                    await this.convertAttachmentToWebp(attachment, extraImageEls[index]);
-                }
+    /**
+     * Add the chosen images and videos to the product.
+     *
+     * @param {HTMLElement} el
+     * @param {Object[]} attachments the chosen attachments
+     * @param {HTMLElement[]} mediaEls the element of each attachment
+     */
+    async extraMediaSave(el, attachments, mediaEls) {
+        const media = [];
+        for (const [index, attachment] of attachments.entries()) {
+            const mediaEl = mediaEls[index];
+            if (mediaEl.classList.contains(VIDEO_CLASS)) {
+                media.push(await this.getVideoData(attachment, mediaEl));
+                continue;
             }
-        } else if(type === "video") {
-            attachments = await Promise.all(attachments.map(async attachment => {
-                const thumbnailUrl = await attachment.thumbnailUrl;
-                let thumbnailData = null;
-                if (thumbnailUrl) {
-                    const fetchResult = await fetch(thumbnailUrl);
-                    const blob = await fetchResult.blob();
-                    thumbnailData = await getDataURLFromFile(blob);
-                }
-
-                return {
-                    name: attachment.platform + " - [Video]",
-                    video_url: attachment.embedUrl,
-                    image_1920:  thumbnailData ? thumbnailData.split(",")[1] : null
-                }
-            }));
+            if (!["image/gif", "image/svg+xml"].includes(attachment.mimetype)) {
+                await this.convertAttachmentToWebp(attachment, mediaEl);
+            }
+            media.push({ id: attachment.id });
         }
         await rpc("/shop/product/extra-media", {
-            media: attachments,
-            type: type,
+            media,
             product_product_id: this.productProductID,
             product_template_id: this.productTemplateID,
             combination_ids: this.getSelectedVariantValues(el),
         });
+    }
+
+    async getVideoData(attachment, videoEl) {
+        const thumbnailUrl = await getVideoThumbnailUrl(attachment.url);
+        let thumbnailData = null;
+        if (thumbnailUrl) {
+            const blob = await (await fetch(thumbnailUrl)).blob();
+            thumbnailData = await getDataURLFromFile(blob);
+        }
+        return {
+            name: attachment.name,
+            video_url: videoEl.dataset.embedUrl,
+            image_1920: thumbnailData ? thumbnailData.split(",")[1] : null,
+        };
     }
 
     async convertAttachmentToWebp(attachment, imageEl) {

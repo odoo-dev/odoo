@@ -749,13 +749,14 @@ class WebsiteSale(payment_portal.PaymentPortal):
 
     @route(["/shop/product/extra-media"], type="jsonrpc", auth="user", website=True)
     def add_product_media(
-        self, media, type, product_product_id, product_template_id, combination_ids=None
+        self, media, product_product_id, product_template_id, combination_ids=None
     ):
         """
         Handle adding both images and videos to product variants or templates,
         links all of them to product.
 
-        :param type: [...] can be either image or video
+        :param media: the images, as attachments ({"id"}), and the videos ({"name", "video_url",
+            "image_1920"}). The images are added first: a video cannot be the main media.
         :raises NotFound : If the user is not allowed to access Attachment model
         """
         if not self.env.user.has_group("website.group_website_restricted_editor"):
@@ -793,31 +794,31 @@ class WebsiteSale(payment_portal.PaymentPortal):
         if is_variant_media:
             variant_media_values["attribute_value_ids"] = [Command.set(combination_ids)]
 
-        if type == "image":  # Image case
-            image_ids = self.env["ir.attachment"].browse(i["id"] for i in media)
-            media_create_data = [
-                Command.create({
-                    "name": image.name,  # Images uploaded from url do not have any datas.
-                    # This recovers them manually.
-                    "image_1920": image.raw
-                    or self.env["ir.qweb.field.image"].load_remote_url(image.url),
-                    **variant_media_values,
-                })
-                for image in image_ids
-            ]
-        elif type == "video":  # Video case
-            video_data = media[0]
-            url = urlsplit(video_data["video_url"])
-            if not url.netloc:
-                raise ValidationError(self.env._("Invalid video URL provided."))
-            media_create_data = [
-                Command.create({
-                    "name": video_data.get("name", "Odoo Video"),
-                    "video_url": video_data["video_url"],
-                    "image_1920": video_data.get("image_1920"),
-                    **variant_media_values,
-                })
-            ]
+        videos = [data for data in media if "video_url" in data]
+        images = self.env["ir.attachment"].browse(
+            data["id"] for data in media if "video_url" not in data
+        )
+        if any(not urlsplit(video["video_url"]).netloc for video in videos):
+            raise ValidationError(self.env._("Invalid video URL provided."))
+
+        media_create_data = [
+            Command.create({
+                "name": image.name,  # Images uploaded from url do not have any datas.
+                # This recovers them manually.
+                "image_1920": image.raw
+                or self.env["ir.qweb.field.image"].load_remote_url(image.url),
+                **variant_media_values,
+            })
+            for image in images
+        ] + [
+            Command.create({
+                "name": video.get("name", "Odoo Video"),
+                "video_url": video["video_url"],
+                "image_1920": video.get("image_1920"),
+                **variant_media_values,
+            })
+            for video in videos
+        ]
 
         product_template.write({"product_template_image_ids": media_create_data})
 

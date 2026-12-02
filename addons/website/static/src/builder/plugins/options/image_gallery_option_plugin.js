@@ -534,8 +534,7 @@ export class AddImageAction extends BuilderAction {
     }
     async apply({ editingElement, params: { replaceAll = false } = {} }) {
         await this.dependencies.media.openMediaDialog({
-            onlyImages: true,
-            multiImages: true,
+            multiSelect: true,
             save: async (images) => {
                 const { images: processedImages } =
                     await this.dependencies.imageGalleryOption.processImages(
