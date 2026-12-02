@@ -15,6 +15,7 @@ import {
     MAIN_PLUGINS,
     NO_EMBEDDED_COMPONENTS_FALLBACK_PLUGINS,
 } from "@html_editor/plugin_sets";
+import { isEmptyBlock } from "@html_editor/utils/dom_info";
 import { normalizeHTML } from "@html_editor/utils/html";
 import { withSequence } from "@html_editor/utils/resource";
 import { canRenderAsHTML, fixInvalidHTML, instanceofMarkup } from "@html_editor/utils/sanitize";
@@ -58,6 +59,13 @@ function computeContainsComplexHTML(value) {
     return !!parsedOriginal.head.innerHTML.trim();
 }
 
+function isEmptyHtml(value) {
+    const { body } = new DOMParser().parseFromString(value, "text/html");
+    const element = body.ownerDocument.createElement("div");
+    element.append(...body.childNodes);
+    return isEmptyBlock(element);
+}
+
 export const htmlFieldProps = {
     ...standardFieldProps,
     isCollaborative: t.boolean().optional(),
@@ -70,6 +78,7 @@ export const htmlFieldProps = {
     codeview: t.boolean().optional(),
     editorConfig: t.object().optional(),
     embeddedComponents: t.boolean().optional(),
+    trim: t.boolean().optional(),
 };
 
 export class HtmlField extends Component {
@@ -206,6 +215,10 @@ export class HtmlField extends Component {
     }
 
     async updateValue(value, { changeId } = { changeId: this.lastChangeId }) {
+        const isTrimmed = this.props.trim && isEmptyHtml(value);
+        if (isTrimmed) {
+            value = "";
+        }
         this.state.forceCodeView = !canRenderAsHTML(value);
         if (this.state.forceCodeView) {
             this.lastValue = value;
@@ -213,7 +226,7 @@ export class HtmlField extends Component {
         } else {
             this.lastValue = normalizeHTML(value, this.clearElementToCompare.bind(this));
         }
-        await this.props.record.update({ [this.props.name]: value }).then(
+        await this.props.record.update({ [this.props.name]: isTrimmed ? false : value }).then(
             () => {
                 if (this.lastChangeId === changeId) {
                     this.isDirty = false;
@@ -490,6 +503,7 @@ export const htmlField = {
             sandboxedPreview: Boolean(options.sandboxedPreview),
             cssReadonlyAssetId: options.cssReadonly,
             codeview: Boolean(odoo.debug && options.codeview),
+            trim: Boolean(options.trim),
         };
 
         if (viewType === "list") {

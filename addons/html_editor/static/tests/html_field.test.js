@@ -61,6 +61,7 @@ import { moveSelectionOutsideEditor, setSelection } from "./_helpers/selection";
 import { expandToolbar } from "./_helpers/toolbar";
 import { expectElementCount } from "./_helpers/ui_expectations";
 import {
+    deleteBackward,
     ensureDistinctHistoryCommit,
     insertText,
     pasteHtml,
@@ -470,6 +471,65 @@ test("edit and save a html field", async () => {
     expect.verifySteps(["web_save"]);
     expect(".odoo-editor-editable p").toHaveText("testfirst");
     expect(`.o_form_button_save`).not.toBeVisible();
+});
+
+test("empty a html field with the trim option saves false", async () => {
+    onRpc("web_save", ({ args }) => {
+        expect.step(`web_save: ${args[1].txt}`);
+    });
+    await mountView({
+        type: "form",
+        resId: 1,
+        resModel: "partner",
+        arch: `
+            <form>
+                <field name="name"/>
+                <field name="txt" widget="html" options="{'trim': true}"/>
+            </form>`,
+    });
+    const paragraph = queryOne(".odoo-editor-editable p");
+    setSelection({
+        anchorNode: paragraph.firstChild,
+        anchorOffset: 0,
+        focusNode: paragraph.firstChild,
+        focusOffset: 5,
+    });
+    deleteBackward(htmlEditor);
+    await animationFrame();
+
+    await contains("[name='name'] input").click();
+    expect("[name='txt'] .odoo-editor-editable").toHaveCount(1);
+    expect("[name='txt'] .o_codeview").toHaveCount(0);
+
+    await contains(".o_form_button_save").click();
+    expect.verifySteps(["web_save: false"]);
+});
+
+test("empty a html field without the trim option saves its empty html", async () => {
+    onRpc("web_save", ({ args }) => {
+        expect.step(`web_save: ${args[1].txt}`);
+    });
+    await mountView({
+        type: "form",
+        resId: 1,
+        resModel: "partner",
+        arch: `
+            <form>
+                <field name="txt" widget="html"/>
+            </form>`,
+    });
+    const paragraph = queryOne(".odoo-editor-editable p");
+    setSelection({
+        anchorNode: paragraph.firstChild,
+        anchorOffset: 0,
+        focusNode: paragraph.firstChild,
+        focusOffset: 5,
+    });
+    deleteBackward(htmlEditor);
+    await animationFrame();
+
+    await contains(".o_form_button_save").click();
+    expect.verifySteps(["web_save: <p><br></p>"]);
 });
 
 test("edit and save a html field containing JSON as some attribute values should keep the same wysiwyg", async () => {

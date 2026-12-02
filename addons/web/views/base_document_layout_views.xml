@@ -28,7 +28,7 @@
                             </div>
 
                             <field name="company_details" string="Address" options="{'resizable': false}"/>
-                            <field name="report_header" string="Tagline" placeholder="e.g. Global Business Solutions" options="{'resizable': false}"/>
+                            <field name="report_header" string="Tagline" placeholder="e.g. Global Business Solutions" options="{'resizable': false, 'trim': true}"/>
                             <field name="report_footer" placeholder="Write your phone, email, bank account, tax ID, ..." string="Footer" options="{'resizable': false}"/>
                             <field name="paperformat_id" widget="selection" required="1"/>
                         </group>
