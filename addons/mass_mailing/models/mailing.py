@@ -1195,14 +1195,7 @@ class MailingMailing(models.Model):
         api.process.run_cron(self, '_process_mass_mailing')
 
         if self.env['ir.config_parameter'].sudo().get_bool('mass_mailing.mass_mailing_reports'):
-            mailings = self.env['mailing.mailing'].search([
-                ('kpi_mail_required', '=', True),
-                ('state', '=', 'done'),
-                ('sent_date', '<=', fields.Datetime.now() - relativedelta(days=1)),
-                ('sent_date', '>=', fields.Datetime.now() - relativedelta(days=5)),
-            ])
-            if mailings:
-                mailings._action_send_statistics()
+            api.process.run_cron(self, '_send_statistics')
 
     _process_mass_mailing_cron_id = 'mass_mailing.ir_cron_mass_mailing_queue'
     _process_mass_mailing_precondition = [('state', 'in', ('in_queue', 'sending')), '|', ('schedule_date', '<=', 'now'), ('schedule_date', '=', False)]
@@ -1231,6 +1224,23 @@ class MailingMailing(models.Model):
     # ------------------------------------------------------
     # STATISTICS
     # ------------------------------------------------------
+
+    _send_statistics_cron_id = _process_mass_mailing_cron_id
+
+    def _send_statistics_precondition(self):
+        now = fields.Datetime.now()
+        return [
+            ('kpi_mail_required', '=', True),
+            ('state', '=', 'done'),
+            ('sent_date', '<=', now - relativedelta(days=1)),
+            ('sent_date', '>=', now - relativedelta(days=5)),
+        ]
+
+    def _send_statistics_error_handler(self, exception):
+        raise exception
+
+    def _send_statistics(self):
+        self._action_send_statistics()
 
     def _action_send_statistics(self):
         """Send an email to the responsible of each finished mailing with the statistics."""

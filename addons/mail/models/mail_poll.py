@@ -71,9 +71,19 @@ class MailPoll(models.Model):
 
     @api.model
     def _end_expired_polls(self):
-        self.env["mail.poll"].search_fetch(
-            [("poll_end_dt", "<=", "now"), ("end_message_id", "=", None)],
-        )._end_and_notify()
+        api.process.run_cron(self, "_end_expired")
+
+    _end_expired_cron_id = "mail.ir_cron_mail_end_polls"
+    _end_expired_precondition = [("poll_end_dt", "<=", "now"), ("end_message_id", "=", False)]
+    _end_expired_batch_size = 100
+
+    def _end_expired_error_handler(self, exception):
+        if len(self) > 1:
+            return api.process.RetrySplit
+        raise exception
+
+    def _end_expired(self):
+        self._end_and_notify()
 
     @api.ondelete(at_uninstall=False)
     def _poll_on_delete(self):

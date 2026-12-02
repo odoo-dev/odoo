@@ -5,6 +5,7 @@ from lxml import etree
 
 from odoo import api, fields, models
 from odoo.exceptions import LockError, UserError
+from odoo.fields import Domain
 
 from odoo.addons.l10n_ar.tools.partner_identifiers import (
     AR_CUIT_AFIP_CODE,
@@ -287,14 +288,14 @@ class StockPicking(models.Model):
 
     def _cron_l10n_ar_send_delivery_guide(self, batch_size=50):
         """ Cron method: process queued delivery guide sends in batches. """
-        domain = [
-            ('l10n_ar_delivery_guide_cron_user_id', '!=', False),
-        ]
-        records = self.search(domain, order='id asc', limit=batch_size).try_lock_for_update()
-        records_len = len(records)
-        if not records:
-            return
+        api.process.run_cron(self, '_l10n_ar_cron_send_delivery_guide', search_order='id asc', batch_size=batch_size)
 
+    _l10n_ar_cron_send_delivery_guide_cron_id = 'l10n_ar_stock.ir_cron_l10n_ar_send_delivery_guide'
+    _l10n_ar_cron_send_delivery_guide_precondition = Domain('l10n_ar_delivery_guide_cron_user_id', '!=', False)
+    _l10n_ar_cron_send_delivery_guide_batch_size = 50
+
+    def _l10n_ar_cron_send_delivery_guide(self):
+        records = self
         # Re-validate: fields may have changed since queueing.
         errors = records._l10n_ar_validate_send_delivery_guide(do_async=True)
         if errors.get('all_errors'):
@@ -302,8 +303,6 @@ class StockPicking(models.Model):
             records -= errors['all_errors']
 
         if not records:
-            remaining = self.search_count(domain)
-            self.env['ir.cron']._commit_progress(records_len, remaining=remaining)
             return
 
         pickings_by_user = records.grouped('l10n_ar_delivery_guide_cron_user_id')
@@ -327,8 +326,16 @@ class StockPicking(models.Model):
             )
         records.write({'l10n_ar_delivery_guide_cron_user_id': False})
 
-        remaining = self.search_count(domain)
-        self.env['ir.cron']._commit_progress(records_len, remaining=remaining)
+    def _l10n_ar_cron_send_delivery_guide_error_handler(self, exception):
+        if len(self) > 1:
+            return api.process.RetrySplit
+        # Dequeue the failing record: log in chatter, notify the user, clear the cron field.
+        self.message_post(
+            body=self.env._("Delivery guide could not be sent: %(error)s", error=exception),
+            message_type='notification',
+        )
+        self._l10n_ar_handle_cron_failures({'all_errors': self})
+        return None
 
     # === ARBA/COT METHODS === #
 

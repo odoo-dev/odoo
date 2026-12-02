@@ -122,10 +122,13 @@ class ResPartner(models.Model):
         return res
 
     def _cron_geolocalize(self, batch_size=20):
-        domain = [('should_be_geolocalized', '=', True), ('geo_localization_error', '=', False)]
-        partners_to_geolocalize = self.search(domain, limit=batch_size)
-        remaining = len(partners_to_geolocalize) if len(partners_to_geolocalize) < batch_size else self.search_count(domain)
-        self.env['ir.cron']._commit_progress(remaining=remaining)
-        for partner in partners_to_geolocalize:
-            partner.geo_localize()
-            self.env['ir.cron']._commit_progress(1)
+        api.process.run_cron(self, '_geolocalize', search_limit=batch_size)
+
+    _geolocalize_cron_id = 'base_geolocalize.ir_cron_geolocalize_required_partners'
+    _geolocalize_precondition = [('should_be_geolocalized', '=', True), ('geo_localization_error', '=', False)]
+
+    def _geolocalize_error_handler(self, exception):
+        raise exception
+
+    def _geolocalize(self):
+        self.with_context(force_geo_localize=True).geo_localize()

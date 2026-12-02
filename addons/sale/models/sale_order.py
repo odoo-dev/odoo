@@ -1804,19 +1804,20 @@ class SaleOrder(models.Model):
 
         :return: None
         """
-        pending_email_orders = self.search([("pending_email_template_id", "!=", False)])
-        self.env["ir.cron"]._commit_progress(remaining=len(pending_email_orders))
-        for order in pending_email_orders:
-            order = (
-                order.with_prefetch()
-            )  # Avoid pre-fetching after each cache invalidation due to committing.
-            order._send_order_notification_mail(
-                order.pending_email_template_id, allow_deferred_sending=False
-            )  # Resume the email sending.
-            order.pending_email_template_id = None
-            remaining_time = self.env["ir.cron"]._commit_progress(processed=1)
-            if not remaining_time:
-                break
+        api.process.run_cron(self, "_send_pending_email")
+
+    _send_pending_email_cron_id = "sale.send_pending_emails_cron"
+    _send_pending_email_precondition = Domain("pending_email_template_id", "!=", False)
+
+    def _send_pending_email(self):
+        self.ensure_one()
+        self._send_order_notification_mail(
+            self.pending_email_template_id, allow_deferred_sending=False
+        )  # Resume the email sending.
+        self.pending_email_template_id = None
+
+    def _send_pending_email_error_handler(self, exception):
+        raise exception
 
     def action_close_invoicing(self):
         """Mark sales orders as manually closed for invoicing."""

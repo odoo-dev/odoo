@@ -11,7 +11,7 @@ from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import MissingError
 from odoo.fields import Domain
 from odoo.http import request
-from odoo.tools import SQL, BinaryBytes, file_open, lazy, split_every
+from odoo.tools import BinaryBytes, file_open, lazy
 
 from odoo.addons.website_sale import const
 
@@ -1102,47 +1102,9 @@ class Website(models.Model):
 
     @api.model
     def _cron_send_abandoned_cart_email(self):
-        website_domain = Domain([
-            ("send_abandoned_cart_followup", "=", True),
-            ("cart_recovery_mail_template_id", "!=", False),
-        ])
-
-        all_abandoned_carts = self.env["sale.order"]._read_group(
-            Domain([
-                ("is_abandoned_cart", "=", True),
-                ("website_id", "in", website_domain),
-                ("cart_recovery_email_sent", "=", False),
-            ])
-            & Domain.custom(
-                to_sql=lambda table: SQL(
-                    "%s >= %s",
-                    table.date_order,
-                    table._join("website_id").send_abandoned_cart_email_activation_time,
-                )
-            ),
-            groupby=["website_id"],
-            aggregates=["id:recordset", "id:count"],
+        api.process.run_cron(
+            self.env["sale.order"], "_send_abandoned_cart_email", search_order="website_id, id"
         )
-        if not all_abandoned_carts:
-            return
-
-        self.env["ir.cron"]._commit_progress(
-            remaining=sum(count for _website, _cart, count in all_abandoned_carts)
-        )
-
-        # `_filter_can_send_abandoned_cart_followup` has to be called per `website_id`
-        for _website, cart_group, _count in all_abandoned_carts:
-            abandoned_carts = cart_group._filter_can_send_abandoned_cart_followup().filtered(
-                "partner_id.email"
-            )
-            # Mark abandoned carts that failed the filter as sent to avoid rechecking them more
-            # than once.
-            failed_carts = cart_group - abandoned_carts
-            failed_carts.write({"cart_recovery_email_sent": True})
-            self.env["ir.cron"]._commit_progress(len(failed_carts))
-            for carts_batch in split_every(10, abandoned_carts.ids, self.env["sale.order"].browse):
-                carts_batch._cart_recovery_email_send()
-                self.env["ir.cron"]._commit_progress(len(carts_batch))
 
     @api.model
     def _toggle_abandoned_cart_email_cron(self):

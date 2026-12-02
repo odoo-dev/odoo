@@ -905,57 +905,54 @@ class AccountEdiProxyClientUser(models.Model):
             limit=limit,
         )
 
-    def _pdp_send_lifecycles(self, batch_size=None):
-        job_count = batch_size or BATCH_SIZE
-        need_retrigger = False
-        for edi_user in self:
-            edi_user = edi_user.with_company(edi_user.company_id)
-            company = edi_user.company_id
-            collected_moves = self._pdp_get_send_lifecycles_moves(company, job_count + 1)
-            move_count = len(collected_moves)
-            _logger.info("At least %s moves need payment lifecycles in company '%s'.", move_count, company.name)
-            if not collected_moves:
-                continue
-            existing_responses = collected_moves.peppol_response_ids.filtered(
-                lambda r: r.response_code == 'PD' and r.pdp_flow_number == '2',
-            )
-            need_retrigger = need_retrigger or move_count > job_count
-            try:
-                wizard = self.env['pdp.response.wizard'].create({
-                    'status': 'PD',
-                    'move_ids': collected_moves[:job_count].ids,
-                })
-                wizard.button_send()
-            except Exception:  # noqa: BLE001
-                _logger.exception('Error while sending payment lifecycles: %s')
-                continue
-            finally:
-                # Make sure that we only try to send the information once.
-                # I.e. we want to avoid the issue that the cron sends the same info again and again.
-                # This could happen if the `button_send` fails to create the 'account.peppol.response' records.
-                # Then the `pdp_lifecycle_residual` remains unchanged and we will send the same info again.
-                # This can i.e. lead to problems on IAP side in case of repeated retriggers.
-                new_responses = (collected_moves.peppol_response_ids - existing_responses).filtered(
-                    lambda r: r.response_code == 'PD' and r.pdp_flow_number == '2',
-                )
-                failed_moves = collected_moves - new_responses.move_id
-                self.env['account.peppol.response'].create([
-                    {
-                        'peppol_message_uuid': False,
-                        'peppol_state': 'error',
-                        'response_code': 'PD',
-                        'move_id': move.id,
-                        'pdp_payment_info': self.env['pdp.response.wizard']._get_payments_data(move),
-                        'pdp_issue_date': fields.Datetime.now(),
-                        'pdp_flow_number': '2',
-                    }
-                    for move in failed_moves
-                ])
-                message_bodies = {move.id: self.env._("The payment info could not be sent to the Approved Platform") for move in collected_moves}
-                failed_moves._message_log_batch(bodies=message_bodies)
+    @api.model
+    def _pdp_send_lifecycles_moves(self, moves):
+        """ Send the payment lifecycles of the moves (of a single company). """
+        _logger.info("%s moves need payment lifecycles in company '%s'.", len(moves), moves.company_id.name)
+        existing_responses = moves.peppol_response_ids.filtered(
+            lambda r: r.response_code == 'PD' and r.pdp_flow_number == '2',
+        )
+        wizard = self.env['pdp.response.wizard'].create({
+            'status': 'PD',
+            'move_ids': moves.ids,
+        })
+        wizard.button_send()
+        new_responses = (moves.peppol_response_ids - existing_responses).filtered(
+            lambda r: r.response_code == 'PD' and r.pdp_flow_number == '2',
+        )
+        self._pdp_create_lifecycle_error_responses(moves - new_responses.move_id)
 
-        if need_retrigger:
-            self.env.ref('l10n_fr_pdp.ir_cron_pdp_send_lifecycles')._trigger()
+    @api.model
+    def _pdp_send_lifecycles_failed(self, moves, exception):
+        """ Called after a failure (and rollback) when sending the payment lifecycles of the moves. """
+        _logger.error('Error while sending payment lifecycles: %s', exception, exc_info=exception)
+        for company, company_moves in moves.grouped('company_id').items():
+            self.with_company(company)._pdp_create_lifecycle_error_responses(company_moves.with_company(company))
+
+    @api.model
+    def _pdp_create_lifecycle_error_responses(self, failed_moves):
+        # Make sure that we only try to send the information once.
+        # I.e. we want to avoid the issue that the cron sends the same info again and again.
+        # This could happen if the `button_send` fails to create the 'account.peppol.response' records.
+        # Then the `pdp_lifecycle_residual` remains unchanged and we will send the same info again.
+        # This can i.e. lead to problems on IAP side in case of repeated retriggers.
+        # The error responses count as sent, so that the `pdp_lifecycle_residual` drops to 0.
+        if not failed_moves:
+            return
+        self.env['account.peppol.response'].create([
+            {
+                'peppol_message_uuid': False,
+                'peppol_state': 'error',
+                'response_code': 'PD',
+                'move_id': move.id,
+                'pdp_payment_info': self.env['pdp.response.wizard']._get_payments_data(move),
+                'pdp_issue_date': fields.Datetime.now(),
+                'pdp_flow_number': '2',
+            }
+            for move in failed_moves
+        ])
+        message_bodies = {move.id: self.env._("The payment info could not be sent to the Approved Platform") for move in failed_moves}
+        failed_moves._message_log_batch(bodies=message_bodies)
 
     # -------------------------------------------------------------------------
     # CRONS
@@ -966,5 +963,4 @@ class AccountEdiProxyClientUser(models.Model):
         edi_users._pdp_get_regulatory_documents()
 
     def _cron_pdp_send_lifecycles(self):
-        edi_users = self.search([('company_id.account_peppol_proxy_state', '=', 'receiver'), ('proxy_type', '=', 'pdp')])
-        edi_users._pdp_send_lifecycles()
+        api.process.run_cron(self.env['account.move'], '_pdp_send_lifecycles', search_order='company_id, id')

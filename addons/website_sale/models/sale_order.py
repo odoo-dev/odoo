@@ -9,7 +9,7 @@ from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command, Domain
 from odoo.http import request
-from odoo.tools import float_round
+from odoo.tools import SQL, float_round
 
 from odoo.addons.website_sale.models.website import (
     FISCAL_POSITION_SESSION_CACHE_KEY,
@@ -1027,6 +1027,39 @@ class SaleOrder(models.Model):
                 sent_orders += orders
         sent_orders.write({"cart_recovery_email_sent": True})
 
+    _send_abandoned_cart_email_cron_id = "website_sale.ir_cron_send_abandoned_email"
+    _send_abandoned_cart_email_batch_size = 10
+
+    def _send_abandoned_cart_email_precondition(self):
+        return Domain([
+            ("is_abandoned_cart", "=", True),
+            ("cart_recovery_email_sent", "=", False),
+            ("website_id.send_abandoned_cart_followup", "=", True),
+            ("website_id.cart_recovery_mail_template_id", "!=", False),
+        ]) & Domain.custom(
+            to_sql=lambda table: SQL(
+                "%s >= %s",
+                table.date_order,
+                table._join("website_id").send_abandoned_cart_email_activation_time,
+            )
+        )
+
+    def _send_abandoned_cart_email(self):
+        """Send the cart recovery email to the abandoned carts which can receive it."""
+        # `_filter_can_send_abandoned_cart_followup` has to be called per `website_id`
+        for cart_group in self.grouped("website_id").values():
+            abandoned_carts = cart_group._filter_can_send_abandoned_cart_followup().filtered(
+                "partner_id.email"
+            )
+            # Mark abandoned carts that failed the filter as sent to avoid rechecking them more
+            # than once.
+            failed_carts = cart_group - abandoned_carts
+            failed_carts.write({"cart_recovery_email_sent": True})
+            abandoned_carts._cart_recovery_email_send()
+
+    def _send_abandoned_cart_email_error_handler(self, exception):
+        raise exception
+
     def _message_mail_after_hook(self, mails):
         # After sending recovery cart emails, update orders to avoid sending it again
         if self.env.context.get("website_sale_send_recovery_email"):
@@ -1220,34 +1253,40 @@ class SaleOrder(models.Model):
     @api.model
     def _cron_send_order_rating_emails(self):
         """Send rating request emails to customers a few days after order."""
+        api.process.run_cron(self, "_send_order_rating_email")
+
+    _send_order_rating_email_cron_id = "website_sale.ir_cron_send_order_rating_emails"
+
+    def _send_order_rating_email_precondition(self):
         today = fields.Date.today()
         # Find websites with rating emails enabled and email template configured.
         websites = self.env["website"].search([
             ("send_order_rating_emails", "=", True),
             ("rating_email_template_id", "!=", False),
         ])
-        if not websites:
-            return
-
-        orders_to_process = self.env["sale.order"]
-        # Calculate total orders to process
+        # Only the orders of the day `rating_email_delay` days ago, so that enabling the feature
+        # does not send emails for old orders.
+        website_domains = []
         for website in websites:
             date_threshold = today - timedelta(days=max(0, website.rating_email_delay))
-            orders_to_process |= self.search([
-                ("state", "=", "sale"),
+            website_domains.append(Domain([
                 ("date_order", ">", date_threshold - timedelta(days=1)),
                 ("date_order", "<=", date_threshold),
-                ("is_rating_email_sent", "=", False),
                 ("website_id", "=", website.id),
-            ])
+            ]))
+        return Domain([
+            ("state", "=", "sale"),
+            ("is_rating_email_sent", "=", False),
+        ]) & Domain.OR(website_domains)
 
-        self.env["ir.cron"]._commit_progress(remaining=len(orders_to_process))
-        for order in orders_to_process:
-            # Send request rating emails.
-            order.website_id.rating_email_template_id.send_mail(order.id)
+    def _send_order_rating_email(self):
+        """Send the rating request email."""
+        self.ensure_one()
+        self.website_id.rating_email_template_id.send_mail(self.id)
+        self.is_rating_email_sent = True
 
-            order.is_rating_email_sent = True
-            self.env["ir.cron"]._commit_progress(processed=1)
+    def _send_order_rating_email_error_handler(self, exception):
+        raise exception
 
     # === TOOLING ===#
 

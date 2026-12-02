@@ -6,9 +6,10 @@ from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools import frozendict, html2plaintext
 
-from odoo.addons.l10n_fr_pdp.models.account_edi_proxy_user import STATUS_TO_PROCESS_CONDITION_CODE_PDP
+from odoo.addons.l10n_fr_pdp.models.account_edi_proxy_user import BATCH_SIZE, STATUS_TO_PROCESS_CONDITION_CODE_PDP
 from odoo.addons.l10n_fr_pdp.models.account_edi_xml_ubl_21_fr import CPRO_CUSTOMIZATION_ID, EN16931_CUSTOMIZATION_ID
 from odoo.addons.l10n_fr_pdp.models.account_peppol_response import NEW_STATUSES
 from odoo.addons.l10n_fr_pdp.models.pdp_flow import FLOW_OPEN_STATES_SELECTION, FLOW_SENT_STATES, FLOW_SENT_STATES_SELECTION
@@ -237,6 +238,28 @@ class AccountMove(models.Model):
                     percent = float(percent_string)
                     collected_amounts[percent] = float(collected_amounts.get(percent, 0)) + float(payment_info.get('amount', 0))
         return collected_amounts
+
+    # -------------------------------------------------------------------------
+    # PAYMENT LIFECYCLES (process)
+    # -------------------------------------------------------------------------
+
+    _pdp_send_lifecycles_cron_id = 'l10n_fr_pdp.ir_cron_pdp_send_lifecycles'
+    _pdp_send_lifecycles_batch_size = BATCH_SIZE
+    _pdp_send_lifecycles_precondition = Domain([
+        ('pdp_ppf_move_state', 'in', ['sent', 'done']),
+        ('pdp_lifecycle_residual', '!=', 0.0),
+        ('company_id.account_peppol_proxy_state', '=', 'receiver'),
+        ('company_id.account_edi_proxy_client_ids', 'any', [('proxy_type', '=', 'pdp')]),
+    ])
+
+    def _pdp_send_lifecycles(self):
+        """ Send the payment lifecycles, a lifecycle (or an error response) is created for each move. """
+        EdiUser = self.env['account_edi_proxy_client.user']
+        for company, moves in self.grouped('company_id').items():
+            EdiUser.with_company(company)._pdp_send_lifecycles_moves(moves.with_company(company))
+
+    def _pdp_send_lifecycles_error_handler(self, exception):
+        self.env['account_edi_proxy_client.user']._pdp_send_lifecycles_failed(self, exception)
 
     def _pdp_get_response_status(self):
         """Return the PDP response status of the message"""

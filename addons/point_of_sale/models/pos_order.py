@@ -731,13 +731,21 @@ class PosOrder(models.Model):
 
     @api.model
     def _process_deferred_invoice_orders(self):
-        orders = self.search([('defer_invoice_pdf', '=', True)])
-        for order in orders:
-            try:
-                order.account_move.with_context(skip_invoice_sync=True)._generate_and_send()
-            except (UserError, ValidationError) as e:
-                _logger.error("Error processing order %s: %s", order.name, e)
-            order.defer_invoice_pdf = False
+        api.process.run_cron(self, '_process_deferred_invoice')
+
+    _process_deferred_invoice_cron_id = 'point_of_sale.ir_cron_process_pos_orders'
+    _process_deferred_invoice_precondition = Domain('defer_invoice_pdf', '=', True)
+
+    def _process_deferred_invoice(self):
+        self.ensure_one()
+        self.account_move.with_context(skip_invoice_sync=True)._generate_and_send()
+        self.defer_invoice_pdf = False
+
+    def _process_deferred_invoice_error_handler(self, exception):
+        if not isinstance(exception, (UserError, ValidationError)):
+            raise exception
+        _logger.error("Error processing order %s: %s", self.name, exception)
+        self.defer_invoice_pdf = False
 
     def action_view_invoice(self):
         invoices = self.account_move

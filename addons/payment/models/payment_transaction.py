@@ -1273,31 +1273,28 @@ class PaymentTransaction(models.Model):
 
         :rtype: None
         """
+        api.process.run_cron(self, "_post_process_with_lock", search_limit=1000)
+
+    _post_process_with_lock_cron_id = "payment.post_processing_cron"
+
+    def _post_process_with_lock_precondition(self):
         # Leave transactions that still fail to be post-processed after 24h for manual intervention
         retry_limit_date = datetime.now() - relativedelta.relativedelta(days=1)
-        txs_to_post_process = self.search([
+        return Domain([
             ("is_post_processed", "=", False),
             ("last_state_change", ">=", retry_limit_date),
         ])
-        IrCron = self.env["ir.cron"]
-        IrCron._commit_progress(remaining=len(txs_to_post_process))
 
-        for tx in txs_to_post_process:
-            try:
-                tx._post_process_with_lock()
-                remaining_time = IrCron._commit_progress(processed=1)
-            except psycopg2.OperationalError:  # Post-processing ran into a concurrent update
-                IrCron._rollback_progress()
-                remaining_time = IrCron._commit_progress(processed=0)  # Let the cron be rescheduled
-            except Exception:
-                IrCron._rollback_progress()
-                _logger.exception(
-                    "Failed to post-process transaction %s; retrying on the next run.", tx.reference
-                )
-                remaining_time = IrCron._commit_progress(processed=1)
-
-            if not remaining_time:  # The cron job might be killed soon
-                return
+    def _post_process_with_lock_error_handler(self, exception):
+        if isinstance(exception, psycopg2.OperationalError):
+            # Post-processing ran into a concurrent update; let the cron be rescheduled
+            self.env.ref("payment.post_processing_cron")._trigger()
+            return
+        _logger.error(
+            "Failed to post-process transaction %s; retrying on the next run.",
+            self.reference,
+            exc_info=exception,
+        )
 
     def _try_post_process(self):
         """Try to post-process the transactions and defer to the cron in case of failure.

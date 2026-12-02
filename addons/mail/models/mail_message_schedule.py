@@ -4,8 +4,6 @@
 import json
 import logging
 
-from datetime import datetime
-
 from odoo import api, fields, models
 
 _logger = logging.getLogger(__name__)
@@ -43,12 +41,19 @@ class MailMessageSchedule(models.Model):
 
     @api.model
     def _send_notifications_cron(self):
-        messages_scheduled = self.env['mail.message.schedule'].search(
-            [('scheduled_datetime', '<=', datetime.utcnow())]
-        )
-        if messages_scheduled:
-            _logger.info('Send %s scheduled messages', len(messages_scheduled))
-            messages_scheduled._send_notifications()
+        api.process.run_cron(self, '_send_scheduled', search_order='scheduled_datetime, id')
+
+    _send_scheduled_cron_id = 'mail.ir_cron_send_scheduled_message'
+    _send_scheduled_precondition = [('scheduled_datetime', '<=', 'now')]
+    _send_scheduled_batch_size = 100
+
+    def _send_scheduled_error_handler(self, exception):
+        if len(self) > 1:
+            return api.process.RetrySplit
+        raise exception
+
+    def _send_scheduled(self):
+        self._send_notifications()
 
     def force_send(self):
         """ Launch notification process independently from the expected date. """
