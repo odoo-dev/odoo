@@ -43,6 +43,7 @@ Sheet, now only Vertical format has been permitted Which is Supported By Odoo.
         'data/account_report_data.xml',
         'views/l10n_in_pan_entity_views.xml',
         'views/account_invoice_views.xml',
+        'views/l10n_in_itc_reversal_views.xml',
         'views/account_move_line_views.xml',
         'views/account_journal_views.xml',
         'views/res_config_settings_views.xml',

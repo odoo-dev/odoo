@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_l10n_in_itc_reversal" model="ir.ui.view">
+        <field name="name">account.move.form.l10n.in.itc.reversal</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_l10n_in_reverse_itc"
+                        string="Reverse ITC"
+                        type="object"
+                        groups="account.group_account_invoice"
+                        invisible="country_code != 'IN' or state != 'posted' or move_type not in ('in_invoice', 'in_receipt') or l10n_in_itc_reversal_count"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_l10n_in_view_itc_reversals"
+                        class="oe_stat_button"
+                        icon="undo"
+                        type="object"
+                        invisible="not l10n_in_itc_reversal_count">
+                    <field name="l10n_in_itc_reversal_count" string="ITC Reversals" widget="statinfo"/>
+                </button>
+            </xpath>
+            <xpath expr="//field[@name='tax_cash_basis_origin_move_id']" position="after">
+                <field name="l10n_in_itc_origin_move_id" invisible="not l10n_in_itc_origin_move_id"/>
+                <field name="l10n_in_itc_reversal_reason"
+                       invisible="not l10n_in_itc_origin_move_id"
+                       readonly="state != 'draft'"/>
+            </xpath>
+            <xpath expr="//page[@id='aml_tab']" position="before">
+                <page id="l10n_in_itc_reversal_tab"
+                      string="ITC Reversal"
+                      name="l10n_in_itc_reversal"
+                      invisible="not l10n_in_itc_origin_move_id">
+                    <field name="l10n_in_itc_invoice_line_ids" readonly="state != 'draft'">
+                        <list editable="bottom" create="false" delete="false">
+                            <field name="product_id" optional="show" readonly="True"/>
+                            <field name="name" readonly="True"/>
+                            <field name="l10n_in_hsn_code" optional="show" readonly="True"/>
+                            <field name="account_id" optional="hide" readonly="True"/>
+                            <field name="tax_ids" widget="many2many_tags" readonly="True"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="price_subtotal" readonly="True"/>
+                            <field name="l10n_in_itc_deductible_percentage" widget="percentage"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
