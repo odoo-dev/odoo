@@ -1,6 +1,7 @@
 import { _t } from "@web/core/l10n/translation";
 import { omit } from "@web/core/utils/objects";
 import { getRecordDomain } from "@html_editor/main/media/media_manager/domain_helper";
+import { IMAGE_TYPE, MEDIA_TYPES } from "@html_editor/main/media/media_manager/helpers";
 
 import {
     SelectCreateDialog,
@@ -12,6 +13,8 @@ export const mediaManagerDialogProps = {
     ...selectCreateDialogProps,
     baseResModel: t.string(),
     baseResId: t.number(),
+    // the kinds of media that can be imported
+    allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
 };
 
 export class MediaManagerDialog extends SelectCreateDialog {
@@ -40,6 +43,7 @@ export class MediaManagerDialog extends SelectCreateDialog {
             allowSelectors: true,
             baseResModel: this.props.baseResModel,
             baseResId: this.props.baseResId,
+            allowedMediaTypes: this.props.allowedMediaTypes ?? [IMAGE_TYPE],
             onSelectionChanged: this.onSelectionChanged,
         };
         return props;

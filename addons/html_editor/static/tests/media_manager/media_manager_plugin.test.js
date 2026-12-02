@@ -18,6 +18,7 @@ import {
     PARTNER_IMAGES,
     PARTNER_WITH_IMAGE_ID,
     PNG_DATA_URL,
+    VIDEO_CARD,
 } from "./media_manager_test_helpers";
 
 describe.current.tags("desktop");
@@ -89,6 +90,16 @@ test("replace an image from the toolbar: clicking an image replaces it", async (
     await clickCard("logo.png");
     await waitForNone(".modal");
     expect(queryAll(`${NOTES} img`).map((img) => img.alt)).toEqual(["logo.png"]);
+});
+
+test("the videos are listed when inserting media, not when replacing an image", async () => {
+    const { editor } = await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+    await openMediaManagerFromPowerbox(editor);
+    expect(VIDEO_CARD).toHaveCount(2);
+    await contains(".modal .btn-close").click();
+
+    await openMediaManagerFromImageToolbar("img[alt='old']");
+    expect(VIDEO_CARD).toHaveCount(0);
 });
 
 test("closing the media manager inserts nothing", async () => {

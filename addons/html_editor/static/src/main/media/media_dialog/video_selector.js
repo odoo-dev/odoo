@@ -15,31 +15,19 @@ import {
 import { Switch } from "@html_editor/components/switch/switch";
 import { closestElement } from "@html_editor/utils/dom_traversal";
 
-import { Youtube } from "@html_editor/main/media/video/providers/youtube";
-import { Dailymotion } from "@html_editor/main/media/video/providers/dailymotion";
 import { Vimeo } from "@html_editor/main/media/video/providers/vimeo";
-import { GDriveVideo } from "@html_editor/main/media/video/providers/gdrive_video";
-import { Instagram } from "@html_editor/main/media/video/providers/instagram";
-import { Facebook } from "@html_editor/main/media/video/providers/facebook";
-import { Twitch } from "@html_editor/main/media/video/providers/twitch";
-import { Loom } from "@html_editor/main/media/video/providers/loom";
 import { VideoFile } from "@html_editor/main/media/video/providers/video_file";
+import {
+    PLATFORMS,
+    renderVideoElements,
+    VIDEO_PROVIDERS,
+} from "@html_editor/main/media/video/video_providers";
+import {
+    convertSecondsToTimestamp,
+    convertTimestampToSeconds,
+} from "@html_editor/main/media/video/utils";
 
-export const PLATFORMS = {
-    youtube: Youtube,
-    instagram: Instagram,
-    facebook: Facebook,
-    gDrive: GDriveVideo,
-    dailymotion: Dailymotion,
-    vimeo: Vimeo,
-    twitch: Twitch,
-    loom: Loom,
-};
-
-export const VIDEO_PROVIDERS = {
-    ...PLATFORMS,
-    [VideoFile.id]: VideoFile,
-};
+export { PLATFORMS, VIDEO_PROVIDERS };
 
 class VideoOption extends Component {
     static template = "html_editor.VideoOption";
@@ -239,7 +227,7 @@ export class VideoSelector extends Component {
             const isVisible = config?.isVisible ? config?.isVisible() : true;
             option.isActive = !!this.state.options?.[id]?.isActive;
             if (id === "startFrom") {
-                option.value = this.convertSecondsToTimestamp(this.state.options?.[id]?.value);
+                option.value = convertSecondsToTimestamp(this.state.options?.[id]?.value);
             }
             if (isVisible && platformOptionsConfig?.[id]) {
                 options.push(option);
@@ -265,7 +253,7 @@ export class VideoSelector extends Component {
     }
 
     onTextChanged(ev, optionId) {
-        this.state.options[optionId].value = this.convertTimestampToSeconds(ev.target.value);
+        this.state.options[optionId].value = convertTimestampToSeconds(ev.target.value);
         this.refreshVideoData();
     }
 
@@ -396,7 +384,7 @@ export class VideoSelector extends Component {
             for (const option of this.visibleVideoOptions) {
                 if (option.isActive !== undefined) {
                     if (option.value) {
-                        forcedOptions[option.id] = this.convertTimestampToSeconds(option.value);
+                        forcedOptions[option.id] = convertTimestampToSeconds(option.value);
                     } else {
                         forcedOptions[option.id] = option.isActive;
                     }
@@ -443,33 +431,7 @@ export class VideoSelector extends Component {
      * @returns {Element[]}
      */
     static createElements(selectedVideos, { document = window.document } = {}) {
-        return selectedVideos.map((videoData) => {
-            const div = document.createElement("div");
-            div.dataset.platform = videoData.platform;
-            div.dataset.baseUrl = videoData.baseUrl;
-            div.dataset.embedUrl = videoData.embedUrl;
-            if (videoData.platform === VideoFile.id) {
-                // A video file has no id, and its options are not encoded in
-                // its url: the container has to carry them, being the only
-                // thing the `<video>` element can be rebuilt from.
-                div.dataset.videoOptions = JSON.stringify(videoData.options || {});
-            } else {
-                div.dataset.videoId = videoData.videoId;
-            }
-            let sizeClass = "media_iframe_video_size";
-            if (videoData.options?.isVertical) {
-                div.dataset.isVertical = "true";
-                sizeClass = "media_iframe_video_size_for_vertical";
-            }
-            div.innerHTML = `
-                <div class="css_editable_mode_display"></div>
-                <div class="${sizeClass}" contenteditable="false"></div>
-            `;
-            div.append(
-                VIDEO_PROVIDERS[videoData.platform].createPlayerElement(videoData, document)
-            );
-            return div;
-        });
+        return renderVideoElements(selectedVideos, { document });
     }
 
     /**
@@ -490,77 +452,5 @@ export class VideoSelector extends Component {
                 }
             })
         );
-    }
-
-    /**
-     * Utility method, to convert timestamp to seconds.
-     *
-     * @param {string} timestamp - The start time in HH:MM:SS format or seconds.
-     * @returns {Number} - The start time in seconds.
-     */
-    convertTimestampToSeconds(timestamp) {
-        timestamp = timestamp.trim();
-        // Regular expression for HH:MM:SS format
-        const timeRegex = /^(?:(\d+):)?([0-5]?\d):([0-5]?\d)$/;
-        if (timeRegex.test(timestamp)) {
-            return parseInt(timestamp.split(":").reduce((acc, time) => acc * 60 + +time, 0) + "");
-        }
-        let seconds = parseInt(timestamp);
-
-        if (isNaN(seconds)) {
-            seconds = this.parseTimeToSeconds(timestamp);
-        }
-
-        return isNaN(seconds) ? 0 : seconds;
-    }
-    /**
-     * Utility method, to convert seconds to timestamp.
-     *
-     * @param {string|Number} value - The start time in seconds.
-     * @returns {string} - The start time in HH:MM:SS or MM:SS format.
-     */
-    convertSecondsToTimestamp(value) {
-        if (!value) {
-            return "0:00";
-        }
-
-        let totalSeconds = value;
-        if (typeof value === "string") {
-            const match = value.match(/^\d+s?$/);
-            if (!match) {
-                return "0:00";
-            }
-            totalSeconds = parseInt(match[0], 10);
-        }
-
-        if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
-            return value;
-        }
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        const pad = (n) => String(n).padStart(2, "0");
-
-        if (hours > 0) {
-            return `${hours}:${pad(minutes)}:${pad(seconds)}`;
-        }
-        return `${minutes}:${pad(seconds)}`;
-    }
-    /**
-     * Utility method, to convert 'XmYs', Xm, Ys to seconds for vimeo platform.
-     *
-     * @param {string} value - The start time in 'XmYs' type format.
-     * @returns {string} - The start time in seconds.
-     */
-    parseTimeToSeconds(value) {
-        const match = value?.match(/^(?:(\d+)m(\d+)s|(\d+)m|(\d+)s|(\d+))$/);
-        if (!match) {
-            return value;
-        }
-        let minutes = match[1] || match[3];
-        minutes = parseInt(minutes || "0", 10);
-        let seconds = match[2] || match[4] || match[5];
-        seconds = parseInt(seconds || "0", 10);
-        return String(minutes * 60 + seconds);
     }
 }

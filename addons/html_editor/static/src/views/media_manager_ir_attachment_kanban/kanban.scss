@@ -29,6 +29,16 @@
                     transition: scale 0.3s ease-out;
                 }
             }
+            // the play icon over the thumbnail of a video
+            .o_video_thumbnail {
+                place-items: center;
+                > * {
+                    grid-area: 1 / 1;
+                }
+                .o_video_thumbnail_play {
+                    z-index: 1;
+                }
+            }
         }
         .o_kanban_details_wrapper {
             display: flex;
@@ -119,7 +129,8 @@
         border-top-right-radius: 4px;
         padding: 4px 8px 8px;
     }
-    .btn-import-url.btn-primary {
+    .btn-import-url.btn-primary,
+    .btn-import-video-url.btn-primary {
         border-top-left-radius: 0;
         border-top-right-radius: 0;
         border-top-width: 0;

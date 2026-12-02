@@ -5,6 +5,7 @@ import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
 
 export class MediaManagerKanbanRecord extends KanbanRecord {
     static template = "html_editor.MediaManagerKanbanRecord";
+
     setup() {
         super.setup();
         this.fileViewer = useFileViewer();

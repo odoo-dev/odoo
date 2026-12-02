@@ -1,10 +1,18 @@
 import { Plugin } from "@html_editor/plugin";
-import { VideoSelector, PLATFORMS } from "@html_editor/main/media/media_dialog/video_selector";
+import { VideoSelector } from "@html_editor/main/media/media_dialog/video_selector";
+import {
+    getVideoElementData,
+    matchPlatformUrl,
+    renderVideoElements,
+    VIDEO_CLASS,
+} from "./video_providers";
+import { chooseVideoOptions } from "./video_options_dialog/video_options_dialog";
 import { _t } from "@web/core/l10n/translation";
 
 export class VideoPlugin extends Plugin {
     static id = "video";
-    static dependencies = ["history", "dom"];
+    static dependencies = ["history", "dom", "dialog"];
+    static shared = ["editVideoElement"];
     static defaultConfig = {
         allowVideo: true,
         allowVideoFile: false,
@@ -23,6 +31,7 @@ export class VideoPlugin extends Plugin {
                 },
             },
             paste_media_url_command_providers: this.getCommandForVideoUrlPaste.bind(this),
+            media_manager_video_element_providers: this.createVideoElementFromUrl.bind(this),
         }),
     };
 
@@ -41,16 +50,15 @@ export class VideoPlugin extends Plugin {
      * @returns {Object|undefined}
      */
     getCommandForVideoUrlPaste(url) {
-        for (const platform of Object.values(PLATFORMS)) {
-            const urlMatch = platform.isValidVideoUrl(url);
-            if (urlMatch) {
-                return {
-                    title: _t("Embed %s Video", platform.name),
-                    description: _t("Embed the %s video in the document.", platform.name),
-                    icon: "play_circle",
-                    run: () => this.insertVideoElement(urlMatch, platform),
-                };
-            }
+        const match = matchPlatformUrl(url);
+        if (match) {
+            const { provider, urlMatch } = match;
+            return {
+                title: _t("Embed %s Video", provider.name),
+                description: _t("Embed the %s video in the document.", provider.name),
+                icon: "play_circle",
+                run: () => this.insertVideoElement(urlMatch, provider),
+            };
         }
     }
 
@@ -63,15 +71,68 @@ export class VideoPlugin extends Plugin {
     insertVideoElement(urlMatch, platform) {
         const videoData = platform.getVideoUrlData(urlMatch);
         const videoElement = this.createVideoElement(videoData);
-        videoElement.classList.add(...VideoSelector.mediaSpecificClasses);
-
         this.dependencies.dom.insert(videoElement);
         this.dependencies.history.commit();
     }
 
+    /**
+     * Build the element of a platform's video from its url.
+     *
+     * @param {Object} params
+     * @param {string} params.url
+     * @param {Object} [params.options] the options of the video, overriding
+     *      those of its url
+     * @returns {HTMLElement|undefined} undefined if the url is not the video
+     *      of a supported platform
+     */
+    createVideoElementFromUrl({ url, options }) {
+        const match = matchPlatformUrl(url);
+        if (!match) {
+            return;
+        }
+        const { provider, urlMatch } = match;
+        return this.createVideoElement({
+            ...provider.getVideoUrlData(urlMatch, options),
+            baseUrl: url,
+        });
+    }
+
+    /**
+     * Edit the options of a platform's video of the document (built by
+     * `renderVideoElements`, the embedded videos have their own menu).
+     *
+     * @param {HTMLElement} videoEl
+     */
+    async editVideoElement(videoEl) {
+        const videoElementData = getVideoElementData(videoEl);
+        if (!videoElementData) {
+            return;
+        }
+        const videoData = await this.openVideoOptionsDialog({
+            ...videoElementData,
+            confirmLabel: _t("Save"),
+        });
+        if (videoData) {
+            const newMediaEl = this.createVideoElement(videoData);
+            videoEl.closest(`.${VIDEO_CLASS}`).replaceWith(newMediaEl);
+            this.trigger("on_media_replaced_handlers", { newMediaEl });
+            this.dependencies.history.commit();
+        }
+    }
+
+    /**
+     * @param {Object} params see `chooseVideoOptions`
+     * @returns {Promise<Object|undefined>} see `chooseVideoOptions`
+     */
+    openVideoOptionsDialog(params) {
+        return chooseVideoOptions(this.dependencies.dialog.addDialog, params);
+    }
+
+    /**
+     * @param {Object} videoData see `getVideoUrlData` of the providers
+     * @returns {HTMLElement} the element to insert in the document
+     */
     createVideoElement(videoData) {
-        return this.componentForMediaDialog.createElements([videoData], {
-            document: this.document,
-        })[0];
+        return renderVideoElements([videoData], { document: this.document })[0];
     }
 }
