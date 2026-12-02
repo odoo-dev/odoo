@@ -186,7 +186,12 @@ export class WebsiteBuilder extends Component {
                   ...registry.category("website-plugins").getAll(),
               ];
         const builderPluginsToRemove = [
-            // Currently empty.
+            // Replaced by MediaManagerPlugin (see website_media_plugin.js).
+            // Both names: MediaManagerPlugin replaces MediaPlugin in
+            // MAIN_PLUGINS only once its module is loaded, which may happen
+            // after CORE_PLUGINS was built.
+            "MediaPlugin",
+            "MediaManagerPlugin",
         ];
         const pluginsBlockedInTranslationMode = [
             "PowerboxPlugin",
