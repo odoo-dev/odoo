@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="point_of_sale.ComboGroupOrderline">
+        <t t-set="vals" t-value="this.values"/>
+        <li t-ref="this.root" class="orderline orderline-combo-group-header position-relative d-flex align-items-center lh-sm cursor-pointer" t-att-class="{ selected: this.isSelected }">
+            <div class="d-flex flex-column w-100 p-2">
+                <div class="line-details d-flex justify-content-between">
+                    <div class="product-name d-flex flex-grow-1 pe-2 text-truncate">
+                        <span class="qty d-inline-block fw-bolder px-1" t-out="vals.qty"/>
+                        <span class="text-wrap d-inline" t-out="vals.name"/>
+                    </div>
+                    <div class="product-price price fw-bolder" t-out="vals.price"/>
+                </div>
+                <ul t-if="vals.discount" class="info-list d-flex flex-column gap-2 mt-1 mb-0 ms-2">
+                    <li class="price-per-unit">
+                        <i class="oi pe-1" data-icon="label"/><em><t t-out="vals.discount"/>% </em> discount
+                    </li>
+                </ul>
+            </div>
+        </li>
+    </t>
+</templates>

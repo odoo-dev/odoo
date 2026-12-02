@@ -1,5 +1,10 @@
 import { test, describe, expect } from "@odoo/hoot";
-import { createTestProduct, setupPosEnv, getFilledOrder } from "@point_of_sale/../tests/unit/utils";
+import {
+    createComboSetup,
+    createTestProduct,
+    setupPosEnv,
+    getFilledOrder,
+} from "@point_of_sale/../tests/unit/utils";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 import { serverState, mountWithCleanup, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { SplitBillScreen } from "@pos_restaurant/app/screens/split_bill_screen/split_bill_screen";
@@ -420,5 +425,51 @@ describe("pos.order restaurant patches", () => {
         // The course is reindexed, but its name is left untouched
         expect(course2.index).toBe(1);
         expect(course2.name).toBe("Course 2");
+    });
+
+    test("combo sets of different courses are not grouped", async () => {
+        const store = await setupPosEnv();
+        const order = store.addNewOrder();
+        const { template, comboItems } = createComboSetup(store, {
+            id: 8900,
+            name: "Course Menu",
+            combos: [
+                {
+                    name: "Course Burgers",
+                    items: [{ name: "Course Bacon" }, { name: "Course Classic" }],
+                },
+            ],
+        });
+        const [bacon, classic] = comboItems;
+        const starter = store.addCourse();
+        const main = store.addCourse();
+        const addSet = async (item, course) => {
+            await store.addLineToOrder(
+                {
+                    product_tmpl_id: template,
+                    payload: [[{ combo_item_id: item, qty: 1 }], []],
+                    qty: 1,
+                    course_id: course,
+                },
+                order
+            );
+            return order.lines.filter((l) => l.combo_line_ids.length).at(-1);
+        };
+        const s1 = await addSet(bacon, starter);
+        const s2 = await addSet(classic, starter);
+        const s3 = await addSet(classic, main);
+
+        expect(order.getComboGroupLines(s1)).toEqual([s1, s2]);
+        expect(order.getComboGroupLines(s3)).toEqual([s3]);
+
+        // A set created when editing a group stays in the course of the set it replaces
+        const [created] = store.applyComboConfigurations(
+            order,
+            [s3],
+            [{ items: [[{ combo_item_id: bacon, qty: 1 }], []], originLineUuid: s3.uuid }]
+        );
+        expect(created.course_id).toBe(main);
+        expect(created.combo_line_ids.map((l) => l.course_id)).toEqual([main]);
+        expect(order.getComboGroupLines(created)).toEqual([created]);
     });
 });

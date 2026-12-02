@@ -14,6 +14,7 @@ test("uiState", async () => {
         booked: false,
         screen_data: {},
         selected_orderline_uuid: undefined,
+        selected_combo_group_uuid: undefined,
         selected_paymentline_uuid: undefined,
         TipScreen: {
             inputTipAmount: "",

@@ -498,13 +498,25 @@ patch(PosStore.prototype, {
         }
         const result = await super.addLineToCurrentOrder(vals, opts, configure);
 
-        if (currentCourse && result?.combo_line_ids) {
-            result.combo_line_ids.forEach((line) => {
-                line.course_id = currentCourse;
-            });
+        if (currentCourse) {
+            // Several combo sets can be added at once (one per configuration)
+            for (const line of this.getOrder()?.lines || []) {
+                if (line.combo_parent_id?.course_id === currentCourse && !line.course_id) {
+                    line.course_id = currentCourse;
+                }
+            }
         }
 
         return result;
+    },
+    createComboSet(order, templateLine) {
+        const line = super.createComboSet(...arguments);
+        if (templateLine.course_id) {
+            for (const courseLine of [line, ...line.combo_line_ids]) {
+                courseLine.course_id = templateLine.course_id;
+            }
+        }
+        return line;
     },
     async submitOrder() {
         const order = this.getOrder();

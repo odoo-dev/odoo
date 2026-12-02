@@ -35,4 +35,8 @@ patch(PosOrderline.prototype, {
         }
         return { index: this.course_id.index, name: this.course_id.name };
     },
+    getComboGroupKey() {
+        // Combo sets of different courses are displayed in their own course
+        return JSON.stringify([super.getComboGroupKey(), this.course_id?.uuid || null]);
+    },
 });
