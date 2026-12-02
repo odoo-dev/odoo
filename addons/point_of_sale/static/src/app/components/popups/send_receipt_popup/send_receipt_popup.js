@@ -28,7 +28,20 @@ export class SendReceiptPopup extends Component {
             email: email,
             phone: partner?.phone_formatted || partner?.phone || "",
         });
+        if (typeof partner?.id === "number" && partner.phone && !partner.phone_formatted && this.showPhoneInput()) {
+            this._loadFormattedPhone(partner);
+        }
         this.sendReceipt = useTrackedAsync(this._sendReceiptToCustomer.bind(this));
+    }
+
+    async _loadFormattedPhone(partner) {
+        const res = await this.pos.data.silentCall("res.partner", "read", [
+            [partner.id],
+            ["phone_formatted"],
+        ]);
+        if (res?.[0]?.phone_formatted && this.state.phone === (partner.phone || "")) {
+            this.state.phone = res[0].phone_formatted;
+        }
     }
 
     actionSendReceiptOnEmail() {
