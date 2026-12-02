@@ -294,6 +294,22 @@ class TestProjectBilling(TestCommonSaleTimesheet):
         self.assertFalse(self.project_employee_rate_user.sale_line_id, "The SOL in the mapping should be False because the actual customer in the project has not this SOL.")
         self.assertEqual(self.project_employee_rate.pricing_type, 'employee_rate', 'Since the mappings have not been removed, the pricing type should remain the same, that is employee rate.')
 
+    def test_task_sale_line_follows_customer_change(self):
+        """ Changing the task customer proposes its last prepaid SOL before saving. """
+        task =self.env['project.task'].create({
+            'name': 'Task',
+            'project_id': self.project_task_rate.id,
+            'partner_id': self.partner_2.id,
+            'sale_line_id': self.so2_line_deliver_project_task.id,
+        })
+
+        with Form(task) as task_form:
+            task_form.partner_id = self.partner_a
+            self.assertEqual(task_form.sale_line_id, self.so1_line_order_no_task)
+            self.assertEqual(task_form.sale_order_id, self.sale_order_1)
+        self.assertEqual(task.sale_line_id, self.so1_line_order_no_task)
+        self.assertEqual(task.sale_order_id, self.sale_order_1)
+
     def test_project_form_view(self):
         """ Test if in the form view, the partner is correctly computed when the user adds a mapping
 

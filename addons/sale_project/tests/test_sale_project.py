@@ -1093,6 +1093,40 @@ class TestSaleProject(HttpCase, TestSaleProjectCommon):
         })
         self.assertEqual(task3.sale_order_id, sale_order, "Task matches SO's partner_id")
 
+    def test_task_sale_line_follows_customer(self):
+        """ The SOL of a task is recomputed as soon as its customer changes. """
+        sale_order = self.env['sale.order'].with_context(tracking_disable=True).create({
+            'partner_id': self.partner.id,
+            'partner_shipping_id': self.partner_a.id,
+            'order_line': [Command.create({'product_id': self.product_order_service1.id})],
+        })
+        sale_order.action_confirm()
+        sale_line = sale_order.order_line
+        task = self.env['project.task'].create({
+            'name': 'Task',
+            'project_id': self.project_global.id,
+            'partner_id': self.partner.id,
+            'sale_line_id': sale_line.id,
+        })
+        self.assertEqual(task.sale_order_id, sale_order)
+
+        with Form(task) as task_form:
+            task_form.partner_id = self.partner_a
+            self.assertEqual(task_form.sale_line_id, sale_line)
+            task_form.partner_id = self.partner_b
+            self.assertFalse(task_form.sale_line_id)
+            self.assertFalse(task_form.sale_order_id)
+        self.assertFalse(task.sale_line_id)
+        self.assertFalse(task.sale_order_id)
+
+        task.write({'partner_id': self.partner.id, 'sale_line_id': sale_line.id})
+        with Form(task) as task_form:
+            task_form.partner_id = self.env['res.partner']
+            self.assertFalse(task_form.sale_line_id)
+        self.assertFalse(task.partner_id)
+        self.assertFalse(task.sale_line_id)
+        self.assertFalse(task.sale_order_id)
+
     def test_action_view_project_ids(self):
         order = self.env['sale.order'].create({
             'name': 'Project Order',

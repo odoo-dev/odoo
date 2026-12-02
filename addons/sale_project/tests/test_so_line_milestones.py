@@ -269,6 +269,26 @@ class TestSoLineMilestones(TestSaleCommon):
         project = sale_order.project_ids
         self.assertEqual(len(project.milestone_ids), 5, "The project should have 5 milestones")
 
+    def test_milestone_sale_line_without_customer(self):
+        """ A task without customer keeps its milestone SOL and gets the SO customer. """
+        project = self.env['project.project'].create({
+            'name': 'Project without customer',
+            'allow_billable': True,
+        })
+        milestone = self.env['project.milestone'].create({
+            'name': 'Milestone',
+            'project_id': project.id,
+            'sale_line_id': self.sol1.id,
+        })
+        task = self.env['project.task'].create({
+            'name': 'Task without customer',
+            'project_id': project.id,
+            'milestone_id': milestone.id,
+        })
+        self.assertEqual(task.sale_line_id, self.sol1)
+        self.assertEqual(task.sale_order_id, self.sale_order)
+        self.assertEqual(task.partner_id, self.sale_order.partner_id)
+
     def test_subtask_milestone_sol(self):
         """ A task should keep its sale line according to its milestone is changed. """
         # Create a sale order with two milestone lines
