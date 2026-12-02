@@ -10,25 +10,27 @@ worked through), see `test_move.md`.
 
 **New structure built**: `common.py` (minimal shared base + helpers) and
 feature-area bucket files, scaffolded and registered in `tests/__init__.py`.
-Seven files have real content so far: `test_move.py` (renamed from
+Eight files have real content so far: `test_move.py` (renamed from
 `test_move_reservation.py` once its scope outgrew "reservation"
 specifically - see the note after the "triage COMPLETE" block below),
 `test_warehouse_routing.py`, `test_transfer_flow.py`, `test_scrap.py`
 (a new file within bucket 2 "Moves & reservation", not a 10th bucket - see
-§3's note that file names within a bucket aren't final), `test_packaging.py`,
-`test_reporting.py` (one class only - `TestDeliverySlipReport`;
-`TestReporting` itself is still empty), and `test_lot_serial.py`.
+§3's note that file names within a bucket aren't final), `test_packing.py`
+(renamed from `test_packaging.py` to avoid confusion with
+`product.packaging` - see Follow-up 16), `test_reporting.py` (one class
+only - `TestDeliverySlipReport`; `TestReporting` itself is still empty),
+`test_lot_serial.py`, and `test_inventory_adjustment.py`.
 `test_multicompany.py` (bucket 9's own scaffold) has been **deleted** -
 see the note right after the "triage COMPLETE" block below; bucket 9's
 one test now lives in `test_warehouse_routing.py` instead.
 
 | Bucket file | Status |
 |---|---|
-| `test_move.py` | **In progress** — 86 tests across 3 classes (`TestStockMove` 69 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 6), see §2 |
+| `test_move.py` | **In progress** — 87 tests across 3 classes (`TestStockMove` 69 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
 | `test_warehouse_routing.py` | **In progress** — 22 tests across 3 classes (`TestWarehouseRouting` 8 + `TestWarehouseRoutingMultiCompany` 1 + `TestPutaway` 13), see §2 |
 | `test_transfer_flow.py` | **In progress** — 41 tests across 2 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4), see §2 |
 | `test_scrap.py` | **In progress** — 10 tests (`TestScrap`), see §2 |
-| `test_packaging.py` | **In progress** — 3 tests (`TestPackaging`), see §2 |
+| `test_packing.py` | **In progress** — 3 tests (`TestPacking`), see §2 |
 | `test_reporting.py` | **In progress** — 6 tests (`TestDeliverySlipReport`), see §2 |
 | `test_lot_serial.py` | **In progress** — 7 tests (`TestLotSerial`), see §2 |
 | `test_batch_wave.py` | Empty scaffold |
@@ -58,15 +60,13 @@ isn't:
   interesting") - see the tail of `test_stock_return_picking.md` and the
   matching SKILL.md entries for exactly what changed and why.
 - `test_inventory.py` + `test_quant_inventory_mode.py` (→
-  `test_inventory_adjustment.py`, plus one test moved into
-  `test_scrap.py`) — **not yet reviewed**. Triaged solo end-to-end and
-  verified against a real DB (full `/stock` tag 196/196), but no one has
-  checked the actual keep/merge/drop judgment calls or the new test
-  bodies themselves yet. Review `test_inventory.md` (full
-  test-by-test rationale) and/or the two `archive/test_inventory.py` /
-  `archive/test_quant_inventory_mode.py` sections of
-  `test_comparison_review.html` (flagged there too) before treating this
-  batch as final.
+  `test_inventory_adjustment.py`, plus one test each moved into
+  `test_scrap.py` and `test_move.py`) — **reviewed**. Several corrections
+  already applied on review (see `test_inventory.md`'s own Follow-up
+  entries: strengthened the basic apply test, restored dropped
+  `_gather`/`_get_available_quantity` coverage, relocated one test into
+  `TestStockMoveMultiStepPull`, added a new sibling test for the conflict
+  wizard's `action_keep_difference()`).
 
 **`test_move.py` triage: COMPLETE.** Every one of its 170 original test
 methods has now been examined and decided — kept/ported, dropped, merged,
@@ -1419,11 +1419,102 @@ triage: **171/171 (100%)**, genuinely complete now. `TestStockMove` 68 →
 69, `test_move.py` 86 tests total. Tallies: **131 kept, 40 dropped**.
 Real DB: full `/stock` tag **197/197 passing, 0 errors** (up from 196).
 
+**Follow-up 13** - User asked to move
+`test_inventory_adjustment_frees_and_restores_a_chained_moves_reservation`
+out of `test_inventory_adjustment.py` into `test_move.py`'s
+`TestStockMoveMultiStepPull` - its own hand-wired two-move chain was
+exactly what that class exists to replace with a real, fully-linked pull
+chain. Rewritten onto that class's own `self._sell()` setup rather than
+relocated as-is; renamed
+`test_inventory_adjustment_frees_and_restores_the_ships_reservation`.
+`test_inventory_adjustment.py` → 19 tests, `TestStockMoveMultiStepPull` →
+7, `test_move.py` → 87 tests total. Full details in `test_inventory.md`'s
+"Follow-up: moved..." section. Real DB: full `/stock` tag **197/197
+passing, 0 errors** (net unchanged - pure relocation).
+
+**Follow-up 14** - added `test_outdated_inventory_count_opens_a_conflict_wizard_keep_difference`,
+sibling to `test_outdated_inventory_count_opens_a_conflict_wizard`
+(exercises the conflict wizard's `action_keep_difference()` instead of
+`action_keep_counted_quantity()` - reapplies the original shortfall on
+top of the quant's current actual quantity, rather than reasserting the
+absolute counted number). Not archive-derived - added directly during
+review. `test_inventory_adjustment.py` → 20 tests. Real DB: full
+`/stock` tag **198/198 passing, 0 errors** (up from 197).
+
+**Follow-up 15** - dropped `test_setting_both_quantity_and_inventory_quantity_together_raises`
+on review ("no real value" → "or just merge it in an existing test"),
+folding its one real assertion into
+`test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location`
+instead of dropping outright. Caught a subtlety first: `write()`'s own
+inventory-mode field restriction (`_get_forbidden_fields_write()`)
+doesn't include `quantity`, only the check inside `create()`'s
+inventory-mode branch does - a first attempt using `write()` would have
+been a silently-broken assertion; fixed to use `create()`, matching the
+original mechanism. `test_inventory_adjustment.py` → 19 tests. Real DB:
+full `/stock` tag **197/197 passing, 0 errors**.
+
+**Follow-up 16** - a batch of smaller corrections from User:
+strengthened `test_reusing_a_serial_number_elsewhere_only_warns` to
+assert the actual warning message text, not just that one exists;
+renamed every `stock.lot` variable created for `self.product_serial`
+from `lot`/`lot1`/... to `serial`/`serial1`/... project-wide (17 tests
+across `test_inventory_adjustment.py`/`test_lot_serial.py`/
+`test_scrap.py`/`test_move.py`), leaving genuine `product_lot` cases
+untouched; merged `common.py`'s `_create_scrap()`/`_scrap()` into one
+`_scrap(..., validate=True)`; renamed `test_packaging.py` →
+`test_packing.py` (`TestPackaging` → `TestPacking`) to avoid confusion
+with `product.packaging` (this file is entirely about `stock.package`);
+dropped unnecessary `with_user(self.user_stock_manager)` on
+`stock.package`/`stock.quant` creation across
+`test_inventory_adjustment.py`/`test_move.py`/`test_warehouse_routing.py`
+(`access_stock_package_stock_user`/`access_stock_quant_user` already
+grant `stock.group_stock_user` full rights, which every test class here
+already has) - verified by actually stripping them all and running the
+full tag, not by assuming; and added a new test,
+`test_counting_the_same_quantity_still_leaves_a_zero_quantity_move_as_a_record`,
+reviving the lesson behind the archived `test_inventory_outdate_3`
+(dropped earlier in this file's own triage) from the angle that
+actually matters - confirmed via `_apply_inventory()`'s own code that a
+same-as-before count still creates a 0-quantity, `'done'` move as a
+record. `test_inventory_adjustment.py` → 20 tests. Full details in
+`test_inventory.md`'s matching Follow-up section. Real DB: full
+`/stock` tag **198/198 passing, 0 errors** (up from 197).
+
 ## 2. Metrics
 
-### Before (original suite, structural — never executed; User's instruction
-is to never run the archived tests, so these are read/grep-derived counts,
-not measured runtime)
+### Runtime benchmark (one-off, on request only — not auto-refreshed)
+
+User asked for a real before/after runtime comparison. This is the one
+exception to the "never run the archived tests" rule below - it's a
+point-in-time snapshot, taken by temporarily checking out the pre-refactor
+commit (`1707c57db7a8^`, before the whole-suite reorganization squash) into
+a throwaway git worktree, running the original files there against a real
+Postgres DB, then diffing against the current suite the same way. The
+worktree was removed immediately after; nothing about this requires or
+implies re-running the archived suite routinely - **redo this only if
+explicitly asked again**, not as part of normal triage work.
+
+| File(s) | Before (archived) | After (new suite) | Change |
+|---|---|---|---|
+| `test_move.py` | 171 tests · 28.86s · 20,519 queries | 87 tests · 12.65s · 10,265 queries | **2.3x faster, 2.0x fewer queries** |
+| `test_inventory.py` + `test_quant_inventory_mode.py` | 29 tests · 2.71s · 2,191 queries | 19 tests in `test_inventory_adjustment.py` · 2.20s · 1,552 queries (2 more landed in `test_scrap.py`/`test_move.py`) | **1.2x faster, 1.4x fewer queries** |
+| `test_move2.py` | 87 tests · 27.09s · 21,828 queries | *scattered across `test_transfer_flow.py`/`test_warehouse_routing.py`/`test_move.py` - no single matching file* | — |
+| `test_stock_return_picking.py` | 8 tests · 3.58s · 2,744 queries | *same, scattered into `test_transfer_flow.py`* | — |
+| **All 5 files combined** | **295 tests · 68.20s · 47,158 queries** | **197 tests, the whole current `/stock` tag · 35.12s · 26,164 queries** | **~1.9x faster, ~1.8x fewer queries** |
+
+Headline: the new suite is almost twice as fast and uses ~45% fewer
+queries, despite a third fewer test methods (197 vs 295) - and it's
+cheaper per test on average too (0.178s/132.8 queries per test now vs
+0.231s/159.9 queries per test before), not just in aggregate. `test_move2.py`
+and `test_stock_return_picking.py` don't map onto one single new file
+(their kept tests scattered across multiple feature-area bucket files per
+the reorg), so no isolated "after" number exists for those two
+specifically - the combined total is the fair comparison there.
+
+### Before (original suite, structural — never executed except for the
+one-off benchmark above; the general rule is to never run the archived
+tests, so day-to-day these are read/grep-derived counts, not measured
+runtime)
 
 - `archive/test_move.py`: 7,131 lines, 1 class (`TestStockMove`), 170 test
   methods, no sub-grouping, numbered non-descriptive names
@@ -1632,10 +1723,10 @@ not measured runtime)
   account: 18 kept as their own method here, 7 merged, 3
   dropped). First real content in this bucket file. Real DB run:
   **20/20 passing, 0 errors**.
-- `addons/stock/tests/test_packaging.py`: 92 lines, 3 tests
-  (`TestPackaging`), covering `test_put_in_pack_1..3` from the archive
-  (see §1). First real content in this bucket file. Real DB run:
-  **3/3 passing, 0 errors**.
+- `addons/stock/tests/test_packing.py` (renamed from `test_packaging.py`,
+  see Follow-up 16): 3 tests (`TestPacking`, renamed from
+  `TestPackaging`), covering `test_put_in_pack_1..3` from the archive
+  (see §1). Real DB run: **3/3 passing, 0 errors**.
 - `addons/stock/tests/test_reporting.py`: 192 lines, 6 tests
   (`TestDeliverySlipReport`; `TestReporting` itself still empty),
   covering `test_move_line_aggregated_product_quantities*` and

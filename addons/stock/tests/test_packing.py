@@ -3,7 +3,7 @@
 from odoo.addons.stock.tests.common import TestStockCommon
 
 
-class TestPackaging(TestStockCommon):
+class TestPacking(TestStockCommon):
     """ Packages: put in pack, package propagation, and negative-quant
     reconciliation.
     """

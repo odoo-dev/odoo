@@ -532,7 +532,7 @@ class TestPutaway(TestStockCommon):
         })
         child_loc = self._create_location('Child Location', storage_category_id=storage_category.id)
         other_product = self._create_product(name='Other Product')
-        self.env['stock.quant'].with_user(self.user_stock_manager).create({
+        self.env['stock.quant'].create({
             'product_id': other_product.id,
             'location_id': child_loc.id,
             'quantity': 1,
@@ -558,7 +558,7 @@ class TestPutaway(TestStockCommon):
         storage_category = self.env['stock.storage.category'].with_user(self.user_stock_manager).create({'name': 'Storage category'})
         package_type = self.env['stock.package.type'].with_user(self.user_stock_manager).create({'name': 'Package Type'})
         child_loc = self._create_location('Child Location', storage_category_id=storage_category.id)
-        package = self.env['stock.package'].with_user(self.user_stock_manager).create({'package_type_id': package_type.id})
+        package = self.env['stock.package'].create({'package_type_id': package_type.id})
         self.env['stock.putaway.rule'].with_user(self.user_stock_manager).create({
             'product_id': self.product.id,
             'location_in_id': self.stock_location.id,
@@ -596,7 +596,7 @@ class TestPutaway(TestStockCommon):
             'sublocation': 'closest_location',
         })
 
-        package1 = self.env['stock.package'].with_user(self.user_stock_manager).create({'package_type_id': package_type.id})
+        package1 = self.env['stock.package'].create({'package_type_id': package_type.id})
         move1 = self._create_move(self.product, self.supplier_location, self.stock_location, product_uom_qty=100)
         move1._action_confirm()
         move1.move_line_ids.quantity = 100
@@ -605,7 +605,7 @@ class TestPutaway(TestStockCommon):
         move1._action_done()
         self.assertEqual(package1.location_id, child_loc)
 
-        package2 = self.env['stock.package'].with_user(self.user_stock_manager).create({'package_type_id': package_type.id})
+        package2 = self.env['stock.package'].create({'package_type_id': package_type.id})
         move2 = self._create_move(self.product, self.supplier_location, self.stock_location, product_uom_qty=100)
         move2._action_confirm()
         move2.move_line_ids.quantity = 100

@@ -328,9 +328,14 @@ class TestStockCommon(BaseCommon):
         """
         self._create_procurement(product, location or self.customer_location, quantity, **values)
 
-    def _create_scrap(self, product, quantity, src_location=None, dst_location=None, **values):
+    def _scrap(self, product, quantity, src_location=None, dst_location=None, validate=True, **values):
         """ Create a scrap move (`is_scrap=True`) from `self.stock_location`
-        to `self.scrap_location` by default - not yet scrapped. """
+        to `self.scrap_location` by default, and immediately commit it.
+
+        :param validate: commit the scrap immediately via `_action_scrap()`
+            (default), or leave it freshly created, for tests that need
+            manual control before scrapping.
+        """
         scrap_values = {
             'is_scrap': True,
             'product_id': product.id,
@@ -340,13 +345,9 @@ class TestStockCommon(BaseCommon):
             'company_id': self.env.company.id,
         }
         scrap_values.update(values)
-        return self.env['stock.move'].with_user(self.user_stock_manager).create(scrap_values)
-
-    def _scrap(self, product, quantity, src_location=None, dst_location=None, **values):
-        """ Create and immediately commit a scrap move - alias for
-        `_create_scrap()` followed by `_action_scrap()`. """
-        scrap = self._create_scrap(product, quantity, src_location, dst_location, **values)
-        scrap._action_scrap()
+        scrap = self.env['stock.move'].with_user(self.user_stock_manager).create(scrap_values)
+        if validate:
+            scrap._action_scrap()
         return scrap
 
     def _process_backorder_wizard(self, action, cancel_backorder=False):
@@ -393,3 +394,12 @@ class TestStockCommon(BaseCommon):
         }
         orderpoint_values.update(values)
         return self.env['stock.warehouse.orderpoint'].with_user(self.user_stock_manager).create(orderpoint_values)
+
+    def _enable_lot(self):
+        """ Grant both `self.user_stock_manager` and `self.user_stock_user`
+        `stock.group_production_lot` - needed for anything that touches
+        lot/serial settings or relies on lot-tracking-aware behavior (e.g.
+        a count wizard's sibling-quant expansion), which the group doesn't
+        have by default. """
+        lot_group = self.quick_ref('stock.group_production_lot')
+        (self.user_stock_manager | self.user_stock_user).sudo().group_ids = [Command.link(lot_group.id)]

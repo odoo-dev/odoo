@@ -99,7 +99,7 @@ class TestScrap(TestStockCommon):
         insufficient-quantity wizard; confirming anyway forces a negative
         quant, scaled correctly for the scrap's own UoM. """
         self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 1)
-        scrap = self._create_scrap(self.product, 1, uom_id=self.uom_pack_6.id)
+        scrap = self._scrap(self.product, 1, uom_id=self.uom_pack_6.id, validate=False)
 
         warning = scrap.action_scrap()
 
@@ -118,13 +118,13 @@ class TestScrap(TestStockCommon):
         `onchange()` directly rather than through a Form, since what's under
         test is the warning's own content and Form only logs it, it doesn't
         hand it back for an assertion. """
-        lot = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
         shelf_1 = self._create_location('Shelf 1')
         shelf_2 = self._create_location('Shelf 2')
-        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf_1, 1, lot_id=lot)
-        scrap = self._create_scrap(self.product_serial, 0, src_location=shelf_2)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf_1, 1, lot_id=serial)
+        scrap = self._scrap(self.product_serial, 0, src_location=shelf_2, validate=False)
 
-        warning = scrap.onchange({'lot_ids': [Command.link(lot.id)]}, ['lot_ids'], {'lot_ids': {'context': {}}})
+        warning = scrap.onchange({'lot_ids': [Command.link(serial.id)]}, ['lot_ids'], {'lot_ids': {'context': {}}})
 
         self.assertIn('Unavailable Serial numbers', warning.get('warning', {}).get('message', ''))
 
@@ -169,7 +169,7 @@ class TestScrap(TestStockCommon):
         does. """
         shelf_1 = self._create_location('Shelf 1')
         self.env['stock.quant']._update_available_quantity(self.product, shelf_1, 10)
-        scrap = self._create_scrap(self.product, 5)
+        scrap = self._scrap(self.product, 5, validate=False)
 
         warning = scrap.action_scrap()
 

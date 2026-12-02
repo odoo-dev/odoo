@@ -408,17 +408,17 @@ class TestStockMove(TestStockCommon):
         """ A negative quant for one lot doesn't block reservation from a
         different, positive lot of the same product - the positive lot is the
         one actually assigned to the move. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, -1, lot_id=lot1)
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, -1, lot_id=serial1)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
 
         self.assertEqual(move.state, 'assigned')
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot2)
+        self.assertEqual(move.move_line_ids.lot_id, serial2)
 
     def test_reservation_respects_uom_rounding(self):
         """ A move in a coarser UoM (a pack of 6) than the quants (units)
@@ -451,18 +451,18 @@ class TestStockMove(TestStockCommon):
         """ A move in a coarser UoM than the quants reserves across however
         many quants it takes to round up to a whole unit of that UoM - each
         move line still carries the quants' own (finer) UoM, not the move's. """
-        lots = self.env['stock.lot'].create([
-            {'name': f'lot{index}', 'product_id': self.product_serial.id} for index in range(6)
+        serials = self.env['stock.lot'].create([
+            {'name': f'serial{index}', 'product_id': self.product_serial.id} for index in range(6)
         ])
-        for lot in lots:
-            self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+        for serial in serials:
+            self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, uom_id=self.uom_pack_6.id, validate=False)
         move._action_confirm()
         self.assertEqual(move.state, 'assigned')
         self.assertEqual(len(move.move_line_ids), 6)
         self.assertEqual(move.move_line_ids.uom_id, self.uom_unit)
-        self.assertEqual(move.move_line_ids.lot_id, lots)
+        self.assertEqual(move.move_line_ids.lot_id, serials)
 
         self._validate_move(move)
 
@@ -647,7 +647,7 @@ class TestStockMove(TestStockCommon):
         """ Unreserving a move reserved across several quants frees the
         reservation on all of them, not just one. """
         self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 3)
-        self.env['stock.quant'].with_user(self.user_stock_manager).create({
+        self.env['stock.quant'].create({
             'product_id': self.product.id,
             'location_id': self.stock_location.id,
             'quantity': 2,
@@ -667,12 +667,12 @@ class TestStockMove(TestStockCommon):
     def test_unreserve_with_negative_quant(self):
         """ Reserving against a mix of a negative and a positive quant, then
         unreserving, correctly restores each quant's own reserved quantity. """
-        negative_quant = self.env['stock.quant'].with_user(self.user_stock_manager).create({
+        negative_quant = self.env['stock.quant'].create({
             'product_id': self.product.id,
             'location_id': self.stock_location.id,
             'quantity': -10,
         })
-        positive_quant = self.env['stock.quant'].with_user(self.user_stock_manager).create({
+        positive_quant = self.env['stock.quant'].create({
             'product_id': self.product.id,
             'location_id': self.stock_location.id,
             'quantity': 30,
@@ -847,7 +847,7 @@ class TestStockMove(TestStockCommon):
         quants to that new combination directly. """
         lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_lot.id})
         lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_lot.id})
-        package = self.env['stock.package'].with_user(self.user_stock_manager).create({'name': 'Package'})
+        package = self.env['stock.package'].create({'name': 'Package'})
         self.env['stock.quant']._update_available_quantity(
             self.product_lot, self.stock_location, 1, lot_id=lot1, package_id=package)
         self.env['stock.quant']._update_available_quantity(self.product_lot, self.stock_location, 1, lot_id=lot2)
@@ -976,17 +976,17 @@ class TestStockMove(TestStockCommon):
         """ Adding move lines with fresh serial numbers to an already-done
         move updates the quants immediately, landing exactly at 0 - not
         negative. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=2)
         self._check_inventory(self.product_serial, {self.stock_location: 0})
 
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 2)
-        lot3 = self.env['stock.lot'].create({'name': 'lot3', 'product_id': self.product_serial.id})
-        lot4 = self.env['stock.lot'].create({'name': 'lot4', 'product_id': self.product_serial.id})
+        serial3 = self.env['stock.lot'].create({'name': 'serial3', 'product_id': self.product_serial.id})
+        serial4 = self.env['stock.lot'].create({'name': 'serial4', 'product_id': self.product_serial.id})
 
         self.env['stock.move.line'].with_user(self.user_stock_manager).create({
             'move_id': move.id,
@@ -995,7 +995,7 @@ class TestStockMove(TestStockCommon):
             'uom_id': move.uom_id.id,
             'location_id': move.location_id.id,
             'location_dest_id': move.location_dest_id.id,
-            'lot_id': lot3.id,
+            'lot_id': serial3.id,
         })
         self.env['stock.move.line'].with_user(self.user_stock_manager).create({
             'move_id': move.id,
@@ -1004,36 +1004,36 @@ class TestStockMove(TestStockCommon):
             'uom_id': move.uom_id.id,
             'location_id': move.location_id.id,
             'location_dest_id': move.location_dest_id.id,
-            'lot_id': lot4.id,
+            'lot_id': serial4.id,
         })
 
         self._check_inventory(self.product_serial, {self.stock_location: 0})
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot3)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot4)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial3)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial4)
 
     def test_edit_done_move_line_lot_to_unavailable_lot_consumes_untracked_quant(self):
         """ Editing a done move line's lot to one with no matching quant at
         all doesn't go negative under that lot - it falls back to consuming
         the untracked quant instead, the same way a fresh reservation
         would. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=2)
         self._check_inventory(self.product_serial, {self.stock_location: 0})
 
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1)
-        lot3 = self.env['stock.lot'].create({'name': 'lot3', 'product_id': self.product_serial.id})
-        move.move_line_ids[1].lot_id = lot3
+        serial3 = self.env['stock.lot'].create({'name': 'serial3', 'product_id': self.product_serial.id})
+        move.move_line_ids[1].lot_id = serial3
 
         self._check_inventory(self.product_serial, {self.stock_location: 1})
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot3)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial3)
 
     # ---- Move line destination location ----
 
@@ -1278,7 +1278,7 @@ class TestStockMove(TestStockCommon):
         gram_uom = self.quick_ref('uom.product_uom_gram')
         kg_uom = self.quick_ref('uom.product_uom_kgm')
         product = self._create_product(name='Gram Product', uom_id=gram_uom.id)
-        quant = self.env['stock.quant'].with_user(self.user_stock_manager).create({
+        quant = self.env['stock.quant'].create({
             'product_id': product.id,
             'location_id': self.stock_location.id,
             'quantity': 1000000,
@@ -1349,21 +1349,21 @@ class TestStockMove(TestStockCommon):
         lines' lots to brand-new lots (not yet backed by any quant) before
         validating doesn't disturb the quants, and validating still lands
         exactly at 0, not negative. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 2)
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=4, validate=False)
         move._action_confirm()
         self.assertEqual(len(move.move_line_ids), 4)
 
-        lot3 = self.env['stock.lot'].create({'name': 'lot3', 'product_id': self.product_serial.id})
-        lot4 = self.env['stock.lot'].create({'name': 'lot4', 'product_id': self.product_serial.id})
+        serial3 = self.env['stock.lot'].create({'name': 'serial3', 'product_id': self.product_serial.id})
+        serial4 = self.env['stock.lot'].create({'name': 'serial4', 'product_id': self.product_serial.id})
         untracked_lines = move.move_line_ids.filtered(lambda ml: not ml.lot_id)
-        untracked_lines[0].lot_id = lot3
-        untracked_lines[1].lot_id = lot4
+        untracked_lines[0].lot_id = serial3
+        untracked_lines[1].lot_id = serial4
 
         self._validate_move(move)
 
@@ -1379,12 +1379,12 @@ class TestStockMove(TestStockCommon):
         move._action_confirm()
         self.assertEqual(move.state, 'assigned')
 
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
         move_line = move.move_line_ids
-        move_line.lot_id = lot1
+        move_line.lot_id = serial1
         self.assertEqual(move_line.quantity_product_uom, 1)
-        move_line.lot_id = lot2
+        move_line.lot_id = serial2
         self.assertEqual(move_line.quantity_product_uom, 1)
 
         self._validate_move(move)
@@ -1398,29 +1398,29 @@ class TestStockMove(TestStockCommon):
         away, before any unreserve happens. Unreserving afterwards correctly
         leaves both quants - the lot and the untracked one - available side
         by side, without error. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot1)
+        self.assertEqual(move.move_line_ids.lot_id, serial1)
 
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1)
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
-        move.move_line_ids.lot_id = lot2
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
+        move.move_line_ids.lot_id = serial2
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=lot1)
+        self.assertEqual(move.move_line_ids.lot_id, serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=serial1)
 
         move._do_unreserve()
 
         self.assertEqual(move.quantity, 0)
         self.assertFalse(move.move_line_ids)
         quants = self.env['stock.quant']._gather(self.product_serial, self.stock_location)
-        lot1_quant = quants.filtered(lambda q: q.lot_id == lot1)
+        serial1_quant = quants.filtered(lambda q: q.lot_id == serial1)
         untracked_quant = quants.filtered(lambda q: not q.lot_id)
-        self.assertEqual(lot1_quant.quantity - lot1_quant.reserved_quantity, 1)
+        self.assertEqual(serial1_quant.quantity - serial1_quant.reserved_quantity, 1)
         self.assertEqual(untracked_quant.quantity - untracked_quant.reserved_quantity, 1)
 
     def test_reservation_reassigned_lot_goes_negative_without_affecting_other_quants(self):
@@ -1428,20 +1428,20 @@ class TestStockMove(TestStockCommon):
         negative quant only for that lot - an unrelated large positive quant
         for a different lot, and an unrelated pre-existing negative quant,
         are both left untouched. """
-        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
-        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 10, lot_id=lot1)
+        serial1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        serial2 = self.env['stock.lot'].create({'name': 'serial2', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 10, lot_id=serial1)
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1)
         self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, -1)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
-        move.move_line_ids.lot_id = lot2
+        move.move_line_ids.lot_id = serial2
 
         self._validate_move(move)
 
-        self._check_inventory(self.product_serial, {self.stock_location: 10}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: -1}, lot=lot2)
+        self._check_inventory(self.product_serial, {self.stock_location: 10}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: -1}, lot=serial2)
 
 
 class TestStockMoveMultiStep(TestStockCommon):
@@ -1834,3 +1834,32 @@ class TestStockMoveMultiStepPull(TestStockCommon):
         output_quant = self.env['stock.quant']._gather(self.product, self.output_location)
         self.assertEqual(output_quant.quantity, 15)
         self.assertEqual(output_quant.reserved_quantity, 10)
+
+    def test_inventory_adjustment_frees_and_restores_the_ships_reservation(self):
+        """ Counting less than what's at Output (where the ship reserves
+        from) frees exactly the shortfall - the ship falls back to
+        partially available; counting the difference back in later gets
+        it picked back up automatically on the next assign. """
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10)
+        self._sell(self.product, 10)
+        pick = self.env['stock.move'].search([('picking_type_id', '=', self.picking_type_pick.id)])
+        ship = self.env['stock.move'].search([('picking_type_id', '=', self.picking_type_out.id)])
+
+        pick.quantity = 10
+        pick.picked = True
+        pick.picking_id._action_done()
+        self.assertEqual(ship.state, 'assigned')
+
+        output_quant = self.env['stock.quant']._gather(self.product, self.output_location)
+        output_quant.inventory_quantity = 8
+        output_quant.action_apply_inventory()
+
+        self.assertEqual(ship.state, 'partially_available')
+        self.assertEqual(ship.quantity, 8)
+
+        output_quant.inventory_quantity = 10
+        output_quant.action_apply_inventory()
+        ship._action_assign()
+
+        self.assertEqual(ship.state, 'assigned')
+        self.assertEqual(ship.quantity, 10)

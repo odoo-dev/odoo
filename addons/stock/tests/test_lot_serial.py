@@ -18,8 +18,8 @@ class TestLotSerial(TestStockCommon):
         id (not just by name) auto-corrects the line's source location to
         where that lot's quant actually is. """
         pack_location = self._create_location('Pack')
-        lot1 = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
-        self.env['stock.quant']._update_available_quantity(self.product_serial, pack_location, 1, lot_id=lot1)
+        serial = self.env['stock.lot'].create({'name': 'serial1', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, pack_location, 1, lot_id=serial)
 
         move = self._create_move(self.product_serial, self.supplier_location, self.stock_location, product_uom_qty=1)
         move_line = self.env['stock.move.line'].create({
@@ -29,19 +29,19 @@ class TestLotSerial(TestStockCommon):
             'uom_id': move.uom_id.id,
             'location_id': move.location_id.id,
             'location_dest_id': move.location_dest_id.id,
-            'lot_name': lot1.name,
+            'lot_name': serial.name,
         })
 
         warning = move_line._onchange_serial_number()
         self.assertTrue(warning)
 
-        move_line.write({'lot_name': False, 'lot_id': lot1.id})
+        move_line.write({'lot_name': False, 'lot_id': serial.id})
         warning = move_line._onchange_serial_number()
         self.assertTrue(warning)
         self.assertEqual(move_line.location_id, pack_location)
 
         move_line.write({'lot_name': False, 'lot_id': False})
-        warning = move.onchange({'lot_ids': [Command.link(lot1.id)]}, ['lot_ids'], {'lot_ids': {'context': {}}})
+        warning = move.onchange({'lot_ids': [Command.link(serial.id)]}, ['lot_ids'], {'lot_ids': {'context': {}}})
         self.assertIn('Unavailable Serial numbers', warning.get('warning', {}).get('message', ''))
 
     def test_setting_move_lot_ids_guesses_each_lines_location_and_package(self):
@@ -50,25 +50,25 @@ class TestLotSerial(TestStockCommon):
         that serial's quant actually sits - falling back to the move's own
         source location when a serial is somewhere unexpected. """
         shelf = self._create_location('Shelf')
-        lots = self.env['stock.lot'].create([
+        serials = self.env['stock.lot'].create([
             {'name': name, 'product_id': self.product_serial.id} for name in ['sn01', 'sn02', 'sn03']
         ])
         package = self.env['stock.package'].create({'name': 'Pack A'})
 
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lots[0])
-        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf, 1, lot_id=lots[1], package_id=package)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serials[0])
+        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf, 1, lot_id=serials[1], package_id=package)
         # Outside the move's source location's own hierarchy entirely - not
         # reachable, so the line falls back to the move's own source.
-        self.env['stock.quant']._update_available_quantity(self.product_serial, self.scrap_location, 1, lot_id=lots[2])
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.scrap_location, 1, lot_id=serials[2])
 
         move = self._create_move(self.product_serial, self.stock_location, self.customer_location, product_uom_qty=3)
         move._action_confirm()
-        move.lot_ids = lots
+        move.lot_ids = serials
 
         self.assertRecordValues(move.move_line_ids, [
-            {'location_id': self.stock_location.id, 'lot_id': lots[0].id, 'package_id': False},
-            {'location_id': shelf.id, 'lot_id': lots[1].id, 'package_id': package.id},
-            {'location_id': self.stock_location.id, 'lot_id': lots[2].id, 'package_id': False},
+            {'location_id': self.stock_location.id, 'lot_id': serials[0].id, 'package_id': False},
+            {'location_id': shelf.id, 'lot_id': serials[1].id, 'package_id': package.id},
+            {'location_id': self.stock_location.id, 'lot_id': serials[2].id, 'package_id': False},
         ])
 
     def test_tracked_move_quantity_and_lot_ids_combined_write(self):
@@ -79,11 +79,11 @@ class TestLotSerial(TestStockCommon):
         delivery, broken traceability). Growing the quantity back up
         re-autopopulates lines, for whichever lots are specified or the next
         available ones otherwise. """
-        lots = self.env['stock.lot'].create([
+        serials = self.env['stock.lot'].create([
             {'name': 'SN-%d' % index, 'product_id': self.product_serial.id} for index in range(1, 7)
         ])
-        for lot in lots:
-            self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+        for serial in serials:
+            self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial)
 
         move = self._out_move(self.product_serial, product_uom_qty=6, validate=False)
         move._action_confirm()
@@ -97,10 +97,10 @@ class TestLotSerial(TestStockCommon):
         self.assertFalse(move.move_line_ids)
         self.assertEqual(move.quantity, 0.0)
 
-        move.write({'quantity': 2.0, 'lot_ids': [Command.set((lots[1] | lots[2]).ids)]})
+        move.write({'quantity': 2.0, 'lot_ids': [Command.set((serials[1] | serials[2]).ids)]})
         self.assertRecordValues(move.move_line_ids, [
-            {'lot_id': lots[1].id},
-            {'lot_id': lots[2].id},
+            {'lot_id': serials[1].id},
+            {'lot_id': serials[2].id},
         ])
 
         move.quantity = 3.0
@@ -145,8 +145,8 @@ class TestLotSerial(TestStockCommon):
         self.assertEqual(delivery.state, 'assigned')
         self.assertFalse(delivery.move_line_ids.lot_id)
 
-        lot = self.env['stock.lot'].create({'name': 'sn1', 'product_id': self.product_serial.id})
-        delivery.move_line_ids.lot_id = lot
+        serial = self.env['stock.lot'].create({'name': 'sn1', 'product_id': self.product_serial.id})
+        delivery.move_line_ids.lot_id = serial
         delivery.move_ids.picked = True
         delivery.button_validate()
 

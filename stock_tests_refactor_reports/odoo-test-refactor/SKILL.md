@@ -400,6 +400,41 @@ below).
    (00_MASTER_SUMMARY.md, dashboard.html, test_comparison_review.html) are
    shared by every task: on a merge conflict, regenerate them, never
    hand-merge.
+18. **Before reaching for `with_user(self.user_stock_manager)` (or any
+   elevated test user), check the model's actual `ir.access.csv` rights
+   for the plain class-level user first.** It's common for a model to
+   already grant the base group (e.g. `stock.group_stock_user`) full
+   CRUD, in which case the elevation is unnecessary ceremony, not a
+   requirement — every test class already has that base group via
+   `_test_user_groups`. Reserve the elevated user for things genuinely
+   gated to it (creating a `stock.warehouse`, a `product.packaging.type`,
+   editing a product's allowed UoMs, ...). Don't assume caution means
+   "always elevate" — verify, don't default.
+19. **`odoo-bin` also takes `--test-file=path/to/test_file.py`**, which
+   runs every test in that one file without needing to type its class
+   name(s) — a shorthand for `--test-tags`, not a separate discovery
+   mechanism: it just appends the file's absolute path as one more
+   `--test-tags` spec, so the file must already be importable via its
+   module's own `tests/__init__.py` for anything to be found at all
+   (pointing it at an unregistered file gives "0 tests", not an error).
+   Handy for running every class of an already-registered multi-class
+   file at once; not a way to skip registering a throwaway probe file.
+20. **When told to move a test into another class, check whether that
+   class has its own established real-mechanism setup to rewrite the
+   test onto, not just relocate it keeping its old approach.** Same
+   spirit as point 13 ("don't hand-wire, use the real chain") — a class
+   built around a real flow (e.g. a multi-step pull chain) exists so
+   that a test moved into it should be rebuilt on that flow's own
+   idiomatic setup, not dragged in with whatever ad hoc wiring it used
+   where it lived before.
+21. **A test dropped during triage as "doesn't assert anything
+   interesting" doesn't mean the *scenario* it covers has no real lesson
+   in it.** If a dropped archived test resurfaces later (User asks for
+   "a test that does X", and X turns out to match something already
+   triaged away), re-examine the original scenario on its own merits —
+   check what the code actually does for that case — rather than
+   assuming "dropped" settled the question for good; the original test
+   may simply have failed to assert the interesting part.
 
 
 ## Where things live
@@ -427,7 +462,12 @@ Inside `<REPORTS>/`:
 - `test_comparison_review.html` — old-vs-new code side by side, split by archived
   file then cluster, one collapsed row per test (old name → decision → new name);
   dropped tests show the closest existing coverage. Same no-deps convention;
-  regenerate from the triage logs and current test files when it drifts.
+  regenerate from the triage logs and current test files when it drifts. A
+  genuinely new, non-archive-derived test gets a row too — inline in the
+  cluster it topically belongs to, not a separate section — using the
+  `row-newnoarchivedorigin` pattern (`row-old` says "new, no archived origin",
+  `col-old` is a `code-empty` placeholder, `row-new` carries a `.new-tag`),
+  linking to a sibling row's id in the why-text when one exists.
 - `odoo-test-refactor/` — this skill, plus `board.sh` (read-only task board).
   Symlink the folder into the skills folder so Claude Code discovers it; if it goes
   missing, check that `<REPO>` is on the refactor branch before assuming it was

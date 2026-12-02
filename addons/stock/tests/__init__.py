@@ -9,7 +9,7 @@ from . import (
     test_inventory_adjustment,
     test_lot_serial,
     test_move,
-    test_packaging,
+    test_packing,
     test_reporting,
     test_scrap,
     test_transfer_flow,

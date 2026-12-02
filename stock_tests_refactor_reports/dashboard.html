@@ -126,18 +126,35 @@
     <table>
       <thead><tr><th>Test file</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>test_move.py</td><td class="status-progress">In progress — 86 tests, 3 classes</td></tr>
+        <tr><td>test_move.py</td><td class="status-progress">In progress — 87 tests, 3 classes</td></tr>
         <tr><td>test_warehouse_routing.py</td><td class="status-progress">In progress — 22 tests, 3 classes</td></tr>
         <tr><td>test_transfer_flow.py</td><td class="status-progress">In progress — 41 tests, 2 classes</td></tr>
         <tr><td>test_scrap.py</td><td class="status-progress">In progress — 10 tests</td></tr>
-        <tr><td>test_packaging.py</td><td class="status-progress">In progress — 3 tests</td></tr>
+        <tr><td>test_packing.py</td><td class="status-progress">In progress — 3 tests</td></tr>
         <tr><td>test_reporting.py</td><td class="status-progress">In progress — 6 tests</td></tr>
         <tr><td>test_lot_serial.py</td><td class="status-progress">In progress — 7 tests</td></tr>
-        <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 20 tests <span style="color:#b5590a">(pending review)</span></td></tr>
+        <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 20 tests</td></tr>
         <tr><td>test_batch_wave.py</td><td class="status-empty">Empty scaffold</td></tr>
         <tr><td style="text-decoration: line-through; color: var(--muted);">test_multicompany.py</td><td class="status-empty">Deleted — its one test moved to test_warehouse_routing.py</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <h2>Runtime benchmark <span style="font-weight: 400; font-size: 12px; color: var(--muted);">(one-off snapshot - not auto-refreshed, redo only on request)</span></h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>File(s)</th><th>Before (archived)</th><th>After (new suite)</th><th>Change</th></tr></thead>
+      <tbody>
+        <tr><td>test_move.py</td><td>171 tests · 28.86s · 20,519 queries</td><td>87 tests · 12.65s · 10,265 queries</td><td class="status-done">2.3x faster, 2.0x fewer queries</td></tr>
+        <tr><td>test_inventory.py + test_quant_inventory_mode.py</td><td>29 tests · 2.71s · 2,191 queries</td><td>19 tests (<code>test_inventory_adjustment.py</code>) · 2.20s · 1,552 queries</td><td class="status-done">1.2x faster, 1.4x fewer queries</td></tr>
+        <tr><td>test_move2.py</td><td>87 tests · 27.09s · 21,828 queries</td><td colspan="2" class="status-empty">scattered across multiple bucket files - no single matching file</td></tr>
+        <tr><td>test_stock_return_picking.py</td><td>8 tests · 3.58s · 2,744 queries</td><td colspan="2" class="status-empty">scattered into test_transfer_flow.py - no single matching file</td></tr>
+        <tr><td><b>All 5 files combined</b></td><td><b>295 tests · 68.20s · 47,158 queries</b></td><td><b>197 tests, the whole current /stock tag · 35.12s · 26,164 queries</b></td><td class="status-done"><b>~1.9x faster, ~1.8x fewer queries</b></td></tr>
+      </tbody>
+    </table>
+    <p style="color: var(--muted); font-size: 12px; margin: 10px 0 0;">
+      Measured by temporarily checking out the pre-refactor commit into a throwaway git worktree and running the real original files against a real Postgres DB, then diffing against the current suite the same way - the worktree was removed right after. A snapshot, not a live metric; ask explicitly if this needs refreshing after further changes.
+    </p>
   </div>
 
   <footer>

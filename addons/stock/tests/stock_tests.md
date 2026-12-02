@@ -57,7 +57,7 @@ progresses. If something here looks stale or wrong, fix it in the same change.
     precedence, storage-category capacity, sublocation strategies).
     `TestWarehouseRouting` (routing/replenishment, not yet filled in) +
     `TestPutaway`.
-  - `test_packaging.py` — put in pack, package propagation, negative-quant
+  - `test_packing.py` — put in pack, package propagation, negative-quant
     reconciliation.
   - `test_batch_wave.py` — batch and wave picking.
   - `test_inventory_adjustment.py` — inventory counts (apply/revert), direct
@@ -188,12 +188,15 @@ progresses. If something here looks stale or wrong, fix it in the same change.
   get me a done receipt/delivery". `validate=False` returns the picking
   freshly created (`draft`) instead, for a test that needs manual control
   between confirm and validate.
-- `_create_scrap(product, quantity, src_location=None, dst_location=None, **values)`
+- `_scrap(product, quantity, src_location=None, dst_location=None, validate=True, **values)`
   — a `stock.move(is_scrap=True)` from `self.stock_location` to
-  `self.scrap_location` by default, not yet scrapped.
-- `_scrap(product, quantity, src_location=None, dst_location=None, **values)` —
-  alias for `_create_scrap()` followed by `_action_scrap()`, for the common
-  case of "just get me a done scrap".
+  `self.scrap_location` by default, followed by `_action_scrap()` for the
+  common case of "just get me a done scrap". `validate=False` returns the
+  scrap move freshly created instead, for a test that needs manual control
+  before scrapping.
+- `_enable_lot()` — grants `stock.group_production_lot` to both
+  `self.user_stock_manager` and `self.user_stock_user`, for a test that
+  touches lot/serial settings or relies on lot-tracking-aware behavior.
 - `_process_backorder_wizard(action, cancel_backorder=False)` — processes the
   `stock.backorder.confirmation` wizard action returned by `button_validate()` /
   `stock.picking.batch.action_done()`.

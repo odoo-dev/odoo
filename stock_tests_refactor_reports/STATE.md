@@ -19,10 +19,11 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
 - **Archived files fully triaged**: `test_move.py` (171/171 — file still to delete, task
   `delete-archive-test-move`), `test_move2.py`, `test_stock_return_picking.py`, `test_inventory.py` +
   `test_quant_inventory_mode.py`. The other 25 archived files are open tasks.
-- Last full run: `--test-tags /stock` **197/197, 0 errors** (history 32). The count drifts a little
+- Last full run: `--test-tags /stock` **198/198, 0 errors** (history 36). The count drifts a little
   between runs for reasons unrelated to the refactor; what matters is 0 failed / 0 errors.
-- Contributors so far: `arm` (everything up to 2026-11), `lase` (the 2026-12-02 skill split and this
-  layout). In migrated `history/` and `decisions/`, "User" means `arm`.
+- Contributors so far: `arm` (everything up to 2026-11, plus a 2026-12-02 batch reconciled onto the
+  skill split — history 36), `lase` (the 2026-12-02 skill split and this layout). In migrated
+  `history/` and `decisions/`, "User" means `arm`.
 
 ## New layout (`addons/stock/tests/`)
 
@@ -35,7 +36,7 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
 | `test_scrap.py` | `TestScrap` | scrap (second file of bucket 2) |
 | `test_inventory_adjustment.py` | `TestInventoryAdjustment` | quant counts, apply, conflicts |
 | `test_lot_serial.py` | `TestLotSerial` | lot/serial assignment mechanics |
-| `test_packaging.py` | `TestPackaging` | packages |
+| `test_packing.py` | `TestPacking` | packages |
 | `test_reporting.py` | `TestReporting` (empty), `TestDeliverySlipReport` | reports, delivery slip |
 | `test_batch_wave.py` | `TestBatchWave` (empty) | batch & wave picking |
 | `archive/` | — | pre-refactor files, never imported, never run; deleted once triaged |
@@ -49,7 +50,7 @@ Placement rules: decisions `move-vs-transfer-flow-dividing-line`, `multi-step-cl
 |---|---|---|---|
 | 1 | Transfer flow | `test_transfer_flow.py` | `triage-stock-flow`, `triage-immediate-and-picking-tours` |
 | 2 | Moves & reservation | `test_move.py`, `test_scrap.py` | `triage-move-lines`, `triage-quant` (removal strategy part) |
-| 3 | Packaging | `test_packaging.py` | `triage-packing` |
+| 3 | Packaging | `test_packing.py` (renamed from `test_packaging.py` — decision `rename-test-packaging-to-test-packing`) | `triage-packing` |
 | 4 | Batch & wave | `test_batch_wave.py` | `triage-batch-wave` |
 | 5 | Inventory adjustments | `test_inventory_adjustment.py` | `triage-quant` (CRUD/relocate part) |
 | 6 | Serial/Lot | `test_lot_serial.py` | `triage-lot-serial` |
@@ -103,3 +104,11 @@ One line each; the history entry has the full story. Add new ones here only if t
 - `action_apply_inventory()` returns `None` without conflict; the conflict wizard needs `Form.from_action` as manager (31).
 - Two chained moves: confirm them together before `_validate_move()` on the first (31).
 - After deleting a probe file, check `git status`; after a line-range `Read`, check the real line count (25, 29).
+- `_get_gather_domain()`'s `lot_id` domain always includes untracked stock (`lot_id=False`) as a
+  candidate, even under `strict=True` — isolate a lot-tracked quant with `.filtered('lot_id')` (36).
+- `write()`'s forbidden-fields check doesn't cover `quantity`; only `create()`'s own inventory-mode
+  branch blocks setting `quantity` and `inventory_quantity` together (36).
+- `_apply_inventory()` creates a move even for a diff of exactly 0, unless under a
+  `from_inverse_qty` context (36).
+- `stock.package`/`stock.quant` already grant full CRUD to `stock.group_stock_user` via
+  `ir.access.csv` — don't default to `with_user(self.user_stock_manager)` for them (36).

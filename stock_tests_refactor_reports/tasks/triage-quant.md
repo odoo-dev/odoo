@@ -18,6 +18,7 @@ Triage every test of `archive/test_quant.py`: drop / fold into an existing new t
 ## Notes
 - Split by topic: removal-strategy tests -> `test_move.py` (bucket 2), quant CRUD / relocate -> `test_inventory_adjustment.py` (bucket 5).
 - `stock.quant._update_available_quantity()` returns `(qty, in_date)`, not a quant (STATE.md gotchas).
+- `stock.quant` already grants full CRUD to `stock.group_stock_user`; don't default to `with_user(self.user_stock_manager)` to create one (STATE.md gotchas, history 36).
 
 ## Where I stopped
 (not started)

@@ -763,17 +763,17 @@ pre {
         &quot;&quot;&quot; A negative quant for one lot doesn&#x27;t block reservation from a
         different, positive lot of the same product - the positive lot is the
         one actually assigned to the move. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, -1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, -1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
 
         self.assertEqual(move.state, &#x27;assigned&#x27;)
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot2)</pre></div></div></div></div></details><details class="test-row" id="row-test_availability_6"><summary><span class="row-old">test_availability_6</span><span class="badge badge-kept">kept</span><span class="row-new">test_reservation_respects_uom_rounding</span><span class="row-why">Coarser-UoM move only reserves once stock rounds up to a whole unit of that UoM. Uses <code>uom_pack_6</code> (created in <code>common.py</code>), not…</span></summary><div class="row-body"><div class="why-full">Coarser-UoM move only reserves once stock rounds up to a whole unit of that UoM. Uses <code>uom_pack_6</code> (created in <code>common.py</code>), not <code>uom_dozen</code> (inactive by default) — User's steer.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_availability_6</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_availability_6(self):
+        self.assertEqual(move.move_line_ids.lot_id, serial2)</pre></div></div></div></div></details><details class="test-row" id="row-test_availability_6"><summary><span class="row-old">test_availability_6</span><span class="badge badge-kept">kept</span><span class="row-new">test_reservation_respects_uom_rounding</span><span class="row-why">Coarser-UoM move only reserves once stock rounds up to a whole unit of that UoM. Uses <code>uom_pack_6</code> (created in <code>common.py</code>), not…</span></summary><div class="row-body"><div class="why-full">Coarser-UoM move only reserves once stock rounds up to a whole unit of that UoM. Uses <code>uom_pack_6</code> (created in <code>common.py</code>), not <code>uom_dozen</code> (inactive by default) — User's steer.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_availability_6</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_availability_6(self):
         &quot;&quot;&quot; Check that, in the scenario where a move is in a bigger uom than the uom of the quants
         and this uom only allows entire numbers, we don&#x27;t make a partial reservation when the
         quantity available is not enough to reserve the move. Check also that it is not possible
@@ -880,18 +880,18 @@ pre {
         &quot;&quot;&quot; A move in a coarser UoM than the quants reserves across however
         many quants it takes to round up to a whole unit of that UoM - each
         move line still carries the quants&#x27; own (finer) UoM, not the move&#x27;s. &quot;&quot;&quot;
-        lots = self.env[&#x27;stock.lot&#x27;].create([
-            {&#x27;name&#x27;: f&#x27;lot{index}&#x27;, &#x27;product_id&#x27;: self.product_serial.id} for index in range(6)
+        serials = self.env[&#x27;stock.lot&#x27;].create([
+            {&#x27;name&#x27;: f&#x27;serial{index}&#x27;, &#x27;product_id&#x27;: self.product_serial.id} for index in range(6)
         ])
-        for lot in lots:
-            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+        for serial in serials:
+            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, uom_id=self.uom_pack_6.id, validate=False)
         move._action_confirm()
         self.assertEqual(move.state, &#x27;assigned&#x27;)
         self.assertEqual(len(move.move_line_ids), 6)
         self.assertEqual(move.move_line_ids.uom_id, self.uom_unit)
-        self.assertEqual(move.move_line_ids.lot_id, lots)
+        self.assertEqual(move.move_line_ids.lot_id, serials)
 
         self._validate_move(move)
 
@@ -1372,7 +1372,7 @@ pre {
         &quot;&quot;&quot; Unreserving a move reserved across several quants frees the
         reservation on all of them, not just one. &quot;&quot;&quot;
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 3)
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 2,
@@ -1428,12 +1428,12 @@ pre {
         self.assertEqual(q1.reserved_quantity + q2.reserved_quantity, 10)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_unreserve_with_negative_quant</code><span class="code-loc">test_move.py · TestStockMove</span></div><pre>    def test_unreserve_with_negative_quant(self):
         &quot;&quot;&quot; Reserving against a mix of a negative and a positive quant, then
         unreserving, correctly restores each quant&#x27;s own reserved quantity. &quot;&quot;&quot;
-        negative_quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        negative_quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: -10,
         })
-        positive_quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        positive_quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 30,
@@ -2914,21 +2914,21 @@ pre {
         lines&#x27; lots to brand-new lots (not yet backed by any quant) before
         validating doesn&#x27;t disturb the quants, and validating still lands
         exactly at 0, not negative. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 2)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=4, validate=False)
         move._action_confirm()
         self.assertEqual(len(move.move_line_ids), 4)
 
-        lot3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         untracked_lines = move.move_line_ids.filtered(lambda ml: not ml.lot_id)
-        untracked_lines[0].lot_id = lot3
-        untracked_lines[1].lot_id = lot4
+        untracked_lines[0].lot_id = serial3
+        untracked_lines[1].lot_id = serial4
 
         self._validate_move(move)
 
@@ -2978,12 +2978,12 @@ pre {
         move._action_confirm()
         self.assertEqual(move.state, &#x27;assigned&#x27;)
 
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         move_line = move.move_line_ids
-        move_line.lot_id = lot1
+        move_line.lot_id = serial1
         self.assertEqual(move_line.quantity_product_uom, 1)
-        move_line.lot_id = lot2
+        move_line.lot_id = serial2
         self.assertEqual(move_line.quantity_product_uom, 1)
 
         self._validate_move(move)
@@ -3032,12 +3032,12 @@ pre {
         move._action_confirm()
         self.assertEqual(move.state, &#x27;assigned&#x27;)
 
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         move_line = move.move_line_ids
-        move_line.lot_id = lot1
+        move_line.lot_id = serial1
         self.assertEqual(move_line.quantity_product_uom, 1)
-        move_line.lot_id = lot2
+        move_line.lot_id = serial2
         self.assertEqual(move_line.quantity_product_uom, 1)
 
         self._validate_move(move)
@@ -3092,21 +3092,21 @@ pre {
         lines&#x27; lots to brand-new lots (not yet backed by any quant) before
         validating doesn&#x27;t disturb the quants, and validating still lands
         exactly at 0, not negative. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 2)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=4, validate=False)
         move._action_confirm()
         self.assertEqual(len(move.move_line_ids), 4)
 
-        lot3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         untracked_lines = move.move_line_ids.filtered(lambda ml: not ml.lot_id)
-        untracked_lines[0].lot_id = lot3
-        untracked_lines[1].lot_id = lot4
+        untracked_lines[0].lot_id = serial3
+        untracked_lines[1].lot_id = serial4
 
         self._validate_move(move)
 
@@ -3191,29 +3191,29 @@ pre {
         away, before any unreserve happens. Unreserving afterwards correctly
         leaves both quants - the lot and the untracked one - available side
         by side, without error. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot1)
+        self.assertEqual(move.move_line_ids.lot_id, serial1)
 
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1)
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        move.move_line_ids.lot_id = lot2
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        move.move_line_ids.lot_id = serial2
         self.assertEqual(move.quantity, 1)
-        self.assertEqual(move.move_line_ids.lot_id, lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=lot1)
+        self.assertEqual(move.move_line_ids.lot_id, serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=serial1)
 
         move._do_unreserve()
 
         self.assertEqual(move.quantity, 0)
         self.assertFalse(move.move_line_ids)
         quants = self.env[&#x27;stock.quant&#x27;]._gather(self.product_serial, self.stock_location)
-        lot1_quant = quants.filtered(lambda q: q.lot_id == lot1)
+        serial1_quant = quants.filtered(lambda q: q.lot_id == serial1)
         untracked_quant = quants.filtered(lambda q: not q.lot_id)
-        self.assertEqual(lot1_quant.quantity - lot1_quant.reserved_quantity, 1)
+        self.assertEqual(serial1_quant.quantity - serial1_quant.reserved_quantity, 1)
         self.assertEqual(untracked_quant.quantity - untracked_quant.reserved_quantity, 1)</pre></div></div></div></div></details><details class="test-row" id="row-test_mixed_tracking_reservation_9"><summary><span class="row-old">test_mixed_tracking_reservation_9</span><span class="badge badge-kept">kept</span><span class="row-new">test_reservation_reassigned_lot_goes_negative_without_affecting_other_quants</span><span class="row-why">Reassigning a line's lot to one with no stock goes negative only for that lot - an unrelated large positive quant and an unrelated…</span></summary><div class="row-body"><div class="why-full">Reassigning a line's lot to one with no stock goes negative only for that lot - an unrelated large positive quant and an unrelated pre-existing negative quant are both left untouched.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_mixed_tracking_reservation_9</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_mixed_tracking_reservation_9(self):
         lot1 = self.env[&quot;stock.lot&quot;].create({&quot;name&quot;: &quot;lot1&quot;, &quot;product_id&quot;: self.product_serial.id})
         lot2 = self.env[&quot;stock.lot&quot;].create({&quot;name&quot;: &quot;lot2&quot;, &quot;product_id&quot;: self.product_serial.id})
@@ -3239,20 +3239,20 @@ pre {
         negative quant only for that lot - an unrelated large positive quant
         for a different lot, and an unrelated pre-existing negative quant,
         are both left untouched. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 10, lot_id=lot1)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 10, lot_id=serial1)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, -1)
 
         move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
         move._action_confirm()
-        move.move_line_ids.lot_id = lot2
+        move.move_line_ids.lot_id = serial2
 
         self._validate_move(move)
 
-        self._check_inventory(self.product_serial, {self.stock_location: 10}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: -1}, lot=lot2)</pre></div></div></div></div></details></div></div></details><details class="cluster" id="m1-c7" open><summary><span class="cluster-title">Cluster: putaway</span><span class="badge badge-kept">11 kept</span><span class="badge badge-merged">2 merged</span><span class="badge badge-dropped">6 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_putaway_1"><summary><span class="row-old">test_putaway_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_putaway_rule_without_product_or_category_routes_receipt</span><span class="row-why">A location-wide rule (no product/category filter) reroutes every receipt into its <code>location_in_id</code> to the configured sublocation.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_putaway_1</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_putaway_1(self):
+        self._check_inventory(self.product_serial, {self.stock_location: 10}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: -1}, lot=serial2)</pre></div></div></div></div></details></div></div></details><details class="cluster" id="m1-c7" open><summary><span class="cluster-title">Cluster: putaway</span><span class="badge badge-kept">11 kept</span><span class="badge badge-merged">2 merged</span><span class="badge badge-dropped">6 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_putaway_1"><summary><span class="row-old">test_putaway_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_putaway_rule_without_product_or_category_routes_receipt</span><span class="row-why">A location-wide rule (no product/category filter) reroutes every receipt into its <code>location_in_id</code> to the configured sublocation.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_putaway_1</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_putaway_1(self):
         &quot;&quot;&quot; Receive products from a supplier. Check that putaway rules are rightly applied on
         the receipt move line.
         &quot;&quot;&quot;
@@ -4050,7 +4050,7 @@ pre {
         })
         child_loc = self._create_location(&#x27;Child Location&#x27;, storage_category_id=storage_category.id)
         other_product = self._create_product(name=&#x27;Other Product&#x27;)
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: other_product.id,
             &#x27;location_id&#x27;: child_loc.id,
             &#x27;quantity&#x27;: 1,
@@ -4127,7 +4127,7 @@ pre {
         storage_category = self.env[&#x27;stock.storage.category&#x27;].with_user(self.user_stock_manager).create({&#x27;name&#x27;: &#x27;Storage category&#x27;})
         package_type = self.env[&#x27;stock.package.type&#x27;].with_user(self.user_stock_manager).create({&#x27;name&#x27;: &#x27;Package Type&#x27;})
         child_loc = self._create_location(&#x27;Child Location&#x27;, storage_category_id=storage_category.id)
-        package = self.env[&#x27;stock.package&#x27;].with_user(self.user_stock_manager).create({&#x27;package_type_id&#x27;: package_type.id})
+        package = self.env[&#x27;stock.package&#x27;].create({&#x27;package_type_id&#x27;: package_type.id})
         self.env[&#x27;stock.putaway.rule&#x27;].with_user(self.user_stock_manager).create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_in_id&#x27;: self.stock_location.id,
@@ -4254,7 +4254,7 @@ pre {
             &#x27;sublocation&#x27;: &#x27;closest_location&#x27;,
         })
 
-        package1 = self.env[&#x27;stock.package&#x27;].with_user(self.user_stock_manager).create({&#x27;package_type_id&#x27;: package_type.id})
+        package1 = self.env[&#x27;stock.package&#x27;].create({&#x27;package_type_id&#x27;: package_type.id})
         move1 = self._create_move(self.product, self.supplier_location, self.stock_location, product_uom_qty=100)
         move1._action_confirm()
         move1.move_line_ids.quantity = 100
@@ -4263,7 +4263,7 @@ pre {
         move1._action_done()
         self.assertEqual(package1.location_id, child_loc)
 
-        package2 = self.env[&#x27;stock.package&#x27;].with_user(self.user_stock_manager).create({&#x27;package_type_id&#x27;: package_type.id})
+        package2 = self.env[&#x27;stock.package&#x27;].create({&#x27;package_type_id&#x27;: package_type.id})
         move2 = self._create_move(self.product, self.supplier_location, self.stock_location, product_uom_qty=100)
         move2._action_confirm()
         move2.move_line_ids.quantity = 100
@@ -4857,7 +4857,7 @@ pre {
         quants to that new combination directly. &quot;&quot;&quot;
         lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_lot.id})
         lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_lot.id})
-        package = self.env[&#x27;stock.package&#x27;].with_user(self.user_stock_manager).create({&#x27;name&#x27;: &#x27;Package&#x27;})
+        package = self.env[&#x27;stock.package&#x27;].create({&#x27;name&#x27;: &#x27;Package&#x27;})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(
             self.product_lot, self.stock_location, 1, lot_id=lot1, package_id=package)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_lot, self.stock_location, 1, lot_id=lot2)
@@ -5323,17 +5323,17 @@ pre {
         &quot;&quot;&quot; Adding move lines with fresh serial numbers to an already-done
         move updates the quants immediately, landing exactly at 0 - not
         negative. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=2)
         self._check_inventory(self.product_serial, {self.stock_location: 0})
 
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 2)
-        lot3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial4 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial4&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
 
         self.env[&#x27;stock.move.line&#x27;].with_user(self.user_stock_manager).create({
             &#x27;move_id&#x27;: move.id,
@@ -5342,7 +5342,7 @@ pre {
             &#x27;uom_id&#x27;: move.uom_id.id,
             &#x27;location_id&#x27;: move.location_id.id,
             &#x27;location_dest_id&#x27;: move.location_dest_id.id,
-            &#x27;lot_id&#x27;: lot3.id,
+            &#x27;lot_id&#x27;: serial3.id,
         })
         self.env[&#x27;stock.move.line&#x27;].with_user(self.user_stock_manager).create({
             &#x27;move_id&#x27;: move.id,
@@ -5351,14 +5351,14 @@ pre {
             &#x27;uom_id&#x27;: move.uom_id.id,
             &#x27;location_id&#x27;: move.location_id.id,
             &#x27;location_dest_id&#x27;: move.location_dest_id.id,
-            &#x27;lot_id&#x27;: lot4.id,
+            &#x27;lot_id&#x27;: serial4.id,
         })
 
         self._check_inventory(self.product_serial, {self.stock_location: 0})
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot3)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot4)</pre></div></div></div></div></details><details class="test-row" id="row-test_mixed_tracking_reservation_4"><summary><span class="row-old">test_mixed_tracking_reservation_4</span><span class="badge badge-kept">kept</span><span class="row-new">test_edit_done_move_line_lot_to_unavailable_lot_consumes_untracked_quant</span><span class="row-why">Editing a done line's lot to one with no matching quant at all falls back to consuming the untracked quant instead of going negative under…</span></summary><div class="row-body"><div class="why-full">Editing a done line's lot to one with no matching quant at all falls back to consuming the untracked quant instead of going negative under that lot.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_mixed_tracking_reservation_4</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_mixed_tracking_reservation_4(self):
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial3)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial4)</pre></div></div></div></div></details><details class="test-row" id="row-test_mixed_tracking_reservation_4"><summary><span class="row-old">test_mixed_tracking_reservation_4</span><span class="badge badge-kept">kept</span><span class="row-new">test_edit_done_move_line_lot_to_unavailable_lot_consumes_untracked_quant</span><span class="row-why">Editing a done line's lot to one with no matching quant at all falls back to consuming the untracked quant instead of going negative under…</span></summary><div class="row-body"><div class="why-full">Editing a done line's lot to one with no matching quant at all falls back to consuming the untracked quant instead of going negative under that lot.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_mixed_tracking_reservation_4</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_mixed_tracking_reservation_4(self):
         &quot;&quot;&quot; Send two products tracked by lot to a customer. In your stock, there two tracked quants
         and on untracked. Once the move is validated, edit one of the done move line to change the
         serial number to one that is not in stock. The original serial should go back to stock and
@@ -5410,22 +5410,22 @@ pre {
         all doesn&#x27;t go negative under that lot - it falls back to consuming
         the untracked quant instead, the same way a fresh reservation
         would. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=2)
         self._check_inventory(self.product_serial, {self.stock_location: 0})
 
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1)
-        lot3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        move.move_line_ids[1].lot_id = lot3
+        serial3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        move.move_line_ids[1].lot_id = serial3
 
         self._check_inventory(self.product_serial, {self.stock_location: 1})
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot3)</pre></div></div></div></div></details></div></div></details><details class="cluster" id="m1-c9" open><summary><span class="cluster-title">Cluster: immediate validate</span><span class="badge badge-kept">8 kept</span><span class="badge badge-merged">1 merged</span><span class="badge badge-dropped">1 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_immediate_validate_1"><summary><span class="row-old">test_immediate_validate_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_validate_fully_available_picking_processes_directly</span><span class="row-why">A fully-reserved move validates directly - no wizard, <code>button_validate()</code> returns <code>True</code>.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_immediate_validate_1</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_immediate_validate_1(self):
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial3)</pre></div></div></div></div></details></div></div></details><details class="cluster" id="m1-c9" open><summary><span class="cluster-title">Cluster: immediate validate</span><span class="badge badge-kept">8 kept</span><span class="badge badge-merged">1 merged</span><span class="badge badge-dropped">1 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_immediate_validate_1"><summary><span class="row-old">test_immediate_validate_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_validate_fully_available_picking_processes_directly</span><span class="row-why">A fully-reserved move validates directly - no wizard, <code>button_validate()</code> returns <code>True</code>.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_immediate_validate_1</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_immediate_validate_1(self):
         &quot;&quot;&quot; In a picking with a single available move, clicking on validate without filling any
         quantities should open a wizard asking to process all the reservation (so, the whole move).
         &quot;&quot;&quot;
@@ -6192,7 +6192,7 @@ pre {
         insufficient-quantity wizard; confirming anyway forces a negative
         quant, scaled correctly for the scrap&#x27;s own UoM. &quot;&quot;&quot;
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 1)
-        scrap = self._create_scrap(self.product, 1, uom_id=self.uom_pack_6.id)
+        scrap = self._scrap(self.product, 1, uom_id=self.uom_pack_6.id, validate=False)
 
         warning = scrap.action_scrap()
 
@@ -6229,13 +6229,13 @@ pre {
         `onchange()` directly rather than through a Form, since what&#x27;s under
         test is the warning&#x27;s own content and Form only logs it, it doesn&#x27;t
         hand it back for an assertion. &quot;&quot;&quot;
-        lot = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
         shelf_1 = self._create_location(&#x27;Shelf 1&#x27;)
         shelf_2 = self._create_location(&#x27;Shelf 2&#x27;)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, shelf_1, 1, lot_id=lot)
-        scrap = self._create_scrap(self.product_serial, 0, src_location=shelf_2)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, shelf_1, 1, lot_id=serial)
+        scrap = self._scrap(self.product_serial, 0, src_location=shelf_2, validate=False)
 
-        warning = scrap.onchange({&#x27;lot_ids&#x27;: [Command.link(lot.id)]}, [&#x27;lot_ids&#x27;], {&#x27;lot_ids&#x27;: {&#x27;context&#x27;: {}}})
+        warning = scrap.onchange({&#x27;lot_ids&#x27;: [Command.link(serial.id)]}, [&#x27;lot_ids&#x27;], {&#x27;lot_ids&#x27;: {&#x27;context&#x27;: {}}})
 
         self.assertIn(&#x27;Unavailable Serial numbers&#x27;, warning.get(&#x27;warning&#x27;, {}).get(&#x27;message&#x27;, &#x27;&#x27;))</pre></div></div></div></div></details><details class="test-row" id="row-test_scrap_8"><summary><span class="row-old">test_scrap_8</span><span class="badge badge-dropped">dropped</span><span class="row-new">—</span><span class="row-why">Doesn't use <code>is_scrap</code> at all - 3 plain internal-transfer pickings to the scrap location testing multi-picking cancel/partial-validate…</span></summary><div class="row-body"><div class="why-full">Doesn't use <code>is_scrap</code> at all - 3 plain internal-transfer pickings to the scrap location testing multi-picking cancel/partial-validate state resolution, already covered by the immediate-validate cluster + <code>_10</code>/<code>_11</code> below.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_scrap_8</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_scrap_8(self):
         &quot;&quot;&quot;
@@ -6453,7 +6453,7 @@ pre {
         does. &quot;&quot;&quot;
         shelf_1 = self._create_location(&#x27;Shelf 1&#x27;)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, shelf_1, 10)
-        scrap = self._create_scrap(self.product, 5)
+        scrap = self._scrap(self.product, 5, validate=False)
 
         warning = scrap.action_scrap()
 
@@ -6697,11 +6697,15 @@ pre {
 
         self.assertEqual(delivery.move_ids.state, &#x27;assigned&#x27;)
         self.assertEqual(delivery.move_ids.quantity, 6)
-        self.assertEqual(delivery.state, &#x27;assigned&#x27;)</pre></div><div class="code-block"><div class="code-head"><code>test_increasing_demand_past_available_stock_waits_all_at_once</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_increasing_demand_past_available_stock_waits_all_at_once(self):
+        self.assertEqual(delivery.state, &#x27;assigned&#x27;)</pre></div><div class="code-block"><div class="code-head"><code>test_increasing_demand_past_available_stock_waits_all_at_once</code><span class="code-loc">test_transfer_flow.py · TestTransferFlowMultiStep</span></div><pre>    def test_increasing_demand_past_available_stock_waits_all_at_once(self):
         &quot;&quot;&quot; Same scenario, &quot;all at once&quot; shipping policy instead: a
         partially-available move isn&#x27;t good enough to ship anything, so
         the delivery itself shows as not ready at all - until a manual
-        re-assign picks up the rest. &quot;&quot;&quot;
+        re-assign picks up the rest. Shrinking demand back down below
+        what&#x27;s reserved unreserves the excess and needs a manual
+        re-assign too, same as the &quot;as soon as possible&quot; case - the
+        shipping policy only changes how a *partial* reservation is
+        read, not whether an edit auto-reassigns. &quot;&quot;&quot;
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 12)
         delivery = self._deliver(moves=[(self.product, 10)], validate=False)
         delivery.move_type = &#x27;one&#x27;
@@ -6717,6 +6721,17 @@ pre {
         delivery.action_assign()
 
         self.assertEqual(delivery.move_ids.state, &#x27;assigned&#x27;)
+        self.assertEqual(delivery.state, &#x27;assigned&#x27;)
+
+        delivery.move_ids.product_uom_qty = 6
+
+        self.assertEqual(delivery.move_ids.state, &#x27;confirmed&#x27;)
+        self.assertEqual(delivery.state, &#x27;confirmed&#x27;)
+
+        delivery.action_assign()
+
+        self.assertEqual(delivery.move_ids.state, &#x27;assigned&#x27;)
+        self.assertEqual(delivery.move_ids.quantity, 6)
         self.assertEqual(delivery.state, &#x27;assigned&#x27;)</pre></div></div></div></div></details></div></div></details><details class="cluster" id="m1-c12" open><summary><span class="cluster-title">Cluster: in-date / removal strategy</span><span class="badge badge-kept">3 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_in_date_1"><summary><span class="row-old">test_in_date_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_in_date_survives_internal_move</span><span class="row-why">Moving a tracked quant to another location keeps its incoming date - an internal transfer doesn't reset it. The simple baseline.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_in_date_1</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_in_date_1(self):
         &quot;&quot;&quot; Check that moving a tracked quant keeps the incoming date.
         &quot;&quot;&quot;
@@ -7246,7 +7261,7 @@ pre {
         picking.move_ids.picked = True
         picking.button_validate()
         self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.productA, self.stock_location), 0)
-        self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.productA, self.customer_location), 2)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_splits_partially_picked_line_into_separate_packages</code><span class="code-loc">test_packaging.py · TestPackaging</span></div><pre>    def test_put_in_pack_splits_partially_picked_line_into_separate_packages(self):
+        self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.productA, self.customer_location), 2)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_splits_partially_picked_line_into_separate_packages</code><span class="code-loc">test_packing.py · TestPacking</span></div><pre>    def test_put_in_pack_splits_partially_picked_line_into_separate_packages(self):
         &quot;&quot;&quot; Calling `action_put_in_pack()` on a partially-picked move packs
         the picked portion and splits off a fresh, unpacked line for what&#x27;s
         left - calling it again for that remainder packs it into a
@@ -7318,7 +7333,7 @@ pre {
         self.assertEqual(picking.move_line_ids[1].quantity, 2, &quot;Stock move line should have 2 quantity as a done quantity.&quot;)
         line1_result_package = picking.move_line_ids[0].result_package_id
         line2_result_package = picking.move_line_ids[1].result_package_id
-        self.assertEqual(line1_result_package, line2_result_package, &quot;Product and Product1 should be in a same package.&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_packs_multiple_reserved_lines_together_in_one_call</code><span class="code-loc">test_packaging.py · TestPackaging</span></div><pre>    def test_put_in_pack_packs_multiple_reserved_lines_together_in_one_call(self):
+        self.assertEqual(line1_result_package, line2_result_package, &quot;Product and Product1 should be in a same package.&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_packs_multiple_reserved_lines_together_in_one_call</code><span class="code-loc">test_packing.py · TestPacking</span></div><pre>    def test_put_in_pack_packs_multiple_reserved_lines_together_in_one_call(self):
         &quot;&quot;&quot; A single `action_put_in_pack()` call packs every reserved-but-
         unpicked line on the picking into the same package, even across
         different products/moves. &quot;&quot;&quot;
@@ -7386,7 +7401,7 @@ pre {
         self.assertEqual(len(picking.move_line_ids), 2)
         line1_result_package = picking.move_line_ids[0].result_package_id
         line2_result_package = picking.move_line_ids[1].result_package_id
-        self.assertNotEqual(line1_result_package, line2_result_package, &quot;Product and Product1 should be in a different package.&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_separate_calls_use_separate_packages</code><span class="code-loc">test_packaging.py · TestPackaging</span></div><pre>    def test_put_in_pack_separate_calls_use_separate_packages(self):
+        self.assertNotEqual(line1_result_package, line2_result_package, &quot;Product and Product1 should be in a different package.&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_put_in_pack_separate_calls_use_separate_packages</code><span class="code-loc">test_packing.py · TestPacking</span></div><pre>    def test_put_in_pack_separate_calls_use_separate_packages(self):
         &quot;&quot;&quot; Packing each product with its own `action_put_in_pack()` call -
         instead of one call covering both - lands them in different
         packages. &quot;&quot;&quot;
@@ -8664,8 +8679,8 @@ pre {
         id (not just by name) auto-corrects the line&#x27;s source location to
         where that lot&#x27;s quant actually is. &quot;&quot;&quot;
         pack_location = self._create_location(&#x27;Pack&#x27;)
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, pack_location, 1, lot_id=lot1)
+        serial = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, pack_location, 1, lot_id=serial)
 
         move = self._create_move(self.product_serial, self.supplier_location, self.stock_location, product_uom_qty=1)
         move_line = self.env[&#x27;stock.move.line&#x27;].create({
@@ -8675,19 +8690,19 @@ pre {
             &#x27;uom_id&#x27;: move.uom_id.id,
             &#x27;location_id&#x27;: move.location_id.id,
             &#x27;location_dest_id&#x27;: move.location_dest_id.id,
-            &#x27;lot_name&#x27;: lot1.name,
+            &#x27;lot_name&#x27;: serial.name,
         })
 
         warning = move_line._onchange_serial_number()
         self.assertTrue(warning)
 
-        move_line.write({&#x27;lot_name&#x27;: False, &#x27;lot_id&#x27;: lot1.id})
+        move_line.write({&#x27;lot_name&#x27;: False, &#x27;lot_id&#x27;: serial.id})
         warning = move_line._onchange_serial_number()
         self.assertTrue(warning)
         self.assertEqual(move_line.location_id, pack_location)
 
         move_line.write({&#x27;lot_name&#x27;: False, &#x27;lot_id&#x27;: False})
-        warning = move.onchange({&#x27;lot_ids&#x27;: [Command.link(lot1.id)]}, [&#x27;lot_ids&#x27;], {&#x27;lot_ids&#x27;: {&#x27;context&#x27;: {}}})
+        warning = move.onchange({&#x27;lot_ids&#x27;: [Command.link(serial.id)]}, [&#x27;lot_ids&#x27;], {&#x27;lot_ids&#x27;: {&#x27;context&#x27;: {}}})
         self.assertIn(&#x27;Unavailable Serial numbers&#x27;, warning.get(&#x27;warning&#x27;, {}).get(&#x27;message&#x27;, &#x27;&#x27;))</pre></div></div></div></div></details><details class="test-row" id="row-test_serial_tracking"><summary><span class="row-old">test_serial_tracking</span><span class="badge badge-dropped">dropped</span><span class="row-new"><a href="#row-test_in_3">test_receive_serial</a> <span class="closest-tag">closest existing coverage</span></span><span class="row-why">"Basic tracked transfer works" - already shown by <code>test_receive_serial</code>/the mixed-tracking cluster, nothing new.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_serial_tracking</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_serial_tracking(self):
         &quot;&quot;&quot;
         Since updating the move&#x27;s `lot_ids` field for product tracked by serial numbers will
@@ -8790,25 +8805,25 @@ pre {
         that serial&#x27;s quant actually sits - falling back to the move&#x27;s own
         source location when a serial is somewhere unexpected. &quot;&quot;&quot;
         shelf = self._create_location(&#x27;Shelf&#x27;)
-        lots = self.env[&#x27;stock.lot&#x27;].create([
+        serials = self.env[&#x27;stock.lot&#x27;].create([
             {&#x27;name&#x27;: name, &#x27;product_id&#x27;: self.product_serial.id} for name in [&#x27;sn01&#x27;, &#x27;sn02&#x27;, &#x27;sn03&#x27;]
         ])
         package = self.env[&#x27;stock.package&#x27;].create({&#x27;name&#x27;: &#x27;Pack A&#x27;})
 
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lots[0])
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, shelf, 1, lot_id=lots[1], package_id=package)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serials[0])
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, shelf, 1, lot_id=serials[1], package_id=package)
         # Outside the move&#x27;s source location&#x27;s own hierarchy entirely - not
         # reachable, so the line falls back to the move&#x27;s own source.
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.scrap_location, 1, lot_id=lots[2])
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.scrap_location, 1, lot_id=serials[2])
 
         move = self._create_move(self.product_serial, self.stock_location, self.customer_location, product_uom_qty=3)
         move._action_confirm()
-        move.lot_ids = lots
+        move.lot_ids = serials
 
         self.assertRecordValues(move.move_line_ids, [
-            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;lot_id&#x27;: lots[0].id, &#x27;package_id&#x27;: False},
-            {&#x27;location_id&#x27;: shelf.id, &#x27;lot_id&#x27;: lots[1].id, &#x27;package_id&#x27;: package.id},
-            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;lot_id&#x27;: lots[2].id, &#x27;package_id&#x27;: False},
+            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;lot_id&#x27;: serials[0].id, &#x27;package_id&#x27;: False},
+            {&#x27;location_id&#x27;: shelf.id, &#x27;lot_id&#x27;: serials[1].id, &#x27;package_id&#x27;: package.id},
+            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;lot_id&#x27;: serials[2].id, &#x27;package_id&#x27;: False},
         ])</pre></div></div></div></div></details><details class="test-row" id="row-test_tracked_move_quantity_lot_ids_combined_write"><summary><span class="row-old">test_tracked_move_quantity_lot_ids_combined_write</span><span class="badge badge-kept">kept</span><span class="row-new">test_tracked_move_quantity_and_lot_ids_combined_write</span><span class="row-why">A genuine, well-written phantom-delivery regression guard (not archive-numbered style - reads like a deliberate addition).</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_tracked_move_quantity_lot_ids_combined_write</code><span class="code-loc">archive/test_move.py · TestStockMove</span></div><pre>    def test_tracked_move_quantity_lot_ids_combined_write(self):
         &quot;&quot;&quot; Writing both `quantity` and `lot_ids` on a tracked move in the
         same call must keep `move.quantity` in sync with the resulting
@@ -8860,11 +8875,11 @@ pre {
         delivery, broken traceability). Growing the quantity back up
         re-autopopulates lines, for whichever lots are specified or the next
         available ones otherwise. &quot;&quot;&quot;
-        lots = self.env[&#x27;stock.lot&#x27;].create([
+        serials = self.env[&#x27;stock.lot&#x27;].create([
             {&#x27;name&#x27;: &#x27;SN-%d&#x27; % index, &#x27;product_id&#x27;: self.product_serial.id} for index in range(1, 7)
         ])
-        for lot in lots:
-            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+        for serial in serials:
+            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial)
 
         move = self._out_move(self.product_serial, product_uom_qty=6, validate=False)
         move._action_confirm()
@@ -8878,10 +8893,10 @@ pre {
         self.assertFalse(move.move_line_ids)
         self.assertEqual(move.quantity, 0.0)
 
-        move.write({&#x27;quantity&#x27;: 2.0, &#x27;lot_ids&#x27;: [Command.set((lots[1] | lots[2]).ids)]})
+        move.write({&#x27;quantity&#x27;: 2.0, &#x27;lot_ids&#x27;: [Command.set((serials[1] | serials[2]).ids)]})
         self.assertRecordValues(move.move_line_ids, [
-            {&#x27;lot_id&#x27;: lots[1].id},
-            {&#x27;lot_id&#x27;: lots[2].id},
+            {&#x27;lot_id&#x27;: serials[1].id},
+            {&#x27;lot_id&#x27;: serials[2].id},
         ])
 
         move.quantity = 3.0
@@ -8999,11 +9014,11 @@ pre {
         delivery, broken traceability). Growing the quantity back up
         re-autopopulates lines, for whichever lots are specified or the next
         available ones otherwise. &quot;&quot;&quot;
-        lots = self.env[&#x27;stock.lot&#x27;].create([
+        serials = self.env[&#x27;stock.lot&#x27;].create([
             {&#x27;name&#x27;: &#x27;SN-%d&#x27; % index, &#x27;product_id&#x27;: self.product_serial.id} for index in range(1, 7)
         ])
-        for lot in lots:
-            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+        for serial in serials:
+            self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial)
 
         move = self._out_move(self.product_serial, product_uom_qty=6, validate=False)
         move._action_confirm()
@@ -9017,10 +9032,10 @@ pre {
         self.assertFalse(move.move_line_ids)
         self.assertEqual(move.quantity, 0.0)
 
-        move.write({&#x27;quantity&#x27;: 2.0, &#x27;lot_ids&#x27;: [Command.set((lots[1] | lots[2]).ids)]})
+        move.write({&#x27;quantity&#x27;: 2.0, &#x27;lot_ids&#x27;: [Command.set((serials[1] | serials[2]).ids)]})
         self.assertRecordValues(move.move_line_ids, [
-            {&#x27;lot_id&#x27;: lots[1].id},
-            {&#x27;lot_id&#x27;: lots[2].id},
+            {&#x27;lot_id&#x27;: serials[1].id},
+            {&#x27;lot_id&#x27;: serials[2].id},
         ])
 
         move.quantity = 3.0
@@ -9303,7 +9318,7 @@ pre {
         gram_uom = self.quick_ref(&#x27;uom.product_uom_gram&#x27;)
         kg_uom = self.quick_ref(&#x27;uom.product_uom_kgm&#x27;)
         product = self._create_product(name=&#x27;Gram Product&#x27;, uom_id=gram_uom.id)
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 1000000,
@@ -9373,7 +9388,7 @@ pre {
         gram_uom = self.quick_ref(&#x27;uom.product_uom_gram&#x27;)
         kg_uom = self.quick_ref(&#x27;uom.product_uom_kgm&#x27;)
         product = self._create_product(name=&#x27;Gram Product&#x27;, uom_id=gram_uom.id)
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 1000000,
@@ -9755,11 +9770,10 @@ pre {
         return_pick.move_ids[0].product_uom_qty = 2.0
         return_pick._action_done()
         # the client picking should not be assigned anymore, as we returned partially what we took
-        self.assertEqual(picking_client.state, &#x27;confirmed&#x27;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_mto_partial_return_unreserves_the_downstream_ship</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_mto_partial_return_unreserves_the_downstream_ship(self):
+        self.assertEqual(picking_client.state, &#x27;confirmed&#x27;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_mto_partial_return_unreserves_the_downstream_ship</code><span class="code-loc">test_transfer_flow.py · TestTransferFlowMultiStep</span></div><pre>    def test_mto_partial_return_unreserves_the_downstream_ship(self):
         &quot;&quot;&quot; Returning only part of what a pick delivered un-reserves the
         downstream ship by exactly that much - it was only ever reserved
         because the pick delivered it in the first place. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;delivery_steps&#x27;: &#x27;pick_ship&#x27;})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
         pick = self._create_picking(self.warehouse.pick_type_id, moves=[(self.product, 10)])
         self._validate_picking(pick)
@@ -10137,13 +10151,12 @@ pre {
         self.assertEqual(return_pick_picking.state, &#x27;done&#x27;)
 
         stock_quantity = self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.productA, self.stock_location, lot_id=lot)
-        self.assertEqual(stock_quantity, 10, &#x27;The product is not back in stock&#x27;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_returning_each_leg_of_a_chain_separately_links_the_returns</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_returning_each_leg_of_a_chain_separately_links_the_returns(self):
+        self.assertEqual(stock_quantity, 10, &#x27;The product is not back in stock&#x27;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_returning_each_leg_of_a_chain_separately_links_the_returns</code><span class="code-loc">test_transfer_flow.py · TestTransferFlowMultiStep</span></div><pre>    def test_returning_each_leg_of_a_chain_separately_links_the_returns(self):
         &quot;&quot;&quot; Returning the pick and the ship of a chain *independently*
         (not as one combined return) still links the two return pickings
         together the same way the originals were - the ship&#x27;s return
         becomes the pick&#x27;s return&#x27;s own origin, and processing them in
         that order reserves the exact lot that came back through it. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;delivery_steps&#x27;: &#x27;pick_ship&#x27;})
         lot = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_lot.id})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_lot, self.stock_location, 10, lot_id=lot)
         pick = self._create_picking(self.warehouse.pick_type_id, moves=[(self.product_lot, 10)])
@@ -10244,14 +10257,14 @@ pre {
         self.assertEqual(set(picking_ship.move_ids.move_dest_ids.ids), set(return_ship_picking.move_ids.ids))
 
         self.assertEqual(set(return_ship_picking.move_ids.move_orig_ids.ids), set(picking_ship.move_ids.ids))
-        self.assertEqual(len(return_ship_picking.move_ids.move_dest_ids), 0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_returning_the_whole_chain_at_once_skips_the_pick_leg</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_returning_the_whole_chain_at_once_skips_the_pick_leg(self):
+        self.assertEqual(len(return_ship_picking.move_ids.move_dest_ids), 0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_returning_the_whole_chain_at_once_skips_the_pick_leg</code><span class="code-loc">test_transfer_flow.py · TestTransferFlowMultiStep</span></div><pre>    def test_returning_the_whole_chain_at_once_skips_the_pick_leg(self):
         &quot;&quot;&quot; Without overriding the ship&#x27;s own return type, `_create_return()`
         instead defaults to the warehouse&#x27;s main Receipts type - a single
         return picking straight from the customer back to stock, bypassing
         the output location (and the pick leg that would otherwise need to
         reverse it) entirely, rather than two separate linked returns. &quot;&quot;&quot;
+        self.warehouse.with_user(self.user_stock_manager).write({&#x27;reception_steps&#x27;: &#x27;one_step&#x27;})
         output_location = self.warehouse.wh_output_stock_loc_id
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;delivery_steps&#x27;: &#x27;pick_ship&#x27;})
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
         pick = self._create_picking(self.warehouse.pick_type_id, moves=[(self.product, 10)])
         self._validate_picking(pick)
@@ -10471,14 +10484,16 @@ pre {
         &quot;&quot;&quot; Returning part of a delivery to its original source location,
         and the rest to a different location entirely (even one in
         another warehouse), correctly splits the quantity and lands each
-        part in the right place. &quot;&quot;&quot;
+        part in the right place. A return also never copies the original
+        picking&#x27;s own assigned user - it starts unassigned. &quot;&quot;&quot;
         return_warehouse = self.env[&#x27;stock.warehouse&#x27;].with_user(self.user_stock_manager).create(
             {&#x27;name&#x27;: &#x27;Return Warehouse&#x27;, &#x27;code&#x27;: &#x27;RW&#x27;})
         return_location = self._create_location(&#x27;Return&#x27;, parent_location=return_warehouse.view_location_id)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
-        delivery = self._deliver(moves=[(self.product, 10)])
+        delivery = self._deliver(moves=[(self.product, 10)], user_id=self.user_stock_manager.id)
 
         return_to_source = delivery._create_return()
+        self.assertFalse(return_to_source.user_id)
         return_to_source.move_ids.product_uom_qty = 5.0
         self._validate_picking(return_to_source)
 
@@ -11616,22 +11631,22 @@ pre {
         all doesn&#x27;t go negative under that lot - it falls back to consuming
         the untracked quant instead, the same way a fresh reservation
         would. &quot;&quot;&quot;
-        lot1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        lot2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1)
-        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2)
+        serial1 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial1&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        serial2 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial2&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial1)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=serial2)
 
         move = self._out_move(self.product_serial, product_uom_qty=2)
         self._check_inventory(self.product_serial, {self.stock_location: 0})
 
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product_serial, self.stock_location, 1)
-        lot3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;lot3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
-        move.move_line_ids[1].lot_id = lot3
+        serial3 = self.env[&#x27;stock.lot&#x27;].create({&#x27;name&#x27;: &#x27;serial3&#x27;, &#x27;product_id&#x27;: self.product_serial.id})
+        move.move_line_ids[1].lot_id = serial3
 
         self._check_inventory(self.product_serial, {self.stock_location: 1})
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot1)
-        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=lot2)
-        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=lot3)</pre></div></div></div></div></details><details class="test-row" id="row-test_merge_moves_1"><summary><span class="row-old">test_merge_moves_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_same_product_moves_in_a_picking_merge_on_confirm</span><span class="row-why">The basic "moves merge on confirm" mechanic — a genuine gap, nothing in the new structure demonstrated it yet.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_merge_moves_1</code><span class="code-loc">archive/test_move2.py · TestSinglePicking</span></div><pre>    def test_merge_moves_1(self):
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial1)
+        self._check_inventory(self.product_serial, {self.stock_location: 1}, lot=serial2)
+        self._check_inventory(self.product_serial, {self.stock_location: 0}, lot=serial3)</pre></div></div></div></div></details><details class="test-row" id="row-test_merge_moves_1"><summary><span class="row-old">test_merge_moves_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_same_product_moves_in_a_picking_merge_on_confirm</span><span class="row-why">The basic "moves merge on confirm" mechanic — a genuine gap, nothing in the new structure demonstrated it yet.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_merge_moves_1</code><span class="code-loc">archive/test_move2.py · TestSinglePicking</span></div><pre>    def test_merge_moves_1(self):
         receipt = self.env[&#x27;stock.picking&#x27;].create({
             &#x27;location_id&#x27;: self.supplier_location.id,
             &#x27;location_dest_id&#x27;: self.stock_location.id,
@@ -12018,7 +12033,7 @@ pre {
         self._validate_picking(receipt_1 | receipt_2)
 
         input_move = receipt_1.move_ids.move_dest_ids
-        self.assertTrue(input_move)
+        self.assertEqual(len(input_move), 1)
         self.assertEqual(receipt_2.move_ids.move_dest_ids, input_move)
         self.assertEqual(set(input_move.move_orig_ids.ids), set((receipt_1 | receipt_2).move_ids.ids))</pre></div></div></div></div></details><details class="test-row" id="row-test_prevent_merge_moves_without_stock_reference"><summary><span class="row-old">test_prevent_merge_moves_without_stock_reference</span><span class="badge badge-kept">kept</span><span class="row-new">test_multistep_reception_does_not_merge_moves_without_a_shared_reference</span><span class="row-why">Natural negative companion of the above — without a shared reference, the two receipts' next steps stay on separate pickings.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_prevent_merge_moves_without_stock_reference</code><span class="code-loc">archive/test_move2.py · TestSinglePicking</span></div><pre>    def test_prevent_merge_moves_without_stock_reference(self):
         &quot;&quot;&quot;Imagine multiple step reception. When two receipts are created manually that
@@ -12587,7 +12602,7 @@ pre {
         gram_uom = self.quick_ref(&#x27;uom.product_uom_gram&#x27;)
         kg_uom = self.quick_ref(&#x27;uom.product_uom_kgm&#x27;)
         product = self._create_product(name=&#x27;Gram Product&#x27;, uom_id=gram_uom.id)
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 1000000,
@@ -13448,7 +13463,9 @@ pre {
         self.assertEqual(move_line[0].product_uom_qty, self.product_uom_qty, &#x27;Quantities does not match&#x27;)
         self.assertEqual(move_line[1].product_uom_qty, self.product_uom_qty, &#x27;Quantities does not match&#x27;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_replenish_wizard_resupplies_from_another_warehouse</code><span class="code-loc">test_warehouse_routing.py · TestWarehouseRouting</span></div><pre>    def test_replenish_wizard_resupplies_from_another_warehouse(self):
         &quot;&quot;&quot; Replenishing a product configured to resupply from another
-        warehouse creates a receipt for the right quantity. &quot;&quot;&quot;
+        warehouse creates a receipt for the right quantity, linked to a
+        delivery from that other warehouse - not just a receipt out of
+        thin air. &quot;&quot;&quot;
         other_warehouse = self._create_warehouse(&#x27;Small Warehouse&#x27;, &#x27;SWH&#x27;)
         self.warehouse.with_user(self.user_stock_manager).resupply_wh_ids = [Command.set([other_warehouse.id])]
         resupply_route = self.env[&#x27;stock.route&#x27;].search([
@@ -13469,7 +13486,13 @@ pre {
         receipt = self.env[&#x27;stock.picking&#x27;].search([
             (&#x27;picking_type_id&#x27;, &#x27;=&#x27;, self.picking_type_in.id), (&#x27;state&#x27;, &#x27;!=&#x27;, &#x27;cancel&#x27;)], limit=1)
         self.assertTrue(receipt)
-        self.assertEqual(receipt.move_ids.product_uom_qty, 42)</pre></div></div></div></div></details><details class="test-row" id="row-test_pick_ship_from_subloc"><summary><span class="row-old">test_pick_ship_from_subloc</span><span class="badge badge-kept">kept</span><span class="row-new">test_push_rule_triggers_from_a_sublocation_of_its_source</span><span class="row-why">A push rule still applies when its reacting move lands in a <em>sublocation</em> of the rule's own source, not just the exact location.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_pick_ship_from_subloc</code><span class="code-loc">archive/test_move2.py · TestRoutes</span></div><pre>    def test_pick_ship_from_subloc(self):
+        self.assertEqual(receipt.move_ids.product_uom_qty, 42)
+        other_warehouse_delivery = self.env[&#x27;stock.picking&#x27;].search([
+            (&#x27;picking_type_id&#x27;, &#x27;=&#x27;, other_warehouse.out_type_id.id), (&#x27;state&#x27;, &#x27;!=&#x27;, &#x27;cancel&#x27;)])
+        self.assertTrue(other_warehouse_delivery)
+        self.assertEqual(other_warehouse_delivery.move_ids.product_uom_qty, 42)
+        self.assertEqual(other_warehouse_delivery.move_ids, receipt.move_ids.move_orig_ids)
+        self.assertEqual(receipt.move_ids, other_warehouse_delivery.move_ids.move_dest_ids)</pre></div></div></div></div></details><details class="test-row" id="row-test_pick_ship_from_subloc"><summary><span class="row-old">test_pick_ship_from_subloc</span><span class="badge badge-kept">kept</span><span class="row-new">test_push_rule_triggers_from_a_sublocation_of_its_source</span><span class="row-why">A push rule still applies when its reacting move lands in a <em>sublocation</em> of the rule's own source, not just the exact location.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_pick_ship_from_subloc</code><span class="code-loc">archive/test_move2.py · TestRoutes</span></div><pre>    def test_pick_ship_from_subloc(self):
         &quot;&quot;&quot; Checks that if a picking is sent to a sublocation of its original destination during the pick-&gt;ship route,
         it will still trigger the push rule from the sublocation as well to continue the route.
         &quot;&quot;&quot;
@@ -13504,7 +13527,6 @@ pre {
         ends up landing in a sublocation of the rule&#x27;s own source, not
         just the exact location - the next step is then pushed from
         that sublocation too, to keep the route going. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;delivery_steps&#x27;: &#x27;pick_ship&#x27;})
         subloc = self._create_location(&#x27;Fancy Spot&#x27;, parent_location=self.warehouse.wh_output_stock_loc_id)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 1)
 
@@ -13671,8 +13693,7 @@ pre {
         destination directly, in place. &quot;&quot;&quot;
         # Not a child of self.stock_location - otherwise the push rule
         # below would match its own output and re-apply itself forever.
-        new_location = self.env[&#x27;stock.location&#x27;].with_user(self.user_stock_manager).create(
-            {&#x27;name&#x27;: &#x27;New Location&#x27;, &#x27;usage&#x27;: &#x27;internal&#x27;})
+        new_location = self._create_location(&#x27;New Location&#x27;, parent_location=self.warehouse.view_location_id)
         custom_picking_type = self.env[&#x27;stock.picking.type&#x27;].with_user(self.user_stock_manager).create({
             &#x27;name&#x27;: &#x27;New Picking Type&#x27;,
             &#x27;code&#x27;: &#x27;internal&#x27;,
@@ -13692,12 +13713,12 @@ pre {
                 &#x27;picking_type_id&#x27;: custom_picking_type.id,
             })],
         })
-        product = self._create_product(name=&#x27;Transparent Push Product&#x27;, route_ids=[Command.link(route.id)])
+        self.product.with_user(self.user_stock_manager).route_ids = [Command.link(route.id)]
 
-        move = self._in_move(product, product_uom_qty=1)
+        move = self._in_move(self.product, product_uom_qty=1)
 
         self.assertEqual(move.location_dest_id, new_location)
-        positive_quant = product.with_user(self.user_stock_manager).stock_quant_ids.filtered(lambda q: q.quantity &gt; 0)
+        positive_quant = self.product.with_user(self.user_stock_manager).stock_quant_ids.filtered(lambda q: q.quantity &gt; 0)
         self.assertEqual(positive_quant.location_id, new_location)</pre></div></div></div></div></details><details class="test-row" id="row-test_mtso_mto_adjust_01"><summary><span class="row-old">test_mtso_mto_adjust_01</span><span class="badge badge-dropped">dropped</span><span class="row-new">—</span><span class="row-why">Only exercises the uninteresting/default-outcome branch of <code>_adjust_procure_method()</code> (enough stock, nothing changes) — not illustrative of…</span></summary><div class="row-body"><div class="why-full">Only exercises the uninteresting/default-outcome branch of <code>_adjust_procure_method()</code> (enough stock, nothing changes) — not illustrative of the actual <code>mts_else_mto</code> decision logic, which would require the insufficient-stock branch instead.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_mtso_mto_adjust_01</code><span class="code-loc">archive/test_move2.py · TestRoutes</span></div><pre>    def test_mtso_mto_adjust_01(self):
         &quot;&quot;&quot; Run &#x27;_adjust_procure_method&#x27; for products A &amp; B:
         - Product A has 5.0 available
@@ -13777,25 +13798,21 @@ pre {
         ship = pick.move_ids.move_dest_ids.picking_id
         self.assertEqual(ship.location_dest_id, final_location)
         self.assertEqual(ship.move_ids.location_dest_id, final_location)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_forecasted_location_propagates_through_a_push_chain</code><span class="code-loc">test_warehouse_routing.py · TestWarehouseRouting</span></div><pre>    def test_forecasted_location_propagates_through_a_push_chain(self):
-        &quot;&quot;&quot; `forecasted_location_id` set on a pick&#x27;s move propagates all
-        the way through the push chain to the ship&#x27;s own final
-        destination - overriding the generic output -&gt; customer
-        default. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;delivery_steps&#x27;: &#x27;pick_ship&#x27;})
+        &quot;&quot;&quot; A sale need for a specific sub-location of the customer&#x27;s own
+        (e.g. a particular shipping address) sets `forecasted_location_id`
+        on the pick&#x27;s move automatically - and that propagates all the
+        way through the push chain to the ship&#x27;s own final destination,
+        overriding the generic output -&gt; customer default. &quot;&quot;&quot;
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 1)
         final_location = self._create_location(&#x27;Partner Stock&#x27;, parent_location=self.customer_location)
-        pick = self._create_picking(self.warehouse.pick_type_id, moves=[{
-            &#x27;product_id&#x27;: self.product.id,
-            &#x27;product_uom_qty&#x27;: 1,
-            &#x27;uom_id&#x27;: self.product.uom_id.id,
-            &#x27;location_id&#x27;: self.warehouse.lot_stock_id.id,
-            &#x27;location_dest_id&#x27;: self.warehouse.wh_output_stock_loc_id.id,
-            &#x27;forecasted_location_id&#x27;: final_location.id,
-        }])
-        pick.action_confirm()
-        pick.button_validate()
 
-        ship = pick.move_ids.move_dest_ids.picking_id
+        self._sell(self.product, 1, location=final_location)
+
+        pick = self.env[&#x27;stock.move&#x27;].search([(&#x27;picking_type_id&#x27;, &#x27;=&#x27;, self.warehouse.pick_type_id.id)])
+        self.assertEqual(pick.forecasted_location_id, final_location)
+        pick.picking_id.button_validate()
+
+        ship = pick.move_dest_ids.picking_id
         self.assertEqual(ship.location_dest_id, final_location)
         self.assertEqual(ship.move_ids.location_dest_id, final_location)</pre></div></div></div></div></details><details class="test-row" id="row-test_push_rule_moves_source_location"><summary><span class="row-old">test_push_rule_moves_source_location</span><span class="badge badge-kept">kept</span><span class="row-new">test_push_rule_source_location_follows_its_own_rule_not_just_the_original_destination</span><span class="row-why">A pushed move's source follows the push rule's own <code>location_src_id</code> when it's a child of the move's actual destination — demonstrated via…</span></summary><div class="row-body"><div class="why-full">A pushed move's source follows the push rule's own <code>location_src_id</code> when it's a child of the move's actual destination — demonstrated via a move split across two destination sublocations producing two separately-sourced pushed moves.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_push_rule_moves_source_location</code><span class="code-loc">archive/test_move2.py · TestRoutes</span></div><pre>    def test_push_rule_moves_source_location(self):
         &quot;&quot;&quot;
@@ -13855,7 +13872,6 @@ pre {
         happened to be - so a move split across two different
         destination sublocations correctly produces two separate pushed
         moves, each sourced from its own matching sublocation. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;reception_steps&#x27;: &#x27;two_steps&#x27;})
         input_subloc = self._create_location(&#x27;Input Sublocation&#x27;, parent_location=self.warehouse.wh_input_stock_loc_id)
         self.env[&#x27;stock.rule&#x27;].with_user(self.user_stock_manager).create({
             &#x27;name&#x27;: &#x27;Input/Sub -&gt; Scrap&#x27;,
@@ -14292,7 +14308,6 @@ pre {
         own description) carries through correctly to the next transfer
         in a multi-step reception chain, not just the one it&#x27;s created
         on. &quot;&quot;&quot;
-        self.warehouse.with_user(self.user_stock_manager).write({&#x27;reception_steps&#x27;: &#x27;two_steps&#x27;})
         self.product.with_user(self.user_stock_manager).product_tmpl_id.description_picking = &#x27;transfer&#x27;
         receipt = self._create_picking(self.picking_type_in, moves=[(self.product, 1)])
         self._validate_picking(receipt)
@@ -14547,15 +14562,15 @@ pre {
         picking2.action_assign()
         picking2.button_validate()
         self.assertFalse(self.env['stock.quant']._gather(product_serial, self.customer_location, lot_id=serial1))</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_return_to_a_different_location_than_the_original_source</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_return_to_a_different_location_than_the_original_source(self):
-        """ Returning part of a delivery to its original source location,
+        &quot;&quot;&quot; Returning part of a delivery to its original source location,
         and the rest to a different location entirely (even one in
         another warehouse), correctly splits the quantity and lands each
         part in the right place. A return also never copies the original
-        picking's own assigned user - it starts unassigned. """
-        return_warehouse = self.env['stock.warehouse'].with_user(self.user_stock_manager).create(
-            {'name': 'Return Warehouse', 'code': 'RW'})
-        return_location = self._create_location('Return', parent_location=return_warehouse.view_location_id)
-        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10)
+        picking&#x27;s own assigned user - it starts unassigned. &quot;&quot;&quot;
+        return_warehouse = self.env[&#x27;stock.warehouse&#x27;].with_user(self.user_stock_manager).create(
+            {&#x27;name&#x27;: &#x27;Return Warehouse&#x27;, &#x27;code&#x27;: &#x27;RW&#x27;})
+        return_location = self._create_location(&#x27;Return&#x27;, parent_location=return_warehouse.view_location_id)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
         delivery = self._deliver(moves=[(self.product, 10)], user_id=self.user_stock_manager.id)
 
         return_to_source = delivery._create_return()
@@ -14592,15 +14607,15 @@ pre {
         # Create return
         return_picking = delivery_picking._create_return()
         self.assertEqual(return_picking.location_dest_id, out_move.location_id)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_return_to_a_different_location_than_the_original_source</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_return_to_a_different_location_than_the_original_source(self):
-        """ Returning part of a delivery to its original source location,
+        &quot;&quot;&quot; Returning part of a delivery to its original source location,
         and the rest to a different location entirely (even one in
         another warehouse), correctly splits the quantity and lands each
         part in the right place. A return also never copies the original
-        picking's own assigned user - it starts unassigned. """
-        return_warehouse = self.env['stock.warehouse'].with_user(self.user_stock_manager).create(
-            {'name': 'Return Warehouse', 'code': 'RW'})
-        return_location = self._create_location('Return', parent_location=return_warehouse.view_location_id)
-        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10)
+        picking&#x27;s own assigned user - it starts unassigned. &quot;&quot;&quot;
+        return_warehouse = self.env[&#x27;stock.warehouse&#x27;].with_user(self.user_stock_manager).create(
+            {&#x27;name&#x27;: &#x27;Return Warehouse&#x27;, &#x27;code&#x27;: &#x27;RW&#x27;})
+        return_location = self._create_location(&#x27;Return&#x27;, parent_location=return_warehouse.view_location_id)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
         delivery = self._deliver(moves=[(self.product, 10)], user_id=self.user_stock_manager.id)
 
         return_to_source = delivery._create_return()
@@ -14887,12 +14902,35 @@ pre {
         return_pick.move_ids.product_uom_qty = 2.0
         return_pick.button_validate()
 
-        self.assertRecordValues(return_pick.move_ids.move_line_ids, [{'location_id': self.output_location.id, 'location_dest_id': self.stock_location.id}])</pre></div></div><div class="col-new"><div class="code-empty">(dropped after review - was <code>test_returning_the_picks_own_remainder_sources_from_output</code> in <code>TestTransferFlowMultiStep</code>, ported and verified passing, then deleted - &quot;not interesting&quot;)</div></div></div></div></details></div></div></details>
+        self.assertRecordValues(return_pick.move_ids.move_line_ids, [{'location_id': self.output_location.id, 'location_dest_id': self.stock_location.id}])</pre></div></div><div class="col-new"><div class="code-empty">(dropped after review - was <code>test_returning_the_picks_own_remainder_sources_from_output</code> in <code>TestTransferFlowMultiStep</code>, ported and verified passing, then deleted - &quot;not interesting&quot;)</div></div><details class="test-row" id="row-test_returning_part_of_a_delivered_package_leaves_it_with_the_customer"><summary><span class="row-old">new, no archived origin</span><span class="badge badge-kept">kept</span><span class="row-new">test_returning_part_of_a_delivered_package_leaves_it_with_the_customer <span class="new-tag">new, no archived origin</span></span><span class="row-why">Not ported from any archived test — User asked directly whether a package sent to the customer, then returned-from without returning the package itself, was covered - it wasn't.</span></summary><div class="row-body"><div class="why-full">Not ported from any archived test — User asked directly whether a package sent to the customer, then returned-from without returning the package itself, was covered - it wasn't, so this was added. Reserving a whole package's worth in one go auto-keeps it packed (<code>_check_entire_pack()</code>) - delivering it all lands the package itself, intact, at the customer. A partial return doesn't trigger that auto-pack, so the product comes back loose while the (now lighter) package stays with the customer.</div><div class="code-cols"><div class="col-old"><div class="code-empty">(no archived test — new addition)</div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_returning_part_of_a_delivered_package_leaves_it_with_the_customer</code><span class="code-loc">test_transfer_flow.py · TestTransferFlow</span></div><pre>    def test_returning_part_of_a_delivered_package_leaves_it_with_the_customer(self):
+        """ Reserving a whole package's worth in one go auto-keeps it packed
+        (`_check_entire_pack()`) - so delivering it all lands the package
+        itself, intact, at the customer. Returning only part of what's in
+        it is a partial reservation of that package though, not the whole
+        of it - so that auto-pack doesn't kick in: the return picks the
+        product out of the package without taking the package along,
+        landing as loose stock, while the (now lighter) package stays with
+        the customer, still holding whatever's left. """
+        package = self.env['stock.package'].create({'name': 'Pack'})
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10, package_id=package)
+
+        delivery = self._deliver(moves=[(self.product, 10)])
+        self.assertEqual(delivery.move_line_ids.result_package_id, package)
+        self._check_inventory(self.product, {self.customer_location: 10}, package=package)
+
+        return_picking = delivery._create_return()
+        return_picking.move_ids.product_uom_qty = 4.0
+        return_picking.action_assign()
+        self.assertEqual(return_picking.move_line_ids.package_id, package)
+        self.assertFalse(return_picking.move_line_ids.result_package_id)
+        self._validate_picking(return_picking, confirm=False, assign=False)
+
+        self._check_inventory(self.product, {self.stock_location: 4})
+        self._check_inventory(self.product, {self.customer_location: 6}, package=package)</pre></div></div></div></div></details></div></div></details></div></div></details>
 </section>
 <section class="file-section">
-  <h2>archive/test_inventory.py &#8212; 14 archived tests <span class="badge badge-owner">responsible: Arnold Moyaux</span> <span class="badge badge-pending">pending review</span></h2>
-  <div class="review-note"><b>Not yet reviewed.</b> Triaged solo end-to-end (verified against a real DB, full <code>/stock</code> tag 196/196 passing), but no one else has checked these keep/merge/drop calls or the new test bodies in <code>test_inventory_adjustment.py</code>/<code>test_scrap.py</code> yet - see <code>test_inventory.md</code> for the full rationale. Treat as provisional until reviewed.</div>
-  <details class="cluster" id="m4-c0" open><summary><span class="cluster-title">Cluster: <code>TestInventory</code> (14 tests)</span><span class="badge badge-kept">10 kept</span><span class="badge badge-merged">3 merged</span><span class="badge badge-dropped">1 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_inventory_1"><summary><span class="row-old">test_inventory_1</span><span class="badge badge-merged">merged</span><span class="row-new">test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</span><span class="row-why">Basic increase/decrease mechanic, combined with 3 other archived tests into one test showing both directions.</span></summary><div class="row-body"><div class="why-full">Counting more than what's on hand creates a move from the product's own Inventory Loss location; counting less creates one the other way. Combined with <code>test_create_quant_1</code>/<code>test_edit_quant_1</code>/<code>test_edit_quant_2</code> (same lesson from the other two files) into one test that shows both directions and the move's own locations.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_1</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_1(self):
+  <h2>archive/test_inventory.py &#8212; 14 archived tests <span class="badge badge-owner">responsible: Arnold Moyaux</span></h2>
+  <details class="cluster" id="m4-c0" open><summary><span class="cluster-title">Cluster: <code>TestInventory</code> (14 tests)</span><span class="badge badge-kept">11 kept</span><span class="badge badge-merged">3 merged</span><span class="badge badge-dropped">0 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_inventory_1"><summary><span class="row-old">test_inventory_1</span><span class="badge badge-merged">merged</span><span class="row-new">test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</span><span class="row-why">Basic increase/decrease mechanic, combined with 3 other archived tests into one test showing both directions.</span></summary><div class="row-body"><div class="why-full">Counting more than what's on hand creates a move from the product's own Inventory Loss location; counting less creates one the other way. Combined with <code>test_create_quant_1</code>/<code>test_edit_quant_1</code>/<code>test_edit_quant_2</code> (same lesson from the other two files) into one test that shows both directions and the move's own locations.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_1</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_1(self):
         &quot;&quot;&quot; Check that making an inventory adjustment to remove all products from stock is working
         as expected.
         &quot;&quot;&quot;
@@ -14916,31 +14954,53 @@ pre {
         # check
         self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.product1, self.stock_location), 0.0)
         self.assertEqual(sum(self.env[&#x27;stock.quant&#x27;]._gather(self.product1, self.stock_location).mapped(&#x27;quantity&#x27;)), 0.0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location(self):
-        &quot;&quot;&quot; Counting more than what&#x27;s on hand creates a move from the
-        product&#x27;s own Inventory Loss location into the counted one;
-        counting less creates one the other way around - and until
-        applied, the count is just a staged `inventory_quantity`, the real
-        `quantity` doesn&#x27;t move at all. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        &quot;&quot;&quot; Counting a quant that doesn&#x27;t exist yet, once applied, already
+        creates a move from the product&#x27;s own Inventory Loss location into
+        the counted one - counting more on top of that creates another,
+        separate move the same way; counting less than what&#x27;s on hand
+        creates one the other way around instead. Until applied, a count
+        is just a staged `inventory_quantity`, the real `quantity` doesn&#x27;t
+        move at all. &quot;&quot;&quot;
+        quant = self.env[&#x27;stock.quant&#x27;].with_context(inventory_mode=True).with_user(self.user_stock_manager).create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
-            &#x27;quantity&#x27;: 12,
+            &#x27;inventory_quantity&#x27;: 12,
         })
+        self.assertEqual(quant.quantity, 0)
+        quant.action_apply_inventory()
+        self.assertEqual(quant.quantity, 12)
+        move_create = self.env[&#x27;stock.move&#x27;].search([(&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id)])
+        self.assertEqual(len(move_create), 1)
+        self.assertEqual(move_create.location_id, self.product.property_stock_inventory)
+        self.assertEqual(move_create.location_dest_id, self.stock_location)
 
         quant.inventory_quantity = 24
         self.assertEqual(quant.quantity, 12)
         quant.action_apply_inventory()
         self.assertEqual(quant.quantity, 24)
-        move_in = self.env[&#x27;stock.move&#x27;].search([(&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id)])
-        self.assertEqual(move_in.location_id, self.product.property_stock_inventory)
-        self.assertEqual(move_in.location_dest_id, self.stock_location)
+        move_increase = self.env[&#x27;stock.move&#x27;].search([(&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id)]) - move_create
+        self.assertEqual(len(move_increase), 1)
+        self.assertEqual(move_increase.location_id, self.product.property_stock_inventory)
+        self.assertEqual(move_increase.location_dest_id, self.stock_location)
 
         quant.inventory_quantity = 10
         quant.action_apply_inventory()
         self.assertEqual(quant.quantity, 10)
-        move_out = self.env[&#x27;stock.move&#x27;].search([(&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id)]) - move_in
-        self.assertEqual(move_out.location_id, self.stock_location)
-        self.assertEqual(move_out.location_dest_id, self.product.property_stock_inventory)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_2"><summary><span class="row-old">test_inventory_2</span><span class="badge badge-merged">merged</span><span class="row-new"><a href="#row-test_inventory_4">test_adding_an_untracked_quant_alongside_a_tracked_products_lots</a></span><span class="row-why">The real lesson (mixing a lot-tracked and a lot-less quant for the same product) lived in test_inventory_4 - folded in there.</span></summary><div class="row-body"><div class="why-full">The actual, non-trivial lesson here isn't "add a tracked product" (that's the basic mechanic, already covered) - it's that you can mix a lot-tracked quant and a lot-less one for the same serial-tracked product. Folded into <code>test_inventory_4</code>'s own renamed test, where the real assertions (<code>_gather</code>/<code>_get_available_quantity</code> strict vs. non-strict counts) already lived.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_2</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_2(self):
+        move_decrease = self.env[&#x27;stock.move&#x27;].search([(&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id)]) - move_create - move_increase
+        self.assertEqual(len(move_decrease), 1)
+        self.assertEqual(move_decrease.location_id, self.stock_location)
+        self.assertEqual(move_decrease.location_dest_id, self.product.property_stock_inventory)
+
+        # In inventory mode, a user can&#x27;t set `quantity` directly - only
+        # `inventory_quantity` (staged until applied) - so creating a
+        # quant with both set together raises.
+        with self.assertRaises(UserError):
+            self.env[&#x27;stock.quant&#x27;].with_context(inventory_mode=True).with_user(self.user_stock_manager).create({
+                &#x27;product_id&#x27;: self.product.id,
+                &#x27;location_id&#x27;: self.stock_location.id,
+                &#x27;quantity&#x27;: 5,
+                &#x27;inventory_quantity&#x27;: 8,
+            })</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_2"><summary><span class="row-old">test_inventory_2</span><span class="badge badge-merged">merged</span><span class="row-new"><a href="#row-test_inventory_4">test_adding_an_untracked_quant_alongside_a_tracked_products_lots</a></span><span class="row-why">The real lesson (mixing a lot-tracked and a lot-less quant for the same product) lived in test_inventory_4 - folded in there.</span></summary><div class="row-body"><div class="why-full">The actual, non-trivial lesson here isn't "add a tracked product" (that's the basic mechanic, already covered) - it's that you can mix a lot-tracked quant and a lot-less one for the same serial-tracked product. Folded into <code>test_inventory_4</code>'s own renamed test, where the real assertions (<code>_gather</code>/<code>_get_available_quantity</code> strict vs. non-strict counts) already lived.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_2</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_2(self):
         &quot;&quot;&quot; Check that adding a tracked product through an inventory adjustment works as expected.
         &quot;&quot;&quot;
         inventory_quant = self.env[&#x27;stock.quant&#x27;].search([
@@ -14997,13 +15057,13 @@ pre {
             inventory_quant.action_apply_inventory()</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_quantity_over_one_for_a_single_serial_raises</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_inventory_quantity_over_one_for_a_single_serial_raises(self):
         &quot;&quot;&quot; A serial number represents exactly one unit - counting 2 units
         under the same serial in one location raises. &quot;&quot;&quot;
-        lot = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
+        serial = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
             &#x27;name&#x27;: &#x27;sn1&#x27;, &#x27;product_id&#x27;: self.product_serial.id,
         })
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product_serial.id,
             &#x27;location_id&#x27;: self.stock_location.id,
-            &#x27;lot_id&#x27;: lot.id,
+            &#x27;lot_id&#x27;: serial.id,
             &#x27;inventory_quantity&#x27;: 2,
         })
 
@@ -15052,17 +15112,17 @@ pre {
         &quot;&quot;&quot; Even for a serial-tracked product, an inventory adjustment can
         still add a quant with no lot at all - counted separately from the
         serial-tracked ones, not merged into them. &quot;&quot;&quot;
-        lot = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
+        serial = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
             &#x27;name&#x27;: &#x27;sn1&#x27;, &#x27;product_id&#x27;: self.product_serial.id,
         })
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product_serial.id,
             &#x27;location_id&#x27;: self.stock_location.id,
-            &#x27;lot_id&#x27;: lot.id,
+            &#x27;lot_id&#x27;: serial.id,
             &#x27;inventory_quantity&#x27;: 1,
         }).action_apply_inventory()
 
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product_serial.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 10,
@@ -15072,7 +15132,20 @@ pre {
             (&#x27;product_id&#x27;, &#x27;=&#x27;, self.product_serial.id), (&#x27;location_id&#x27;, &#x27;=&#x27;, self.stock_location.id),
         ])
         self.assertEqual(len(quants), 2)
-        self._check_inventory(self.product_serial, {self.stock_location: 11})</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_5"><summary><span class="row-old">test_inventory_5</span><span class="badge badge-kept">kept</span><span class="row-new">test_assigning_an_owner_through_an_inventory_adjustment</span><span class="row-why">Owner carry-over through an adjustment wasn&#x27;t covered anywhere yet.</span></summary><div class="row-body"><div class="why-full">Counting stock on behalf of an explicit owner through an inventory adjustment lands it on the resulting quant, same as a receipt would - wasn't covered anywhere yet.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_5</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_5(self):
+        self._check_inventory(self.product_serial, {self.stock_location: 11})
+
+        Quant = self.env[&#x27;stock.quant&#x27;]
+        # Non-strict: the lot is just a hint, every quant for the product at
+        # the location still counts, lot-tracked or not.
+        self.assertEqual(Quant._get_available_quantity(self.product_serial, self.stock_location, lot_id=serial, strict=False), 11.0)
+        # Strict with no lot_id specified only matches the untracked quant
+        # (lot_id is part of the match key, so it means &quot;lot_id = False&quot; here).
+        self.assertEqual(Quant._get_available_quantity(self.product_serial, self.stock_location, strict=True), 10.0)
+        # Default (non-strict, no lot_id): everything, same as above.
+        self.assertEqual(Quant._get_available_quantity(self.product_serial, self.stock_location), 11.0)
+        self.assertEqual(len(Quant._gather(self.product_serial, self.stock_location, lot_id=serial, strict=True).filtered(&#x27;lot_id&#x27;)), 1)
+        self.assertEqual(len(Quant._gather(self.product_serial, self.stock_location, strict=True)), 1)
+        self.assertEqual(len(Quant._gather(self.product_serial, self.stock_location)), 2)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_5"><summary><span class="row-old">test_inventory_5</span><span class="badge badge-kept">kept</span><span class="row-new">test_assigning_an_owner_through_an_inventory_adjustment</span><span class="row-why">Owner carry-over through an adjustment wasn&#x27;t covered anywhere yet.</span></summary><div class="row-body"><div class="why-full">Counting stock on behalf of an explicit owner through an inventory adjustment lands it on the resulting quant, same as a receipt would - wasn't covered anywhere yet.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_5</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_5(self):
         &quot;&quot;&quot; Check that assigning an owner works.
         &quot;&quot;&quot;
         owner1 = self.env[&#x27;res.partner&#x27;].create({&#x27;name&#x27;: &#x27;test_inventory_5&#x27;})
@@ -15095,7 +15168,7 @@ pre {
         inventory adjustment lands it on the resulting quant, same as a
         receipt would. &quot;&quot;&quot;
         owner = self.env[&#x27;res.partner&#x27;].with_user(self.user_stock_manager).create({&#x27;name&#x27;: &#x27;Owner&#x27;})
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 5,
@@ -15104,7 +15177,7 @@ pre {
 
         quant.action_apply_inventory()
 
-        self._check_inventory(self.product, {self.stock_location: 5}, owner=owner)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_6"><summary><span class="row-old">test_inventory_6</span><span class="badge badge-kept">kept</span><span class="row-new">test_inventory_adjustment_frees_and_restores_a_chained_moves_reservation</span><span class="row-why">Rewritten onto common.py&#x27;s _create_move/_validate_move instead of raw stock.move.create() + manual lifecycle calls.</span></summary><div class="row-body"><div class="why-full">Counting less than what a downstream move in a chain is reserving frees exactly the shortfall; counting it back in gets it picked back up on the next assign. Rewritten onto <code>common.py</code>'s <code>_create_move</code>/<code>_validate_move</code> instead of raw <code>stock.move.create()</code> + manual <code>_action_confirm()</code>/<code>_action_done()</code> calls - same lesson.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_6</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_6(self):
+        self._check_inventory(self.product, {self.stock_location: 5}, owner=owner)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_6"><summary><span class="row-old">test_inventory_6</span><span class="badge badge-kept">kept</span><span class="row-new">test_inventory_adjustment_frees_and_restores_the_ships_reservation</span><span class="row-why">Moved into TestStockMoveMultiStepPull per User, rewritten onto its real pull chain instead of a hand-wired one.</span></summary><div class="row-body"><div class="why-full">Counting less than what a downstream move in a chain is reserving frees exactly the shortfall; counting it back in gets it picked back up on the next assign - same lesson as before. User asked to move this test out of <code>test_inventory_adjustment.py</code> into <code>test_move.py</code>'s <code>TestStockMoveMultiStepPull</code> instead. Not just relocated as-is: rewritten onto that class's own real, fully-linked pull chain (<code>self._sell()</code>, a genuine pick→ship chain under a real multi-step-pull warehouse configuration) rather than its previous hand-wired two-move chain (<code>move_dest_ids</code> linked by hand between two bare moves) - consistent with every other test in that class, which already use the real chain, not a hand-wired one.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_6</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_6(self):
         &quot;&quot;&quot; Test that for chained moves, making an inventory adjustment to reduce a quantity that
         has been reserved correctly frees the reservation. After that, add products to stock and check
         that they&#x27;re used if the user encodes more than what&#x27;s available through the chain
@@ -15191,35 +15264,34 @@ pre {
         move_pack_cust.picked = True
         move_stock_pack._action_done()
 
-        self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.product1, self.pack_location), 0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_frees_and_restores_a_chained_moves_reservation</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_inventory_adjustment_frees_and_restores_a_chained_moves_reservation(self):
-        &quot;&quot;&quot; Counting less than what a downstream move in a chain is
-        reserving frees exactly the shortfall (the move falls back to
-        partially available); counting the difference back in later gets
+        self.assertEqual(self.env[&#x27;stock.quant&#x27;]._get_available_quantity(self.product1, self.pack_location), 0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_frees_and_restores_the_ships_reservation</code><span class="code-loc">addons/stock/tests/test_move.py · TestStockMoveMultiStepPull</span></div><pre>    def test_inventory_adjustment_frees_and_restores_the_ships_reservation(self):
+        &quot;&quot;&quot; Counting less than what&#x27;s at Output (where the ship reserves
+        from) frees exactly the shortfall - the ship falls back to
+        partially available; counting the difference back in later gets
         it picked back up automatically on the next assign. &quot;&quot;&quot;
-        pack_location = self._create_location(&#x27;Pack&#x27;)
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 10)
-        move_stock_pack = self._create_move(self.product, self.stock_location, pack_location, product_uom_qty=10)
-        move_pack_cust = self._create_move(self.product, pack_location, self.customer_location, product_uom_qty=10)
-        move_stock_pack.move_dest_ids = [Command.link(move_pack_cust.id)]
-        (move_stock_pack + move_pack_cust)._action_confirm()
-        self._validate_move(move_stock_pack)
-        self.assertEqual(move_pack_cust.state, &#x27;assigned&#x27;)
+        self._sell(self.product, 10)
+        pick = self.env[&#x27;stock.move&#x27;].search([(&#x27;picking_type_id&#x27;, &#x27;=&#x27;, self.picking_type_pick.id)])
+        ship = self.env[&#x27;stock.move&#x27;].search([(&#x27;picking_type_id&#x27;, &#x27;=&#x27;, self.picking_type_out.id)])
 
-        pack_quant = self.env[&#x27;stock.quant&#x27;].search([
-            (&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id), (&#x27;location_id&#x27;, &#x27;=&#x27;, pack_location.id),
-        ])
-        pack_quant.inventory_quantity = 8
-        pack_quant.action_apply_inventory()
+        pick.quantity = 10
+        pick.picked = True
+        pick.picking_id._action_done()
+        self.assertEqual(ship.state, &#x27;assigned&#x27;)
 
-        self.assertEqual(move_pack_cust.state, &#x27;partially_available&#x27;)
-        self.assertEqual(move_pack_cust.quantity, 8)
+        output_quant = self.env[&#x27;stock.quant&#x27;]._gather(self.product, self.output_location)
+        output_quant.inventory_quantity = 8
+        output_quant.action_apply_inventory()
 
-        pack_quant.inventory_quantity = 10
-        pack_quant.action_apply_inventory()
-        move_pack_cust._action_assign()
+        self.assertEqual(ship.state, &#x27;partially_available&#x27;)
+        self.assertEqual(ship.quantity, 8)
 
-        self.assertEqual(move_pack_cust.state, &#x27;assigned&#x27;)
-        self.assertEqual(move_pack_cust.quantity, 10)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_7"><summary><span class="row-old">test_inventory_7</span><span class="badge badge-kept">kept</span><span class="row-new">test_duplicate_quants_merge_into_one_on_quant_tasks</span><span class="row-why">_quant_tasks()&#x27;s periodic dedup of literal duplicate quant rows had no coverage.</span></summary><div class="row-body"><div class="why-full">Two quants for the exact same (product, location, owner) - one already applied, one still a staged count - are a data glitch, not two real stock positions: the periodic <code>_quant_tasks()</code> merges them back into a single quant, keeping the staged count. Had no coverage anywhere.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_7</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_7(self):
+        output_quant.inventory_quantity = 10
+        output_quant.action_apply_inventory()
+        ship._action_assign()
+
+        self.assertEqual(ship.state, &#x27;assigned&#x27;)
+        self.assertEqual(ship.quantity, 10)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_7"><summary><span class="row-old">test_inventory_7</span><span class="badge badge-kept">kept</span><span class="row-new">test_duplicate_quants_merge_into_one_on_quant_tasks</span><span class="row-why">_quant_tasks()&#x27;s periodic dedup of literal duplicate quant rows had no coverage.</span></summary><div class="row-body"><div class="why-full">Two quants for the exact same (product, location, owner) - one already applied, one still a staged count - are a data glitch, not two real stock positions: the periodic <code>_quant_tasks()</code> merges them back into a single quant, keeping the staged count. Had no coverage anywhere.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_7</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_7(self):
         &quot;&quot;&quot; Check that duplicated quants create a single inventory line.
         &quot;&quot;&quot;
         owner1 = self.env[&#x27;res.partner&#x27;].create({&#x27;name&#x27;: &#x27;test_inventory_7&#x27;})
@@ -15253,8 +15325,8 @@ pre {
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 1,
         }
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create(vals)
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create(dict(vals, inventory_quantity=1))
+        self.env[&#x27;stock.quant&#x27;].create(vals)
+        self.env[&#x27;stock.quant&#x27;].create(dict(vals, inventory_quantity=1))
         self.assertEqual(len(self.env[&#x27;stock.quant&#x27;]._gather(self.product, self.stock_location, owner_id=owner)), 2)
 
         self.env[&#x27;stock.quant&#x27;]._quant_tasks()
@@ -15353,15 +15425,15 @@ pre {
         other quant of that same product in that same location as to
         count (there&#x27;s no reason to count one serial and not its
         neighbours) - quants in other locations are left alone. &quot;&quot;&quot;
-        self.user_stock_manager.sudo().group_ids = [Command.link(self.env.ref(&#x27;stock.group_production_lot&#x27;).id)]
+        self._enable_lot()
         other_location = self._create_location(&#x27;Other&#x27;)
-        lots = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create([
+        serials = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create([
             {&#x27;name&#x27;: f&#x27;sn{i + 1}&#x27;, &#x27;product_id&#x27;: self.product_serial.id} for i in range(3)
         ])
-        quants = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create([
-            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: lots[0].id, &#x27;inventory_quantity&#x27;: 1},
-            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: lots[1].id, &#x27;inventory_quantity&#x27;: 1},
-            {&#x27;location_id&#x27;: other_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: lots[2].id, &#x27;inventory_quantity&#x27;: 1},
+        quants = self.env[&#x27;stock.quant&#x27;].create([
+            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: serials[0].id, &#x27;inventory_quantity&#x27;: 1},
+            {&#x27;location_id&#x27;: self.stock_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: serials[1].id, &#x27;inventory_quantity&#x27;: 1},
+            {&#x27;location_id&#x27;: other_location.id, &#x27;product_id&#x27;: self.product_serial.id, &#x27;lot_id&#x27;: serials[2].id, &#x27;inventory_quantity&#x27;: 1},
         ])
 
         request_wizard = self.env[&#x27;stock.request.count&#x27;].with_user(self.user_stock_manager).create({
@@ -15427,7 +15499,7 @@ pre {
         counted quantity re-applies it as the new diff on top of what
         actually happened since. &quot;&quot;&quot;
         self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 7)
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).search([
+        quant = self.env[&#x27;stock.quant&#x27;].search([
             (&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id), (&#x27;location_id&#x27;, &#x27;=&#x27;, self.stock_location.id),
         ])
         quant.inventory_quantity = 5
@@ -15443,7 +15515,29 @@ pre {
         conflict_wizard.action_keep_counted_quantity()
 
         self.assertEqual(quant.inventory_diff_quantity, 0)
-        self.assertEqual(quant.quantity, 5)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_outdate_2"><summary><span class="row-old">test_inventory_outdate_2</span><span class="badge badge-kept">kept</span><span class="row-new">test_outdated_inventory_count_auto_corrects_on_rewrite</span><span class="row-why">Complements outdate_1: the &quot;just set it again&quot; path instead of going through the wizard.</span></summary><div class="row-body"><div class="why-full">Instead of going through the conflict wizard, simply re-setting the (already outdated) <code>inventory_quantity</code> live-recomputes it against whatever the quant actually is now. Complements <code>test_inventory_outdate_1</code>'s wizard path.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_outdate_2</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_outdate_2(self):
+        self.assertEqual(quant.quantity, 5)</pre></div></div></div></div></details><details class="test-row" id="row-test_outdated_inventory_count_opens_a_conflict_wizard_keep_difference"><summary><span class="row-old">new, no archived origin</span><span class="badge badge-kept">kept</span><span class="row-new">test_outdated_inventory_count_opens_a_conflict_wizard_keep_difference <span class="new-tag">new, no archived origin</span></span><span class="row-why">Sibling to <a href="#row-test_inventory_outdate_1">test_outdated_inventory_count_opens_a_conflict_wizard</a> - exercises the wizard's other action, <code>action_keep_difference()</code>.</span></summary><div class="row-body"><div class="why-full">Sibling to <a href="#row-test_inventory_outdate_1">test_outdated_inventory_count_opens_a_conflict_wizard</a>, which exercises the conflict wizard's <code>action_keep_counted_quantity()</code> (reasserts the absolute counted number). This one exercises the wizard's other action, <code>action_keep_difference()</code> (reapplies the original shortfall - the gap between what was counted and what was expected at the time - on top of whatever the quant actually is now), which had no coverage before.</div><div class="code-cols"><div class="col-old"><div class="code-empty">(no archived test — new addition)</div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_outdated_inventory_count_opens_a_conflict_wizard_keep_difference</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_outdated_inventory_count_opens_a_conflict_wizard_keep_difference(self):
+        &quot;&quot;&quot; Faced with the same conflict, keeping the difference instead
+        reapplies the original shortfall (the gap between what was
+        counted and what was expected at the time) on top of whatever
+        the quant actually is now, rather than reasserting the absolute
+        counted number. &quot;&quot;&quot;
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 7)
+        quant = self.env[&#x27;stock.quant&#x27;].search([
+            (&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id), (&#x27;location_id&#x27;, &#x27;=&#x27;, self.stock_location.id),
+        ])
+        quant.inventory_quantity = 5
+        self.assertEqual(quant.inventory_diff_quantity, -2)
+
+        self._deliver(moves=[(self.product, 3)])
+        self.assertEqual(quant.inventory_diff_quantity, -2)
+        self.assertEqual(quant.quantity, 4)
+
+        conflict_action = quant.action_apply_inventory()
+        conflict_wizard = Form.from_action(self.env(user=self.user_stock_manager), conflict_action).save()
+        conflict_wizard.action_keep_difference()
+
+        self.assertEqual(quant.inventory_diff_quantity, 0)
+        self.assertEqual(quant.quantity, 2)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_outdate_2"><summary><span class="row-old">test_inventory_outdate_2</span><span class="badge badge-kept">kept</span><span class="row-new">test_outdated_inventory_count_auto_corrects_on_rewrite</span><span class="row-why">Complements outdate_1: the &quot;just set it again&quot; path instead of going through the wizard.</span></summary><div class="row-body"><div class="why-full">Instead of going through the conflict wizard, simply re-setting the (already outdated) <code>inventory_quantity</code> live-recomputes it against whatever the quant actually is now. Complements <code>test_inventory_outdate_1</code>'s wizard path.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_outdate_2</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_outdate_2(self):
         &quot;&quot;&quot; Checks that an outdated inventory adjustment auto-corrects when
         changing its inventory quantity after its corresponding quant has been modified.
         &quot;&quot;&quot;
@@ -15481,7 +15575,7 @@ pre {
         &quot;&quot;&quot; Instead of going through the conflict wizard, simply re-setting
         the (already outdated) `inventory_quantity` live-recomputes it
         against whatever the quant actually is now. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 7,
@@ -15494,7 +15588,7 @@ pre {
         self.assertEqual(quant.inventory_diff_quantity, 0)
 
         quant.inventory_quantity = 3
-        self.assertEqual(quant.inventory_diff_quantity, 0)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_outdate_3"><summary><span class="row-old">test_inventory_outdate_3</span><span class="badge badge-dropped">dropped</span><span class="row-new">&mdash;</span><span class="row-why">Zero-diff apply - doesn&#x27;t assert anything beyond what the basic apply test and the counted-quantity assertions already show.</span></summary><div class="row-body"><div class="why-full">Sets <code>inventory_quantity</code> equal to the current quantity and applies - doesn't assert anything (no move count, no outdate check) beyond what's already shown by the basic apply test and the counting-workflow assertions.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_outdate_3</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_outdate_3(self):
+        self.assertEqual(quant.inventory_diff_quantity, 0)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_outdate_3"><summary><span class="row-old">test_inventory_outdate_3</span><span class="badge badge-kept">kept</span><span class="row-new">test_counting_the_same_quantity_still_leaves_a_zero_quantity_move_as_a_record</span><span class="row-why">Revived on review - the real lesson (a same-as-before count still leaves a 0-quantity move as a record) does hold, just wasn&#x27;t asserted by the archive.</span></summary><div class="row-body"><div class="why-full">Originally dropped because the archived test set <code>inventory_quantity</code> equal to the current quantity and applied, but never actually asserted anything about move creation (no move count, no outdate check) - just a weaker duplicate of the basic apply test. User later asked directly for "a test that applies an inventory with the same quantity than before and ensures it creates a stock.move.line with 0 that just notifies an inventory has been made" - exactly the scenario this archived test was gesturing at. Checked <code>_apply_inventory()</code>'s own code first: it unconditionally creates a move for every quant in <code>self</code> (the branch that fires when <code>inventory_diff_quantity &lt;= 0</code>, which covers exactly 0 too), except under a <code>from_inverse_qty</code> context this suite never uses - so the lesson is real. Revived with the assertions the archive was missing: exactly one <code>is_inventory</code> move line exists, its <code>quantity</code> is 0, and its move is <code>'done'</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_outdate_3</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_outdate_3(self):
         &quot;&quot;&quot;  Checks that an inventory adjustment line without a difference
         doesn&#x27;t change quant when validated.
         &quot;&quot;&quot;
@@ -15510,7 +15604,26 @@ pre {
         quant.inventory_quantity = 10
         quant.action_apply_inventory()
         self.assertEqual(quant.quantity, 10)
-        self.assertEqual(quant.inventory_quantity, 0)</pre></div></div><div class="col-new"><div class="code-empty">(dropped, not ported)</div></div></div></div></details><details class="test-row" id="row-test_inventory_dont_outdate_1"><summary><span class="row-old">test_inventory_dont_outdate_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_inventory_count_conflict_is_scoped_to_its_own_product</span><span class="row-why">Shows the conflict detection is scoped correctly - a real, non-obvious boundary on outdate_1&#x27;s own feature.</span></summary><div class="row-body"><div class="why-full">Applying a count isn't blocked or flagged just because some other, unrelated product's quant was touched in the meantime. A real, non-obvious boundary on <code>test_inventory_outdate_1</code>'s own feature.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_dont_outdate_1</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_dont_outdate_1(self):
+        self.assertEqual(quant.inventory_quantity, 0)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_counting_the_same_quantity_still_leaves_a_zero_quantity_move_as_a_record</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_counting_the_same_quantity_still_leaves_a_zero_quantity_move_as_a_record(self):
+        &quot;&quot;&quot; Counting a quant to exactly what it already is doesn&#x27;t change
+        the quantity at all, but still creates a 0-quantity move line - a
+        record that a count happened, not skipped silently just because
+        nothing changed. &quot;&quot;&quot;
+        quant = self.env[&#x27;stock.quant&#x27;].create({
+            &#x27;product_id&#x27;: self.product.id,
+            &#x27;location_id&#x27;: self.stock_location.id,
+            &#x27;quantity&#x27;: 10,
+        })
+        quant.inventory_quantity = 10
+        quant.action_apply_inventory()
+
+        self.assertEqual(quant.quantity, 10)
+        move_line = self.env[&#x27;stock.move.line&#x27;].search([
+            (&#x27;product_id&#x27;, &#x27;=&#x27;, self.product.id), (&#x27;is_inventory&#x27;, &#x27;=&#x27;, True),
+        ])
+        self.assertEqual(len(move_line), 1)
+        self.assertEqual(move_line.quantity, 0)
+        self.assertEqual(move_line.move_id.state, &#x27;done&#x27;)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_dont_outdate_1"><summary><span class="row-old">test_inventory_dont_outdate_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_inventory_count_conflict_is_scoped_to_its_own_product</span><span class="row-why">Shows the conflict detection is scoped correctly - a real, non-obvious boundary on outdate_1&#x27;s own feature.</span></summary><div class="row-body"><div class="why-full">Applying a count isn't blocked or flagged just because some other, unrelated product's quant was touched in the meantime. A real, non-obvious boundary on <code>test_inventory_outdate_1</code>'s own feature.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_dont_outdate_1</code><span class="code-loc">archive/test_inventory.py · TestInventory</span></div><pre>    def test_inventory_dont_outdate_1(self):
         &quot;&quot;&quot; Checks that inventory adjustment line isn&#x27;t marked as outdated when
         a non-corresponding quant is created.
         &quot;&quot;&quot;
@@ -15540,7 +15653,7 @@ pre {
         self.assertEqual(inventory_quant.quantity, 5)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_count_conflict_is_scoped_to_its_own_product</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_inventory_count_conflict_is_scoped_to_its_own_product(self):
         &quot;&quot;&quot; Applying a count isn&#x27;t blocked or flagged just because some
         other, unrelated product&#x27;s quant was touched in the meantime. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;quantity&#x27;: 7,
@@ -15660,8 +15773,7 @@ pre {
         self.assertEqual(cyclic_quant.inventory_date, today + timedelta(days=2))</pre></div></div></div></div></details></div></div></details>
 </section>
 <section class="file-section">
-  <h2>archive/test_quant_inventory_mode.py &#8212; 15 archived tests <span class="badge badge-owner">responsible: Arnold Moyaux</span> <span class="badge badge-pending">pending review</span></h2>
-  <div class="review-note"><b>Not yet reviewed.</b> Triaged together with <code>archive/test_inventory.py</code> above in one solo pass (verified against a real DB, full <code>/stock</code> tag 196/196 passing), but no one else has checked these keep/merge/drop calls or the new test bodies in <code>test_inventory_adjustment.py</code>/<code>test_scrap.py</code> yet - see <code>test_inventory.md</code> for the full rationale. Treat as provisional until reviewed.</div>
+  <h2>archive/test_quant_inventory_mode.py &#8212; 15 archived tests <span class="badge badge-owner">responsible: Arnold Moyaux</span></h2>
   <details class="cluster" id="m5-c0" open><summary><span class="cluster-title">Cluster: <code>TestEditableQuant</code> (15 tests)</span><span class="badge badge-kept">9 kept</span><span class="badge badge-merged">4 merged</span><span class="badge badge-dropped">2 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_create_quant_1"><summary><span class="row-old">test_create_quant_1</span><span class="badge badge-merged">merged</span><span class="row-new"><a href="#row-test_inventory_1">test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</a></span><span class="row-why">Same basic &quot;increase creates a move from the Inventory Loss location&quot; lesson as test_inventory_1/test_edit_quant_1.</span></summary><div class="row-body"><div class="why-full">Same basic "increase creates a move from the Inventory Loss location" lesson as <code>test_inventory_1</code> (other archived file) and <code>test_edit_quant_1</code> below - combined into one test.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_create_quant_1</code><span class="code-loc">archive/test_quant_inventory_mode.py · TestEditableQuant</span></div><pre>    def test_create_quant_1(self):
         &quot;&quot;&quot; Create a new quant who don&#x27;t exist yet.
         &quot;&quot;&quot;
@@ -15752,7 +15864,7 @@ pre {
             &#x27;inventory_quantity&#x27;: 20,
         })
         self.assertEqual(valid_quant.quantity, 10)
-        self.assertEqual(invalid_quant.quantity, 0)</pre></div></div><div class="col-new"><div class="code-empty">(dropped, not ported)</div></div></div></div></details><details class="test-row" id="row-test_create_quant_4"><summary><span class="row-old">test_create_quant_4</span><span class="badge badge-merged">merged</span><span class="row-new">test_setting_both_quantity_and_inventory_quantity_together_raises</span><span class="row-why">Only the UserError half (setting quantity and inventory_quantity together) was non-redundant; the rest repeats test_create_quant_3.</span></summary><div class="row-body"><div class="why-full">Only the <code>UserError</code> half (setting <code>quantity</code> and <code>inventory_quantity</code> together in inventory mode raises) was non-redundant; the rest of the archived test repeats <code>test_create_quant_3</code>'s own lesson.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_create_quant_4</code><span class="code-loc">archive/test_quant_inventory_mode.py · TestEditableQuant</span></div><pre>    def test_create_quant_4(self):
+        self.assertEqual(invalid_quant.quantity, 0)</pre></div></div><div class="col-new"><div class="code-empty">(dropped, not ported)</div></div></div></div></details><details class="test-row" id="row-test_create_quant_4"><summary><span class="row-old">test_create_quant_4</span><span class="badge badge-merged">merged</span><span class="row-new"><a href="#row-test_inventory_1">test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</a></span><span class="row-why">Only the UserError half (setting quantity and inventory_quantity together) was non-redundant - first kept as its own test, later merged into the basic apply test instead, on review.</span></summary><div class="row-body"><div class="why-full">Only the <code>UserError</code> half (setting <code>quantity</code> and <code>inventory_quantity</code> together in inventory mode raises) was non-redundant; the rest of the archived test repeats <code>test_create_quant_3</code>'s own lesson. First kept as its own standalone test, <code>test_setting_both_quantity_and_inventory_quantity_together_raises</code> - User, on review: "drop test_setting_both_quantity_and_inventory_quantity_together_raises no real value" then "or just merge it in an existing test". Merged into <code>test_inventory_adjustment_creates_a_move_from_or_to_the_inventory_loss_location</code> as one more assertion at the end instead of dropping outright.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_create_quant_4</code><span class="code-loc">archive/test_quant_inventory_mode.py · TestEditableQuant</span></div><pre>    def test_create_quant_4(self):
         &quot;&quot;&quot; Try to create tree quants in inventory mode with `quantity` and/or `inventory_quantity`.
         Creates two quants not in inventory mode:
           - One with `quantity` (this one must be OK, but `inventory_mode` is useless here as it
@@ -15870,7 +15982,7 @@ pre {
         quick-count column) applies immediately on write - no separate
         `action_apply_inventory()` call needed - and each successive count
         still produces its own move line. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 100,
@@ -15900,7 +16012,7 @@ pre {
         self.assertTrue(self.env[&#x27;stock.move&#x27;].search([(&#x27;reference&#x27;, &#x27;=&#x27;, &#x27;Inventory Adjustment - Test&#x27;)], limit=1))</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_reason_becomes_the_moves_reference</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_inventory_adjustment_reason_becomes_the_moves_reference(self):
         &quot;&quot;&quot; The reason entered on the &quot;apply&quot; wizard becomes the resulting
         `stock.move`&#x27;s own reference, not left generic. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 1,
@@ -15941,27 +16053,28 @@ pre {
         isn&#x27;t blocked (unlike counting 2 units under one serial in the same
         spot) - it&#x27;s just flagged with a warning on the UI&#x27;s onchange. &quot;&quot;&quot;
         other_location = self._create_location(&#x27;Other&#x27;)
-        lot = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
+        serial = self.env[&#x27;stock.lot&#x27;].with_user(self.user_stock_manager).create({
             &#x27;name&#x27;: &#x27;sn1&#x27;, &#x27;product_id&#x27;: self.product_serial.id,
         })
-        self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product_serial.id,
             &#x27;location_id&#x27;: self.stock_location.id,
-            &#x27;lot_id&#x27;: lot.id,
+            &#x27;lot_id&#x27;: serial.id,
             &#x27;inventory_quantity&#x27;: 1,
         }).action_apply_inventory()
 
         dupe = self.env[&#x27;stock.quant&#x27;].with_context(inventory_mode=True).with_user(self.user_stock_manager).create({
             &#x27;product_id&#x27;: self.product_serial.id,
             &#x27;location_id&#x27;: other_location.id,
-            &#x27;lot_id&#x27;: lot.id,
+            &#x27;lot_id&#x27;: serial.id,
             &#x27;inventory_quantity&#x27;: 1,
         })
         dupe.action_apply_inventory()
 
         warning = dupe._onchange_serial_number()
-        self.assertTrue(warning)
-        self.assertIn(&#x27;warning&#x27;, warning)</pre></div></div></div></div></details><details class="test-row" id="row-test_revert_inventory_adjustment"><summary><span class="row-old">test_revert_inventory_adjustment</span><span class="badge badge-kept">kept</span><span class="row-new">test_reverting_an_inventory_adjustment_undoes_it</span><span class="row-why">action_revert() on an inventory move line had no coverage.</span></summary><div class="row-body"><div class="why-full"><code>action_revert()</code> on an adjustment's own move line undoes exactly that adjustment - had no coverage anywhere.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_revert_inventory_adjustment</code><span class="code-loc">archive/test_quant_inventory_mode.py · TestEditableQuant</span></div><pre>    def test_revert_inventory_adjustment(self):
+        message = warning.get(&#x27;warning&#x27;, {}).get(&#x27;message&#x27;, &#x27;&#x27;)
+        self.assertIn(f&#x27;The Serial Number ({serial.name}) is already used in location(s)&#x27;, message)
+        self.assertIn(self.stock_location.display_name, message)</pre></div></div></div></div></details><details class="test-row" id="row-test_revert_inventory_adjustment"><summary><span class="row-old">test_revert_inventory_adjustment</span><span class="badge badge-kept">kept</span><span class="row-new">test_reverting_an_inventory_adjustment_undoes_it</span><span class="row-why">action_revert() on an inventory move line had no coverage.</span></summary><div class="row-body"><div class="why-full"><code>action_revert()</code> on an adjustment's own move line undoes exactly that adjustment - had no coverage anywhere.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_revert_inventory_adjustment</code><span class="code-loc">archive/test_quant_inventory_mode.py · TestEditableQuant</span></div><pre>    def test_revert_inventory_adjustment(self):
         &quot;&quot;&quot;Try to revert inventory adjustment&quot;&quot;&quot;
         default_wh = self.env[&#x27;stock.warehouse&#x27;].search([(&#x27;company_id&#x27;, &#x27;=&#x27;, self.env.company.id)], limit=1)
         default_stock_location = default_wh.lot_stock_id
@@ -15978,7 +16091,7 @@ pre {
         self.assertEqual(self.product.qty_available, 0, &quot;After revert inventory adjustment qty is not zero&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_reverting_an_inventory_adjustment_undoes_it</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_reverting_an_inventory_adjustment_undoes_it(self):
         &quot;&quot;&quot; `action_revert()` on an adjustment&#x27;s own move line undoes
         exactly that adjustment. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 0.4,
@@ -16008,7 +16121,7 @@ pre {
         self.assertEqual(self.product.qty_available, 0, &quot;After revert multi inventory adjustment qty is not zero&quot;)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_reverting_multiple_inventory_adjustments_undoes_each</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py · TestInventoryAdjustment</span></div><pre>    def test_reverting_multiple_inventory_adjustments_undoes_each(self):
         &quot;&quot;&quot; Reverting several inventory move lines at once undoes each of
         them, not just the first/last. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 100,
@@ -16086,7 +16199,7 @@ pre {
         column empties it, and the periodic cleanup
         (`_unlink_zero_quants()`) then deletes the now-empty row
         entirely - it doesn&#x27;t linger at 0. &quot;&quot;&quot;
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 100,
@@ -16123,8 +16236,8 @@ pre {
         packaged quant restores it cleanly - no negative quant left
         behind, and the package ends up holding nothing once both
         reverts are applied. &quot;&quot;&quot;
-        package = self.env[&#x27;stock.package&#x27;].with_user(self.user_stock_manager).create({&#x27;name&#x27;: &#x27;Pack&#x27;})
-        quant = self.env[&#x27;stock.quant&#x27;].with_user(self.user_stock_manager).create({
+        package = self.env[&#x27;stock.package&#x27;].create({&#x27;name&#x27;: &#x27;Pack&#x27;})
+        quant = self.env[&#x27;stock.quant&#x27;].create({
             &#x27;product_id&#x27;: self.product.id,
             &#x27;location_id&#x27;: self.stock_location.id,
             &#x27;inventory_quantity&#x27;: 1,
@@ -16143,6 +16256,7 @@ pre {
         move_lines[0].action_revert()
         self.assertFalse(package.quant_ids)</pre></div></div></div></div></details></div></div></details>
 </section>
+
 </main>
 
 <button class="back-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ top</button>
