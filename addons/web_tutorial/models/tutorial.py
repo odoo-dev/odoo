@@ -151,9 +151,10 @@ class Tutorial(models.Model):
         """ The progress of the current user in the tutorial, created if they
         have none yet """
         self.ensure_one()
-        return self._get_user_progress() or self.env['web_tutorial.progress'].create({
+        Progress = self.env['web_tutorial.progress']
+        return self._get_user_progress() or Progress._upsert([{
             'tutorial_id': self.id, 'user_id': self.env.user.id,
-        })
+        }], key=Progress._uniq_tutorial_user, update=False)
 
     def _get_modules(self):
         """ Return the module of each tutorial by id, from its external id
