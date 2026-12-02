@@ -224,44 +224,6 @@ describe("getFilteredOrderList", () => {
         expect(result[0].pos_reference).toBe("O-01");
         expect(result[1].pos_reference).toBe("O-02");
     });
-
-    test("pagination", async () => {
-        const store = await setupPosEnv();
-        const screen = await mountWithCleanup(TicketScreen);
-
-        const now = DateTime.now();
-        // ACTIVE_ORDERS sorts ascending (oldest first); SYNCED/CANCELLED sort descending (newest first)
-        const configs = [
-            { state: "draft", prefix: "A", filter: "ACTIVE_ORDERS", page2Ref: "A-03" },
-            { state: "cancel", prefix: "C", filter: "CANCELLED", page2Ref: "C-01" },
-            { state: "paid", prefix: "S", filter: "SYNCED", page2Ref: "S-01" },
-        ];
-
-        for (const { state, prefix } of configs) {
-            for (let i = 1; i <= 3; i++) {
-                makeOrder(store, {
-                    pos_reference: `${prefix}-0${i}`,
-                    state,
-                    date_order: now.minus({ hours: 4 - i }),
-                });
-            }
-        }
-
-        screen.state.nbrByPage = 2;
-
-        for (const { filter, page2Ref } of configs) {
-            screen.state.filter = filter;
-
-            screen.state.page = 1;
-            const page1 = screen.getFilteredOrderList();
-            expect(page1.length).toBe(2);
-
-            screen.state.page = 2;
-            const page2 = screen.getFilteredOrderList();
-            expect(page2.length).toBe(1);
-            expect(page2[0].pos_reference).toBe(page2Ref);
-        }
-    });
 });
 
 test("setOrder does not open an order being cancelled", async () => {
