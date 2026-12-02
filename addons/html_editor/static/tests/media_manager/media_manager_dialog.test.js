@@ -35,6 +35,7 @@ import {
     PARTNER_IMAGES,
     PNG_DATA_URL,
     TAGS,
+    waitForMediaManager,
 } from "./media_manager_test_helpers";
 import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
 
@@ -444,5 +445,16 @@ describe("upload", () => {
         await contains(`${SIDE_PANEL} .btn-import-url`).click();
         await waitFor(".o_notification:contains(The provided URL is not valid.)");
         expect.verifySteps([]);
+    });
+
+    test("the filters active by default are given by the params", async () => {
+        const { editor } = await openPartnerForm();
+        editor.shared.media.openMediaDialog({
+            searchDefaults: { my_media_filter: 1 },
+        });
+        await waitForMediaManager();
+        expect(getFacetTexts()).toEqual(["My Media"]);
+        // partner.jpg was created by OdooBot
+        expect(getCardNames()).toEqual(["banner.png", "logo.png", "link.png"]);
     });
 });
