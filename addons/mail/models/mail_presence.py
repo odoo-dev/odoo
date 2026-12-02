@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from odoo import api, fields, models, tools
+from odoo.exceptions import ConcurrencyError
 from odoo.sql_db import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from odoo.addons.mail.tools.discuss import Store
@@ -73,7 +74,7 @@ class MailPresence(models.Model):
                 self._update_presence(user_or_guest, inactivity_period)
                 # commit on success
                 self.env.cr.commit()
-        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+        except (*PG_CONCURRENCY_EXCEPTIONS_TO_RETRY, ConcurrencyError):
             # ignore concurrency error
             return self.env.cr.rollback()
 
@@ -89,9 +90,12 @@ class MailPresence(models.Model):
         if presence := user_or_guest_sudo.presence_ids:
             presence.write(values)
         else:
-            values["guest_id" if user_or_guest._name == "mail.guest" else "user_id"] = user_or_guest.id
+            is_guest = user_or_guest._name == "mail.guest"
+            values["guest_id" if is_guest else "user_id"] = user_or_guest.id
             # sudo: res.users/mail.guest can update presence of accessible user/guest
-            self.env["mail.presence"].sudo().create(values)
+            self.env["mail.presence"].sudo()._upsert(
+                [values], key=self._guest_unique if is_guest else self._user_unique,
+            )
 
     def _send_presence(self, im_status=None, version=None):
         """Send notification related to bus presence update.

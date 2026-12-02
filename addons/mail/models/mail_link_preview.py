@@ -77,16 +77,14 @@ class MailLinkPreview(models.Model):
                 > 4
             ):
                 break
-        new_link_preview_by_url = {
-            link_preview.source_url: link_preview
-            for link_preview in self.env["mail.link.preview"].create(
-                [values for sequence, values in link_previews_values]
-            )
-        }
-        for sequence, values in link_previews_values:
-            message_link_previews_values.append(
-                (sequence, new_link_preview_by_url[values["source_url"]])
-            )
+        # another message may have fetched the same URL concurrently
+        new_link_previews = self.env["mail.link.preview"]._upsert(
+            [values for sequence, values in link_previews_values],
+            key=self._unique_source_url,
+            update=False,
+        )
+        for (sequence, _values), link_preview in zip(link_previews_values, new_link_previews):
+            message_link_previews_values.append((sequence, link_preview))
         message_link_previews_ok += self.env["mail.message.link.preview"].create(
             [
                 {
@@ -124,7 +122,7 @@ class MailLinkPreview(models.Model):
             preview_values = get_link_preview_from_url(url)
             if not preview_values:
                 return self.env["mail.link.preview"]
-            preview = self.env['mail.link.preview'].create(preview_values)
+            preview = self.env['mail.link.preview']._upsert([preview_values], key=self._unique_source_url, update=False)
         return preview
 
     def _store_link_preview_fields(self, res: Store.FieldList):
