@@ -46,6 +46,30 @@
                         Import image link
                     </button>
                 </div>
+
+                <!-- switches: the filters of the search view (see SIDE_PANEL_FILTERS) -->
+                <div class="media-manager-side-panel-filters d-flex flex-wrap gap-1 mt-4">
+                    <button t-foreach="this.sidePanelFilters" t-as="filter" t-key="filter.id" type="button"
+                            class="btn btn-sm btn-secondary"
+                            t-att-class="{ 'active': filter.isActive }"
+                            t-att-aria-pressed="filter.isActive ? 'true' : 'false'"
+                            t-on-click="() => this.toggleSidePanelFilter(filter)">
+                        <t t-out="filter.description"/>
+                    </button>
+                </div>
+
+                <!-- switches: the media with any of the tags switched on are listed -->
+                <div class="media-manager-side-panel-tags d-flex flex-wrap gap-1 mt-4" t-if="this.state.mediaTags.length">
+                    <t t-set="activeMediaTagIds" t-value="this.activeMediaTagIds"/>
+                    <button t-foreach="this.state.mediaTags" t-as="tag" t-key="tag.id" type="button"
+                            t-attf-class="btn btn-sm o_tag_color_{{ tag.color }}"
+                            t-att-class="{ 'active': activeMediaTagIds.includes(tag.id) }"
+                            t-att-aria-pressed="activeMediaTagIds.includes(tag.id) ? 'true' : 'false'"
+                            t-on-click="() => this.toggleMediaTag(tag)">
+                        <t t-out="tag.name"/>
+                    </button>
+                </div>
+                <button type="button" class="btn btn-link o_media_manager_reset_filters p-0 mt-2" t-on-click="this.resetSidePanelFilters">Reset filters</button>
             </div>
         </xpath>
     </t>

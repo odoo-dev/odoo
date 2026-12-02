@@ -1,11 +1,15 @@
 import { KanbanRenderer, kanbanRendererProps } from "@web/views/kanban/kanban_renderer";
 import { MediaManagerKanbanRecord } from "./kanban_record";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
+import { ORM } from "@web/core/orm_plugin";
 import { IMAGE_EXTENSIONS, IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
-import { onPatched, signal, t, usePlugin, useProps } from "@odoo/owl";
+import { onPatched, onWillStart, signal, t, usePlugin, useProps } from "@odoo/owl";
 import { useDebounced } from "@web/core/utils/timing";
 import { _t } from "@web/core/l10n/translation";
+
+/** The filters of the search view toggled from the side panel (see media_manager_views.xml). */
+const SIDE_PANEL_FILTERS = ["my_media_filter", "favorites_filter", "last_7_days_filter"];
 
 export const MediaManagerKanbanRendererProps = {
     ...kanbanRendererProps,
@@ -29,6 +33,10 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         super.setup();
         this.uploadService = useService("upload");
         this.notification = usePlugin(NotificationPlugin);
+        this.orm = usePlugin(ORM);
+        this.state.mediaTags = [];
+        onWillStart(() => this.loadMediaTags());
+        useBus(this.env.model.bus, "MEDIA_TAGS_CHANGED", () => this.loadMediaTags());
         this.state.isDraggingFile = false;
 
         this.debouncedValidateUrl = useDebounced(this.validateUrl, 500);
@@ -52,6 +60,97 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         const isValidUrl = isHttpUrl(path);
         const isValidImageFormat = isValidUrl && (await canLoadImage(path));
         return { isValidUrl, isValidImageFormat };
+    }
+
+    // ---------------------
+    // Side panel filters :
+    // ---------------------
+
+    /** @returns {Object[]} the filters of the search view toggled from the side panel */
+    get sidePanelFilters() {
+        return this.env.searchModel.getSearchItems((item) =>
+            SIDE_PANEL_FILTERS.includes(item.name)
+        );
+    }
+
+    toggleSidePanelFilter(filter) {
+        this.env.searchModel.toggleSearchItem(filter.id);
+    }
+
+    /**
+     * Switch off the filters and the tags of the side panel. The rest of the
+     * search (e.g. a searched name, the filters set by default) is kept.
+     */
+    resetSidePanelFilters() {
+        for (const filter of this.sidePanelFilters) {
+            if (filter.isActive) {
+                this.toggleSidePanelFilter(filter);
+            }
+        }
+        this.setActiveMediaTags([]);
+    }
+
+    // ---------------
+    // Tag switches :
+    // ---------------
+
+    async loadMediaTags() {
+        this.state.mediaTags = await this.orm.searchRead(
+            "html_editor.media.tag",
+            [],
+            ["name", "color"],
+            { order: "name" }
+        );
+    }
+
+    /**
+     * @returns {Object[]} the filters of the tags switched on, see
+     *      `setActiveMediaTags`
+     */
+    get activeMediaTagFilters() {
+        const { query, searchItems } = this.env.searchModel;
+        return query
+            .map(({ searchItemId }) => searchItems[searchItemId])
+            .filter((searchItem) => searchItem.mediaTagId);
+    }
+
+    /** @returns {number[]} the ids of the tags switched on */
+    get activeMediaTagIds() {
+        return this.activeMediaTagFilters.map((filter) => filter.mediaTagId);
+    }
+
+    toggleMediaTag(tag) {
+        const activeTagIds = this.activeMediaTagIds;
+        this.setActiveMediaTags(
+            activeTagIds.includes(tag.id)
+                ? activeTagIds.filter((id) => id !== tag.id)
+                : [...activeTagIds, tag.id]
+        );
+    }
+
+    /**
+     * Replace the filters of the tags switched on by a group of filters of the
+     * given tags: the media with any of them are listed, in a single facet.
+     * The filters are hidden from the search menus.
+     *
+     * @param {number[]} tagIds
+     */
+    setActiveMediaTags(tagIds) {
+        const searchModel = this.env.searchModel;
+        const [activeFilter] = this.activeMediaTagFilters;
+        if (activeFilter) {
+            searchModel.deactivateGroup(activeFilter.groupId);
+        }
+        searchModel.createNewFilters(
+            this.state.mediaTags
+                .filter((tag) => tagIds.includes(tag.id))
+                .map((tag) => ({
+                    description: tag.name,
+                    domain: `[("media_tag_ids", "in", [${tag.id}])]`,
+                    invisible: "True",
+                    mediaTagId: tag.id,
+                }))
+        );
     }
 
     // -----------------

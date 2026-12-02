@@ -125,7 +125,11 @@ export class ResPartner extends webModels.ResPartner {
  */
 export function getAttachmentRecords() {
     return [
-        image(1, "banner.png", { public: true, media_tag_ids: [TAGS.banner] }),
+        image(1, "banner.png", {
+            public: true,
+            media_tag_ids: [TAGS.banner],
+            create_date: "2026-11-02 10:00:00",
+        }),
         image(2, "logo.png", { public: true, is_favorite: true }),
         image(3, "partner.jpg", {
             mimetype: "image/jpeg",
