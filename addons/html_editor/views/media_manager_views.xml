@@ -8,6 +8,15 @@
                 <field name="name" string="Attachment"/>
                 <field name="media_tag_ids"/>
                 <field name="create_date"/>
+                <filter name="my_media_filter"
+                        string="My Media"
+                        domain="[('create_uid','=',uid)]"
+                        help="Filter on my media"/>
+                <separator/>
+                <filter name="favorites_filter" string="Favorites" domain="[('is_favorite', '=', True)]"/>
+                <separator/>
+                <filter name="last_7_days_filter" string="Last 7 Days" domain="[('create_date', '&gt;', '-7d')]"/>
+                <separator/>
                 <filter name="url_filter" string="URL" domain="[('type', '=', 'url')]"/>
                 <separator/>
                 <field name="create_uid" string="Created by"/>
