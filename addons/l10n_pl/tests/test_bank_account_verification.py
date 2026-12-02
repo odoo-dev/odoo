@@ -1,4 +1,6 @@
-from datetime import datetime, timezone
+import json
+
+from datetime import date, datetime, timezone
 from freezegun import freeze_time
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -13,6 +15,15 @@ from odoo.addons.l10n_pl.tests.utils.utils import FakeResponse
 
 def _make_request_patched(self, endpoint, params=None):
     return FakeResponse(endpoint)
+
+
+def _make_request_answering_previous_day_patched(self, endpoint, params=None):
+    # the API answers with the validity date of its data, which can differ from the requested date
+    response = FakeResponse(endpoint)
+    content = json.loads(response.content)
+    content['result']['requestDateTime'] = '30-01-2026 10:00:00'
+    response.content = json.dumps(content).encode()
+    return response
 
 
 @tagged('post_install', 'post_install_l10n', '-at_install')
@@ -162,6 +173,43 @@ class TestL10nPlBankAccountVerification(AccountTestInvoicingCommon):
             'partner_bank_account_number': self.pl_supplier_bank_account.sanitized_account_number,
             'partner_id': self.pl_supplier.id,
             'partner_vat': self.pl_supplier.vat,
+        }])
+
+    @patch('odoo.addons.l10n_pl.models.bank_account_verification.BankAccountVerification._make_request', _make_request_answering_previous_day_patched)
+    def test_api_answering_another_day_keeps_its_verification(self):
+        verification = self.verification_sudo.create({
+            'verification_status': 'valid',
+            'verification_request_id': 'AZERTYUIOP-99',
+            'verification_timestamp': '2026-01-30 09:00:00',
+            'partner_bank_id': self.pl_supplier_bank_account.id,
+            'partner_bank_account_number': self.pl_supplier_bank_account.sanitized_account_number,
+            'partner_id': self.pl_supplier.id,
+            'partner_vat': self.pl_supplier.vat,
+        })
+        payment = self._create_payments_for_moves(self.pl_supplier_move)
+        self.assertEqual(payment.l10n_pl_verification_id, verification)
+        self.assertRecordValues(verification, [{
+            'verification_status': 'valid',
+            'verification_request_id': 'AZERTYUIOP-99',
+        }])
+
+    @patch('odoo.addons.l10n_pl.models.bank_account_verification.BankAccountVerification._make_request', _make_request_answering_previous_day_patched)
+    def test_api_answering_another_day_refreshes_its_failed_verification(self):
+        verification = self.verification_sudo.create({
+            'verification_status': 'error',
+            'verification_request_id': 'AZERTYUIOP-99',
+            'verification_timestamp': '2026-01-30 09:00:00',
+            'partner_bank_id': self.pl_supplier_bank_account.id,
+            'partner_bank_account_number': self.pl_supplier_bank_account.sanitized_account_number,
+            'partner_id': self.pl_supplier.id,
+            'partner_vat': self.pl_supplier.vat,
+        })
+        payment = self._create_payments_for_moves(self.pl_supplier_move)
+        self.assertEqual(payment.l10n_pl_verification_id, verification)
+        self.assertRecordValues(verification, [{
+            'verification_status': 'valid',
+            'verification_request_id': 'AZERTYUIOP-01',
+            'verification_date': date(2026, 1, 30),
         }])
 
     @patch('odoo.addons.l10n_pl.models.bank_account_verification.BankAccountVerification._make_request', _make_request_patched)

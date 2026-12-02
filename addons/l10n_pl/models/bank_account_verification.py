@@ -61,7 +61,7 @@ class BankAccountVerification(models.Model):
         index=False,
     )
 
-    _verification_index = models.UniqueIndex("(verification_date, partner_bank_account_number, partner_vat)")
+    _verification_index = models.UniqueIndex("(verification_date, partner_bank_account_number, partner_vat)", merge=True)
 
     @api.autovacuum
     def _gc_bank_account_verification(self):
@@ -170,7 +170,7 @@ class BankAccountVerification(models.Model):
         if not partner_banks_to_check:
             if create_vals:
                 # some partners without bank account or without vat need a failed verification to be created
-                verifications |= self.sudo().create(create_vals)
+                verifications |= self._upsert_verifications(create_vals)
             return verifications.filtered(
                 lambda verif: verif.partner_bank_account_number in partner_banks.mapped('sanitized_account_number') or verif.partner_vat in partners_without_bank_account.mapped('vat'))
 
@@ -236,29 +236,24 @@ class BankAccountVerification(models.Model):
                 _logger.exception(error_message, partners.ids, endpoint)
                 continue
 
-        # Filter create values if a verification already exists
-        failed_verifications = verifications.filtered(lambda verif: verif.verification_status in ('incomplete_partner', 'not_found_partner', 'error'))
-        partner_bank_vat2failed_verification = failed_verifications.grouped(lambda verif: (verif.partner_bank_account_number, verif.partner_vat))
-        partner_bank_vat2verification = verifications.grouped(lambda verif: (verif.partner_bank_account_number, verif.partner_vat))
-        to_create = []
-        for vals in create_vals:
-            # verif exists but failed so modify it to keep latest value
-            if verif := partner_bank_vat2failed_verification.get((vals.get('partner_bank_account_number', False), vals.get('partner_vat', False))):
-                verif.sudo().write(vals)
-
-            # verification exists
-            elif partner_bank_vat2verification.get((vals.get('partner_bank_account_number', False), vals.get('partner_vat', False))):
-                continue
-
-            # verification doesn't exist
-            else:
-                to_create.append(vals)
-
-        if to_create:
-            verifications |= self.sudo().create(to_create)
+        if create_vals:
+            verifications |= self._upsert_verifications(create_vals)
         # Filter out the verifications for the bank account linked to the partner but not requested in params
         return verifications.filtered(
             lambda verif: verif.partner_bank_account_number in partner_banks.mapped('sanitized_account_number') or verif.partner_vat in partners_without_bank_account.mapped('vat'))
+
+    @api.model
+    def _upsert_verifications(self, vals_list):
+        """
+        Create the verifications, or refresh the failed ones having the same (date, bank account number, vat).
+        The date comes from the timestamp answered by the API, which can differ from the requested date, and
+        concurrent transactions can check the same combination: both can't be found before calling the API.
+        :param vals_list: list of creation vals, see _get_creation_vals
+        :returns: A recordset of l10n_pl.bank.account.verification, the created or existing verifications
+        """
+        return self.sudo()._upsert(vals_list, update=[
+            ('verification_status', 'in', ('incomplete_partner', 'not_found_partner', 'error')),
+        ])
 
     @api.model
     def _make_request(self, endpoint, params=None):
