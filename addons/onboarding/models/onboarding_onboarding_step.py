@@ -130,4 +130,6 @@ class OnboardingOnboardingStep(models.Model):
                 'company_id': self.env.company.id if step_id.is_per_company else False,
             } for step_id in self
         ]
-        return self.env['onboarding.progress.step'].create(progress_step_values)
+        # concurrent requests may create the same progress steps
+        ProgressStep = self.env['onboarding.progress.step']
+        return ProgressStep._upsert(progress_step_values, key=ProgressStep._company_uniq, update=False)

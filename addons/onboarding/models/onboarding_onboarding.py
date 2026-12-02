@@ -111,7 +111,7 @@ class OnboardingOnboarding(models.Model):
         return self.current_progress_id
 
     def _create_progress(self):
-        return self.env['onboarding.progress'].create([
+        vals_list = [
             {
                 'company_id': self.env.company.id if onboarding.is_per_company else False,
                 'onboarding_id': onboarding.id,
@@ -120,7 +120,10 @@ class OnboardingOnboarding(models.Model):
                 ),
             }
             for onboarding in self
-        ])
+        ]
+        # concurrent requests may create the same progress
+        Progress = self.env['onboarding.progress']
+        return Progress._upsert(vals_list, key=Progress._onboarding_company_uniq, update=False)
 
     def _prepare_rendering_values(self):
         self.ensure_one()
