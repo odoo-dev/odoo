@@ -374,11 +374,12 @@ class MailingList(models.Model):
             # create a subscription (for a single contact) for missing lists
             missing_lists = self - subscriptions.list_id
             if missing_lists:
-                self.env['mailing.subscription'].create([
+                Subscription = self.env['mailing.subscription']
+                Subscription._upsert([
                     {'contact_id': contacts[0].id,
                      'list_id': mailing_list.id}
                     for mailing_list in missing_lists
-                ])
+                ], key=Subscription._unique_contact_list, update=False)
         contacts_to_subscribe = self.env['mailing.contact']
         contacts_to_unsubscribe = self.env['mailing.contact']
         for contact in contacts:
