@@ -2,9 +2,9 @@
 id: triage-batch-wave
 title: Triage archive/test_batch_picking.py + test_wave_picking.py + test_auto_waving.py
 kind: triage
-status: open
-owner:
-since:
+status: in-progress
+owner: amahm
+since: 2026-12-02
 updated: 2026-12-02
 bucket: 4 Batch & wave
 size: 25 + 15 + 5 tests / 2396 lines
