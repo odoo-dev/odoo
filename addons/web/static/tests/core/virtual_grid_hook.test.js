@@ -1,5 +1,5 @@
 import { after, beforeEach, expect, test } from "@odoo/hoot";
-import { resize, scroll } from "@odoo/hoot-dom";
+import { queryOne, resize, scroll } from "@odoo/hoot-dom";
 import { animationFrame, runAllTimers } from "@odoo/hoot-mock";
 import { Component, computed, effect, signal, types as t, useProps, xml } from "@odoo/owl";
 import { defineParams, mountWithCleanup } from "@web/../tests/web_test_helpers";
@@ -134,6 +134,22 @@ test("basic usage", async () => {
     expect(virtualGrid.lastRow()).toBe(199);
     expect(virtualGrid.firstColumn()).toBe(180);
     expect(virtualGrid.lastColumn()).toBe(199);
+});
+
+test("handles a scroll event throttled to the next animation frame", async () => {
+    const { virtualGrid } = await mountWithCleanup(TestGridComponent);
+    const scrollable = queryOne(".scrollable");
+
+    // The first event is handled right away, the second one on the next frame, once its dispatch is over (its
+    // currentTarget is then null).
+    scrollable.scrollTop = MAX_SCROLL_TOP / 2;
+    scrollable.dispatchEvent(new Event("scroll"));
+    scrollable.scrollTop = MAX_SCROLL_TOP;
+    scrollable.dispatchEvent(new Event("scroll"));
+    await animationFrame();
+
+    expect(virtualGrid.firstRow()).toBe(190);
+    expect(virtualGrid.lastRow()).toBe(199);
 });
 
 test("updates on resize", async () => {

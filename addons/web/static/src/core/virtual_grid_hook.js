@@ -111,8 +111,11 @@ export function useVirtualGrid({
      * @param {Event & { currentTarget: HTMLElement }} ev
      */
     function onScroll(ev) {
-        scrollLeft.set(ev.currentTarget.scrollLeft);
-        scrollTop.set(ev.currentTarget.scrollTop);
+        // The handler is throttled: when it runs on the next animation frame, the event has already been dispatched
+        // and its currentTarget is null. The target of a scroll event is the scrolled element itself.
+        const scrollable = ev.currentTarget || ev.target;
+        scrollLeft.set(scrollable.scrollLeft);
+        scrollTop.set(scrollable.scrollTop);
     }
 
     bufferCoef ||= DEFAULT_BUFFER_COEFFICIENT;
