@@ -91,6 +91,9 @@ class LoyaltyCard(models.Model):
             vals['code'] = code
         if source_order:
             vals['source_pos_order_id'] = source_order.id
+        if code:
+            # the same order may be synchronized concurrently
+            return LoyaltyCard._upsert([vals], key=LoyaltyCard._card_code_unique, update=False)
         return LoyaltyCard.create(vals)
 
     def _send_creation_communication(self, force_send=False):
