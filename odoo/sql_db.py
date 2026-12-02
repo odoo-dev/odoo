@@ -17,6 +17,7 @@ import typing
 import uuid
 import warnings
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from datetime import datetime, timedelta
 from inspect import currentframe
 
@@ -89,6 +90,35 @@ PG_CONCURRENCY_EXCEPTIONS_TO_RETRY = (
     psycopg2.errors.SerializationFailure,
     psycopg2.errors.DeadlockDetected,
 )
+
+# names of the unique constraints/indexes whose violation is expected in the
+# current context, see expected_unique_violation()
+_expected_unique_violations: ContextVar[frozenset[str] | None] = ContextVar('expected_unique_violations', default=None)
+
+
+@contextmanager
+def expected_unique_violation(*names: str):
+    """ Do not log the unique violations of the given constraints or indexes
+    raised by queries in the block; all of them when no name is given.
+
+    Use it around an insert that a concurrent transaction may race, when the
+    caller handles the resulting ``UniqueViolation``. The block is bound to
+    the current context: queries from other requests are logged as usual.
+    """
+    token = _expected_unique_violations.set(frozenset(names))
+    try:
+        yield
+    finally:
+        _expected_unique_violations.reset(token)
+
+
+def _is_expected_unique_violation(exc: Exception) -> bool:
+    names = _expected_unique_violations.get()
+    return (
+        names is not None
+        and isinstance(exc, psycopg2.errors.UniqueViolation)
+        and (not names or exc.diag.constraint_name in names)
+    )
 
 
 def categorize_query(decoded_query: str) -> tuple[typing.Literal['from', 'into'], str] | tuple[typing.Literal['other'], None]:
@@ -417,7 +447,7 @@ class Cursor(_CursorProtocol):
         try:
             self._obj.execute(query, params)
         except Exception as e:
-            if log_exceptions:
+            if log_exceptions and not _is_expected_unique_violation(e):
                 _logger.error("bad query: %s\nERROR: %s", self._obj.query or query, e)
             raise
         finally:

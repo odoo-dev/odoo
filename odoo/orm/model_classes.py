@@ -11,6 +11,7 @@ from types import MappingProxyType
 
 from . import models
 from . import fields  # must be imported after models
+from .table_objects import UniqueIndex
 from .utils import RegistrySetupError, check_pg_name, setup_warning
 from odoo.exceptions import ValidationError
 from odoo.tools import (
@@ -493,6 +494,24 @@ def _setup(model_cls: type[BaseModel], env: Environment):
         if isinstance(cls, models.MetaModel)
         for cons in cls._table_object_definitions
     })
+    merge_indexes = [
+        cons for cons in model_cls._table_objects.values()
+        if isinstance(cons, UniqueIndex) and cons.merge
+    ]
+    if len(merge_indexes) > 1:
+        raise RegistrySetupError(
+            f"Model {model_cls._name!r} has several unique indexes to merge on: "
+            f"{', '.join(cons.name for cons in merge_indexes)}"
+        )
+    for cons in merge_indexes:
+        try:
+            key = cons.key
+        except ValueError as e:
+            raise RegistrySetupError(f"{model_cls._name}: {e}") from None
+        if missing := [fname for fname, _null_matches in key if fname not in model_cls._fields]:
+            raise RegistrySetupError(
+                f"{model_cls._name}: unique index {cons.name!r} is on unknown fields {missing}"
+            )
 
 
 def _check_inherits(model_cls: type[BaseModel]):

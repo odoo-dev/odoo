@@ -2483,3 +2483,54 @@ class TestOrmAttachmentLink(models.Model):
     _description = 'Test ORM Attachment Link'
 
     attachment_id = fields.Many2one('ir.attachment', ondelete='cascade')
+
+
+class TestOrmUpsert(models.Model):
+    _name = 'test_orm.upsert'
+    _description = 'Test ORM Upsert'
+
+    name = fields.Char(required=True)
+    moment = fields.Datetime()
+    day = fields.Date(compute='_compute_day', store=True)
+    company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
+    value = fields.Integer()
+    state = fields.Selection([('draft', 'Draft'), ('done', 'Done')], default='draft')
+    active = fields.Boolean(default=True)
+
+    _name_day_company_unique = models.UniqueIndex("(name, day, COALESCE(company_id, 0))", merge=True)
+
+    @api.depends('moment')
+    def _compute_day(self):
+        for record in self:
+            record.day = record.moment and record.moment.date()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env.cr.cache.setdefault('test_orm_upsert_calls', []).append(('create', len(vals_list)))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self.env.cr.cache.setdefault('test_orm_upsert_calls', []).append(('write', len(self)))
+        return super().write(vals)
+
+
+class TestOrmUpsertPartial(models.Model):
+    _name = 'test_orm.upsert.partial'
+    _description = 'Test ORM Upsert on a partial index'
+
+    code = fields.Char()
+    value = fields.Integer()
+
+    _code_unique = models.UniqueIndex("(code) WHERE code IS NOT NULL")
+
+
+class TestOrmUpsertConstraint(models.Model):
+    _name = 'test_orm.upsert.constraint'
+    _description = 'Test ORM Upsert on a unique constraint'
+
+    code = fields.Char(required=True)
+    label = fields.Char()
+    value = fields.Integer()
+
+    _code_unique = models.Constraint("UNIQUE(code)")
+    _label_value_unique = models.UniqueIndex("(label, value) NULLS NOT DISTINCT")

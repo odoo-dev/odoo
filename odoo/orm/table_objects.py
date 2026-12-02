@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import re
 import typing
 
 from odoo.tools import sql
@@ -118,6 +120,11 @@ class Constraint(TableObject):
     def get_definition(self, registry: Registry):
         return self._definition
 
+    @functools.cached_property
+    def key(self) -> tuple[tuple[str, bool], ...]:
+        """ The fields of a ``UNIQUE`` constraint, see :func:`parse_unique_key`. """
+        return parse_unique_key(self.name, self._definition, _UNIQUE_CONSTRAINT_RE)
+
     def __set_name__(self, owner, name):
         if name.endswith('_not_null'):
             setup_warning(
@@ -228,12 +235,22 @@ class UniqueIndex(Index):
     """
     unique = True
 
-    def __init__(self, definition: IndexDefinitionType, message: ConstraintMessageType = ''):
+    def __init__(
+        self,
+        definition: IndexDefinitionType,
+        message: ConstraintMessageType = '',
+        *,
+        merge: bool = False,
+    ):
         """ Unique index in SQL.
 
         The name of the SQL object will be "{model._table}_{key}". The definition
         is the SQL that will be used to create the constraint.
         You can also specify a message to be used when constraint is violated.
+
+        When ``merge`` is set, the index is the default key of
+        :meth:`~odoo.models.BaseModel._upsert`, and records loaded from data
+        files or imports are merged on it instead of being created.
 
         Example of definition:
         - (group_id, active) WHERE active IS TRUE
@@ -242,3 +259,62 @@ class UniqueIndex(Index):
         super().__init__(definition)
         if message:
             self.message = message
+        self.merge = merge
+
+    @functools.cached_property
+    def key(self) -> tuple[tuple[str, bool], ...]:
+        """ The fields of the index, see :func:`parse_unique_key`. """
+        return parse_unique_key(self.name, self._index_definition, _UNIQUE_INDEX_RE)
+
+
+def parse_unique_key(name: str, definition: IndexDefinitionType, pattern: re.Pattern) -> tuple[tuple[str, bool], ...]:
+    """ Return the fields of a unique constraint or index, as
+    ``(field_name, null_matches)`` pairs.
+
+    ``null_matches`` is true when NULL is a value like any other: for
+    ``COALESCE(field, <constant>)``, or with ``NULLS NOT DISTINCT``; otherwise
+    NULLs never conflict. Only definitions made of columns and ``COALESCE`` of
+    columns, optionally restricted to rows where some of those columns are not
+    NULL, can be mapped to fields.
+
+    :raise ValueError: when the definition cannot be mapped to fields
+    """
+    error = ValueError(f"Cannot determine the fields of unique key {name!r} ({definition!r})")
+    if not isinstance(definition, str) or not (match := pattern.fullmatch(definition)):
+        raise error
+    nulls_not_distinct = bool(match['nulls_not_distinct'])
+    items = match['items']
+    key = []
+    while items:
+        if not (item_match := _UNIQUE_KEY_ITEM_RE.match(items)):
+            raise error
+        if item_match['coalesced']:
+            key.append((item_match['coalesced'], True))
+        else:
+            key.append((item_match['column'], nulls_not_distinct))
+        items = items[item_match.end():]
+    plain_columns = {fname for fname, null_matches in key if not null_matches}
+    if match['where'] and not plain_columns.issuperset(_UNIQUE_KEY_WHERE_RE.findall(match['where'])):
+        # rows outside of the predicate are not in the index: we could not
+        # tell from the values alone whether a row conflicts
+        raise error
+    return tuple(key)
+
+
+_UNIQUE_KEY_ITEMS = r"\((?P<items>[^()]*(?:\([^()]*\)[^()]*)*)\)"
+_UNIQUE_KEY_NULLS = r"(?P<nulls_not_distinct>\s+NULLS\s+NOT\s+DISTINCT)?"
+_UNIQUE_INDEX_RE = re.compile(
+    rf"\s*{_UNIQUE_KEY_ITEMS}{_UNIQUE_KEY_NULLS}"
+    r"(?:\s+WHERE\s+(?P<where>\w+\s+IS\s+NOT\s+NULL(?:\s+AND\s+\w+\s+IS\s+NOT\s+NULL)*))?\s*",
+    re.IGNORECASE,
+)
+_UNIQUE_CONSTRAINT_RE = re.compile(
+    rf"\s*UNIQUE{_UNIQUE_KEY_NULLS}\s*{_UNIQUE_KEY_ITEMS}(?P<where>)\s*",
+    re.IGNORECASE,
+)
+# one item of the key, with the separator that follows it
+_UNIQUE_KEY_ITEM_RE = re.compile(
+    r"\s*(?:COALESCE\(\s*(?P<coalesced>\w+)\s*,\s*(?:-?\d+|'[^']*')\s*\)|(?P<column>\w+))\s*(?:,|$)",
+    re.IGNORECASE,
+)
+_UNIQUE_KEY_WHERE_RE = re.compile(r"(\w+)\s+IS\s+NOT\s+NULL", re.IGNORECASE)

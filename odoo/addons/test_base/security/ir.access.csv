@@ -248,3 +248,6 @@ access_test_tools_translatable_cases,access_test_tools_translatable_cases,transl
 access_test_orm_unlink,access_test_orm_unlink,test_orm.unlink,base.group_user,crud,
 access_test_orm_unlink_cascade_line,access_test_orm_unlink_cascade_line,test_orm.unlink.cascade,base.group_user,crud,
 access_test_orm_unlink_null_line,access_test_orm_unlink_null_line,test_orm.unlink.null,base.group_user,crud,
+access_test_orm_upsert,access_test_orm_upsert,test_orm.upsert,base.group_user,crud,
+access_test_orm_upsert_partial,access_test_orm_upsert_partial,test_orm.upsert.partial,base.group_user,cr,
+access_test_orm_upsert_constraint,access_test_orm_upsert_constraint,test_orm.upsert.constraint,base.group_user,crud,

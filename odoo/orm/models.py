@@ -41,7 +41,8 @@ from operator import call, itemgetter
 import psycopg2.errors
 import psycopg2.extensions
 
-from odoo.exceptions import AccessError, LockError, MissingError, UserError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, LockError, MissingError, UserError, ValidationError
+from odoo.sql_db import expected_unique_violation
 from odoo.tools import (
     clean_context, format_list,
     frozendict, get_lang, OrderedSet,
@@ -64,6 +65,7 @@ from .fields_textual import Char, StoredTranslations
 
 from .identifiers import NewId
 from .query import Query, TableSQL
+from .table_objects import Constraint, UniqueIndex
 from .utils import (
     OriginIds, Prefetch, RegistrySetupError, ReversibleComparator, check_object_name, parse_field_expr, setup_warning,
     COLLECTION_TYPES, SQL_OPERATORS,
@@ -4783,10 +4785,150 @@ class BaseModel(metaclass=MetaModel):
             self._clean_properties()
 
     def _load_records_create(self, vals_list):
-        records = self.create(vals_list)
+        if self._get_merge_index():
+            records = self._upsert(vals_list)
+        else:
+            records = self.create(vals_list)
         if any(field.type == 'properties' for field in self._fields.values()):
             records._clean_properties()
         return records
+
+    @api.model
+    def _get_merge_index(self) -> UniqueIndex | None:
+        """ Return the unique index of the model declared with ``merge=True``, if any. """
+        return next((
+            obj for obj in self._table_objects.values()
+            if isinstance(obj, UniqueIndex) and obj.merge
+        ), None)
+
+    @api.model
+    def _upsert(
+        self,
+        vals_list: list[ValuesType],
+        key: UniqueIndex | Constraint | Collection[str] | None = None,
+        update: bool | DomainType = True,
+        return_created: bool = False,
+    ) -> Self | tuple[Self, Self]:
+        """ Create records, or update the existing records with the same key.
+
+        The values of a record either create it, or are written on the existing
+        record with the same key: existing records only go through
+        :meth:`write`, and new ones only through :meth:`create`, so that their
+        overrides see what actually happens. Values sharing a key are applied
+        in order on the same record, as if they were given one by one.
+
+        Records are matched on the key regardless of access rules and of their
+        active state, like the unique index does.
+
+        :param vals_list: values of the records, as for :meth:`create`
+        :param key: the unique index or ``UNIQUE`` constraint of the model to
+            match records on, or the names of the fields to match records on;
+            it defaults to the unique index of the model declared with
+            ``merge=True``. Without a unique index or constraint, concurrent
+            transactions may create duplicates.
+        :param update: which records found with the key are written: all of
+            them (``True``), none (``False``), or those matching the domain
+        :param return_created: also return the records created by this call
+        :return: the records, at the position of their values in ``vals_list``,
+            so the same record appears once for every value sharing its key;
+            with ``return_created``, the pair ``(records, created_records)``
+        :raise ConcurrencyError: when a concurrent transaction created a record
+            with the same key; the transaction should be retried
+        """
+        if not vals_list:
+            return (self.browse(), self.browse()) if return_created else self.browse()
+
+        if key is None:
+            index = self._get_merge_index()
+            if index is None:
+                raise ValueError(f"Model {self._name!r} has no unique index to merge on")
+            key = index.key
+        elif isinstance(key, (UniqueIndex, Constraint)):
+            index = key
+            if index.full_name(self) not in self._table_objects:
+                raise ValueError(f"Unique key {index.name!r} does not belong to model {self._name!r}")
+            key = index.key
+        else:
+            # without index, match NULL like a search would
+            index = None
+            key = tuple((fname, True) for fname in key)
+        fnames = [fname for fname, _null_matches in key]
+        fields = [self._fields[fname] for fname in fnames]
+
+        def normalize(field, value, record):
+            value = field.convert_to_cache(value, record, validate=False)
+            return value.origin if isinstance(value, NewId) else value
+
+        def vals_key(vals):
+            """ Return the key of ``vals``, or ``None`` if it cannot conflict. """
+            values = {fname: vals[fname] for fname in fnames if fname in vals}
+            if len(values) < len(fnames):
+                # complete with defaults, then with the computed fields
+                values.update(self.default_get([fname for fname in fnames if fname not in values]))
+            if len(values) < len(fnames):
+                record = self.new({**vals, **values})
+                values.update((fname, record[fname]) for fname in fnames if fname not in values)
+            result = tuple(normalize(field, values[field.name], self) for field in fields)
+            if any(value is None and not null_matches for value, (_fname, null_matches) in zip(result, key)):
+                # NULLs are distinct in the unique index
+                return None
+            return result
+
+        # find the existing records
+        keys = [vals_key(vals) for vals in vals_list]
+        existing = {}
+        if any(keys):
+            domain = Domain.AND(
+                Domain(fname, 'in', list({False if k[i] is None else k[i] for k in keys if k}))
+                for i, fname in enumerate(fnames)
+            )
+            for record in self.sudo().with_context(active_test=False).search_fetch(domain, fnames, order='id'):
+                record_key = tuple(normalize(field, record[field.name], record) for field in fields)
+                existing.setdefault(record_key, record.id)
+
+        # partition: create the first values of every new key, write the others
+        ids = [existing.get(k) if k else None for k in keys]
+        create_positions = []
+        key_position = {}       # {key: position of the values creating its record}
+        for position, k in enumerate(keys):
+            if k is None:
+                create_positions.append(position)
+            elif ids[position] is None and k not in key_position:
+                key_position[k] = position
+                create_positions.append(position)
+
+        created_records = self.browse()
+        if create_positions:
+            index_name = index and index.full_name(self)
+            try:
+                with expected_unique_violation(index_name) if index_name else contextlib.nullcontext():
+                    records = self.create([vals_list[position] for position in create_positions])
+                    # stored computed fields of the key are inserted on flush
+                    records.flush_recordset(fnames)
+            except psycopg2.errors.UniqueViolation as e:
+                if index_name and e.diag.constraint_name == index_name:
+                    raise ConcurrencyError(
+                        f"A concurrent transaction created a {self._name} record with the same key",
+                    ) from e
+                raise
+            created_records = self.browse(records._ids)
+            for position, record_id in zip(create_positions, records._ids):
+                ids[position] = record_id
+            for position, k in enumerate(keys):
+                if ids[position] is None:
+                    ids[position] = ids[key_position[k]]
+
+        # write on the records found with the key, in order
+        created = set(create_positions)
+        for position, (vals, record_id) in enumerate(zip(vals_list, ids)):
+            if position in created or update is False:
+                continue
+            record = self.browse(record_id)
+            if update is True or record.sudo().filtered_domain(update):
+                record.write(vals)
+
+        records = self.browse(ids)
+        return (records, created_records) if return_created else records
 
     def _load_records(self, data_list, update=False):
         """ Create or update records of this model, and assign XMLIDs.
@@ -4814,6 +4956,7 @@ class BaseModel(metaclass=MetaModel):
         }
 
         # determine which records to create and update
+        merge_index = self._get_merge_index()
         to_create = []                  # list of data
         to_update = []                  # list of data
         imd_data_list = []              # list of data for _update_xmlids()
@@ -4825,7 +4968,8 @@ class BaseModel(metaclass=MetaModel):
                 if vals.get('id'):
                     data['record'] = self.browse(vals['id'])
                     to_update.append(data)
-                elif not update:
+                elif not update or merge_index:
+                    # with a merge index, the key identifies the record
                     to_create.append(data)
                 else:
                     raise ValidationError(_("Cannot update a record without specifying its id or xml_id"))
