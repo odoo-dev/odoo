@@ -2,6 +2,8 @@ import { animationFrame, before, click, press, queryOne, waitFor } from "@odoo/h
 import { unmockedOrm } from "@web/../tests/_framework/module_set.hoot";
 import {
     defineModels,
+    fields,
+    models,
     mountView,
     patchWithCleanup,
     serverState,
@@ -90,6 +92,21 @@ export function getMediaManagerViews({ withExtensions = false } = {}) {
 // Data
 // -----------------------------------------------------------------------------
 
+export const TAGS = { banner: 1, logo: 2 };
+
+export class MediaTag extends models.ServerModel {
+    _name = "html_editor.media.tag";
+
+    // the server gives a random color to the new tags (a tag without color is
+    // hidden on the cards), the mock server does not run python defaults
+    color = fields.Integer({ default: 4 });
+
+    _records = [
+        { id: TAGS.banner, name: "Banner", color: 1 },
+        { id: TAGS.logo, name: "Logo", color: 2 },
+    ];
+}
+
 export class ResPartner extends webModels.ResPartner {
     _records = [
         // the partners of the default company and users
@@ -108,8 +125,8 @@ export class ResPartner extends webModels.ResPartner {
  */
 export function getAttachmentRecords() {
     return [
-        image(1, "banner.png", { public: true }),
-        image(2, "logo.png", { public: true }),
+        image(1, "banner.png", { public: true, media_tag_ids: [TAGS.banner] }),
+        image(2, "logo.png", { public: true, is_favorite: true }),
         image(3, "partner.jpg", {
             mimetype: "image/jpeg",
             res_model: "res.partner",
@@ -122,7 +139,12 @@ export function getAttachmentRecords() {
         image(4, "other_partner.png", { res_model: "res.partner", res_id: OTHER_PARTNER_ID }),
         image(5, "document.pdf", { public: true, mimetype: "application/pdf" }),
         image(6, "banner.png.crop", { public: true }),
-        image(7, "logo.webp", { public: true, mimetype: "image/webp", original_id: 2 }),
+        image(7, "logo.webp", {
+            public: true,
+            mimetype: "image/webp",
+            original_id: 2,
+            is_favorite: true,
+        }),
         image(8, "static.png", { public: true, url: "/web/static/img/logo.png" }),
         image(9, "shape.svg", {
             public: true,
@@ -163,7 +185,7 @@ export class IrAttachment extends webModels.IrAttachment {
  */
 export function defineMediaManagerModels() {
     before(() => fetchMediaManagerArchs("own"));
-    defineModels({ ...webModels, IrAttachment, ResPartner });
+    defineModels({ ...webModels, IrAttachment, MediaTag, ResPartner });
 }
 
 /** @param {{ withExtensions?: boolean }} [params] see `getMediaManagerViews` */
