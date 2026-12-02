@@ -16,6 +16,9 @@ export class MediaManagerKanbanRecord extends KanbanRecord {
         classes = classes.filter((c) => !["flex-grow-1", "flex-md-shrink-1"].includes(c));
         classes.push("flex-grow-0");
         classes.push("flex-md-shrink-0");
+        if (this.props.record.data.is_favorite) {
+            classes.push("o_record_starred");
+        }
         return classes.join(" ");
     }
 
@@ -51,6 +54,13 @@ export class MediaManagerKanbanRecord extends KanbanRecord {
         this.rootRef().focus();
         const { record } = this.props;
         this.props.toggleSelection(record);
+    }
+
+    toggleStarred() {
+        this.rootRef().focus();
+        const { record } = this.props;
+        // Card records save on update, so the favorite is stored right away.
+        return record.update({ is_favorite: !record.data.is_favorite });
     }
 
     deleteItem() {

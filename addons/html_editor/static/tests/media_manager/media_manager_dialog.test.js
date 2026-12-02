@@ -1,7 +1,10 @@
 import {
     animationFrame,
+    click,
     describe,
+    edit,
     expect,
+    hover,
     manuallyDispatchProgrammaticEvent,
     queryOne,
     setInputFiles,
@@ -13,6 +16,8 @@ import {
     editSearch,
     MockServer,
     onRpc,
+    toggleMenuItem,
+    toggleSearchBarMenu,
     validateSearch,
 } from "@web/../tests/web_test_helpers";
 import {
@@ -24,6 +29,7 @@ import {
     openPartnerForm,
     PARTNER_IMAGES,
     PNG_DATA_URL,
+    TAGS,
 } from "./media_manager_test_helpers";
 import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
 
@@ -42,6 +48,24 @@ async function openMediaManager({ resId } = {}) {
 async function openCardMenu(name) {
     await contains(`${card(name)} .o_dropdown_kanban button`).click();
     await waitFor(CARD_MENU);
+}
+
+/** The star is displayed when hovering the card. */
+async function clickStar(name) {
+    await hover(card(name));
+    await click(`${card(name)} .o_record_box_star`);
+    await animationFrame();
+}
+
+/** Type in the tags input of the opened card menu, then pick a suggestion. */
+async function addTag(text, suggestion) {
+    await contains(`${CARD_MENU} .o_media_tags_menu input`).click();
+    await edit(text, { confirm: false });
+    await contains(`.o-autocomplete--dropdown-item:contains(${suggestion})`).click();
+}
+
+function getServerAttachment(id) {
+    return MockServer.env["ir.attachment"].browse(id)[0];
 }
 
 /** The upload route of the editor, creating the attachment on the server. */
@@ -65,11 +89,46 @@ function mockUploadRoute() {
 }
 
 describe("images", () => {
+    test("cards show the tags and the favorite star", async () => {
+        await openMediaManager();
+        expect(`${card("banner.png")} .o_media_tags .o_tag`).toHaveText("Banner");
+        expect(card("banner.png")).not.toHaveClass("o_record_starred");
+        expect(`${card("logo.png")} .o_media_tags`).toHaveCount(0);
+        expect(card("logo.png")).toHaveClass("o_record_starred");
+    });
+
     test("search the images by name", async () => {
         await openMediaManager();
         await editSearch("logo");
         await validateSearch();
         expect(getCardNames()).toEqual(["logo.png"]);
+    });
+
+    test("group the images by tag", async () => {
+        await openMediaManager();
+        await toggleSearchBarMenu();
+        await toggleMenuItem("Tags");
+        expect(".modal .o_kanban_group").toHaveCount(2);
+        expect(".modal .o_kanban_group:contains(Banner) img[alt='banner.png']").toHaveCount(1);
+    });
+});
+
+describe("favorites", () => {
+    test("star and unstar an image", async () => {
+        await openMediaManager();
+        await clickStar("banner.png");
+        expect(card("banner.png")).toHaveClass("o_record_starred");
+        expect(getServerAttachment(1).is_favorite).toBe(true);
+
+        await clickStar("banner.png");
+        expect(card("banner.png")).not.toHaveClass("o_record_starred");
+        expect(getServerAttachment(1).is_favorite).toBe(false);
+    });
+
+    test("starring an image does not select it", async () => {
+        await openMediaManager();
+        await clickStar("banner.png");
+        expect(".modal .o_select_button").toHaveAttribute("disabled");
     });
 });
 
@@ -98,6 +157,53 @@ describe("card menu", () => {
         await contains(".modal-footer button:contains(Delete)").click();
         expect(getCardNames()).toEqual(["logo.png", "partner.jpg", "link.png"]);
         expect(MockServer.env["ir.attachment"].search([["id", "=", 1]])).toEqual([]);
+    });
+});
+
+describe("tags", () => {
+    // The kanban view is readonly, but the tags of the card menu are editable
+    // and saved right away.
+
+    test("add an existing tag", async () => {
+        await openMediaManager();
+        await openCardMenu("logo.png");
+        await addTag("Log", "Logo");
+        expect(getServerAttachment(2).media_tag_ids).toEqual([TAGS.logo]);
+        expect(`${card("logo.png")} .o_media_tags .o_tag`).toHaveText("Logo");
+    });
+
+    test("create a tag (quick create only)", async () => {
+        await openMediaManager();
+        await openCardMenu("logo.png");
+        await contains(`${CARD_MENU} .o_media_tags_menu input`).click();
+        await edit("Hero", { confirm: false });
+        await waitFor(".o-autocomplete--dropdown-item:contains(Create)");
+        expect(".o-autocomplete--dropdown-item:contains(Create and edit)").toHaveCount(0);
+
+        await contains(".o-autocomplete--dropdown-item:contains(Create)").click();
+        const [hero] = MockServer.env["html_editor.media.tag"].search([["name", "=", "Hero"]]);
+        expect(getServerAttachment(2).media_tag_ids).toEqual([hero]);
+        await waitFor(`${card("logo.png")} .o_media_tags .o_tag:contains(Hero)`);
+    });
+
+    test("remove a tag", async () => {
+        await openMediaManager();
+        await openCardMenu("banner.png");
+        await contains(`${CARD_MENU} .o_media_tags_menu .o_tag .o_delete`).click();
+        expect(getServerAttachment(1).media_tag_ids).toEqual([]);
+        expect(`${card("banner.png")} .o_media_tags`).toHaveCount(0);
+    });
+
+    test("saving does not reload the card: the input keeps the focus while typing", async () => {
+        await openMediaManager();
+        await openCardMenu("logo.png");
+        await contains(`${CARD_MENU} .o_media_tags_menu input`).click();
+        await edit("B", { confirm: false });
+        await animationFrame();
+        await edit("Ba", { confirm: false });
+        await animationFrame();
+        expect(`${CARD_MENU} .o_media_tags_menu input`).toBeFocused();
+        expect(`${CARD_MENU} .o_media_tags_menu input`).toHaveValue("Ba");
     });
 });
 
