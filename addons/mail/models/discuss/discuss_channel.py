@@ -1019,10 +1019,18 @@ class DiscussChannel(models.Model):
             if last_message := last_message_by_channel.get(channel):
                 for member_vals in members_to_create:
                     member_vals.setdefault("new_message_separator", last_message.id + 1)
+            Member = self.env["discuss.channel.member"]
             if channel.parent_channel_id and channel.parent_channel_id.has_access("write"):
-                new_members = self.env["discuss.channel.member"].sudo().create(members_to_create)
-            else:
-                new_members = self.env["discuss.channel.member"].create(members_to_create)
+                Member = Member.sudo()
+            index_names = (Member._partner_unique.full_name(Member), Member._guest_unique.full_name(Member))
+            try:
+                with expected_unique_violation(*index_names):
+                    new_members = Member.create(members_to_create)
+            except psycopg2.errors.UniqueViolation as e:
+                if e.diag.constraint_name not in index_names:
+                    raise
+                # this transaction cannot see the members: the retried request finds them
+                raise ConcurrencyError("The members were added by a concurrent transaction") from e
             all_new_members += new_members
             for member in new_members:
                 for bus_channel in member._bus_channels():

@@ -46,12 +46,13 @@ class ResUsersSettings(models.Model):
         if volume_setting:
             volume_setting.volume = volume
         else:
-            volume_setting = self.env['res.users.settings.volumes'].create({
+            Volumes = self.env['res.users.settings.volumes']
+            volume_setting = Volumes._upsert([{
                 'user_setting_id': self.id,
                 'volume': volume,
                 'partner_id': partner_id,
                 'guest_id': guest_id,
-            })
+            }], key=Volumes._guest_unique if guest_id else Volumes._partner_unique, update=False)
             volume_setting._bus_send(
                 "mail.record/insert",
                 Store().add(volume_setting, "_store_volume_fields"),

@@ -54,7 +54,9 @@ class GoogleTranslateController(Controller):
                     "source_lang": source_lang,
                     "target_lang": target_lang,
                 }
-                translation = request.env["mail.message.translation"].sudo().create(vals)
+                # another request may translate the same message concurrently
+                Translation = request.env["mail.message.translation"].sudo()
+                translation = Translation._upsert([vals], key=Translation._unique, update=False)
             except requests.exceptions.RequestException:
                 return {"error": _("Translation service unavailable")}
         try:

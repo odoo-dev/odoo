@@ -1135,13 +1135,13 @@ class MailMessage(models.Model):
 
         # create/unlink reaction if necessary
         if action == "add" and not reaction:
-            create_values = {
+            Reaction = self.env["mail.message.reaction"]
+            Reaction._upsert([{
                 "message_id": self.id,
                 "content": content,
                 "partner_id": partner.id,
                 "guest_id": guest.id,
-            }
-            self.env["mail.message.reaction"].create(create_values)
+            }], key=Reaction._partner_unique if partner else Reaction._guest_unique, update=False)
         if action == "remove" and reaction:
             content = reaction.content
             reaction.unlink()

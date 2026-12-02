@@ -1804,6 +1804,35 @@ class TestChannelInternals(MailCommon, HttpCase):
         ):
             self.env["discuss.channel"]._get_or_create_chat(self.test_partner.ids)
 
+    def test_member_added_concurrently_is_retried(self):
+        channel = self.env.ref("mail.channel_all_employees")
+        partner = self.env.ref("base.public_partner")
+        # a concurrent request commits the member after this transaction started: it cannot see it
+        self.env.execute_query(SQL("SELECT 1"))
+        with sql_db.db_connect(self.env.cr.dbname).cursor() as other:
+            other.execute(SQL(
+                "INSERT INTO discuss_channel_member (channel_id, partner_id, new_message_separator) VALUES (%s, %s, 0)",
+                channel.id, partner.id,
+            ))
+            other.commit()
+
+        def delete_elsewhere():
+            with sql_db.db_connect(self.env.cr.dbname).cursor() as other:
+                other.execute(SQL(
+                    "DELETE FROM discuss_channel_member WHERE channel_id = %s AND partner_id = %s",
+                    channel.id, partner.id,
+                ))
+                other.commit()
+
+        self.addCleanup(delete_elsewhere)
+        # the retried request finds the member
+        with (
+            self.assertNoLogs("odoo.sql_db", "ERROR"),
+            self.assertRaisesRegex(ConcurrencyError, "members were added by a concurrent transaction"),
+            self.env.cr.savepoint(),
+        ):
+            channel._add_members(partners=partner, post_joined_message=False)
+
     @mute_logger("odoo.sql_db")
     def test_chat_cannot_be_duplicated_with_same_partners(self):
         self.env["discuss.channel"]._get_or_create_chat(self.partner_employee.ids)
