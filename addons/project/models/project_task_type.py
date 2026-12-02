@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 
 class ProjectTaskType(models.Model):
@@ -228,12 +229,19 @@ class ProjectTaskType(models.Model):
     # This method should be called once a day by the scheduler
     @api.model
     def _send_rating_all(self):
-        stages = self.search([
-            ('rating_active', '=', True),
-            ('rating_status', '=', 'periodic'),
-            ('rating_request_deadline', '<=', fields.Datetime.now())
-        ])
-        for stage in stages:
-            stage.project_ids.task_ids._send_task_rating_mail()
-            stage._compute_rating_request_deadline()
-            self.env.cr.commit()
+        api.process.run_cron(self, '_send_rating')
+
+    _send_rating_cron_id = 'project.ir_cron_rating_project'
+    _send_rating_precondition = Domain([
+        ('rating_active', '=', True),
+        ('rating_status', '=', 'periodic'),
+        ('rating_request_deadline', '<=', 'now'),
+    ])
+
+    def _send_rating(self):
+        self.ensure_one()
+        self.project_ids.task_ids._send_task_rating_mail()
+        self._compute_rating_request_deadline()
+
+    def _send_rating_error_handler(self, exception):
+        raise exception

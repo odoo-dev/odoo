@@ -260,12 +260,23 @@ class DigestDigest(models.Model):
 
     @api.model
     def _cron_send_digest_email(self):
-        digests = self.search([('next_run_date', '<=', fields.Date.today()), ('state', '=', 'activated')])
-        for digest in digests:
-            try:
-                digest.action_send()
-            except MailDeliveryException as e:
-                _logger.warning('MailDeliveryException while sending digest %d. Digest is now scheduled for next cron update.', digest.id)
+        # search_limit: digests failing with MailDeliveryException stay queued,
+        # they are skipped for the rest of the run
+        api.process.run_cron(self, '_send_digest', search_limit=100)
+
+    _send_digest_cron_id = 'digest.ir_cron_digest_scheduler_action'
+
+    def _send_digest_precondition(self):
+        return [('next_run_date', '<=', fields.Date.today()), ('state', '=', 'activated')]
+
+    def _send_digest_error_handler(self, exception):
+        if isinstance(exception, MailDeliveryException):
+            _logger.warning('MailDeliveryException while sending digest %d. Digest is now scheduled for next cron update.', self.id)
+            return
+        raise exception
+
+    def _send_digest(self):
+        self.action_send()
 
     def _get_unsubscribe_token(self, user_id):
         """Generate a secure hash for this digest and user. It allows to

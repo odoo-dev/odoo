@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from markupsafe import Markup
 
-from odoo import _, api, fields, models, modules
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools.misc import clean_context
@@ -183,50 +183,18 @@ class MailScheduledMessage(models.Model):
         """Hook called after scheduled messages have been posted."""
         self.ensure_one()
 
-    def _post_message(self, raise_exception=True):
-        """ Post the scheduled messages.
+    def _post_message(self):
+        """ Post the scheduled messages and delete them.
             They are posted using their creator as user so that one can check that the creator has
             still post permission on the related record, and to allow for the attachments to be
             transferred to the messages (see _process_attachments_for_post in mail.thread)
-            if raise_exception is set to False, the method will skip the posting of a message
-            instead of raising an error, and send a notification to the author about the failure.
-            This is useful when scheduled messages are sent from the _post_messages_cron.
         """
-        auto_commit = not modules.module.current_test
         for scheduled_message in self:
             message_creator = scheduled_message.create_uid
             record = scheduled_message.env[scheduled_message.model].browse(scheduled_message.res_id).with_user(message_creator)
-            try:
-                scheduled_message.with_user(message_creator).check_access('write')
-                message = scheduled_message._post_message_send(record)
-                scheduled_message._message_created_hook(message)
-                if auto_commit:
-                    self.env.cr.commit()
-            except Exception:
-                if raise_exception:
-                    raise
-                _logger.info("Posting of scheduled message with ID %s failed", scheduled_message.id, exc_info=True)
-                # notify user about the failure (send content as user might have lost access to the record)
-                if auto_commit:
-                    self.env.cr.rollback()
-                try:
-                    self.env['mail.thread'].message_notify(
-                        partner_ids=[message_creator.partner_id.id],
-                        subject=_("A scheduled message could not be sent"),
-                        body=_("The message scheduled on %(model)s(%(id)s) with the following content could not be sent:%(original_message)s",
-                            model=scheduled_message.model,
-                            id=scheduled_message.res_id,
-                            original_message=Markup("<br>-----<br>%s<br>-----<br>") % scheduled_message.body,
-                        )
-                    )
-                    if auto_commit:
-                        self.env.cr.commit()
-                except Exception:
-                    # in case even message_notify fails, make sure the failing scheduled message
-                    # will be deleted
-                    _logger.exception("The notification about the failed scheduled message could not be sent")
-                    if auto_commit:
-                        self.env.cr.rollback()
+            scheduled_message.with_user(message_creator).check_access('write')
+            message = scheduled_message._post_message_send(record)
+            scheduled_message._message_created_hook(message)
         self.unlink()
 
     def _post_message_send(self, record):
@@ -271,14 +239,37 @@ class MailScheduledMessage(models.Model):
     def _post_messages_cron(self, limit=50):
         """ Posts past-due scheduled messages.
         """
-        domain = [('scheduled_date', '<=', fields.Datetime.now())]
-        messages_to_post = self.search(domain, limit=limit)
-        _logger.info("Posting %s scheduled messages", len(messages_to_post))
-        messages_to_post.with_context(mail_notify_force_send=True)._post_message(raise_exception=False)
+        api.process.run_cron(self, '_post_scheduled', search_limit=limit)
 
-        # restart cron if needed
-        if self.search_count(domain, limit=1):
-            self.env.ref('mail.ir_cron_post_scheduled_message')._trigger()
+    _post_scheduled_cron_id = 'mail.ir_cron_post_scheduled_message'
+    _post_scheduled_precondition = [('scheduled_date', '<=', 'now')]
+
+    def _post_scheduled_error_handler(self, exception):
+        """ Skip the posting of the messages, and notify their author about the
+            failure. The scheduled messages are deleted.
+        """
+        for scheduled_message in self.with_context(mail_notify_force_send=True):
+            _logger.info("Posting of scheduled message with ID %s failed", scheduled_message.id, exc_info=exception)
+            # notify user about the failure (send content as user might have lost access to the record)
+            try:
+                with self.env.cr.savepoint():
+                    scheduled_message.env['mail.thread'].message_notify(
+                        partner_ids=[scheduled_message.create_uid.partner_id.id],
+                        subject=_("A scheduled message could not be sent"),
+                        body=_("The message scheduled on %(model)s(%(id)s) with the following content could not be sent:%(original_message)s",
+                            model=scheduled_message.model,
+                            id=scheduled_message.res_id,
+                            original_message=Markup("<br>-----<br>%s<br>-----<br>") % scheduled_message.body,
+                        )
+                    )
+            except Exception:
+                # in case even message_notify fails, make sure the failing scheduled message
+                # will be deleted
+                _logger.exception("The notification about the failed scheduled message could not be sent")
+        self.unlink()
+
+    def _post_scheduled(self):
+        self.with_context(mail_notify_force_send=True)._post_message()
 
     def _store_scheduled_message_fields(self, res: Store.FieldList):
         res.many("attachment_ids", "_store_attachment_fields")

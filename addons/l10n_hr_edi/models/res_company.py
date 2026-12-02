@@ -110,9 +110,7 @@ class ResCompany(models.Model):
             company._l10n_hr_mer_fetch_document_status_company(from_cron=True)
 
     def _cron_mer_archive_signed_xmls(self):
-        edi_user_companies = self.search([('l10n_hr_mer_connection_state', '=', 'active')])
-        for company in edi_user_companies:
-            company._l10n_hr_mer_archive_signed_xmls(from_cron=True)
+        api.process.run_cron(self.env['l10n_hr_edi.addendum'], '_l10n_hr_mer_archive_signed_xml', search_limit=BATCH_SIZE)
 
     # -------------------------------------------------------------------------
     # BUSINESS ACTIONS
@@ -353,39 +351,22 @@ class ResCompany(models.Model):
         :param company: The company record
         :param from_cron: If True, continue on errors instead of raising
         """
-        moves = self.env['l10n_hr_edi.addendum'].search([
+        addendums = self.env['l10n_hr_edi.addendum'].search([
             ('mer_signed_xml_archived', '=', False),
             ('mer_document_eid', '!=', False),
             ('move_id.move_type', 'in', ['out_invoice', 'out_refund']),
             ('move_id.company_id', '=', self.id),
-        ]).mapped('move_id')
-        for move in moves:
+        ])
+        for addendum in addendums:
             try:
-                signed_xml = _mer_api_receive_document(self, move.l10n_hr_mer_document_eid)
+                addendum._l10n_hr_mer_archive_signed_xml()
             except MojEracunServiceError as e:
-                _logger.error("Failed to archive signed XML for %s: %s", move.l10n_hr_mer_document_eid, e.message)
+                _logger.error("Failed to archive signed XML for %s: %s", addendum.move_id.l10n_hr_mer_document_eid, e.message)
                 if not from_cron:
                     raise
                 continue
             except UserError as e:
-                _logger.error("Failed to archive signed XML for %s: %s", move.l10n_hr_mer_document_eid, str(e))
+                _logger.error("Failed to archive signed XML for %s: %s", addendum.move_id.l10n_hr_mer_document_eid, str(e))
                 if not from_cron:
                     raise
                 continue
-            attachment = self.env["ir.attachment"].create({
-                "name": f"{move.name.replace('/', '_')}_signed.xml",
-                "raw": signed_xml,
-                "type": "binary",
-                "mimetype": "application/xml",
-                "res_model": "account.move",
-                "res_id": move.id,
-                "description": f"Signed XML from MojEracun (ElectronicId: {move.l10n_hr_mer_document_eid})",
-            })
-            move.l10n_hr_edi_addendum_id.mer_signed_xml_archived = True
-            move._message_log(
-                body=self.env._(
-                    "Successfully archived signed XML for eRacun document (ElectroicId: %(eid)s)",
-                    eid=move.l10n_hr_mer_document_eid,
-                ),
-                attachment_ids=attachment.ids,
-            )

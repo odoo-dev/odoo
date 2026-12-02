@@ -192,16 +192,36 @@ class HrEmployeeDeparture(models.Model):
         earlier, or, without ``action_date``, whose ``departure_date`` is
         before today; see :meth:`action_register`.
         """
+        api.process.run_cron(self, '_apply_departure')
+
+    _apply_departure_cron_id = 'hr.ir_cron_apply_departure'
+    # the users are archived when all their employees are archived, so
+    # departures of the same user may be processed in different batches
+    _apply_departure_batch_size = 100
+
+    def _apply_departure_precondition(self):
+        """Domain of the departures to apply by the cron.
+
+        Override to exclude the departures that :meth:`_get_departures_to_archive`
+        excludes, otherwise they stay queued.
+        """
         today = fields.Date.today()
-        departures = self.search([
+        return [
             ('apply_date', '=', False),
             '|',
                 ('action_date', '<=', today),
                 '&',
                     ('action_date', '=', False),
                     ('departure_date', '<', today),
-        ])
-        departures.action_register()
+        ]
+
+    def _apply_departure_error_handler(self, exception):
+        if len(self) > 1:
+            return api.process.RetrySplit
+        raise exception
+
+    def _apply_departure(self):
+        self.action_register()
 
     def action_schedule(self):
         return {'type': 'ir.actions.act_window_close'}
