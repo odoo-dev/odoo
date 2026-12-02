@@ -354,6 +354,7 @@
                                     <field name="is_locked" column_invisible="True"/>
                                     <field name="is_storable" column_invisible="True"/>
                                     <field name="has_tracking" column_invisible="True"/>
+                                    <field name="product_display_name_lang" column_invisible="True"/>
                                     <column>
                                         <field
                                             name="product_id"

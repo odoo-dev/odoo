@@ -52,6 +52,10 @@ class StockMove(models.Model):
     )
     description_picking = fields.Text(string="Description Of Picking", compute='_compute_description_picking', inverse='_inverse_description_picking', compute_sudo=True)
     description_picking_manual = fields.Text(readonly=True)
+    product_display_name_lang = fields.Char(
+        string="Product Name in Document Language", compute='_compute_product_display_name_lang',
+        help="Technical field: product name in the language used for the move description "
+             "(e.g. the customer's language), so the UI can hide a description that is only the product name.")
     product_qty = fields.Float(
         'Demand in Product UoM', compute='_compute_product_qty', inverse='_set_product_qty',
         digits=0, store=True, compute_sudo=True,
@@ -841,6 +845,11 @@ Please change the quantity done or the rounding precision in your settings.""",
                 move.description_picking = product._get_picking_description(move.picking_type_id) or move._get_description()
             else:
                 move.description_picking = ""
+
+    @api.depends('product_id', 'picking_id.partner_id.lang', 'partner_id.lang')
+    def _compute_product_display_name_lang(self):
+        for move in self:
+            move.product_display_name_lang = move.product_id.with_context(lang=move._get_lang()).display_name or False
 
     def _get_description(self):
         product = self.product_id.with_context(lang=self._get_lang())
