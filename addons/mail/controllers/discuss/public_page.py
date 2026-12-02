@@ -1,5 +1,4 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-import psycopg2.errors
 from werkzeug.exceptions import NotFound
 
 from odoo import http
@@ -70,23 +69,14 @@ class PublicPageController(http.Controller):
         if not request.env["ir.config_parameter"].sudo().get_bool("mail.chat_from_token"):
             raise NotFound()
         # sudo: discuss.channel - channel access is validated with invitation_token
-        channel_sudo = request.env["discuss.channel"].sudo().search([("uuid", "=", create_token)])
-        if not channel_sudo:
-            try:
-                channel_sudo = channel_sudo.create(
-                    {
-                        "channel_type": "channel",
-                        "default_display_mode": default_display_mode,
-                        "group_public_id": None,
-                        "name": channel_name or create_token,
-                        "uuid": create_token,
-                    }
-                )
-            except psycopg2.errors.UniqueViolation:
-                # concurrent insert attempt: another request created the channel.
-                # commit the current transaction and get the channel.
-                request.env.cr.commit()
-                channel_sudo = channel_sudo.search([("uuid", "=", create_token)])
+        Channel = request.env["discuss.channel"].sudo()
+        channel_sudo = Channel._upsert([{
+            "channel_type": "channel",
+            "default_display_mode": default_display_mode,
+            "group_public_id": None,
+            "name": channel_name or create_token,
+            "uuid": create_token,
+        }], key=Channel._uuid_unique, update=False)
         store = Store().add_global_values(isChannelTokenSecret=False)
         return self._response_discuss_channel_invitation(store, channel_sudo.sudo(False))
 
