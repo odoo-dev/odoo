@@ -412,7 +412,10 @@ class ProductProduct(models.Model):
         # * the number of items equals the number of attributes (since a product cannot
         #   have multiple values for the same attribute),
         # * the attributes are a subset of the attributes of the line.
-        return len(self.product_template_attribute_value_ids & product_template_attribute_value_ids) == len(product_template_attribute_value_ids.attribute_id)
+        if not product_template_attribute_value_ids:
+            return True
+        matching_ids = set(self.product_template_attribute_value_ids._ids).intersection(product_template_attribute_value_ids._ids)
+        return len(matching_ids) == len(product_template_attribute_value_ids.attribute_id)
 
     def _count_returned_sn_products_domain(self, sn_lot, or_domains):
         or_domains.append([

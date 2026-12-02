@@ -803,8 +803,10 @@ class MrpProduction(models.Model):
             if 'phantom' in production.move_raw_ids.bom_line_id.bom_id.mapped('type'):
                 relevant_boms = [exploded_boms[0] for exploded_boms in production.bom_id.explode(production.product_id, 1.0, picking_type=production.bom_id.picking_type_id,
                     never_attribute_values=production.never_product_template_attribute_value_ids)[0]]
-            if any(move.bom_line_id.bom_id not in relevant_boms or move.bom_line_id._skip_bom_line(production.product_id, production.never_product_template_attribute_value_ids)
-                for move in production.move_raw_ids if move.bom_line_id):
+            bom_lines = production.move_raw_ids.bom_line_id
+            if any(line.bom_id not in relevant_boms for line in bom_lines) or bom_lines._skip_bom_line(
+                production.product_id, production.never_product_template_attribute_value_ids
+            ):
                 production.move_raw_ids = [Command.clear()]
             if production.bom_id and production.product_id and production.product_qty > 0:
                 # keep manual entries
@@ -1395,10 +1397,11 @@ class MrpProduction(models.Model):
         else:
             first_operation = operations[0]
             moves_in_first_operation = self.move_raw_ids.filtered(lambda move: move.operation_id == first_operation)
-        moves_in_first_operation = moves_in_first_operation.filtered(
-            lambda move: move.bom_line_id and
-            not move.bom_line_id._skip_bom_line(self.product_id, self.never_product_template_attribute_value_ids)
-        )
+        bom_lines = moves_in_first_operation.bom_line_id
+        applicable_lines = set(bom_lines - bom_lines._skip_bom_line(
+            self.product_id, self.never_product_template_attribute_value_ids
+        ))
+        moves_in_first_operation = moves_in_first_operation.filtered(lambda move: move.bom_line_id in applicable_lines)
 
         if all(move.state == 'assigned' for move in moves_in_first_operation):
             return 'assigned'

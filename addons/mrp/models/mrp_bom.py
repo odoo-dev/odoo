@@ -127,13 +127,13 @@ class MrpBom(models.Model):
     def _check_bom_cycle(self):
         subcomponents_dict = dict()
 
-        def _check_cycle(components, finished_products):
+        def _check_cycle(components, finished_products, checked):
             """
             Check whether the components are part of the finished products (-> cycle). Then, if
-            these components have a BoM, repeat the operation with the subcomponents (recursion).
-            The method will return the list of product variants that creates the cycle
+            these components have a BoM, repeat the operation with the subcomponents.
+            Within one group of finished variants, visit each completed branch only once.
             """
-            products_to_find = self.env['product.product']
+            product_ids_to_find = []
 
             for component in components:
                 if component in finished_products:
@@ -142,38 +142,51 @@ class MrpBom(models.Model):
                         "The current configuration is incorrect because it would create a cycle between these products: %s.",
                         ', '.join(names)))
                 if component not in subcomponents_dict:
-                    products_to_find |= component
+                    product_ids_to_find.append(component.id)
 
-            bom_find_result = self._bom_find(products_to_find)
+            bom_find_result = self._bom_find(components.browse(product_ids_to_find))
             for component in components:
+                if component in checked:
+                    continue
                 if component not in subcomponents_dict:
                     bom = bom_find_result[component]
-                    subcomponents = bom.bom_line_ids.filtered(lambda l: not l._skip_bom_line(component)).product_id
+                    lines = bom.bom_line_ids
+                    subcomponents = (lines - lines._skip_bom_line(component)).product_id
                     subcomponents_dict[component] = subcomponents
                 subcomponents = subcomponents_dict[component]
                 if subcomponents:
-                    _check_cycle(subcomponents, finished_products | component)
+                    _check_cycle(subcomponents, finished_products | component, checked)
+                checked.add(component)
 
         boms_to_check = self
-        if self.bom_line_ids.product_id:
-            boms_to_check |= self.search(OR([
-                self._bom_find_domain(product)
-                for product in self.bom_line_ids.product_id
-            ]))
+        components = self.bom_line_ids.product_id
+        if components:
+            boms_to_check |= self.search(self._bom_find_domain(components))
 
         for bom in boms_to_check:
             if not bom.active:
                 continue
             finished_products = bom.product_id or bom.product_tmpl_id.product_variant_ids
-            if bom.bom_line_ids.bom_product_template_attribute_value_ids:
-                grouped_by_components = defaultdict(lambda: self.env['product.product'])
+            lines = bom.bom_line_ids
+            if lines.bom_product_template_attribute_value_ids:
+                components = lines.product_id
+                # A component without a BoM can only close a cycle if it is a finished product.
+                component_boms = self._bom_find(components - finished_products)
+                cycle_products = set(finished_products) | component_boms.keys()
+                lines = lines.filtered(lambda line: line.product_id in cycle_products)
+                if not lines:
+                    continue
+                if not lines.bom_product_template_attribute_value_ids:
+                    _check_cycle(lines.product_id, finished_products, set())
+                    continue
+                grouped_by_components = defaultdict(list)
                 for finished in finished_products:
-                    components = bom.bom_line_ids.filtered(lambda l: not l._skip_bom_line(finished)).product_id
-                    grouped_by_components[components] |= finished
-                for components, finished in grouped_by_components.items():
-                    _check_cycle(components, finished)
+                    components = (lines - lines._skip_bom_line(finished)).product_id
+                    grouped_by_components[components].append(finished.id)
+                for components, finished_ids in grouped_by_components.items():
+                    _check_cycle(components, finished_products.browse(finished_ids), set())
             else:
-                _check_cycle(bom.bom_line_ids.product_id, finished_products)
+                _check_cycle(lines.product_id, finished_products, set())
 
     @api.constrains('product_id', 'product_tmpl_id', 'bom_line_ids', 'byproduct_ids', 'operation_ids')
     def _check_bom_lines(self):
@@ -439,14 +452,15 @@ class MrpBom(models.Model):
 
         boms_done = [(self, self.env['mrp.bom.line']._prepare_bom_done_values(quantity, product, quantity, []))]
         lines_done = []
-        bom_lines = [(line, product, quantity, False) for line in self.bom_line_ids]
+        lines = self.bom_line_ids
+        bom_lines = [
+            (line, product, quantity, False)
+            for line in lines - lines._skip_bom_line(product, never_attribute_values)
+        ]
 
         while bom_lines:
             current_line, current_product, current_qty, parent_line = bom_lines[0]
             bom_lines = bom_lines[1:]
-
-            if current_line._skip_bom_line(current_product, never_attribute_values):
-                continue
 
             line_quantity = current_qty * current_line.product_qty
             bom = product_boms.get(current_line.product_id)
@@ -454,7 +468,11 @@ class MrpBom(models.Model):
                 converted_line_quantity = current_line.product_uom_id._compute_quantity(
                     line_quantity / bom.product_qty, bom.product_uom_id, round=False
                 )
-                bom_lines = [(line, current_line.product_id, converted_line_quantity, current_line) for line in bom.bom_line_ids] + bom_lines
+                lines = bom.bom_line_ids
+                bom_lines = [
+                    (line, current_line.product_id, converted_line_quantity, current_line)
+                    for line in lines - lines._skip_bom_line(current_line.product_id, never_attribute_values)
+                ] + bom_lines
                 boms_done.append((bom, current_line._prepare_bom_done_values(converted_line_quantity, current_product, quantity, boms_done)))
             else:
                 # We round up here because the user expects that if he has to consume a little more, the whole UOM unit
@@ -591,18 +609,20 @@ class MrpBom(models.Model):
                         => valid if the line has no attribute value selected for that attribute
                 - always and dynamic: match_all_variant_values()
         """
-        no_variant_bom_attributes = bom_attribule_values.filtered(lambda av: av.attribute_id.create_variant == 'no_variant')
+        no_variant_attributes = bom_attribule_values.attribute_id.filtered(
+            lambda attribute: attribute.create_variant == 'no_variant'
+        )
+        if not no_variant_attributes:
+            return not product._match_all_variant_values(bom_attribule_values)
 
-        # Attributes create_variant 'always' and 'dynamic'
-        other_attribute_valid = product._match_all_variant_values(bom_attribule_values - no_variant_bom_attributes)
-
-        # If there are no never attribute values on the line => 'always' and 'dynamic'
-        if not no_variant_bom_attributes:
-            return not other_attribute_valid
-
-        # Or if there are never attribute on the line values but no value is passed => impossible to match
+        # Without selected no-variant values, the line cannot match.
         if not never_attribute_values:
             return True
+
+        no_variant_bom_attributes = bom_attribule_values.filtered(
+            lambda value: value.attribute_id in no_variant_attributes
+        )
+        other_attribute_valid = product._match_all_variant_values(bom_attribule_values - no_variant_bom_attributes)
 
         bom_values_by_attribute = no_variant_bom_attributes.grouped('attribute_id')
         never_values_by_attribute = never_attribute_values.grouped('attribute_id')
@@ -728,20 +748,18 @@ class MrpBomLine(models.Model):
         return super(MrpBomLine, self).create(vals_list)
 
     def _skip_bom_line(self, product, never_attribute_values=False):
-        """ Control if a BoM line should be produced, can be inherited to add custom control.
-            cases:
-                - no_variant:
-                    1. attribute present on the line
-                        => need to be at least one attribute value matching between the one passed as args and the ones one the line
-                    2. attribute not present on the line
-                        => valid if the line has no attribute value selected for that attribute
-                - always and dynamic: match_all_variant_values()
-        """
-        self.ensure_one()
-        if not product or product._name == 'product.template':
-            return False
+        """Return the BoM lines that do not apply to the given product."""
+        if not self or not product or product._name == 'product.template':
+            return self.browse()
 
-        return self.env['mrp.bom']._skip_for_no_variant(product, self.bom_product_template_attribute_value_ids, never_attribute_values)
+        bom = self.env['mrp.bom']
+        skipped_ids = {
+            line_id
+            for values, lines in self.grouped('bom_product_template_attribute_value_ids').items()
+            if bom._skip_for_no_variant(product, values, never_attribute_values)
+            for line_id in lines._ids
+        }
+        return self.browse(line_id for line_id in self._ids if line_id in skipped_ids)
 
     def action_see_attachments(self):
         domain = [
