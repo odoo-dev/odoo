@@ -1,0 +1,105 @@
+# `stock` tests refactor — state
+
+Global, slow-moving facts about the `addons/stock/tests` refactor (branch `master-tests-stock-ref-arm`).
+Read by the `odoo-test-refactor` skill right after Step 0. Kept short on purpose (≤ ~150 lines):
+it is read whole by every session of every contributor.
+
+| What | Where |
+|---|---|
+| Who works on what, what is left, handoff notes | `tasks/*.md` — print the board with `odoo-test-refactor/board.sh` |
+| Why something is the way it is | `decisions/*.md` (one per decision) |
+| What happened, session by session | `history/*.md` (one per session/cluster; never read whole, see SKILL.md "Recall") |
+| Test-by-test fate of an archived test | the per-archived-file triage logs (`test_move.md`, `test_move2.md`, `test_inventory.md`, ...) |
+| Helper API of `common.py` | `<GUIDE>` (`addons/stock/tests/stock_tests.md`) §"Helper API in `common.py`" — the public copy, not duplicated here |
+
+Counts below are snapshots: re-check against the files and a `grep` before relying on them.
+
+## Snapshot (2026-12-02)
+
+- **Archived files fully triaged**: `test_move.py` (171/171 — file still to delete, task
+  `delete-archive-test-move`), `test_move2.py`, `test_stock_return_picking.py`, `test_inventory.py` +
+  `test_quant_inventory_mode.py`. The other 25 archived files are open tasks.
+- Last full run: `--test-tags /stock` **197/197, 0 errors** (history 32). The count drifts a little
+  between runs for reasons unrelated to the refactor; what matters is 0 failed / 0 errors.
+- Contributors so far: `arm` (everything up to 2026-11), `lase` (the 2026-12-02 skill split and this
+  layout). In migrated `history/` and `decisions/`, "User" means `arm`.
+
+## New layout (`addons/stock/tests/`)
+
+| File | Classes | Scope |
+|---|---|---|
+| `common.py` | `TestStockCommon(BaseCommon)` | shared fixtures + helpers, grown on demand |
+| `test_move.py` | `TestStockMove`, `TestStockMoveMultiStep`, `TestStockMoveMultiStepPull` | `stock.move` / `stock.move.line` behaviour, even when it goes through a picking |
+| `test_transfer_flow.py` | `TestTransferFlow`, `TestTransferFlowMultiStep` | `stock.picking` / backorder behaviour, links between pickings, returns |
+| `test_warehouse_routing.py` | `TestWarehouseRouting`, `TestWarehouseRoutingMultiStep`, `TestWarehouseRoutingMultiCompany`, `TestPutaway` | routes, push/pull rules, replenishment, putaway |
+| `test_scrap.py` | `TestScrap` | scrap (second file of bucket 2) |
+| `test_inventory_adjustment.py` | `TestInventoryAdjustment` | quant counts, apply, conflicts |
+| `test_lot_serial.py` | `TestLotSerial` | lot/serial assignment mechanics |
+| `test_packaging.py` | `TestPackaging` | packages |
+| `test_reporting.py` | `TestReporting` (empty), `TestDeliverySlipReport` | reports, delivery slip |
+| `test_batch_wave.py` | `TestBatchWave` (empty) | batch & wave picking |
+| `archive/` | — | pre-refactor files, never imported, never run; deleted once triaged |
+
+Placement rules: decisions `move-vs-transfer-flow-dividing-line`, `multi-step-classes`,
+`multi-company-tests-by-topic`.
+
+## Buckets → archived files → tasks
+
+| # | Bucket | Target file | Open tasks |
+|---|---|---|---|
+| 1 | Transfer flow | `test_transfer_flow.py` | `triage-stock-flow`, `triage-immediate-and-picking-tours` |
+| 2 | Moves & reservation | `test_move.py`, `test_scrap.py` | `triage-move-lines`, `triage-quant` (removal strategy part) |
+| 3 | Packaging | `test_packaging.py` | `triage-packing` |
+| 4 | Batch & wave | `test_batch_wave.py` | `triage-batch-wave` |
+| 5 | Inventory adjustments | `test_inventory_adjustment.py` | `triage-quant` (CRUD/relocate part) |
+| 6 | Serial/Lot | `test_lot_serial.py` | `triage-lot-serial` |
+| 7 | Warehouse, routing, replenishment | `test_warehouse_routing.py` | `triage-warehouse`, `triage-proc-rule`, `triage-old-rules`, `triage-replenish-orderpoint` |
+| 8 | Reporting & dashboards | `test_reporting.py` | `triage-reports`, `triage-report-tours-overview` |
+| 9 | Multi-company | by topic | `triage-multicompany` |
+| — | no bucket, per test | by topic | `triage-product`, `triage-robustness` |
+
+File names inside a bucket are not final (task `decide-bucket-file-names`).
+
+## `common.py`: deliberately NOT added
+
+Add any of these only once a ported test calls it (SKILL.md point 5):
+`gather_relevant`; `TestStockBatchCommon`; `create_pick_ship` / `create_pick_pack_ship` (never — decision
+`real-routing-for-chains-and-mto`); `_make_delivery_fully_pull` (replaced by `TestStockMoveMultiStepPull`);
+named products beyond `product` / `product_lot` / `product_serial`; `_update_inventory` (call
+`stock.quant._update_available_quantity()` directly).
+
+## Shared report files
+
+- `00_MASTER_SUMMARY.md`, `dashboard.html`, `test_comparison_review.html` aggregate every task: on a merge
+  conflict, take either side and regenerate from the triage logs and the test files. Never hand-merge.
+- A per-archived-file triage log (`test_<file>.md`) belongs to the task triaging that file.
+
+## Gotchas verified on a real DB
+
+One line each; the history entry has the full story. Add new ones here only if they matter beyond one task.
+
+- Tracked move without `picking_type_id`: `lot_name` is never resolved to a lot (01).
+- Confirm already reserves: receipts bypass reservation, other types default to `at_confirm` (01).
+- `quick_ref()` does no existence check; a deleted record fails later as `MissingError` (01).
+- `_gather(product, loc, strict=True)` without `lot_id` is only safe for untracked products (13).
+- Don't set a move's `date` inside a nested `move_ids` create command; write it after creation (21).
+- Multi-company in `setUpClass`: grant `company_ids` to `cls._test_user`, not `cls.env.user` (24).
+- `Form(record, view=<xmlid>)` works with kanban/list views too (25).
+- `owner_id` is not a `stock.move` field; use a picking (26).
+- `move.lot_ids` is only on `stock.view_move_form`, not in the picking's operations popup (26).
+- `stock.picking.type.copy()` shares the sequence: pass a distinct `sequence_code` (26).
+- A push rule whose destination sits under its own source loops forever (26).
+- A push-created move only exists after its origin's `_action_done()`; it is never `waiting` (26).
+- `stock.route_warehouse0_mto` ships inactive: activate it before putting it on a product (27).
+- A rule's `location_dest_id` is the route's final destination; an all-pull chain must narrow it per hop (27).
+- `procure_method` of a warehouse rule comes from its position in the route, not from pull/push (28).
+- A new return move has `product_uom_qty = 0`; a return from a customer bypasses reservation, so the lot is set by hand (28).
+- `_create_return()` returns the whole chain in one step to Receipts unless `return_picking_type_id` is cleared (28).
+- On an outgoing line `lot_name` is ignored; set `lot_id` (28).
+- When bundling warehouse settings in one class, a moved test may depend on the other setting's default (29).
+- `result_package_id` is only set by `_check_entire_pack()` when a whole package is reserved (30).
+- `_update_available_quantity()` returns `(qty, in_date)`, not a quant (31).
+- `inventory_quantity_auto_apply` needs the `inventory_mode` context, not only `inventory_report_mode` (31).
+- `action_apply_inventory()` returns `None` without conflict; the conflict wizard needs `Form.from_action` as manager (31).
+- Two chained moves: confirm them together before `_validate_move()` on the first (31).
+- After deleting a probe file, check `git status`; after a line-range `Read`, check the real line count (25, 29).
