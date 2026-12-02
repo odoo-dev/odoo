@@ -51,7 +51,7 @@ from odoo.tools import (
 from odoo.tools.constants import BIG_RECORDSET_SIZE
 from odoo.tools.lru import LRU
 from odoo.tools.misc import ReversedIterable, exception_to_unicode, unquote
-from odoo.tools.safe_eval import _UNSAFE_ATTRIBUTES, safe_checker, safe_eval
+from odoo.tools.safe_eval import _UNSAFE_ATTRIBUTES, safe_checker
 from odoo.tools.translate import _, LazyTranslate
 
 from . import decorators as api
@@ -3554,7 +3554,7 @@ class BaseModel(metaclass=MetaModel):
                 access[id_] = id_ in accessible_ids
 
     @api.model
-    @api.ormcache('operation', 'self.env._access_context')
+    @api.ormcache('operation', 'self.env.groups._ids')
     def _access_domain(self, operation: str) -> Domain:
         """Get the security domain for the given operation.
 
@@ -3586,14 +3586,9 @@ class BaseModel(metaclass=MetaModel):
         # include False in user groups to catch global rules
         group_ids = {*self.env.user._get_group_ids(), False}
         # some domains have been pre-evaluated, evaluate only if needed
-        eval_context = None
         for access in IrAccess._get_all_access().get(self._name, ()):
             if access.operation in operations and access.group_id in group_ids:
                 domain = access.domain
-                if not isinstance(domain, Domain):
-                    if eval_context is None:
-                        eval_context = IrAccess._eval_context()
-                    domain = Domain(safe_eval(domain, eval_context))
                 if access.group_id:
                     permissions.append(domain)
                 else:

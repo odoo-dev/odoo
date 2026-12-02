@@ -2,13 +2,11 @@ import ast
 import logging
 import typing
 from collections import defaultdict
-from collections.abc import Iterator
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.fields import Domain
 from odoo.tools import SQL, frozendict
-from odoo.tools.safe_eval import safe_eval, time
 from odoo.tools.translate import _lt
 
 _logger = logging.getLogger(__name__)
@@ -58,7 +56,7 @@ class AccessInfo(typing.NamedTuple):
     id: int
     group_id: int  # may be False
     operation: str
-    domain: Domain | str
+    domain: Domain
 
 
 class IrAccess(models.Model):
@@ -200,21 +198,10 @@ class IrAccess(models.Model):
                 return Domain(condition.field_expr, condition.operator, subdomain)
             return condition
 
-        eval_context = None
         for access in self:
             if access.active and access.domain:
                 try:
-                    try:
-                        domain = ast.literal_eval(access.domain.strip())
-                    except (ValueError, SyntaxError):
-                        if eval_context is None:
-                            eval_context = self._eval_context()
-                        domain = safe_eval(access.domain, eval_context)
-                        _logger.warning(
-                            "Deprecated domain for ir.access %r: dynamic values must use the "
-                            "'in.expr' operator, safe_eval will be removed: %s",
-                            access.name, access.domain,
-                        )
+                    domain = ast.literal_eval(access.domain.strip())
                     model = self.env[access.model_id.model].sudo()
                     Domain(domain).map_conditions(skip_access).validate(model)
                 except Exception as e:  # noqa: BLE001
@@ -305,42 +292,15 @@ class IrAccess(models.Model):
             if model_name not in self.env.registry:
                 continue
             domain = (access.domain or "").strip()
+            domain = Domain(ast.literal_eval(domain)) if domain else Domain.TRUE
             try:
-                domain = Domain(ast.literal_eval(domain)) if domain else Domain.TRUE
-            except (ValueError, SyntaxError):
-                # fallback: evaluated with safe_eval when used
-                _logger.warning(
-                    "Deprecated domain for ir.access(%s): dynamic values must use the "
-                    "'in.expr' operator, safe_eval will be removed: %s",
-                    access.id, access.domain,
-                )
-            else:
-                try:
-                    domain = domain.optimize(env[model_name])
-                except ValueError:
-                    _logger.debug("_get_all_access: failed to evaluate domain", exc_info=True)
+                domain = domain.optimize(env[model_name])
+            except ValueError:
+                _logger.debug("_get_all_access: failed to evaluate domain", exc_info=True)
             info = AccessInfo(access.id, access.group_id.id, access.operation, domain)
             result[model_name].append(info)
 
         return frozendict({model_name: tuple(infos) for model_name, infos in result.items()})
-
-    def _get_access_context(self) -> Iterator:
-        """ Return the context values that the evaluation of the access domain depends on. """
-        yield tuple(self.env.context.get('allowed_company_ids', ()))
-
-    def _eval_context(self):
-        """Returns a dictionary to use as evaluation context for access domains.
-       Note: ``company_ids`` contains the ids of the activated companies by the
-       user with the switch company menu. These companies are filtered and trusted.
-        """
-        # use an empty context for 'user' to make the domain evaluation
-        # independent from the context
-        return {
-            'user': self.env.user.with_context({}),
-            'time': time,
-            'company_ids': self.env.companies.ids,
-            'company_id': self.env.company.id,
-        }
 
     def _make_model_access_error(self, model_name: str, operation: str) -> AccessError:
         """ Return the exception to be raised in case of access error, if the
@@ -522,13 +482,6 @@ class IrAccess(models.Model):
         """
         operations = IN_SELECTION[operation]
         model = records.browse().sudo().with_context(active_test=False)
-        eval_context = self._eval_context()
-
-        def eval_domain(access: AccessInfo) -> Domain:
-            domain = access.domain
-            if isinstance(domain, Domain):
-                return domain
-            return Domain(safe_eval(domain, eval_context))
 
         accesses = [
             access
@@ -540,7 +493,7 @@ class IrAccess(models.Model):
         # first check if the permissions fail for any record (aka if searching
         # on (records, permissions) filters out some of the records)
         permission_domain = Domain.OR(
-            eval_domain(access)
+            access.domain
             for access in accesses
             if access.group_id in group_ids
         )
@@ -552,7 +505,7 @@ class IrAccess(models.Model):
         def is_failing(access: AccessInfo):
             if access.group_id:
                 return access.group_id in group_ids
-            return len(records.with_env(model.env).filtered_domain(eval_domain(access))) < len(records)
+            return len(records.with_env(model.env).filtered_domain(access.domain)) < len(records)
 
         # FIXME: does not take into account parent model domains (_inherits) and
         # overrides of method has_access()

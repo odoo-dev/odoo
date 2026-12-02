@@ -197,11 +197,6 @@ class Environment(Mapping[str, "BaseModel"]):
         """Return the protected map of the transaction."""
         return self.transaction.protected
 
-    @property
-    def _access_context(self) -> tuple:
-        """Return the context values used by the access caches."""
-        return (self.uid, *self['ir.access']._get_access_context())
-
     @functools.cached_property
     def _access_cache(self):
         """Get the cache for READ access (model -> ids -> bool).
@@ -210,7 +205,7 @@ class Environment(Mapping[str, "BaseModel"]):
         We store False to avoid worst case complexity when re-checking all
         records in the prefetch: see `Model.__check_access_fill_cache`.
         """
-        return self.transaction.access_read[self._access_context]
+        return self.transaction.access_read[self.uid, self.companies._ids, self.website._ids]
 
     def _add_to_access_cache(self, records: BaseModel) -> None:
         """ Patch the read access cache so that the user has access to a record. """
