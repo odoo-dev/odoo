@@ -37,6 +37,22 @@ class TestMailGroupModeration(TestMailListCommon):
                 'status': 'ban',
             })
 
+    def test_moderation_rule_per_group(self):
+        """ A rule of the author in a group does not prevent creating one in another group """
+        messages = self.env['mail.group.message'].create([{
+            'subject': 'Message',
+            'mail_group_id': group.id,
+            'moderation_status': 'pending_moderation',
+            'email_from': '"Banned Member" <banned_member@test.com>',
+        } for group in self.test_group + self.test_group_2])
+        messages._create_moderation_rule('allow')
+
+        rules = self.env['mail.group.moderation'].search([('email', '=', 'banned_member@test.com')])
+        self.assertRecordValues(rules.sorted(lambda rule: rule.mail_group_id.id), [
+            {'mail_group_id': self.test_group.id, 'status': 'allow'},
+            {'mail_group_id': self.test_group_2.id, 'status': 'allow'},
+        ])
+
     @mute_logger('odoo.models.unlink', 'odoo.addons.mail_group.models.mail_group_message')
     @users('employee')
     def test_moderation_rule_api(self):

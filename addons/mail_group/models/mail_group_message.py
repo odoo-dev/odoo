@@ -190,29 +190,17 @@ class MailGroupMessage(models.Model):
             if not email_normalize(message.email_from):
                 raise UserError(_('The email "%s" is not valid.', message.email_from))
 
-        existing_moderation = self.env['mail.group.moderation'].search(
-            Domain.OR([
-                [
-                    ('email', '=', email_normalize(message.email_from)),
-                    ('mail_group_id', '=', message.mail_group_id.id)
-                ] for message in self
-            ])
-        )
-        existing_moderation.status = status
-
-        # Add the value in a set to create only 1 moderation rule per (email_normalized, group)
-        moderation_to_create = {
-            (email_normalize(message.email_from), message.mail_group_id.id)
-            for message in self
-            if email_normalize(message.email_from) not in existing_moderation.mapped('email')
-        }
-
-        self.env['mail.group.moderation'].create([
+        # one rule per (email, group): update the existing ones, create the others
+        Moderation = self.env['mail.group.moderation']
+        Moderation._upsert([
             {
                 'email': email,
                 'mail_group_id': mail_group_id,
                 'status': status,
-            } for email, mail_group_id in moderation_to_create])
+            } for email, mail_group_id in dict.fromkeys(
+                (email_normalize(message.email_from), message.mail_group_id.id) for message in self
+            )
+        ], key=Moderation._mail_group_email_uniq)
 
     def _assert_moderable(self):
         """Raise an error if one of the current message can not be moderated.
