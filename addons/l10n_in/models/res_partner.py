@@ -149,12 +149,8 @@ class ResPartner(models.Model):
             self._set_additional_identifier('IN_TAN', identifier)
 
     def _l10n_in_search_create_pan_entity_from_vat(self, vat):
-        pan_number = vat[2:12].upper()
-        pan_entity = self.env['l10n_in.pan.entity'].search([('name', '=', pan_number)], limit=1)
-        if not pan_entity:
-            context = clean_context(self.env.context)
-            pan_entity = self.env['l10n_in.pan.entity'].with_context(context).create({'name': pan_number})
-        return pan_entity
+        PanEntity = self.env['l10n_in.pan.entity'].with_context(clean_context(self.env.context))
+        return PanEntity._upsert([{'name': vat[2:12].upper()}], key=PanEntity._name_uniq, update=False)
 
     def action_l10n_in_verify_gstin_status(self):
         self.ensure_one()
