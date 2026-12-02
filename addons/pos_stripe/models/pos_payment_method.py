@@ -1,8 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+import logging
 import werkzeug
 
-from odoo import fields, models, api, _
-from odoo.exceptions import ValidationError, UserError, AccessError
+from odoo import Command, _, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
 
 
 class PosPaymentMethod(models.Model):
@@ -62,6 +65,8 @@ class PosPaymentMethod(models.Model):
     def _stripe_check_access(self):
         if not self.env.user.has_group('point_of_sale.group_pos_user'):
             raise AccessError(_("Do not have access to fetch token from Stripe"))
+        if not self.stripe_serial_number:
+            raise ValidationError(_("Please set the serial number of the Stripe terminal on this payment method before making a payment."))
 
     def stripe_payment_intent(self, amount):
         self._stripe_check_access()
@@ -131,6 +136,18 @@ class PosPaymentMethod(models.Model):
         # Both business_profile and mcc can be null, see https://docs.stripe.com/api/accounts/object
         return (account.get('business_profile') or {}).get('mcc') or False
 
+    def _stripe_display_notification(self, message, level, reload=False):
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'message': message,
+                'type': level,
+                'sticky': level == 'danger',
+                'next': {'type': 'ir.actions.client', 'tag': 'reload'} if reload else None,
+            },
+        }
+
     def action_stripe_test_creds(self):
         self.ensure_one()
         self._stripe_check_access()
@@ -154,6 +171,43 @@ class PosPaymentMethod(models.Model):
             'type': 'ir.actions.client',
             'tag': 'display_notification',
             'params': {'message': message, 'type': notification_type},
+        }
+
+    def action_stripe_connect_terminal(self):
+        self.ensure_one()
+        self._stripe_check_access()
+        try:
+            readers = self.sudo()._get_stripe_payment_provider()._send_api_request('GET', 'terminal/readers')
+        except ValidationError as error:
+            raise UserError(_("Stripe connection failed: %s", error.args[0])) from error
+        connected_terminals = readers.get('data', [])
+        _logger.critical("Readers: %s", readers)
+        if not connected_terminals:
+            return self._stripe_display_notification(_("No Stripe terminals are connected to this account. Please connect a terminal first."), 'warning')
+        if len(connected_terminals) == 1:
+            detected_serial_number = connected_terminals[0].get('serial_number')
+            if detected_serial_number and not self.stripe_serial_number:
+                self.stripe_serial_number = detected_serial_number
+                return self._stripe_display_notification(_("Found Stripe terminal S/N %s set to current payment method.", detected_serial_number), 'success', reload=True)
+            if detected_serial_number == self.stripe_serial_number:
+                return self._stripe_display_notification(_("Detected Stripe terminal S/N %s is already set to current payment method.", detected_serial_number), 'success')
+        wizard = self.env["pos.stripe.terminal.wizard"].create({
+            "payment_method_id": self.id,
+            "line_ids": [Command.create({
+                "name": (terminal.get("label") or "Demo Terminal") + " " + (terminal.get("ip_address") or "Demo IP") + " " + (terminal.get("serial_number") or "Demo S/N"),
+                "serial_number": terminal.get("serial_number"),
+            }) for terminal in connected_terminals],
+        })
+        current_line = wizard.line_ids.filtered(lambda line: line.serial_number == self.stripe_serial_number)
+        wizard.terminal_line_id = current_line[:1] or wizard.line_ids[:1]
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Discovered Stripe terminals"),
+            "res_model": "pos.stripe.terminal.wizard",
+            "res_id": wizard.id,
+            "view_mode": "form",
+            "views": [(False, "form")],
+            "target": "new",
         }
 
     def action_stripe_key(self):
