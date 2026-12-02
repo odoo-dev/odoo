@@ -343,13 +343,14 @@ class CardCampaign(models.Model):
                 'active': False,
             })
         else:
-            card = self.env['card.card'].create({
+            Card = self.env['card.card']
+            card = Card._upsert([{
                 'campaign_id': self.id,
                 'res_id': self.preview_record_ref.id,
                 'image': image,
                 'lang': lang,
                 'active': False,
-            })
+            }], key=Card._campaign_record_lang_unique, update=False)
         return card
 
     def _action_share_get_default_body(self):
@@ -444,10 +445,11 @@ class CardCampaign(models.Model):
         ], ['res_id', 'requires_sync'])
         # update active and res_model for preview cards
         cards.active = True
-        self.env['card.card'].create([
+        Card = self.env['card.card']
+        Card._upsert([
             {'campaign_id': self.id, 'res_id': res_id, 'lang': lang}
             for res_id in set(res_ids) - set(cards.mapped('res_id'))
-        ])
+        ], key=Card._campaign_record_lang_unique, update=False)
 
         # render by batch of 100 to avoid losing progress in case of time out
         updated_cards = self.env['card.card']
