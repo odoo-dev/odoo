@@ -15,7 +15,7 @@ from odoo.exceptions import AccessError
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools.json import scriptsafe as json_scriptsafe
-from odoo.tools.safe_eval import safe_eval
+from odoo.tools.safe_eval import expr_eval
 from odoo.addons.http_routing.models import ir_http
 from odoo.addons.portal.controllers.portal import _build_url_w_params
 
@@ -509,7 +509,7 @@ class ModelConverter(ir_http.ModelConverter):
         Model = env[self.model]
         # Allow to the current website or the host website directly in route domain
         args['current_website_id'] = env.website.id or env.context.get('host_id')
-        domain = safe_eval(self.domain, args)
+        domain = expr_eval(self.domain, args)
         domain = Domain(domain)
         if dom:
             domain &= Domain(dom)
