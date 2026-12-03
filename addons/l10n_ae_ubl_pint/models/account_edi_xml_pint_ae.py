@@ -26,10 +26,6 @@ class AccountEdiXmlPintAe(models.AbstractModel):
     _inherit = ["account.edi.ubl_pint"]
     _description = "UAE implementation of Peppol International (PINT) model for Billing"
 
-    def _export_invoice_filename(self, invoice):
-        # OVERRIDE account_edi_ubl_cii
-        return f"{invoice.name.replace('/', '_')}_pint_ae.xml"
-
     # -------------------------------------------------------------------------
     # EXPORT: Templates
     # -------------------------------------------------------------------------

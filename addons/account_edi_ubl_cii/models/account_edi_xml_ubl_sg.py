@@ -15,8 +15,9 @@ class AccountEdiXmlUbl_Sg(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_sg.xml"
+    def _get_export_filename_suffix(self):
+        # EXTENDS account.edi.ubl
+        return 'sg'
 
     # -------------------------------------------------------------------------
     # EXPORT: Templates

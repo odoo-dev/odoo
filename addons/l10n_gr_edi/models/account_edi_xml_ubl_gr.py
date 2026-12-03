@@ -8,8 +8,9 @@ class AccountEdiXmlUblGr(models.AbstractModel):
     _inherit = 'account.edi.xml.ubl_bis3'
     _description = "CIUS GR"
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_gr_peppol_cius.xml"
+    def _get_export_filename_suffix(self):
+        # EXTENDS account.edi.ubl
+        return 'gr_peppol_cius'
 
     def _format_greek_invoice_number(self, invoice):
         # GR-R-001-2: First segment - VAT without EL prefix

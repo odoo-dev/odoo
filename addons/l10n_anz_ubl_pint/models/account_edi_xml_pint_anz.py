@@ -20,10 +20,6 @@ class AccountEdiXmlPint_Anz(models.AbstractModel):
     * PINT ANZ Official documentation: https://docs.peppol.eu/poac/aunz/pint-aunz/
     """
 
-    def _export_invoice_filename(self, invoice):
-        # EXTENDS account_edi_ubl_cii
-        return f"{invoice.name.replace('/', '_')}_pint_anz.xml"
-
     def _get_customization_id(self, process_type='billing'):
         if process_type == 'billing':
             return 'urn:peppol:pint:billing-1@aunz-1'

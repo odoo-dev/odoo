@@ -28,8 +28,9 @@ class AccountEdiXmlUbl_Ro(models.AbstractModel):
     _inherit = ["account.edi.xml.ubl_bis3"]
     _description = "CIUS RO"
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_cius_ro.xml"
+    def _get_export_filename_suffix(self):
+        # EXTENDS account.edi.ubl
+        return 'cius_ro'
 
     def _ubl_get_attachment_document_type_code_node(self, invoice):
         # [UBL-SR-43] DocumentTypeCode should only show up on a CreditNote XML with the value '50'

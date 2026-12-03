@@ -21,9 +21,6 @@ class AccountEdiXmlUBL20(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_ubl_20.xml"
-
     def _export_invoice(self, invoice):
         """ Generates an UBL 2.0 xml for a given invoice. """
         # 1. Validate the structure of the taxes

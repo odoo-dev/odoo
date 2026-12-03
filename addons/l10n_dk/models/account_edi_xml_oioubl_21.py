@@ -49,9 +49,6 @@ class AccountEdiXmlOIOUBL21(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_oioubl_21.xml"
-
     def _get_currency_decimal_places(self, currency_id):
         # OIOUBL needs the data to be formated to 2 decimals
         return 2

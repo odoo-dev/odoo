@@ -1138,6 +1138,20 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_version_id_node(self, vals):
         vals['document_node']['cbc:UBLVersionID'] = {'_text': None}
 
+    def _get_export_filename_suffix(self):
+        """ The suffix identifying the format in the names of the exported files: the technical name of the format
+        by default, e.g. 'ubl_bis3' for 'account.edi.xml.ubl_bis3'.
+        """
+        return self._name.rsplit('.', 1)[-1]
+
+    def _export_invoice_filename(self, invoice):
+        """ The name of the file exported for 'invoice', or for any record having a name, such as an order.
+
+        :param invoice: The exported record.
+        :return:        The file name, e.g. 'INV_2017_00001_ubl_bis3.xml'.
+        """
+        return f"{invoice.name.replace('/', '_')}_{self._get_export_filename_suffix()}.xml"
+
     def _get_customization_id(self, process_type='billing'):
         """ The specification identifier (CustomizationID, BT-24) of the format for a business process.
         It is also used to check which documents a Peppol participant accepts.

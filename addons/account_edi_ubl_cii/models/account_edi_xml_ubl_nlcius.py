@@ -29,8 +29,9 @@ class AccountEdiXmlUbl_Nl(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_nlcius.xml"
+    def _get_export_filename_suffix(self):
+        # EXTENDS account.edi.ubl
+        return 'nlcius'
 
     # -------------------------------------------------------------------------
     # EXPORT: Templates

@@ -39,9 +39,6 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_ubl_bis3.xml"
-
     # -------------------------------------------------------------------------
     # EXPORT: BIS3 LAYER
     # -------------------------------------------------------------------------

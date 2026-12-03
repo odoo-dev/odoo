@@ -16,8 +16,9 @@ class AccountEdiXmlUbl_A_Nz(models.AbstractModel):
     # EXPORT
     # -------------------------------------------------------------------------
 
-    def _export_invoice_filename(self, invoice):
-        return f"{invoice.name.replace('/', '_')}_a_nz.xml"
+    def _get_export_filename_suffix(self):
+        # EXTENDS account.edi.ubl
+        return 'a_nz'
 
     # -------------------------------------------------------------------------
     # EXPORT: Templates
