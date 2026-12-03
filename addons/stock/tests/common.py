@@ -360,6 +360,45 @@ class TestStockCommon(BaseCommon):
             return wizard.process_cancel_backorder()
         return wizard.process()
 
+    def _add_pickings_to_batch(self, pickings, batch=None, **values):
+        """ Put `pickings` in a batch through the `stock.picking.to.batch`
+        wizard.
+
+        :param batch: an existing `stock.picking.batch` to add the pickings
+            to, or a new batch if not given.
+        :param values: other wizard values, e.g. `user_id`, `is_create_draft`.
+        :return: the batch now holding `pickings`.
+        """
+        if batch:
+            wizard_values = {'mode': 'existing', 'batch_id': batch.id}
+        else:
+            wizard_values = {'mode': 'new'}
+        wizard_values.update(values)
+        wizard = self.env['stock.picking.to.batch'].with_context(active_ids=pickings.ids).create(wizard_values)
+        wizard.attach_pickings()
+        return pickings.batch_id
+
+    def _add_lines_to_wave(self, move_lines, wave=None, **values):
+        """ Put `move_lines` in a wave through the `stock.add.to.wave` wizard.
+        Move lines selected without the rest of their picking are moved to a
+        new picking in the wave.
+
+        :param wave: an existing wave to add the move lines to, or a new
+            wave if not given.
+        :param values: other wizard values, e.g. `user_id`.
+        :return: the wave now holding `move_lines`.
+        """
+        if wave:
+            wizard_values = {'mode': 'existing', 'wave_id': wave.id}
+        else:
+            wizard_values = {'mode': 'new'}
+        wizard_values.update(values)
+        wizard = self.env['stock.add.to.wave'].with_context(
+            active_model='stock.move.line', active_ids=move_lines.ids,
+        ).create(wizard_values)
+        wizard.attach_pickings()
+        return move_lines.batch_id
+
     def _create_warehouse(self, name, code, **values):
         warehouse_values = {
             'name': name,
@@ -403,3 +442,12 @@ class TestStockCommon(BaseCommon):
         have by default. """
         lot_group = self.quick_ref('stock.group_production_lot')
         (self.user_stock_manager | self.user_stock_user).sudo().group_ids = [Command.link(lot_group.id)]
+
+    @classmethod
+    def _enable_batch(cls):
+        """ Grant `cls.user_stock_manager` `stock.group_stock_picking_batch` -
+        needed for auto batch and auto wave on transfers built by
+        `_create_picking()`, which run as that user and only for a user in
+        the group. """
+        batch_group = cls.quick_ref('stock.group_stock_picking_batch')
+        cls.user_stock_manager.sudo().group_ids = [Command.link(batch_group.id)]

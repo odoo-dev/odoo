@@ -197,9 +197,18 @@ progresses. If something here looks stale or wrong, fix it in the same change.
 - `_enable_lot()` — grants `stock.group_production_lot` to both
   `self.user_stock_manager` and `self.user_stock_user`, for a test that
   touches lot/serial settings or relies on lot-tracking-aware behavior.
+- `_enable_batch()` — grants `stock.group_stock_picking_batch` to
+  `cls.user_stock_manager`, for a class relying on auto batch or auto wave
+  (transfers built by `_create_picking()` run as that user).
 - `_process_backorder_wizard(action, cancel_backorder=False)` — processes the
   `stock.backorder.confirmation` wizard action returned by `button_validate()` /
   `stock.picking.batch.action_done()`.
+- `_add_pickings_to_batch(pickings, batch=None, **values)` /
+  `_add_lines_to_wave(move_lines, wave=None, **values)` — run the "Add to
+  batch" wizard on `pickings` (`stock.picking.to.batch`) / `move_lines`
+  (`stock.add.to.wave`), into `batch` / `wave` or a new one, and return it.
+  `values` are other wizard create values (`user_id`, `is_create_draft`).
+  Adding only some lines of a transfer to a wave splits that transfer.
 - Seeding available stock before a test: call `stock.quant._update_available_quantity(product, location, qty, ...)`
   directly - no dedicated wrapper, that ORM method is already a one-liner. For a
   test that cares about quant-level mechanics themselves (e.g. an explicit
