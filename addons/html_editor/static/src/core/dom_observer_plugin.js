@@ -154,20 +154,12 @@ export class DomObserverPlugin extends Plugin {
             const root = this.getMutationsCommonAncestor(commit.changes.mutations ?? []);
             this.triggerContentUpdated(root);
         },
-        // Stage the changes made before normalizing, so that the changes of the
-        // normalization are told apart as automatic. Announce them, unless they
-        // are automatic changes of a normalization in progress, or complete a
-        // commit whose changes were announced already.
         on_will_normalize_handlers: () => {
-            if (this.isNormalizing || this.isCompletingCommit) {
-                this.flush();
-            } else {
-                this.stageMutations();
-            }
+            this.stageMutations();
             this.isNormalizing = true;
         },
         on_normalized_handlers: () => {
-            this.flush();
+            this.stageMutations();
             this.isNormalizing = false;
         },
 
@@ -186,9 +178,11 @@ export class DomObserverPlugin extends Plugin {
         // DOM, like any change, without announcing it: what plugins did in
         // reaction to those changes when they were first made is part of what
         // is replayed.
-        on_history_replayed_handlers: () => this.flush(),
-        // Stage the pending mutations, so that the history discards them.
-        on_will_discard_staged_changes_handlers: () => this.flush(),
+        on_history_replayed_handlers: () => this.withoutAnnouncing(() => this.stageMutations()),
+        // Stage the pending mutations, so that the history discards them. They
+        // are not announced, as discarding reverts them.
+        on_will_discard_staged_changes_handlers: () =>
+            this.withoutAnnouncing(() => this.stageMutations()),
 
         // Preview
         on_savepoint_restored_handlers: () => this.triggerContentUpdated(),
@@ -197,7 +191,7 @@ export class DomObserverPlugin extends Plugin {
         // Stage the pending mutations before anything else, as normalizing them
         // changes the DOM.
         on_will_collect_history_draft_handlers: withSequence(0, (type) =>
-            this.stageMutationsForCollection(type)
+            this.prepareMutationsForCollection(type)
         ),
     };
 
@@ -207,10 +201,11 @@ export class DomObserverPlugin extends Plugin {
         this.observer = new MutationObserver((mutations) => this.stageMutations(mutations));
         this.ignoreMutationsIds = new Set();
         /**
-         * Whether the changes made now complete a commit after its changes were
-         * announced: its normalization and what responds to it.
+         * Whether the mutations staged now can be announced, which they can't
+         * in a call of `withoutAnnouncing` ({ @see stageMutations } for the
+         * other conditions).
          */
-        this.isCompletingCommit = false;
+        this.canAnnounceMutations = true;
         this._cleanups.push(() => {
             this.observer.disconnect();
             this.isObserverConnected = false;
@@ -331,97 +326,96 @@ export class DomObserverPlugin extends Plugin {
      * Process the given native mutation records (or take the observer's current
      * records by default) and stage them. Then announce them to plugins, for
      * them to react, unless the history doesn't stage them (see its
-     * `withoutRecording`), or they are made while the history replays changes
-     * (what plugins did in reaction to those when they were first made is part
-     * of what is replayed).
+     * `withoutRecording`), they are the automatic changes of a normalization,
+     * are made while the history replays changes (what plugins did in reaction
+     * to those when they were first made is part of what is replayed), or are
+     * staged in a call of `withoutAnnouncing`.
      *
      * Note: this is meant to handle new mutations from the observer. The only
      * reason it accepts mutations as argument is for the observer's callback to
      * be able to use it.
      *
      * @param { NativeMutation[] } [mutations = this.observer.takeRecords()]
-     * @returns { SerializedMutation[] }
+     * @returns { SerializedMutation[] } the staged mutations
      */
     stageMutations(mutations = this.observer.takeRecords()) {
-        const serializedMutations = this.flush(mutations);
+        const processedMutations = this.processNativeMutations(mutations);
+        const serializedMutations = this.serializeEditorMutations(processedMutations);
+        if (!serializedMutations.length) {
+            return [];
+        }
+        for (const mutation of serializedMutations) {
+            this.dependencies.history.stage("mutations", mutation, { isApplied: true });
+        }
         if (
-            serializedMutations.length &&
             this.dependencies.history.getIsRecording() &&
+            this.canAnnounceMutations &&
+            !this.isNormalizing &&
             !this.dependencies.history.getIsReplaying()
         ) {
-            // TODO modify `handleMutations` of web_studio to handle `undoOperation`.
-            this.trigger("on_mutations_staged_handlers", serializedMutations);
-            // Process potential new mutations caused by the handlers.
-            this.flush();
+            // The changes made by the handlers respond to the announced ones,
+            // rather than being new.
+            this.withoutAnnouncing(() => {
+                // TODO modify `handleMutations` of web_studio to handle `undoOperation`.
+                this.trigger("on_mutations_staged_handlers", serializedMutations);
+                this.stageMutations();
+            });
         }
         return serializedMutations;
     }
 
     /**
-     * Process the given native mutation records (or take the observer's current
-     * mutation records by default) and stage them. Will not notify plugins.
+     * Call the given function, staging the mutations it stages without
+     * announcing them, as plugins must not react to them.
      *
-     * Note: this is meant to handle new mutations from the observer. The only
-     * reason it accepts mutations as argument is for the observer's callback to
-     * be able to use it.
-     *
-     * @param { NativeMutation[] } [mutations = this.observer.takeRecords()]
-     * @returns { SerializedMutation[] }
+     * @template T
+     * @param { () => T } callback
+     * @returns { T }
      */
-    flush(mutations = this.observer.takeRecords()) {
-        const processedMutations = this.processNativeMutations(mutations);
-        const serializedMutations = this.serializeEditorMutations(processedMutations);
-        for (const mutation of serializedMutations) {
-            this.dependencies.history.stage("mutations", mutation, { isApplied: true });
+    withoutAnnouncing(callback) {
+        const canAnnounceMutations = this.canAnnounceMutations;
+        this.canAnnounceMutations = false;
+        try {
+            return callback();
+        } finally {
+            this.canAnnounceMutations = canAnnounceMutations;
         }
-        return serializedMutations;
     }
 
     /**
      * Stage all pending mutations before the history collects its draft into a
-     * commit of the given type, normalizing the mutated nodes of a commit.
+     * commit or savepoint of the given type, then normalize the mutated nodes
+     * of a new commit.
      *
      * @typedef { import("./history_plugin").HistoryCommitType } HistoryCommitType
      * @param { HistoryCommitType } type
      */
-    stageMutationsForCollection(type) {
-        if (type === HISTORY_COMMIT_TYPES.SAVEPOINT) {
-            this.stageMutations();
-            return;
-        }
-        const hasRelatedCommit = [
+    prepareMutationsForCollection(type) {
+        const isReplayedCommit = [
             HISTORY_COMMIT_TYPES.UNDO,
             HISTORY_COMMIT_TYPES.REDO,
             HISTORY_COMMIT_TYPES.RESTORE,
         ].includes(type);
-        // Stage the observer's current changes.
-        if (hasRelatedCommit) {
-            this.flush();
-        } else {
+        if (isReplayedCommit) {
+            // The state restored by reverting a commit is already normalized,
+            // and plugins must not react to what remains to stage after the
+            // replay either.
+            this.withoutAnnouncing(() => this.stageMutations());
+            return;
+        }
+        this.stageMutations();
+        if (type === HISTORY_COMMIT_TYPES.SAVEPOINT || !this.mutations.length) {
+            return;
+        }
+        // Normalize the mutated nodes. Note: this can cause other commits to be
+        // written. The changes made from here on complete the commit, after its
+        // changes were announced.
+        this.withoutAnnouncing(() => {
+            const commitRoot = this.getMutationsCommonAncestor(this.mutations) || this.editable;
+            this.dependencies.dom.normalize(commitRoot);
+            this.trigger("on_staged_mutations_normalized_handlers");
             this.stageMutations();
-        }
-        const currentMutationsCount = this.mutations.length;
-        if (currentMutationsCount) {
-            if (!hasRelatedCommit) {
-                // Normalize the mutated nodes. Note: this can cause other commits
-                // to be written. The state restored by reverting a commit is
-                // already normalized, so normalization is skipped if there is
-                // a related commit.
-                // The flag is restored rather than reset, as normalizing can
-                // write other commits.
-                const wasCompletingCommit = this.isCompletingCommit;
-                this.isCompletingCommit = true;
-                try {
-                    const commitRoot =
-                        this.getMutationsCommonAncestor(this.mutations) || this.editable;
-                    this.dependencies.dom.normalize(commitRoot);
-                    this.trigger("on_staged_mutations_normalized_handlers");
-                    this.flush();
-                } finally {
-                    this.isCompletingCommit = wasCompletingCommit;
-                }
-            }
-        }
+        });
     }
 
     /**
