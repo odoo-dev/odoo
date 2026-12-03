@@ -14,16 +14,17 @@ it is read whole by every session of every contributor.
 
 Counts below are snapshots: re-check against the files and a `grep` before relying on them.
 
-## Snapshot (2026-12-02)
+## Snapshot (2026-12-03)
 
 - **Archived files fully triaged**: `test_move.py` (171/171 — file still to delete, task
   `delete-archive-test-move`), `test_move2.py`, `test_stock_return_picking.py`, `test_inventory.py` +
-  `test_quant_inventory_mode.py`. The other 25 archived files are open tasks.
-- Last full run: `--test-tags /stock` **198/198, 0 errors** (history 36). The count drifts a little
+  `test_quant_inventory_mode.py`, `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
+  (deleted, history 37). The other 22 archived files are open tasks.
+- Last full run: `--test-tags /stock` **228/228, 0 errors** (history 37). The count drifts a little
   between runs for reasons unrelated to the refactor; what matters is 0 failed / 0 errors.
 - Contributors so far: `arm` (everything up to 2026-11, plus a 2026-12-02 batch reconciled onto the
-  skill split — history 36), `lase` (the 2026-12-02 skill split and this layout). In migrated
-  `history/` and `decisions/`, "User" means `arm`.
+  skill split — history 36), `lase` (the 2026-12-02 skill split and this layout), `amahm` (batch & wave,
+  history 37). In migrated `history/` and `decisions/`, "User" means `arm`.
 
 ## New layout (`addons/stock/tests/`)
 
@@ -38,7 +39,7 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
 | `test_lot_serial.py` | `TestLotSerial` | lot/serial assignment mechanics |
 | `test_packing.py` | `TestPacking` | packages |
 | `test_reporting.py` | `TestReporting` (empty), `TestDeliverySlipReport` | reports, delivery slip |
-| `test_batch_wave.py` | `TestBatchWave` (empty) | batch & wave picking |
+| `test_batch_wave.py` | `TestBatchWave`, `TestBatchWaveAuto` | manual batches and waves, auto batch and auto wave |
 | `archive/` | — | pre-refactor files, never imported, never run; deleted once triaged |
 
 Placement rules: decisions `move-vs-transfer-flow-dividing-line`, `multi-step-classes`,
@@ -64,7 +65,7 @@ File names inside a bucket are not final (task `decide-bucket-file-names`).
 ## `common.py`: deliberately NOT added
 
 Add any of these only once a ported test calls it (SKILL.md point 5):
-`gather_relevant`; `TestStockBatchCommon`; `create_pick_ship` / `create_pick_pack_ship` (never — decision
+`gather_relevant`; `TestStockBatchCommon` (the batch & wave port didn't need it); `create_pick_ship` / `create_pick_pack_ship` (never — decision
 `real-routing-for-chains-and-mto`); `_make_delivery_fully_pull` (replaced by `TestStockMoveMultiStepPull`);
 named products beyond `product` / `product_lot` / `product_serial`; `_update_inventory` (call
 `stock.quant._update_available_quantity()` directly).
@@ -112,3 +113,6 @@ One line each; the history entry has the full story. Add new ones here only if t
   `from_inverse_qty` context (36).
 - `stock.package`/`stock.quant` already grant full CRUD to `stock.group_stock_user` via
   `ir.access.csv` — don't default to `with_user(self.user_stock_manager)` for them (36).
+- A picking joining a batch takes the batch's `user_id`, cleared when the batch has none (37).
+- Auto wave moves a delivery's moves to split pickings at confirm: read `move_ids` before confirming (37).
+- A receipt set to 0 and `picked` in a validated batch stays `assigned` and leaves the batch, its move goes back to `confirmed` (37).

@@ -10,7 +10,7 @@ worked through), see `test_move.md`.
 
 **New structure built**: `common.py` (minimal shared base + helpers) and
 feature-area bucket files, scaffolded and registered in `tests/__init__.py`.
-Eight files have real content so far: `test_move.py` (renamed from
+Nine files have real content so far: `test_move.py` (renamed from
 `test_move_reservation.py` once its scope outgrew "reservation"
 specifically - see the note after the "triage COMPLETE" block below),
 `test_warehouse_routing.py`, `test_transfer_flow.py`, `test_scrap.py`
@@ -19,7 +19,7 @@ specifically - see the note after the "triage COMPLETE" block below),
 (renamed from `test_packaging.py` to avoid confusion with
 `product.packaging` - see Follow-up 16), `test_reporting.py` (one class
 only - `TestDeliverySlipReport`; `TestReporting` itself is still empty),
-`test_lot_serial.py`, and `test_inventory_adjustment.py`.
+`test_lot_serial.py`, `test_inventory_adjustment.py`, and `test_batch_wave.py`.
 `test_multicompany.py` (bucket 9's own scaffold) has been **deleted** -
 see the note right after the "triage COMPLETE" block below; bucket 9's
 one test now lives in `test_warehouse_routing.py` instead.
@@ -33,7 +33,7 @@ one test now lives in `test_warehouse_routing.py` instead.
 | `test_packing.py` | **In progress** — 3 tests (`TestPacking`), see §2 |
 | `test_reporting.py` | **In progress** — 6 tests (`TestDeliverySlipReport`), see §2 |
 | `test_lot_serial.py` | **In progress** — 7 tests (`TestLotSerial`), see §2 |
-| `test_batch_wave.py` | Empty scaffold |
+| `test_batch_wave.py` | **In progress** - 30 tests across 2 classes (`TestBatchWave` 20 + `TestBatchWaveAuto` 10), see §2 |
 | `test_inventory_adjustment.py` | **In progress** — 20 tests (`TestInventoryAdjustment`), see §2 |
 | ~~`test_multicompany.py`~~ | **Deleted** - its one test moved to `test_warehouse_routing.py` |
 
@@ -42,9 +42,12 @@ corrected from "170", see `test_move.md`'s "Count reconciliation" -
 the largest file in the suite), `archive/test_move2.py` (~90 test
 methods across 6 classes, the second-largest),
 `archive/test_stock_return_picking.py` (8 tests - see
-`test_stock_return_picking.md`), and, together as one batch,
+`test_stock_return_picking.md`), together as one batch,
 `archive/test_inventory.py` + `archive/test_quant_inventory_mode.py` (29
-tests across both - see `test_inventory.md`). The other 25 archived
+tests across both - see `test_inventory.md`), and, together as one batch,
+`archive/test_batch_picking.py` + `archive/test_wave_picking.py` +
+`archive/test_auto_waving.py` (45 tests, files deleted - see
+`test_batch_wave.md`). The other 22 archived
 files haven't been looked at yet since the initial coverage pass (see §4
 for what that pass found, kept for when their turn comes).
 
@@ -67,6 +70,9 @@ isn't:
   `_gather`/`_get_available_quantity` coverage, relocated one test into
   `TestStockMoveMultiStepPull`, added a new sibling test for the conflict
   wizard's `action_keep_difference()`).
+- `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
+  (→ `test_batch_wave.py`): **reviewed** by the task owner (amahm), see
+  `test_batch_wave.md`.
 
 **`test_move.py` triage: COMPLETE.** Every one of its 170 original test
 methods has now been examined and decided — kept/ported, dropped, merged,
@@ -1480,6 +1486,14 @@ record. `test_inventory_adjustment.py` → 20 tests. Full details in
 `test_inventory.md`'s matching Follow-up section. Real DB: full
 `/stock` tag **198/198 passing, 0 errors** (up from 197).
 
+**Follow-up 17 - triage of the batch & wave archived files** (task
+`triage-batch-wave`, amahm, 2026-12-02/03): 45 archived tests (1340 + 632 +
+424 lines) → 30 tests in `test_batch_wave.py` (1035 lines), helpers
+`_add_pickings_to_batch`, `_add_lines_to_wave`, `_enable_batch` in
+`common.py`. Full details in `test_batch_wave.md`. The open flow and
+the bugs found are listed in task `triage-batch-wave`. Real DB: the 2
+classes **30/30 passing, 0 errors**, full `/stock` tag **228/228**.
+
 ## 2. Metrics
 
 ### Runtime benchmark (one-off, on request only — not auto-refreshed)
@@ -1500,12 +1514,14 @@ explicitly asked again**, not as part of normal triage work.
 | `test_inventory.py` + `test_quant_inventory_mode.py` | 29 tests · 2.71s · 2,191 queries | 19 tests in `test_inventory_adjustment.py` · 2.20s · 1,552 queries (2 more landed in `test_scrap.py`/`test_move.py`) | **1.2x faster, 1.4x fewer queries** |
 | `test_move2.py` | 87 tests · 27.09s · 21,828 queries | *scattered across `test_transfer_flow.py`/`test_warehouse_routing.py`/`test_move.py` - no single matching file* | — |
 | `test_stock_return_picking.py` | 8 tests · 3.58s · 2,744 queries | *same, scattered into `test_transfer_flow.py`* | — |
-| **All 5 files combined** | **295 tests · 68.20s · 47,158 queries** | **197 tests, the whole current `/stock` tag · 35.12s · 26,164 queries** | **~1.9x faster, ~1.8x fewer queries** |
+| `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py` | 45 tests · 11.99s · 11,277 queries | 30 tests in `test_batch_wave.py` · 6.96s · 8,594 queries | **1.7x faster, 1.3x fewer queries** |
+| **All 8 files combined** | **340 tests · 48.78s · 58,396 queries** | **228 tests, the whole current `/stock` tag · 32.40s · 34,867 queries** | **~1.5x faster, ~1.7x fewer queries** |
 
-Headline: the new suite is almost twice as fast and uses ~45% fewer
-queries, despite a third fewer test methods (197 vs 295) - and it's
-cheaper per test on average too (0.178s/132.8 queries per test now vs
-0.231s/159.9 queries per test before), not just in aggregate. `test_move2.py`
+Headline: the new suite is ~1.5x faster and uses ~40% fewer queries,
+with a third fewer test methods (228 vs 340). Per test it takes the same
+time (0.142s vs 0.143s) and fewer queries (152.9 vs 171.8). The combined
+row was measured again with all 8 files in one run (2026-12-03), the
+per-file rows come from their own runs. `test_move2.py`
 and `test_stock_return_picking.py` don't map onto one single new file
 (their kept tests scattered across multiple feature-area bucket files per
 the reorg), so no isolated "after" number exists for those two
@@ -1723,6 +1739,12 @@ runtime)
   account: 18 kept as their own method here, 7 merged, 3
   dropped). First real content in this bucket file. Real DB run:
   **20/20 passing, 0 errors**.
+- `addons/stock/tests/test_batch_wave.py`: **1035 lines, 30 tests**
+  (`TestBatchWave` 20, `TestBatchWaveAuto` 10), fed
+  from an empty scaffold - triaged from `archive/test_batch_picking.py` (25
+  tests), `archive/test_wave_picking.py` (15) and `archive/test_auto_waving.py`
+  (5) as one batch (see §1, Follow-up 17, `test_batch_wave.md`: 21 kept, 23
+  merged, 1 dropped). Real DB run: **30/30 passing, 0 errors**.
 - `addons/stock/tests/test_packing.py` (renamed from `test_packaging.py`,
   see Follow-up 16): 3 tests (`TestPacking`, renamed from
   `TestPackaging`), covering `test_put_in_pack_1..3` from the archive
@@ -1805,7 +1827,7 @@ grouping is settled.
    the reservation/recheck-availability parts of `test_move2.py`.
 3. **Packaging** — `test_packing.py`, `test_packing_neg.py`.
 4. **Batch & wave picking** — `test_batch_picking.py`, `test_wave_picking.py`,
-   `test_auto_waving.py`.
+   `test_auto_waving.py` (archived source files - triage done, deleted, see §1).
 5. **Inventory adjustments** (quant CRUD/relocate, stock counts) —
    `test_inventory.py`, `test_quant_inventory_mode.py`, plus `test_quant.py`'s
    direct-CRUD/relocate tests.
@@ -1823,7 +1845,7 @@ during triage.
 
 ## 4. Original coverage-pass findings still worth keeping in mind
 
-For the 29 archived files not yet triaged — kept here since their own
+For the 22 archived files not yet triaged — kept here since their own
 per-file detail reports were removed once this became a progress doc rather
 than a research dump (the analysis predates the new `common.py`/bucket
 structure anyway, so it's directional, not a checklist):
@@ -1834,8 +1856,6 @@ structure anyway, so it's directional, not a checklist):
   de-duplicate its picking-creation boilerplate.
 - `TestProcRuleLoad` in `test_proc_rule.py` is a single test with an
   unconditional `skipTest` — genuinely dead weight.
-- Class name collision: `TestBatchPicking` is defined independently in both
-  `test_batch_picking.py` and `test_wave_picking.py`.
 - `test_report.py`'s `test_report_quantity_1..4` and all of
   `test_report_stock_quantity.py` test the exact same `report.stock.quantity`
   feature — merge candidate.
@@ -1853,3 +1873,4 @@ structure anyway, so it's directional, not a checklist):
   decided test, whether it was kept/renamed, merged, or dropped, and why.
 - `test_move2.md` — same, for `archive/test_move2.py` (triaged solo, not
   cluster-by-cluster - see the note at the top of that file).
+- `test_batch_wave.md`: same, for the three batch & wave archived files.

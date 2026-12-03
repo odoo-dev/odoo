@@ -101,23 +101,23 @@
   <div class="card">
     <div class="metrics-grid">
       <div class="metric">
-        <div class="num">5 / 30</div>
+        <div class="num">8 / 30</div>
         <div class="lbl">archived files fully triaged</div>
       </div>
       <div class="metric">
-        <div class="num">295 / 709</div>
+        <div class="num">340 / 709</div>
         <div class="lbl">archived tests decided so far</div>
       </div>
     </div>
     <p style="color: var(--muted); font-size: 12.5px; margin: 16px 0 6px;">Of all archived tests that ever existed — kept/ported vs. dropped vs. still untriaged:</p>
     <div class="stack-track">
-      <div class="stack-seg" style="width: 29.8%; background: var(--kept);" title="Kept / ported — 211">211</div>
-      <div class="stack-seg" style="width: 11.8%; background: var(--dropped);" title="Dropped — 84">84</div>
+      <div class="stack-seg" style="width: 36.0%; background: var(--kept);" title="Kept / ported — 255">255</div>
+      <div class="stack-seg" style="width: 12.0%; background: var(--dropped);" title="Dropped — 85">85</div>
     </div>
     <div class="legend">
-      <span><i class="swatch" style="background:var(--kept)"></i>Kept / ported (211)</span>
-      <span><i class="swatch" style="background:var(--dropped)"></i>Dropped (84)</span>
-      <span><i class="swatch" style="background:var(--pending-track)"></i>Not yet triaged (414)</span>
+      <span><i class="swatch" style="background:var(--kept)"></i>Kept / ported (255)</span>
+      <span><i class="swatch" style="background:var(--dropped)"></i>Dropped (85)</span>
+      <span><i class="swatch" style="background:var(--pending-track)"></i>Not yet triaged (369)</span>
     </div>
   </div>
 
@@ -134,7 +134,7 @@
         <tr><td>test_reporting.py</td><td class="status-progress">In progress — 6 tests</td></tr>
         <tr><td>test_lot_serial.py</td><td class="status-progress">In progress — 7 tests</td></tr>
         <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 20 tests</td></tr>
-        <tr><td>test_batch_wave.py</td><td class="status-empty">Empty scaffold</td></tr>
+        <tr><td>test_batch_wave.py</td><td class="status-progress">In progress - 30 tests, 2 classes</td></tr>
         <tr><td style="text-decoration: line-through; color: var(--muted);">test_multicompany.py</td><td class="status-empty">Deleted — its one test moved to test_warehouse_routing.py</td></tr>
       </tbody>
     </table>
@@ -149,7 +149,8 @@
         <tr><td>test_inventory.py + test_quant_inventory_mode.py</td><td>29 tests · 2.71s · 2,191 queries</td><td>19 tests (<code>test_inventory_adjustment.py</code>) · 2.20s · 1,552 queries</td><td class="status-done">1.2x faster, 1.4x fewer queries</td></tr>
         <tr><td>test_move2.py</td><td>87 tests · 27.09s · 21,828 queries</td><td colspan="2" class="status-empty">scattered across multiple bucket files - no single matching file</td></tr>
         <tr><td>test_stock_return_picking.py</td><td>8 tests · 3.58s · 2,744 queries</td><td colspan="2" class="status-empty">scattered into test_transfer_flow.py - no single matching file</td></tr>
-        <tr><td><b>All 5 files combined</b></td><td><b>295 tests · 68.20s · 47,158 queries</b></td><td><b>197 tests, the whole current /stock tag · 35.12s · 26,164 queries</b></td><td class="status-done"><b>~1.9x faster, ~1.8x fewer queries</b></td></tr>
+        <tr><td>test_batch_picking.py + test_wave_picking.py + test_auto_waving.py</td><td>45 tests · 11.99s · 11,277 queries</td><td>30 tests (<code>test_batch_wave.py</code>) · 6.96s · 8,594 queries</td><td class="status-done">1.7x faster, 1.3x fewer queries</td></tr>
+        <tr><td><b>All 8 files combined</b></td><td><b>340 tests · 48.78s · 58,396 queries</b></td><td><b>228 tests, the whole current /stock tag · 32.40s · 34,867 queries</b></td><td class="status-done"><b>~1.5x faster, ~1.7x fewer queries</b></td></tr>
       </tbody>
     </table>
     <p style="color: var(--muted); font-size: 12px; margin: 10px 0 0;">
@@ -161,7 +162,7 @@
     Local file, not published — open directly from <code>stock_tests_refactor_reports/dashboard.html</code>.
     For the "why" behind any number here: <code>00_MASTER_SUMMARY.md</code> (overall status/metrics) and,
     per archived file, <code>test_move.md</code> / <code>test_move2.md</code> /
-    <code>test_stock_return_picking.md</code> / <code>test_inventory.md</code>.
+    <code>test_stock_return_picking.md</code> / <code>test_inventory.md</code> / <code>test_batch_wave.md</code>.
   </footer>
 </div>
 </body>
