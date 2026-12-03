@@ -1,14 +1,9 @@
-import base64
 import logging
 import io
 
-from lxml import etree
-
 from odoo import _, api, fields, models, tools, SUPERUSER_ID
 from odoo.addons.account_edi_ubl_cii.models.account_edi_common import SUPPORTED_FILE_TYPES
-from odoo.tools import cleanup_xml_node
 from odoo.tools.pdf import OdooPdfFileReader, OdooPdfFileWriter
-from odoo.addons.account.tools import dict_to_xml
 
 _logger = logging.getLogger(__name__)
 
@@ -248,43 +243,15 @@ class AccountMoveSend(models.AbstractModel):
 
     @api.model
     def _postprocess_invoice_ubl_xml(self, invoice, invoice_data):
+        """ Include the PDF, and the attachments selected to be sent, in the UBL as AdditionalDocumentReference
+        elements (see account.edi.ubl's '_ubl_embed_attachments').
         """
-        Include the PDF in the UBL as an AdditionalDocumentReference element.
-
-        According to UBL 2.1 standard, the AdditionalDocumentReference element should be
-        placed above ProjectReference which isn't usually in xml files.
-        So usually it's set above AccountingSupplierParty. Here, we try to find a suitable anchor point among
-        the available element to insert our PDF attachment. If none of these are found, we
-        skip adding the attachment to avoid breaking the XML structure.
-        Inside CreditNote, the ProjectReference element is not used in xml.
-        So we look for OriginatorDocumentReference instead.
-        """
-        tree = etree.fromstring(bytes(invoice_data['ubl_cii_xml_attachment_values']['raw']))
-
-        localname = etree.QName(tree).localname
-        anchor_xpath = {
-            'Invoice': "//*[local-name()='ProjectReference' or local-name()='Signature' or local-name()='AccountingSupplierParty']",
-            'CreditNote': "//*[local-name()='StatementDocumentReference' or local-name()='OriginatorDocumentReference' or local-name()='Signature' or local-name()='AccountingSupplierParty']",
-            'DebitNote': "//*[local-name()='Signature' or local-name()='AccountingSupplierParty']",
-        }.get(localname)
-
-        anchor_elements = tree.xpath(anchor_xpath)
-
-        if not anchor_elements:
-            return
-
-        anchor_index = tree.index(anchor_elements[0])
         if invoice_pdf := invoice.invoice_pdf_report_file:
             pdf_values = {'name': invoice_pdf.filename, 'raw': invoice_pdf, 'mimetype': invoice_pdf.mimetype}
         else:
             pdf_values = invoice_data.get('pdf_attachment_values') or invoice_data['proforma_pdf_attachment_values']
 
         edi_model = invoice_data["ubl_cii_xml_options"]["builder"]
-        doc_type_code_node = edi_model._get_document_type_code_node(invoice, invoice_data)
-        vals = {'invoice': invoice}
-        edi_model._add_invoice_config_vals(vals)
-        nsmap = edi_model._get_document_nsmap(vals)
-
         attachments_to_embed = [
             {
                 'filename': attachment.name,
@@ -300,26 +267,12 @@ class AccountMoveSend(models.AbstractModel):
             'filename': pdf_values['name'],
             'raw': bytes(pdf_values['raw']),
             'mimetype': pdf_values['mimetype'],
-            'document_type_node': doc_type_code_node,
+            'document_type_code_node': edi_model._ubl_get_attachment_document_type_code_node(invoice),
         })
 
-        for attachment_values in attachments_to_embed:
-            additional_document_reference_node = {
-                '_tag': 'cac:AdditionalDocumentReference',
-                'cbc:ID': {'_text': attachment_values['filename']},
-                'cbc:DocumentTypeCode': attachment_values.get('document_type_node'),
-                'cac:Attachment': {
-                    'cbc:EmbeddedDocumentBinaryObject': {
-                        '_text': base64.b64encode(attachment_values['raw']).decode(),
-                        'mimeCode': attachment_values['mimetype'],
-                        'filename': attachment_values['filename']
-                    }
-                }
-            }
-            tree.insert(anchor_index, dict_to_xml(additional_document_reference_node, nsmap=nsmap))
-
-        invoice_data['ubl_cii_xml_attachment_values']['raw'] = etree.tostring(
-            cleanup_xml_node(tree), xml_declaration=True, encoding='UTF-8'
+        invoice_data['ubl_cii_xml_attachment_values']['raw'] = edi_model._ubl_embed_attachments(
+            bytes(invoice_data['ubl_cii_xml_attachment_values']['raw']),
+            attachments_to_embed,
         )
 
     def _link_invoice_documents(self, invoices_data):

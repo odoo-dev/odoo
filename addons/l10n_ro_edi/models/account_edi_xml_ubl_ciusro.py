@@ -31,7 +31,7 @@ class AccountEdiXmlUbl_Ro(models.AbstractModel):
     def _export_invoice_filename(self, invoice):
         return f"{invoice.name.replace('/', '_')}_cius_ro.xml"
 
-    def _get_document_type_code_node(self, invoice, invoice_data):
+    def _ubl_get_attachment_document_type_code_node(self, invoice):
         # [UBL-SR-43] DocumentTypeCode should only show up on a CreditNote XML with the value '50'
         if invoice.move_type == 'out_refund':
             return {'_text': '50'}

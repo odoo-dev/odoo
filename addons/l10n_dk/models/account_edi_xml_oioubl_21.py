@@ -102,7 +102,7 @@ class AccountEdiXmlOIOUBL21(models.AbstractModel):
             } if vals['document_type'] == 'credit_note' else None,
         })
 
-    def _get_document_type_code_node(self, invoice, invoice_data):
+    def _ubl_get_attachment_document_type_code_node(self, invoice):
         # EXTENDS 'account_edi_ubl_cii
         # http://www.datypic.com/sc/ubl20/e-cbc_DocumentTypeCode.html
         return {

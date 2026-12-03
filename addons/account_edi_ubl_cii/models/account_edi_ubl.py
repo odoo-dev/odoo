@@ -1,3 +1,4 @@
+import base64
 import logging
 import re
 from collections import defaultdict
@@ -6,7 +7,7 @@ from lxml import etree
 
 from odoo import Command, _, api, fields, models
 from odoo.fields import Domain
-from odoo.tools import formatLang, frozendict, html2plaintext, html_escape, unique
+from odoo.tools import cleanup_xml_node, formatLang, frozendict, html2plaintext, html_escape, unique
 from odoo.tools.float_utils import float_compare
 from odoo.tools.partner_identifiers import get_tin_metadata_of_country
 
@@ -2015,33 +2016,78 @@ class AccountEdiUBL(models.AbstractModel):
     def _export_document_node_constraints(self, vals):
         return {}
 
-    def _add_invoice_config_vals(self, vals):
-        # Bridges account_move_send.py's _postprocess_invoice_ubl_xml, which builds its own
-        # minimal {'invoice': invoice} vals and expects this method (only ever defined on the
-        # sibling account.edi.xml.ubl_20 branch, and bridged onto the modern vals shape by
-        # account.edi.xml.ubl_bis3's own override) to populate it - reuse the same
-        # _init_invoice_export_values this hierarchy already uses for its own normal export, so
-        # _get_document_nsmap below (and _get_document_type_code_node) have what they need.
-        vals.update(self._init_invoice_export_values(vals['invoice']))
+    # -------------------------------------------------------------------------
+    # EXPORT: EMBEDDED ATTACHMENTS
+    # -------------------------------------------------------------------------
 
-    def _get_document_nsmap(self, vals):
-        # Needed by account_move_send.py's _postprocess_invoice_ubl_xml.
+    def _ubl_get_attachment_document_type_code_node(self, invoice):
+        """ The DocumentTypeCode of the PDF of 'invoice' embedded in its UBL document, None to omit it.
+
+        :param invoice: The invoice the document was generated for.
+        :return:        A node for 'cac:AdditionalDocumentReference' -> 'cbc:DocumentTypeCode', or None.
+        """
+        return None
+
+    def _ubl_get_attachment_additional_document_reference_node(self, attachment_values):
+        """ Generate the node 'cac:AdditionalDocumentReference' embedding an attachment.
+
+        :param attachment_values:   A dict with the 'filename', 'raw' and 'mimetype' of the attachment, and optionally
+                                    its 'document_type_code_node' (see '_ubl_get_attachment_document_type_code_node').
+        :return:                    A new 'cac:AdditionalDocumentReference' node.
+        """
         return {
-            None: {
-                'invoice': "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
-                'self_invoice': "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
-                'credit_note': "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
-                'self_credit_note': "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2",
-            }[self._get_document_type(vals)],
-            'cac': "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
-            'cbc': "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
-            'ext': "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2",
+            '_tag': 'cac:AdditionalDocumentReference',
+            'cbc:ID': {'_text': attachment_values['filename']},
+            'cbc:DocumentTypeCode': attachment_values.get('document_type_code_node'),
+            'cac:Attachment': {
+                'cbc:EmbeddedDocumentBinaryObject': {
+                    '_text': base64.b64encode(attachment_values['raw']).decode(),
+                    'mimeCode': attachment_values['mimetype'],
+                    'filename': attachment_values['filename'],
+                },
+            },
         }
 
-    def _get_document_type_code_node(self, invoice, invoice_data):
-        """Returns the `DocumentTypeCode` node tag"""
-        # To be overriden by custom format if required
-        pass
+    def _ubl_embed_attachments(self, xml_content, attachments_values):
+        """ Embed attachments, such as the PDF of the invoice, in an already generated UBL document, as
+        'cac:AdditionalDocumentReference' nodes.
+
+        The nodes are inserted where the schema expects them, given by the template of the document: before the first
+        node coming after 'cac:AdditionalDocumentReference' in the template (e.g. 'cac:Signature' or
+        'cac:AccountingSupplierParty'). The namespaces are the ones of the document itself.
+
+        :param xml_content:         The content of the UBL document (bytes).
+        :param attachments_values:  A list of dicts with the 'filename', 'raw' and 'mimetype' of each attachment, and
+                                    optionally its 'document_type_code_node'.
+        :return:                    The new content of the UBL document (bytes).
+        """
+        tree = etree.fromstring(xml_content)
+        template = {
+            'Invoice': Invoice,
+            'CreditNote': CreditNote,
+            'DebitNote': DebitNote,
+        }.get(etree.QName(tree).localname)
+        if not template or not attachments_values:
+            return xml_content
+
+        nsmap = tree.nsmap
+        prefix_per_namespace = {namespace: prefix for prefix, namespace in nsmap.items() if prefix}
+        template_tags = list(template)
+        following_tags = set(template_tags[template_tags.index('cac:AdditionalDocumentReference') + 1:])
+
+        def get_tag(element):
+            qname = etree.QName(element)
+            return f"{prefix_per_namespace.get(qname.namespace)}:{qname.localname}"
+
+        insertion_index = next(
+            (index for index, element in enumerate(tree) if get_tag(element) in following_tags),
+            len(tree),
+        )
+        for attachment_values in attachments_values:
+            node = self._ubl_get_attachment_additional_document_reference_node(attachment_values)
+            tree.insert(insertion_index, dict_to_xml(node, nsmap=nsmap))
+
+        return etree.tostring(cleanup_xml_node(tree), xml_declaration=True, encoding='UTF-8')
 
     def _export_document(self, vals):
         vals['document_node'] = {

@@ -69,7 +69,7 @@ class AccountEdiXmlPintAe(models.AbstractModel):
         if vals['invoice'].l10n_ae_invoice_type == 'commercial':
             vals['document_node']['cbc:InvoiceTypeCode']['_text'] = 480
 
-    def _get_document_type_code_node(self, invoice, invoice_data):
+    def _ubl_get_attachment_document_type_code_node(self, invoice):
         """ Type code of the embedded PDF, the same as the document's own. """
         # EXTENDS account.edi.ubl
         is_commercial = invoice.l10n_ae_invoice_type == 'commercial'
