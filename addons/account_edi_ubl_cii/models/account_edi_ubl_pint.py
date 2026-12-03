@@ -64,14 +64,14 @@ class AccountEdiUBLPint(models.AbstractModel):
         # [ibr-sr-51]-Note (ibt-022) MUST occur maximum once
         super()._ubl_add_notes_nodes(vals)
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             self._ubl_add_notes_nodes_all_invoices(vals)
 
     def _ubl_add_delivery_nodes(self, vals):
         # [ibr-107]-Deliver to information (ibg-13) MUST occur maximum once.
         super()._ubl_add_delivery_nodes(vals)
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             document_node = vals['document_node']
             if isinstance(document_node['cac:Delivery'], list):
                 document_node['cac:Delivery'] = document_node['cac:Delivery'][0] if document_node['cac:Delivery'] else None
@@ -319,7 +319,7 @@ class AccountEdiUBLPint(models.AbstractModel):
         currency = vals['currency']
         node = vals['legal_monetary_total_node']
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             tax_withholding_amount = vals['_ubl_values']['tax_withholding_amount']
 
             # WithholdingTaxTotal is not allowed.
@@ -342,7 +342,7 @@ class AccountEdiUBLPint(models.AbstractModel):
         currency = vals['currency_id'] if in_foreign_currency else vals['company_currency']
         node = vals['legal_monetary_total_node']
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             node['cbc:PrepaidAmount']['_text'] = FloatFmt(
                 node['cbc:PrepaidAmount']['_text']
                 # WithholdingTaxTotal is not allowed.

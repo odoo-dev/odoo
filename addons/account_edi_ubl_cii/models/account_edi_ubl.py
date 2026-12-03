@@ -741,7 +741,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_line_period_nodes(self, vals):
         nodes = vals['line_node']['cac:InvoicePeriod'] = []
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             base_line = vals['line_vals']['base_line']
             if base_line.get('deferred_start_date') or base_line.get('deferred_end_date'):
                 nodes.append({
@@ -1053,7 +1053,7 @@ class AccountEdiUBL(models.AbstractModel):
             node['cac:DeliveryLocation']['cbc:ID']['schemeID'] = '0088'
             node['cac:DeliveryLocation']['cbc:ID']['_text'] = delivery_partner.global_location_number
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
             if invoice.delivery_date:
                 node['cbc:ActualDeliveryDate']['_text'] = invoice.delivery_date
@@ -1173,6 +1173,12 @@ class AccountEdiUBL(models.AbstractModel):
         # EXTENDS account.edi.common
         return bool(self._get_customization_id(process_type='selfbilling'))
 
+    def _ubl_is_invoice_document(self, vals):
+        """ Whether the exported document is an invoice or a credit note, self-billed or not: vals['invoice'] is then
+        the exported account.move.
+        """
+        return self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note')
+
     def _ubl_get_process_type(self, vals):
         """ The business process of the exported document: 'billing', 'selfbilling' or None for other documents. """
         if self._is_document(vals, 'invoice', 'credit_note'):
@@ -1196,7 +1202,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_id_node(self, vals):
         vals['document_node']['cbc:ID'] = {'_text': None}
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             vals['document_node']['cbc:ID']['_text'] = vals['invoice'].name
 
     def _ubl_add_copy_indicator_node(self, vals):
@@ -1206,13 +1212,13 @@ class AccountEdiUBL(models.AbstractModel):
         issue_date_node = vals['document_node']['cbc:IssueDate'] = {'_text': None}
         vals['document_node']['cbc:IssueTime'] = {'_text': None}
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             issue_date_node['_text'] = vals['invoice'].invoice_date
 
     def _ubl_add_due_date_node(self, vals):
         due_date_node = vals['document_node']['cbc:DueDate'] = {'_text': None}
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             due_date_node['_text'] = vals['invoice'].invoice_date_due
 
     def _ubl_add_invoice_type_code_node(self, vals):
@@ -1276,7 +1282,7 @@ class AccountEdiUBL(models.AbstractModel):
             },
         }
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
 
             # Purchase order reference
@@ -1386,7 +1392,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_payment_means_nodes(self, vals):
         vals['document_node']['cac:PaymentMeans'] = []
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             self._ubl_add_payment_means_nodes_all_invoices(vals)
 
     def _ubl_get_payment_terms_node_from_payment_term(self, vals, payment_term):
@@ -1401,7 +1407,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_payment_terms_nodes(self, vals):
         nodes = vals['document_node']['cac:PaymentTerms'] = []
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
             if payment_terms_node := self._ubl_get_payment_terms_node_from_payment_term(vals, invoice.invoice_payment_term_id):
                 nodes.append(payment_terms_node)
@@ -1535,7 +1541,7 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_allowance_charge_nodes(self, vals):
         vals['document_node']['cac:AllowanceCharge'] = []
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             if not self._ubl_should_export_early_payment_discount_as_line(vals):
                 self._ubl_add_allowance_charge_nodes_early_payment_discount(vals)
             if not self._ubl_should_export_global_discount_as_line(vals):
@@ -1870,7 +1876,7 @@ class AccountEdiUBL(models.AbstractModel):
             'currencyID': currency.name,
         }
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
 
             if in_foreign_currency:
@@ -1889,7 +1895,7 @@ class AccountEdiUBL(models.AbstractModel):
                 min_dp=currency.decimal_places,
             )
 
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
 
             if in_foreign_currency:

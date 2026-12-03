@@ -24,7 +24,7 @@ class AccountEdiUBLCenEn16931(models.AbstractModel):
         # EXTENDS account.edi.ubl
         # DELIVERY INFORMATION (BG-13) occurs at most once.
         super()._ubl_add_delivery_nodes(vals)
-        if not self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if not self._ubl_is_invoice_document(vals):
             return
         document_node = vals['document_node']
         if isinstance(document_node['cac:Delivery'], list):
@@ -132,7 +132,7 @@ class AccountEdiUBLCenEn16931(models.AbstractModel):
 
     def _export_document_node_constraints(self, vals):
         constraints = super()._export_document_node_constraints(vals)
-        if not self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note'):
+        if not self._ubl_is_invoice_document(vals):
             return constraints
 
         document_node = vals['document_node']

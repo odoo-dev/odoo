@@ -20,7 +20,7 @@ class AccountEdiUBLPintEU(models.AbstractModel):
         # Intracom delivery inside European area.
         node = super()._ubl_get_delivery_node_from_delivery_address(vals)
 
-        if self._is_document(vals, 'invoice', 'self_invoice', 'credit_note', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             invoice = vals['invoice']
             customer = vals['customer']
             supplier = vals['supplier']
@@ -48,7 +48,7 @@ class AccountEdiUBLPintEU(models.AbstractModel):
     def _ubl_add_payment_means_nodes(self, vals):
         super()._ubl_add_payment_means_nodes(vals)
 
-        if self._is_document(vals, 'invoice', 'self_invoice', 'credit_note', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             nodes = vals['document_node']['cac:PaymentMeans']
             invoice = vals['invoice']
             customer = vals['customer'].commercial_partner_id
@@ -103,7 +103,7 @@ class AccountEdiUBLPintEU(models.AbstractModel):
         document_node = vals['document_node']
         nsmap = document_node['_nsmap']
 
-        if self._is_document(vals, 'invoice', 'self_invoice', 'credit_note', 'self_credit_note'):
+        if self._ubl_is_invoice_document(vals):
             # PEPPOL-EN16931-R003: A buyer reference or purchase order reference MUST be provided.
             if (
                 not vals['document_node']['cbc:BuyerReference']

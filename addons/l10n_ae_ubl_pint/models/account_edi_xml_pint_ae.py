@@ -195,7 +195,7 @@ class AccountEdiXmlPintAe(models.AbstractModel):
         """
         # EXTENDS account.edi.ubl
         super()._ubl_add_order_reference_node(vals)
-        if self._is_document(vals, 'invoice', 'credit_note', 'self_invoice', 'self_credit_note') and not vals['invoice'].ref:
+        if self._ubl_is_invoice_document(vals) and not vals['invoice'].ref:
             vals['document_node']['cac:OrderReference'] = None
 
     def _ubl_add_billing_reference_nodes(self, vals):
