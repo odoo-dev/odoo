@@ -2063,7 +2063,24 @@ class AccountEdiUBL(models.AbstractModel):
             self._fill_document_values_debit_note(vals)
 
     def _export_document_node_constraints(self, vals):
-        return {}
+        """ The errors preventing the export of the document, whatever the format.
+
+        :param vals:    Some custom data, with the generated 'document_node'.
+        :return:        A dict mapping a key to an error message, or to None if the constraint is satisfied.
+        """
+        constraints = {}
+        if not self._is_document(vals, 'invoice', 'credit_note', 'debit_note', 'self_invoice', 'self_credit_note'):
+            return constraints
+
+        invoice = vals['invoice']
+        constraints.update(self._invoice_constraints_common(invoice))
+        constraints.update({
+            'ubl_supplier_name_required': self._check_required_fields(vals['supplier'], 'name'),
+            'ubl_customer_name_required': self._check_required_fields(vals['customer'].commercial_partner_id, 'name'),
+            'ubl_invoice_name_required': self._check_required_fields(invoice, 'name'),
+            'ubl_invoice_date_required': self._check_required_fields(invoice, 'invoice_date'),
+        })
+        return constraints
 
     # -------------------------------------------------------------------------
     # EXPORT: EMBEDDED ATTACHMENTS
