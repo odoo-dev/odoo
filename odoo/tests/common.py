@@ -35,7 +35,7 @@ from collections import defaultdict, deque
 from concurrent.futures import CancelledError, Future, InvalidStateError, wait
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import cache, partial, wraps
 from itertools import islice, zip_longest
 from textwrap import shorten
@@ -653,6 +653,9 @@ class BaseCase(case.TestCase):
                 patcher.stop()
         cls.addClassCleanup(check_remaining_patchers)
         super().setUpClass()
+
+        # Explicit freeze with ticks to uncover hidden dependencies on time velocity
+        cls.startClassPatcher(freeze_time(datetime.now(timezone.utc), auto_tick_seconds=1))
         if 'standard' in cls.test_tags or 'click_all' in cls.test_tags:
             # if the method is passed directly `patch` discards the session
             # object which we need
@@ -2049,8 +2052,8 @@ class ChromeBrowser:
         version = self._json_command('version')
         self._logger.info('Browser version: %s', version['Browser'])
 
-        start = time.time()
-        while (time.time() - start) < 5.0:
+        start = real_time()
+        while (real_time() - start) < 5.0:
             ws_url = next((
                 target['webSocketDebuggerUrl']
                 for target in self._json_command('')
@@ -2353,10 +2356,10 @@ which leads to stray network requests and inconsistencies."""
             timeout *= self.throttling_factor
         ready_code = ready_code or "document.readyState === 'complete'"
         self._logger.info('Evaluate ready code "%s"', ready_code)
-        start_time = time.time()
+        start_time = real_time()
         result = None
         while True:
-            taken = time.time() - start_time
+            taken = real_time() - start_time
             if taken > timeout:
                 break
 
@@ -2372,7 +2375,7 @@ which leads to stray network requests and inconsistencies."""
                 result = "cancelled"
 
             if result == {'type': 'boolean', 'value': True}:
-                time_to_ready = time.time() - start_time
+                time_to_ready = real_time() - start_time
                 if taken > 2:
                     self._logger.info('The ready code tooks too much time : %s', time_to_ready)
                 return True
@@ -2390,7 +2393,7 @@ which leads to stray network requests and inconsistencies."""
         self.error_checker = error_checker
         self.console_hook = console_hook
         self._logger.info('Evaluate test code "%s"', code)
-        start = time.time()
+        start = real_time()
         try:
             res = self._websocket_request('Runtime.evaluate', params={
                 'expression': code,
@@ -2408,7 +2411,7 @@ which leads to stray network requests and inconsistencies."""
         try:
             # if the runcode was a promise which took some time to execute,
             # discount that from the timeout
-            if self._result.result(time.time() - start + timeout) and not self.had_failure:
+            if self._result.result(real_time() - start + timeout) and not self.had_failure:
                 self.chrome_log_level = logging.INFO
                 return
         except CancelledError:
@@ -2584,7 +2587,7 @@ class Screencaster:
             return
 
         frames, self.frames = self.frames, []
-        t = time.time()
+        t = real_time()
         duration = 1/24
         concat_script_path = self.frames_dir.with_suffix('.txt')
         with concat_script_path.open("w") as concat_file:
