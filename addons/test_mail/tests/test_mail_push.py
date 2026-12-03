@@ -536,6 +536,30 @@ class TestWebPushNotification(SMSCommon):
                 vapid_public_key=self.vapid_public_key,
             )
 
+    def test_push_notification_register_devices_new_endpoint(self):
+        device = self.env["mail.push.device"].sudo().search([("partner_id", "=", self.user_inbox.partner_id.id)])
+        self.assertEqual(device.endpoint, "https://test.odoo.com/webpush/user2")
+        new_keys = {"p256dh": "new-p256dh", "auth": "new-auth"}
+        self.env["mail.push.device"].with_user(self.user_inbox).register_devices(
+            endpoint="https://test.odoo.com/webpush/user2-new",
+            keys=new_keys,
+            previousEndpoint="https://test.odoo.com/webpush/user2",
+            vapid_public_key=self.vapid_public_key,
+        )
+        self.assertEqual(device.endpoint, "https://test.odoo.com/webpush/user2-new")
+        self.assertEqual(json.loads(device.keys), new_keys)
+        self.assertEqual(device.partner_id, self.user_inbox.partner_id)
+        self.env["mail.push.device"].with_user(self.user_inbox).register_devices(
+            endpoint="https://test.odoo.com/webpush/user2-new",
+            keys=new_keys,
+            previousEndpoint="https://test.odoo.com/webpush/user2",
+            vapid_public_key=self.vapid_public_key,
+        )
+        self.assertEqual(
+            self.env["mail.push.device"].sudo().search([("partner_id", "=", self.user_inbox.partner_id.id)]),
+            device,
+        )
+
     @patch.object(
         odoo.addons.mail.models.mail_thread.Session, 'post', return_value=SimpleNamespace(status_code=201, text='Ok')
     )

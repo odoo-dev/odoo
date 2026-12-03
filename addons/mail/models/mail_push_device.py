@@ -51,16 +51,17 @@ class MailPushDevice(models.Model):
         browser_keys = kw.get('keys')
         if not endpoint or not browser_keys:
             return
-        search_endpoint = kw.get('previousEndpoint', endpoint)
-        mail_push_device = self.sudo().search([('endpoint', '=', search_endpoint)])
+        # sudo: mail.push.device - can read and write the device of this browser to move it to the current user
+        mail_push_device = self.sudo().search([("endpoint", "=", endpoint)])
+        if not mail_push_device and kw.get("previousEndpoint"):
+            mail_push_device = self.sudo().search([("endpoint", "=", kw["previousEndpoint"])])
         if mail_push_device:
-            if mail_push_device.partner_id != self.env.user.partner_id:
-                mail_push_device.write({
-                    'endpoint': endpoint,
-                    'expiration_time': kw.get('expirationTime'),
-                    'keys': json.dumps(browser_keys),
-                    'partner_id': self.env.user.partner_id,
-                })
+            mail_push_device.write({
+                "endpoint": endpoint,
+                "expiration_time": kw.get("expirationTime"),
+                "keys": json.dumps(browser_keys),
+                "partner_id": self.env.user.partner_id,
+            })
         else:
             self.sudo().create([{
                 'endpoint': endpoint,
