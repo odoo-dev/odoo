@@ -23,6 +23,7 @@ import {
     lastLeaf,
 } from "@html_editor/utils/dom_traversal";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_utils";
+import { hasTouch } from "@web/core/browser/feature_detection";
 import { Plugin, shared } from "../plugin";
 import { DIRECTIONS, leftPos, nodeSize, rightPos } from "../utils/position";
 import {
@@ -382,6 +383,18 @@ export class SelectionPlugin extends Plugin {
         // correct editable selection and prevent scrolling when not needed.
         this.editableOriginalFocus = this.editable.focus;
         this.editable.focus = () => this.focusEditable();
+
+        // Open the virtual keyboard only when a tap places the caret, not when
+        // the code focuses the editable (e.g. after a toolbar action).
+        const { virtualKeyboard } = this.window.navigator;
+        if (virtualKeyboard && hasTouch()) {
+            this.editable.virtualKeyboardPolicy = "manual";
+            this.addDomListener(this.editable, "click", (ev) => {
+                if (ev.pointerType !== "mouse") {
+                    virtualKeyboard.show();
+                }
+            });
+        }
     }
 
     destroy() {
@@ -1325,7 +1338,19 @@ export class SelectionPlugin extends Plugin {
         );
     }
 
-    focusEditable() {
+    /**
+     * @param { Object } [options]
+     * @param { boolean } [options.showVirtualKeyboard=false] Open the virtual
+     * keyboard, for a focus meant for typing (the editable only opens it on a tap)
+     */
+    focusEditable({ showVirtualKeyboard = false } = {}) {
+        this.restoreEditableFocus();
+        if (showVirtualKeyboard) {
+            this.window.navigator.virtualKeyboard?.show();
+        }
+    }
+
+    restoreEditableFocus() {
         const selection = getSelection(this.editable);
         const documentSelectionIsInEditable = selection && this.isSelectionInEditable(selection);
         if (this.editable.contains(this.document.activeElement) && documentSelectionIsInEditable) {

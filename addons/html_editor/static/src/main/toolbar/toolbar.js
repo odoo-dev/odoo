@@ -92,11 +92,19 @@ export class Toolbar extends Component {
         }
     }
 
+    onPointerDown(ev) {
+        // On touch, keep the focus (and so the virtual keyboard) in the editable.
+        if (ev.pointerType !== "mouse") {
+            ev.preventDefault();
+        }
+    }
+
     onButtonClick(button) {
         button.run();
         if (button.id === "expand_toolbar") {
             // Toolbar update is async, defer focus until after OWL re-renders the DOM.
-            this.shouldFocusFirstButton = true;
+            // A tap leaves the focus in the editable (see onPointerDown): keep it there.
+            this.shouldFocusFirstButton = this.toolbarEl().contains(document.activeElement);
         } else if (!button.opensUi) {
             this.props.focusEditable();
         }

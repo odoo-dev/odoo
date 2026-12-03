@@ -1,5 +1,5 @@
-import { describe, expect, getFixture, test } from "@odoo/hoot";
-import { isInViewPort, press, queryFirst, queryOne } from "@odoo/hoot-dom";
+import { beforeEach, describe, expect, getFixture, test } from "@odoo/hoot";
+import { click, isInViewPort, press, queryFirst, queryOne } from "@odoo/hoot-dom";
 import { animationFrame, tick } from "@odoo/hoot-mock";
 import { Component, signal, xml } from "@odoo/owl";
 import {
@@ -13,7 +13,7 @@ import { useAutofocus } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { Plugin } from "../src/plugin";
 import { setupEditor } from "./_helpers/editor";
-import { getContent, setSelection } from "./_helpers/selection";
+import { getContent, moveSelectionOutsideEditor, setSelection } from "./_helpers/selection";
 import { insertText, splitBlock, tripleClick } from "./_helpers/user_actions";
 import { unformat } from "./_helpers/format";
 import { withSequence } from "@html_editor/utils/resource";
@@ -1441,6 +1441,46 @@ describe("Focus changes", () => {
         await press(["Escape"]);
         await animationFrame();
         expect(getContent(el)).toBe("<p>ab[]cd</p>");
+    });
+});
+
+describe.tags("mobile");
+describe("Virtual keyboard", () => {
+    beforeEach(() => {
+        // An EventTarget, as the web client listens to its "geometrychange".
+        const virtualKeyboard = new EventTarget();
+        virtualKeyboard.show = () => expect.step("show keyboard");
+        patchWithCleanup(navigator, { virtualKeyboard });
+    });
+
+    test("focusing or selecting by code should not open the virtual keyboard", async () => {
+        const { el, editor } = await setupEditor("<p>a[]b</p>");
+        expect(el.virtualKeyboardPolicy).toBe("manual");
+
+        moveSelectionOutsideEditor();
+        editor.shared.selection.focusEditable();
+        expect(el).toBeFocused();
+        editor.shared.selection.setSelection({ anchorNode: el.firstChild, anchorOffset: 0 });
+        await animationFrame();
+        expect.verifySteps([]);
+    });
+
+    test("focusing by code for typing should open the virtual keyboard", async () => {
+        const { el, editor } = await setupEditor("<p>a[]b</p>");
+        moveSelectionOutsideEditor();
+        editor.shared.selection.focusEditable({ showVirtualKeyboard: true });
+        expect(el).toBeFocused();
+        expect.verifySteps(["show keyboard"]);
+
+        // Already focused, but the keyboard may be closed.
+        editor.shared.selection.focusEditable({ showVirtualKeyboard: true });
+        expect.verifySteps(["show keyboard"]);
+    });
+
+    test("tapping in the editable should open the virtual keyboard", async () => {
+        const { el } = await setupEditor("<p>ab</p>");
+        await click(el.firstChild);
+        expect.verifySteps(["show keyboard"]);
     });
 });
 

@@ -179,6 +179,35 @@ test("toolbar remains visible while a button tooltip is shown in mobile", async 
     expect(".o-we-toolbar button[name='bold']").toBeVisible();
 });
 
+test.tags("mobile");
+test("tapping a toolbar button should keep the focus in the editable in mobile", async () => {
+    const { el } = await setupEditor("<p>[test]</p>");
+    await expectElementCount(".o-we-toolbar", 1);
+
+    const events = await pointerDown(".o-we-toolbar button[name='bold']");
+    expect(events.get("pointerdown").defaultPrevented).toBe(true);
+    expect(el).toBeFocused();
+});
+
+test.tags("mobile");
+test("tapping the expand button should keep the focus in the editable in mobile", async () => {
+    const { el } = await setupEditor("<p>[test]</p>");
+    await expectElementCount(".o-we-toolbar", 1);
+
+    await expandToolbar();
+    expect(".o-we-toolbar").toHaveAttribute("data-namespace", "expanded");
+    expect(el).toBeFocused();
+});
+
+test.tags("desktop");
+test("clicking a toolbar button with the mouse should focus the button", async () => {
+    await setupEditor("<p>[test]</p>");
+    await expectElementCount(".o-we-toolbar", 1);
+
+    await pointerDown(".o-we-toolbar button[name='bold']");
+    expect(".o-we-toolbar button[name='bold']").toBeFocused();
+});
+
 test("toolbar closes when selection leaves editor", async () => {
     const { el } = await setupEditor("<p>test</p>");
     setContent(el, "<p>[test]</p>");
@@ -285,6 +314,7 @@ test("clicking a toolbar button restores the focus to the editable", async () =>
     expect(el).toBeFocused();
 });
 
+test.tags("desktop");
 test("a toolbar button with opensUi does not restore the focus to the editable", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
