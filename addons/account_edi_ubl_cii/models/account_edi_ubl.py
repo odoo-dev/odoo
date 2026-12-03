@@ -2299,33 +2299,67 @@ class AccountEdiUBL(models.AbstractModel):
         return vals
 
     def _ubl_prepare_base_lines(self, vals):
-        """ Prepare vals['base_lines'] for the export: split the emptying taxes into their own base lines,
-        set up the sub-dictionaries collecting the UBL values along the process and round the tax details.
+        """ Prepare vals['base_lines'] for the export, step by step. A format extends or skips a single step by
+        overriding its method, e.g. to adjust the gross amounts after '_ubl_prepare_base_lines_add_gross_and_discount'.
 
         :param vals: Some custom data.
         """
-        AccountTax = self.env['account.tax']
-        company = vals['company']
+        self._ubl_prepare_base_lines_emptying_taxes(vals)
+        self._ubl_prepare_base_lines_ubl_values(vals)
+        self._ubl_prepare_base_lines_round_total_excluded(vals)
+        self._ubl_prepare_base_lines_add_gross_and_discount(vals)
+        self._ubl_prepare_base_lines_round_gross_and_discount(vals)
 
-        # Manage taxes for emptying.
+    def _ubl_prepare_base_lines_emptying_taxes(self, vals):
+        """ Split the emptying taxes into their own base lines (see '_ubl_turn_emptying_taxes_as_new_base_lines').
+
+        :param vals: Some custom data.
+        """
         vals['base_lines'] = self._ubl_turn_emptying_taxes_as_new_base_lines(
             base_lines=vals['base_lines'],
-            company=company,
+            company=vals['company'],
             vals=vals,
         )
 
-        # Sub-dictionaries to store UBL-related values along the whole process.
+    def _ubl_prepare_base_lines_ubl_values(self, vals):
+        """ Set up the sub-dictionaries storing the UBL-related values along the whole process, on vals and on each
+        base line.
+
+        :param vals: Some custom data.
+        """
         vals['_ubl_values'] = {}
         for base_line in vals['base_lines']:
             base_line['_ubl_values'] = {}
 
-        # Global rounding of tax_details using 6 digits.
-        AccountTax._round_raw_total_excluded(vals['base_lines'], company)
-        AccountTax._round_raw_total_excluded(vals['base_lines'], company, in_foreign_currency=False)
-        AccountTax._add_and_round_raw_gross_total_excluded_and_discount(vals['base_lines'], company)
-        AccountTax._add_and_round_raw_gross_total_excluded_and_discount(vals['base_lines'], company, in_foreign_currency=False)
-        AccountTax._round_raw_gross_total_excluded_and_discount(vals['base_lines'], company)
-        AccountTax._round_raw_gross_total_excluded_and_discount(vals['base_lines'], company, in_foreign_currency=False)
+    def _ubl_prepare_base_lines_round_total_excluded(self, vals):
+        """ Round the raw tax excluded amounts of the base lines to 6 digits, in both currencies.
+
+        :param vals: Some custom data.
+        """
+        AccountTax = self.env['account.tax']
+        for in_foreign_currency in (True, False):
+            AccountTax._round_raw_total_excluded(vals['base_lines'], vals['company'], in_foreign_currency=in_foreign_currency)
+
+    def _ubl_prepare_base_lines_add_gross_and_discount(self, vals):
+        """ Add the raw gross amounts (before the line discount) and discount amounts in the tax details of the base
+        lines, rounded to 6 digits, in both currencies: 'raw_gross_total_excluded[_currency]',
+        'raw_gross_price_unit[_currency]' and 'raw_discount_amount[_currency]'.
+
+        :param vals: Some custom data.
+        """
+        AccountTax = self.env['account.tax']
+        for in_foreign_currency in (True, False):
+            AccountTax._add_and_round_raw_gross_total_excluded_and_discount(vals['base_lines'], vals['company'], in_foreign_currency=in_foreign_currency)
+
+    def _ubl_prepare_base_lines_round_gross_and_discount(self, vals):
+        """ Round the gross and discount amounts of the base lines to the currency precision, in both currencies:
+        'gross_total_excluded[_currency]' and 'discount_amount[_currency]'.
+
+        :param vals: Some custom data.
+        """
+        AccountTax = self.env['account.tax']
+        for in_foreign_currency in (True, False):
+            AccountTax._round_raw_gross_total_excluded_and_discount(vals['base_lines'], vals['company'], in_foreign_currency=in_foreign_currency)
 
     def _export_invoice(self, invoice):
         """ Generates an UBL 2.1 xml for a given invoice, using the new dict_to_xml helpers. """
