@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="pos_self_order.ShareOrderPopup">
+        <div class="self_order_share_order_popup o_dialog" t-att-id="this.id">
+            <div role="dialog" class="modal d-block" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content">
+                        <div class="modal-body p-4 overflow-visible text-center">
+                            <div class="position-absolute top-0 start-50 translate-middle px-4 py-3 rounded-4 text-bg-primary border border-white border-5">
+                                <i class="oi oi-2x" data-icon="qr_code" aria-hidden="true"/>
+                            </div>
+                            <div class="mt-4 mt-lg-5 d-flex flex-column align-items-center gap-2">
+                                <span t-if="this.props.tableNumber" class="badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 px-3 py-2 fs-6">
+                                    <i class="oi" data-icon="group" aria-hidden="true"/>
+                                    Table <t t-out="this.props.tableNumber"/>
+                                </span>
+                                <h2 class="fw-bolder mb-0">Share your order</h2>
+                                <p class="text-muted fs-5 mb-0">Friends at your table scan this code to add items to the same order.</p>
+                            </div>
+                            <img class="o_self_order_share_qr d-block mx-auto my-4" t-att-src="this.qrCode" alt="QR code of the order" width="240" height="240"/>
+                            <button type="button" class="btn btn-secondary kiosk-p-btn-lg popup_button" t-on-click="() => this.props.close()">
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

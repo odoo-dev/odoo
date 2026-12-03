@@ -13,7 +13,6 @@
     'assets': {
         'pos_self_order.assets': [
             'pos_online_payment_self_order/static/src/app/**/*',
-            'point_of_sale/static/lib/qrcode.js',
         ],
         'web.assets_frontend': [
             'pos_online_payment_self_order/static/src/portal/**/*',

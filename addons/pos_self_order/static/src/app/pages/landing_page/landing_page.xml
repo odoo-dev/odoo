@@ -35,6 +35,14 @@
         <div class="o_pos_landing_footer position-absolute bottom-0 end-0 d-flex w-100 ">
             <div class="container o_self_container py-3">
                 <div  class="row justify-content-center g-2 g-md-3">
+                    <div t-if="this.selfOrder.dynamicQrShareUrl" class="col-12 col-md-6 col-lg-6 col-kiosk-p-12">
+                        <button type="button"
+                                class="o_self_order_share_btn btn btn-lg btn-secondary w-100 d-flex align-items-center justify-content-center gap-2"
+                                t-on-click="() => this.selfOrder.openShareOrder()">
+                            <i class="oi" data-icon="qr_code" aria-hidden="true"/>
+                            Share Order
+                        </button>
+                    </div>
                     <t t-if="this.showMyOrderBtn()">
                         <div class="col-12 col-md-6 col-lg-6 col-kiosk-p-12">
                             <a type="button"

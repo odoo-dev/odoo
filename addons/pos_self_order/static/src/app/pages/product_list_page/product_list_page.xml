@@ -23,6 +23,11 @@
                                    <i class="oi" data-icon="format_list_bulleted" />
                              </div>
                         </div>
+                        <div t-if="this.selfOrder.dynamicQrShareUrl" class="d-flex flex-shrink-0 align-items-center">
+                            <button type="button" class="o_self_order_share_btn btn btn-secondary ms-1 rounded-2 p-2 d-flex align-items-center justify-content-center" aria-label="Share Order" title="Share Order" t-on-click="() => this.selfOrder.openShareOrder()">
+                                <i class="oi" data-icon="qr_code" aria-hidden="true"/>
+                            </button>
+                        </div>
                     </div>
 
                </div>

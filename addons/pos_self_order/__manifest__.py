@@ -81,6 +81,7 @@
             'web/static/src/core/currency.js',
             'barcodes/static/src/barcode_plugin.js',
             'point_of_sale/static/src/utils.js',
+            'point_of_sale/static/lib/qrcode.js',
             'point_of_sale/static/src/app/utils/convert_python_template.js',
             'point_of_sale/static/src/lazy_getter.js',
             'point_of_sale/static/src/app/utils/init_lna.js',

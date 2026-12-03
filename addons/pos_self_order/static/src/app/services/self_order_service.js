@@ -21,8 +21,10 @@ import { getOrderLineValues, getBestMatchingVariant } from "./card_utils";
 import { initLNA } from "@point_of_sale/app/utils/init_lna";
 import { SnoozeTracker } from "@point_of_sale/app/models/utils/snooze_tracker";
 import { InfoPopup } from "@pos_self_order/app/components/info_popup/info_popup";
+import { ShareOrderPopup } from "@pos_self_order/app/components/share_order_popup/share_order_popup";
 import { ComboSuggestion } from "@point_of_sale/app/models/utils/combo_suggestion";
 import { session } from "@web/session";
+import { location } from "@web/core/browser/browser";
 import { PosDataPlugin } from "@point_of_sale/app/plugins/pos_data_plugin";
 import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
 
@@ -222,6 +224,33 @@ export class SelfOrder {
 
     get isDynamicQrBlocked() {
         return this.config.self_ordering_service_mode === "dynamic_qr" && !this.ordering;
+    }
+
+    /**
+     * Dynamic QR code URL of the ongoing order (see `pos.config.get_dynamic_qr_url`), shared
+     * from a guest's phone: the guests seated at the table scan it to join the order, without
+     * asking the staff for the QR code again.
+     */
+    get dynamicQrShareUrl() {
+        if (this.config.self_ordering_service_mode !== "dynamic_qr" || !this.ordering) {
+            return false;
+        }
+        const order = this.models["pos.order"].getBy("uuid", this.selectedOrderUuid);
+        if (order?.state !== "draft" || !order.access_token) {
+            return false;
+        }
+        const params = new URLSearchParams({
+            access_token: this.access_token,
+            order_identifier: order.access_token,
+        });
+        return `${location.origin}/pos-self/${this.config.id}?${params}`;
+    }
+
+    openShareOrder() {
+        this.dialog.add(ShareOrderPopup, {
+            url: this.dynamicQrShareUrl,
+            tableNumber: this.currentTable?.table_number,
+        });
     }
 
     get selfService() {
