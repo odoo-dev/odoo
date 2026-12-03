@@ -575,6 +575,10 @@ def html2plaintext(
     if len(source):
         tree = source[0]
 
+    # style contents and comments (e.g. Outlook conditional blocks) are not
+    # displayed text, drop them while keeping the text that follows them
+    etree.strip_elements(tree, 'style', etree.Comment, with_tail=False)
+
     url_index = []
     linkrefs = itertools.count(1)
     if include_references:

@@ -982,3 +982,12 @@ table element 2
 
 
 [1] /web/image/428-c064ab1b/test-image.jpg?access_token=f72b5ec5-a363-45fb-b9ad-81fc794d6d7b""")
+        # style contents and comments (e.g. Outlook conditional blocks) are dropped, not their tail
+        self.assertEqual(html2plaintext("""<div class="o_layout"><style id="design-element">.o_mail_wrapper {
+    font-size: 14px;
+}</style>Hello<!--[if mso]><table align="center"
+    border="0"><tr><td><![endif]--><span>Click</span><!--[if mso]></td></tr></table><![endif]-->
+<!--[if !mso]><!--><p>Not for Outlook</p><!--<![endif]-->Bye</div>"""),
+                         """Hello Click
+Not for Outlook
+Bye""")
