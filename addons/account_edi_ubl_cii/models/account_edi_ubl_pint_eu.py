@@ -8,19 +8,13 @@ class AccountEdiUBLPintEU(models.AbstractModel):
     _inherit = ['account.edi.ubl_pint', 'account.edi.ubl_cen_en16931']
     _description = "UBL PINT-EU Layer"
 
-    def _ubl_add_customization_id_node(self, vals):
-        super()._ubl_add_customization_id_node(vals)
-        if self._is_document(vals, 'invoice', 'credit_note'):
-            vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0'
-        elif self._is_document(vals, 'self_invoice', 'self_credit_note'):
-            vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0'
+    def _get_customization_id(self, process_type='billing'):
+        # EXTENDS account.edi.ubl
+        return f'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:{process_type}:3.0'
 
-    def _ubl_add_profile_id_node(self, vals):
-        super()._ubl_add_profile_id_node(vals)
-        if self._is_document(vals, 'invoice', 'credit_note'):
-            vals['document_node']['cbc:ProfileID']['_text'] = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0'
-        elif self._is_document(vals, 'self_invoice', 'self_credit_note'):
-            vals['document_node']['cbc:ProfileID']['_text'] = 'urn:fdc:peppol.eu:2017:poacc:selfbilling:01:1.0'
+    def _get_profile_id(self, process_type='billing'):
+        # EXTENDS account.edi.ubl_pint
+        return f'urn:fdc:peppol.eu:2017:poacc:{process_type}:01:1.0'
 
     def _ubl_get_delivery_node_from_delivery_address(self, vals):
         # Intracom delivery inside European area.

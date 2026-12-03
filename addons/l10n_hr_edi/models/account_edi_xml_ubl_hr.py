@@ -118,10 +118,10 @@ class AccountEdiXmlUBLHR(models.AbstractModel):
         # For Croatia, ID should be the Croatian-format fiscalization number
         vals['document_node']['cbc:ID']['_text'] = invoice.l10n_hr_fiscalization_number
 
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0'
+    def _get_customization_id(self, process_type='billing'):
+        # OVERRIDE account.edi.ubl_pint_eu
+        # The same specification identifier for billing and self-billing.
+        return 'urn:cen.eu:en16931:2017#compliant#urn:mfin.gov.hr:cius-2025:1.0#conformant#urn:mfin.gov.hr:ext-2025:1.0'
 
     def _ubl_add_profile_id_node(self, vals):
         # EXTENDS account.edi.xml.ubl_bis3

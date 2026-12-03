@@ -49,11 +49,6 @@ class AccountEdiXmlPintAe(models.AbstractModel):
             return f'urn:peppol:pint:{process_type}-1@ae-1'
         return None
 
-    def _can_export_selfbilling(self):
-        """ https://docs.peppol.eu/poac/ae/pint-ae/bis/#_self_billing_invoice """
-        # EXTENDS account.edi.common
-        return True
-
     def _ubl_add_invoice_type_code_node(self, vals):
         """ 480 for a commercial invoice, 389 for a self-billed one (ibr-cl-01 of self-billing).
 
@@ -479,13 +474,6 @@ class AccountEdiXmlPintAe(models.AbstractModel):
             'cbc:RegistrationName': {'_text': commercial_partner.name},
             'cbc:CompanyID': company_id_node,
         }]
-
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.ubl
-        super()._ubl_add_customization_id_node(vals)
-        is_self_billing = self._is_document(vals, 'self_invoice', 'self_credit_note')
-        vals['document_node']['cbc:CustomizationID']['_text'] = self._get_customization_id(
-            process_type='selfbilling' if is_self_billing else 'billing')
 
     # -------------------------------------------------------------------------
     # IMPORT

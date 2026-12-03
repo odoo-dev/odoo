@@ -114,11 +114,6 @@ class AccountEdiXmlUbl_Nl(models.AbstractModel):
                     'cbc:ID': {'_text': identifier_vals['value'], 'schemeID': identifier_vals['scheme']},
                 }]
 
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:nen.nl:nlcius:v1.0'
-
     def _ubl_add_payment_means_nodes(self, vals):
         # EXTENDS account.edi.xml.ubl_bis3
         super()._ubl_add_payment_means_nodes(vals)

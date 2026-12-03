@@ -52,8 +52,3 @@ class AccountEdiXmlUbl_A_Nz(models.AbstractModel):
             tax_total_keys['tax_total_key'] = None
 
         return tax_total_keys
-
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#conformant#urn:fdc:peppol.eu:2017:poacc:billing:international:aunz:3.0'

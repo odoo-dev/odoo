@@ -1138,11 +1138,46 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_version_id_node(self, vals):
         vals['document_node']['cbc:UBLVersionID'] = {'_text': None}
 
+    def _get_customization_id(self, process_type='billing'):
+        """ The specification identifier (CustomizationID, BT-24) of the format for a business process.
+        It is also used to check which documents a Peppol participant accepts.
+
+        :param process_type:    'billing' or 'selfbilling'.
+        :return:                The identifier, or None if the format doesn't support the process.
+        """
+        return None
+
+    def _get_profile_id(self, process_type='billing'):
+        """ The business process type (ProfileID, BT-23) of the format for a business process.
+
+        :param process_type:    'billing' or 'selfbilling'.
+        :return:                The identifier, or None.
+        """
+        return None
+
+    def _can_export_selfbilling(self):
+        # EXTENDS account.edi.common
+        return bool(self._get_customization_id(process_type='selfbilling'))
+
+    def _ubl_get_process_type(self, vals):
+        """ The business process of the exported document: 'billing', 'selfbilling' or None for other documents. """
+        if self._is_document(vals, 'invoice', 'credit_note'):
+            return 'billing'
+        if self._is_document(vals, 'self_invoice', 'self_credit_note'):
+            return 'selfbilling'
+        return None
+
     def _ubl_add_customization_id_node(self, vals):
-        vals['document_node']['cbc:CustomizationID'] = {'_text': None}
+        node = vals['document_node']['cbc:CustomizationID'] = {'_text': None}
+
+        if process_type := self._ubl_get_process_type(vals):
+            node['_text'] = self._get_customization_id(process_type=process_type)
 
     def _ubl_add_profile_id_node(self, vals):
-        vals['document_node']['cbc:ProfileID'] = {'_text': None}
+        node = vals['document_node']['cbc:ProfileID'] = {'_text': None}
+
+        if process_type := self._ubl_get_process_type(vals):
+            node['_text'] = self._get_profile_id(process_type=process_type)
 
     def _ubl_add_id_node(self, vals):
         vals['document_node']['cbc:ID'] = {'_text': None}

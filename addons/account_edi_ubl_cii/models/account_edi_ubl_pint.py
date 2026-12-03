@@ -13,15 +13,11 @@ class AccountEdiUBLPint(models.AbstractModel):
     # EXPORT: NODES
     # -------------------------------------------------------------------------
 
-    def _ubl_add_profile_id_node(self, vals):
+    def _get_profile_id(self, process_type='billing'):
+        # EXTENDS account.edi.ubl
         # Business process type (IBT-023), shared by every PINT jurisdiction.
         # https://docs.peppol.eu/poac/pint/pint/trn-invoice/semantic-model/ibt-023/
-        super()._ubl_add_profile_id_node(vals)
-
-        if self._is_document(vals, 'invoice', 'credit_note'):
-            vals['document_node']['cbc:ProfileID']['_text'] = 'urn:peppol:bis:billing'
-        elif self._is_document(vals, 'self_invoice', 'self_credit_note'):
-            vals['document_node']['cbc:ProfileID']['_text'] = 'urn:peppol:bis:selfbilling'
+        return f'urn:peppol:bis:{process_type}'
 
     def _ubl_add_notes_nodes_all_invoices(self, vals):
         invoice = vals['invoice']

@@ -28,6 +28,12 @@ class AccountEdiXmlPint_Jp(models.AbstractModel):
         if process_type == 'billing':
             return 'urn:peppol:pint:billing-1@jp-1'
 
+    def _get_profile_id(self, process_type='billing'):
+        # EXTENDS account.edi.ubl_pint_eu
+        # PINT business process type (IBT-023), not the BIS Billing 3.0 one.
+        if process_type == 'billing':
+            return 'urn:peppol:bis:billing'
+
     def _ubl_get_tax_subtotal_node(self, vals, tax_subtotal):
         # EXTENDS account.edi.xml.ubl_bis3
         tax_subtotal_node = super()._ubl_get_tax_subtotal_node(vals, tax_subtotal)
@@ -47,16 +53,6 @@ class AccountEdiXmlPint_Jp(models.AbstractModel):
     def _ubl_tax_totals_node_grouping_key(self, base_line, tax_data, vals, currency):
         # OVERRIDE
         return self.env['account.edi.ubl']._ubl_tax_totals_node_grouping_key(base_line, tax_data, vals, currency)
-
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:peppol:pint:billing-1@jp-1'
-
-    def _ubl_add_profile_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_profile_id_node(vals)
-        vals['document_node']['cbc:ProfileID']['_text'] = 'urn:peppol:bis:billing'
 
     def _ubl_add_invoice_period_nodes(self, vals):
         # EXTENDS account.edi.xml.ubl_bis3

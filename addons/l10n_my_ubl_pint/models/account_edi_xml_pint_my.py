@@ -52,6 +52,12 @@ class AccountEdiXmlPint_My(models.AbstractModel):
         if process_type == 'billing':
             return 'urn:peppol:pint:billing-1@my-1'
 
+    def _get_profile_id(self, process_type='billing'):
+        # EXTENDS account.edi.ubl_pint_eu
+        # PINT business process type (IBT-023), not the BIS Billing 3.0 one.
+        if process_type == 'billing':
+            return 'urn:peppol:bis:billing'
+
     def _ubl_add_tax_totals_nodes(self, vals):
         # EXTENDS account.edi.xml.ubl_bis3
         super()._ubl_add_tax_totals_nodes(vals)
@@ -93,16 +99,6 @@ class AccountEdiXmlPint_My(models.AbstractModel):
                     'cbc:ID': {'_text': 'GST'},
                 },
             })
-
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:peppol:pint:billing-1@my-1'
-
-    def _ubl_add_profile_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_profile_id_node(vals)
-        vals['document_node']['cbc:ProfileID']['_text'] = 'urn:peppol:bis:billing'
 
     # -------------------------------------------------------------------------
     # EXPORT: Constraints

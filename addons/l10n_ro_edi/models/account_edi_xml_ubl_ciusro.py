@@ -44,10 +44,10 @@ class AccountEdiXmlUbl_Ro(models.AbstractModel):
         # EXTENDS account.edi.xml.ubl_bis3
         self._ubl_add_tax_currency_code_node_company_currency(vals)
 
-    def _ubl_add_customization_id_node(self, vals):
-        # EXTENDS account.edi.xml.ubl_bis3
-        super()._ubl_add_customization_id_node(vals)
-        vals['document_node']['cbc:CustomizationID']['_text'] = 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1'
+    def _get_customization_id(self, process_type='billing'):
+        # OVERRIDE account.edi.ubl_pint_eu
+        # The same specification identifier for billing and self-billing.
+        return 'urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1'
 
     def _ubl_get_partner_address_node(self, vals, partner):
         # EXTENDS account.edi.xml.ubl_bis3

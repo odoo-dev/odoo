@@ -1,5 +1,4 @@
 from markupsafe import Markup
-from typing import Literal
 from stdnum.no import mva
 from stdnum.be import vat as be_vat
 
@@ -46,15 +45,6 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
     # -------------------------------------------------------------------------
     # EXPORT: BIS3 LAYER
     # -------------------------------------------------------------------------
-
-    def _can_export_selfbilling(self):
-        return bool(self._get_customization_id(process_type='selfbilling'))
-
-    def _get_customization_id(self, process_type: Literal['billing', 'selfbilling'] = 'billing'):
-        if process_type == 'billing':
-            return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0'
-        else:
-            return 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:selfbilling:3.0'
 
     def _add_invoice_accounting_supplier_party_nodes(self, document_node, vals):
         # OVERRIDE
