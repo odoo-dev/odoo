@@ -500,7 +500,7 @@ export class PosDataPlugin extends Plugin {
 
         let params = {};
 
-        if (odoo.debug === "assets") {
+        if (this.debugMode.isActive("assets")) {
             window.performance.mark("pos_data_service_init");
         }
 

@@ -5,7 +5,7 @@ import { rpc } from "@web/core/network/rpc";
 
 export const unpatchSelf = patch(PosDataPlugin.prototype, {
     async loadInitialData() {
-        if (odoo.debug === "assets") {
+        if (this.debugMode.isActive("assets")) {
             window.performance.mark("pos_data_service_init");
         }
         const configId = session.data.config_id;
