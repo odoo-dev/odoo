@@ -18,4 +18,15 @@
         <field name="binding_type">report</field>
         <field name="domain">[('company_id.country_code', '=', 'PH'), ('reconciled_bill_ids', '!=', False)]</field>
     </record>
+
+    <record id="action_report_bir_payment_receipt" model="ir.actions.report">
+        <field name="name">BIR Payment Receipt</field>
+        <field name="model">account.payment</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">l10n_ph.report_bir_payment_receipt</field>
+        <field name="print_report_name">object._l10n_ph_get_bir_payment_receipt_filename()</field>
+        <field name="binding_model_id" ref="account.model_account_payment"/>
+        <field name="binding_type">report</field>
+        <field name="domain">[('company_id.account_fiscal_country_id.code', '=', 'PH'), ('partner_type', '=', 'customer'), ('payment_type', '=', 'inbound')]</field>
+    </record>
 </odoo>
