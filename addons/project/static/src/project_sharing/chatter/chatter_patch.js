@@ -20,14 +20,6 @@ patch(Chatter.prototype, {
         this.orm = usePlugin(ORM);
     },
 
-    get extraMessageFetchRouteParams() {
-        const params = super.extraMessageFetchRouteParams;
-        if (this.ancestors.projectSharingId) {
-            params.share_only = true;
-        }
-        return params;
-    },
-
     async toggleIsFollower() {
         this.state.isFollower = await this.orm.call(
             this.thread().model,
