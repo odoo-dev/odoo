@@ -11,11 +11,13 @@ import {
 } from "@mail/../tests/mail_test_helpers";
 import { describe, expect, test } from "@odoo/hoot";
 import { mockFetch, mockUserAgent } from "@odoo/hoot-mock";
-import { patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
+import { getService, patchWithCleanup, serverState } from "@web/../tests/web_test_helpers";
 
+import { Attachment } from "@mail/core/common/attachment_model";
 import { downloadFile } from "@web/core/network/download";
 import { getOrigin } from "@web/core/utils/urls";
 import { isMobileOS } from "@web/core/browser/feature_detection";
+import { patch } from "@web/core/utils/patch";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -570,4 +572,18 @@ test("attachment inlined in the body is not listed", async () => {
     await openFormView("res.partner", serverState.partnerId);
     await contains(".o-mail-Message .o-mail-AttachmentContainer[title='listed.png']");
     await contains(".o-mail-Message .o-mail-AttachmentContainer");
+});
+
+test("no thumbnail generated for attachment inserted without has_thumbnail", async () => {
+    patch(Attachment.prototype, {
+        setThumbnail() {
+            expect.step(`setThumbnail ${this.name}`);
+        },
+    });
+    await start();
+    getService("mail.store")["ir.attachment"].insert([
+        { has_thumbnail: false, id: 1, mimetype: "video/mp4", name: "server.mp4" },
+        { id: 2, mimetype: "video/mp4", name: "client.mp4" },
+    ]);
+    await expect.waitForSteps(["setThumbnail server.mp4"]);
 });
