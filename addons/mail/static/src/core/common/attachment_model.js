@@ -77,9 +77,15 @@ export class Attachment extends FileModelMixin(Record) {
             const video = document.createElement("video");
             video.preload = "metadata";
             video.src = this.defaultSource;
+            video.addEventListener("error", () => resolve(), { once: true });
             video.addEventListener(
                 "loadedmetadata",
                 () => {
+                    if (!video.videoWidth || !video.videoHeight) {
+                        // No video track (e.g. audio-only webm): canvas would be empty.
+                        resolve();
+                        return;
+                    }
                     const thumbnailCanvas = document.createElement("canvas");
                     const ratio = Math.min(320 / video.videoWidth, 196 / video.videoHeight);
                     const width = video.videoWidth * ratio;
