@@ -2496,6 +2496,54 @@ describe("history", () => {
     });
 });
 
+describe.tags("mobile");
+describe("list indentation", () => {
+    test("toolbar should have indent and outdent buttons in a list item", async () => {
+        const { el } = await setupEditor("<ul><li>a</li></ul>");
+        setContent(el, "<ul><li>a[]</li></ul>");
+        await expectElementCount(".o-we-toolbar", 1);
+        expect(".btn[name='indent_list']").toHaveCount(1);
+        expect(".btn[name='outdent_list']").toHaveCount(1);
+    });
+
+    test("toolbar should not have indent and outdent buttons outside a list", async () => {
+        const { el } = await setupEditor("<p>a</p>");
+        setContent(el, "<p>a[]</p>");
+        await expectElementCount(".o-we-toolbar", 1);
+        expect(".btn[name='indent_list']").toHaveCount(0);
+        expect(".btn[name='outdent_list']").toHaveCount(0);
+    });
+
+    test("indent button should indent the list item", async () => {
+        const { el } = await setupEditor("<ul><li>a</li><li>b</li></ul>");
+        setContent(el, "<ul><li>a</li><li>[]b</li></ul>");
+        await expectElementCount(".o-we-toolbar", 1);
+
+        await click(".btn[name='indent_list']");
+        await animationFrame();
+        expect(getContent(el)).toBe(
+            unformat(`
+                <ul>
+                    <li><p>a</p>
+                        <ul>
+                            <li>[]b</li>
+                        </ul>
+                    </li>
+                </ul>`)
+        );
+    });
+
+    test("outdent button should outdent the list item", async () => {
+        const { el } = await setupEditor("<ul><li><p>a</p><ul><li>b</li></ul></li></ul>");
+        setContent(el, "<ul><li><p>a</p><ul><li>[]b</li></ul></li></ul>");
+        await expectElementCount(".o-we-toolbar", 1);
+
+        await click(".btn[name='outdent_list']");
+        await animationFrame();
+        expect(getContent(el)).toBe("<ul><li><p>a</p></li><li>[]b</li></ul>");
+    });
+});
+
 test("toolbar update should be run only once", async () => {
     let counter = 0;
     patchWithCleanup(ToolbarPlugin.prototype, {

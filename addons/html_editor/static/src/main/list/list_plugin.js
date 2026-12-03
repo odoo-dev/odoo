@@ -47,6 +47,7 @@ import { composeToolbarButton } from "../toolbar/toolbar";
 import { pick } from "@web/core/utils/objects";
 import { weakMemoize } from "@html_editor/utils/functions";
 import { isColorGradient } from "@web/core/utils/colors";
+import { hasTouch } from "@web/core/browser/feature_detection";
 
 const listSelectorItems = [
     {
@@ -70,6 +71,7 @@ const listSelectorItems = [
 ];
 
 const isInList = (el) => (isBlock(el) ? el && isListItemElement(el) : isInList(el.parentElement));
+const isSelectionInListItem = (selection) => !!closestElement(selection.anchorNode, "LI");
 
 export class ListPlugin extends Plugin {
     static id = "list";
@@ -154,12 +156,35 @@ export class ListPlugin extends Plugin {
                 props: {
                     getButtons: () => this.listSelectorButtons,
                     getListMode: this.getListMode.bind(this),
-                    previewableOperation: this.dependencies.history.makePreviewableOperation((item) =>
-                        item.run()
+                    previewableOperation: this.dependencies.history.makePreviewableOperation(
+                        (item) => item.run()
                     ),
                 },
                 isAvailable: this.canToggleList.bind(this),
             }),
+            // Touch keyboards have no Tab key to indent or outdent list items.
+            ...(hasTouch()
+                ? [
+                      withSequence(6, {
+                          id: "indent_list",
+                          groupId: "layout",
+                          commandId: "tab",
+                          description: _t("Indent list"),
+                          icon: "format_indent_increase",
+                          isAvailable: isSelectionInListItem,
+                          namespaces: ["compact", "expanded"],
+                      }),
+                      withSequence(7, {
+                          id: "outdent_list",
+                          groupId: "layout",
+                          commandId: "shiftTab",
+                          description: _t("Outdent list"),
+                          icon: "format_indent_decrease",
+                          isAvailable: isSelectionInListItem,
+                          namespaces: ["compact", "expanded"],
+                      }),
+                  ]
+                : []),
         ],
         powerbox_items: [
             {
