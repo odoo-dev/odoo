@@ -141,8 +141,16 @@ export class DomObserverPlugin extends Plugin {
             this.triggerContentUpdated();
             this.clearStage();
         },
+        // Stage the changes made before normalizing, so that the changes of the
+        // normalization are told apart as automatic. Announce them, unless they
+        // are automatic changes of a normalization in progress, or complete a
+        // commit whose changes were announced already.
         on_will_normalize_handlers: () => {
-            this.flush();
+            if (this.isNormalizing || this.isCompletingCommit) {
+                this.flush();
+            } else {
+                this.stagePendingMutations();
+            }
             this.isNormalizing = true;
         },
         on_normalized_handlers: () => {
@@ -253,6 +261,11 @@ export class DomObserverPlugin extends Plugin {
         this.mutationFilteredAttributes = new Set(this.getResource("system_attributes"));
         this.observer = new MutationObserver((mutations) => this.stagePendingMutations(mutations));
         this.ignoreMutationsIds = new Set();
+        /**
+         * Whether the changes made now complete a commit after its changes were
+         * announced: its normalization and what responds to it.
+         */
+        this.isCompletingCommit = false;
         this._cleanups.push(() => {
             this.observer.disconnect();
             this.isObserverConnected = false;
@@ -430,10 +443,19 @@ export class DomObserverPlugin extends Plugin {
                 // to be written. The state restored by reverting a commit is
                 // already normalized, so normalization is skipped if there is
                 // a related commit.
-                const commitRoot = this.getMutationsCommonAncestor(this.mutations) || this.editable;
-                this.dependencies.dom.normalize(commitRoot);
-                this.trigger("on_pending_mutations_normalized_handlers");
-                this.flush();
+                // The flag is restored rather than reset, as normalizing can
+                // write other commits.
+                const wasCompletingCommit = this.isCompletingCommit;
+                this.isCompletingCommit = true;
+                try {
+                    const commitRoot =
+                        this.getMutationsCommonAncestor(this.mutations) || this.editable;
+                    this.dependencies.dom.normalize(commitRoot);
+                    this.trigger("on_pending_mutations_normalized_handlers");
+                    this.flush();
+                } finally {
+                    this.isCompletingCommit = wasCompletingCommit;
+                }
             }
         }
         return { ...data, mutations: [...this.mutations] };
