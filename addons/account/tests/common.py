@@ -261,8 +261,6 @@ class AccountTestInvoicingCommon(ProductCommon):
         create_values.setdefault('terms_type', 'plain')  # avoid an unwanted auto note
         create_values.setdefault('account_opening_date', False)  # avoid auto-generating returns
 
-        if (cls.country_code or cls.chart_template) and company_xmlid is None:
-            create_values['candidate_xmlids'] = ('base.test_company_template', 'base.test_company_template2')
         if cls.country_code:
             country = cls.env['res.country'].search([('code', '=', cls.country_code.upper())])
             if not country:
@@ -272,9 +270,24 @@ class AccountTestInvoicingCommon(ProductCommon):
             if 'currency_id' not in create_values:
                 create_values['currency_id'] = country.currency_id.id
 
+        if (cls.country_code or cls.chart_template) and company_xmlid is None:
+            ChartTemplate = cls.env['account.chart.template']
+            country = cls.env['res.country'].browse(create_values.get('country_id'))
+            chart_template = cls.chart_template or ChartTemplate._guess_chart_template(country)
+            module = ChartTemplate._get_chart_template_mapping()[chart_template]['module']
+            # test data of the chart's module may ship companies with this chart already loaded
+            precharted = (f'{module}.test_company_{chart_template}', f'{module}.test_company_{chart_template}_2')
+            create_values['candidate_xmlids'] = (
+                *(xmlid for xmlid in precharted if cls.env.ref(xmlid, raise_if_not_found=False)),
+                'base.test_company_template', 'base.test_company_template2',
+            )
+
         company = super()._create_company(company_xmlid=company_xmlid, **create_values)
-        if cls.chart_template or not company.chart_template:
+        if not company.chart_template or (cls.chart_template and company.chart_template != cls.chart_template):
             cls._use_chart_template(company, cls.chart_template)
+        elif company_xmlid is None and create_values.get('candidate_xmlids'):
+            # a pre-charted company may be newer than the planner statistics, as after _use_chart_template
+            cls.env.cr.execute("ANALYZE account_account, account_account_res_company_rel")
 
         # if the currency_id was defined explicitly (or via the country), it should override the one from the coa
         if create_values.get('currency_id'):
