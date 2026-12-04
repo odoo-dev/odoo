@@ -199,6 +199,12 @@ class ResUsers(models.Model):
     def _store_init_global_fields(self, res: Store.FieldList):
         super()._store_init_global_fields(res)
         res.attr("has_access_livechat", self.has_access_livechat)
+        # Operators always see the tab, other internal users only while taking part in a session.
+        res.attr(
+            "show_livechat_tab",
+            not self.share
+            and (self.has_access_livechat or self._has_pinned_channel("livechat")),
+        )
 
     def _store_init_fields(self, res: Store.FieldList):
         super()._store_init_fields(res)

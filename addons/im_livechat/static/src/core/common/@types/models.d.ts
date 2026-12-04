@@ -92,6 +92,7 @@ declare module "models" {
         ChatbotStep: StaticMailRecord<ChatbotStep, typeof ChatbotStepClass>;
         guest_token: string|null;
         has_access_livechat: boolean;
+        show_livechat_tab: boolean;
         "im_livechat.channel": StaticMailRecord<LivechatChannel, typeof LivechatChannelClass>;
         "im_livechat.channel.member.history": StaticMailRecord<LivechatChannelMemberHistory, typeof LivechatChannelMemberHistoryClass>;
         "im_livechat.channel.rule": StaticMailRecord<LivechatChannelRule, typeof LivechatChannelRuleClass>;
