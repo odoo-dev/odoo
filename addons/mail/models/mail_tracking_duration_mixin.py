@@ -13,6 +13,7 @@ class MailTrackingDurationMixin(models.AbstractModel):
 
     duration_tracking = fields.Json(
         string="Status time", compute="_compute_duration_tracking",
+        readonly=False,
         store=True,
         help="JSON that maps ids from a many2one field to seconds spent")
 
