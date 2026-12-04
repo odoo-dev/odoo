@@ -121,7 +121,7 @@ class TestIrAttachment(TransactionCaseWithUserDemo):
         Tests the consistency of documents' mimetypes
         """
 
-        Attachment = self.Attachment.with_user(self.user_demo.id)
+        Attachment = self.Attachment.with_user(self.user_demo.id).sudo()
         a2 = Attachment.create({'name': 'a2', 'raw': self.blob1, 'mimetype': 'image/png'})
         self.assertEqual(a2.mimetype, 'image/png', "the new mimetype should be the one given on write")
         a3 = Attachment.create({'name': 'a3', 'raw': self.blob1, 'mimetype': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})
@@ -133,7 +133,7 @@ class TestIrAttachment(TransactionCaseWithUserDemo):
         """
         Tests that potentially harmful mimetypes (XML mimetypes that can lead to XSS attacks) are converted to text
         """
-        Attachment = self.Attachment.with_user(self.user_demo.id)
+        Attachment = self.Attachment.with_user(self.user_demo.id).sudo()
         document = Attachment.create({'name': 'document', 'raw': self.blob1})
         document.write({'raw': self.blob1, 'mimetype': 'text/xml'})
         self.assertEqual(document.mimetype, 'text/plain', "XML mimetype should be forced to text")
@@ -324,7 +324,7 @@ class TestIrAttachment(TransactionCaseWithUserDemo):
         user_other = new_test_user(self.env, login='other_user', groups='base.group_user')
         vals = {'name': 'image.webp', 'raw': self.blob1_v, 'mimetype': 'image/webp'}
         # attachment of another user, not linked to any record (like an image variant)
-        attachment_other = self.Attachment.with_user(user_other).create({**vals, 'public': True})
+        attachment_other = self.Attachment.with_user(user_other).sudo().create({**vals, 'public': True})
 
         Attachment = self.Attachment.with_user(self.user_demo)
         attachments = Attachment.create_unique([vals])

@@ -645,10 +645,10 @@ class IrAttachment(models.Model):
     raw = fields.Binary(string="File Content (raw)", compute='_compute_raw', inverse='_inverse_raw')
     db_datas = fields.Binary('Database Data', attachment=False)
     store_fname = fields.Char('Stored Filename', index=True)
-    file_size = fields.Integer('File Size', readonly=True)
-    checksum = fields.Char("Checksum/SHA1", size=40, readonly=True, allow_sudo_search=True)
-    mimetype = fields.Char('Mime Type', readonly=True, allow_sudo_search=True)
-    index_content = fields.Text('Indexed Content', readonly=True, prefetch=False)
+    file_size = fields.Integer('File Size', ui_readonly=True)
+    checksum = fields.Char("Checksum/SHA1", size=40, ui_readonly=True, allow_sudo_search=True)
+    mimetype = fields.Char('Mime Type', ui_readonly=True, allow_sudo_search=True)
+    index_content = fields.Text('Indexed Content', ui_readonly=True, prefetch=False)
 
     _res_idx = models.Index("(res_model, res_id)")
 
