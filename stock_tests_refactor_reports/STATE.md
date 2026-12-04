@@ -21,14 +21,26 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
   `test_quant_inventory_mode.py`, `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
   (deleted, history 37), `test_quant.py` (68/68, deleted — task `triage-quant` done). The other 22
   archived files are open tasks.
-- Last full run: `--test-tags /stock` **277/277, 0 errors**, confirmed on a real DB right after
+- Last full run: `--test-tags /stock` **279/279, 0 errors**. Confirmed on a real DB right after
   rebasing `arm`'s `triage-quant` work (history 40-41, 247/247 on its own — an extended owner review
   pass that kept finding more to cut after the suite was already green: 8 tests dropped outright
   across several rounds, 2 merged into one, and 2 dropped exact-string assertions in the GS1 barcode
   tests restored after being caught on review) onto `amahm`'s batch & wave work (history 37,
-  228/228 on its own). The rebase also needed a `test_comparison_review.html` fix: both tasks had
-  independently picked the `m6` id prefix for their new cluster section - `triage-quant`'s renamed to
-  `m9` to avoid the collision. The count drifts a little between runs for reasons unrelated to the
+  228/228 on its own) - that gave 277/277. The rebase also needed a `test_comparison_review.html`
+  fix: both tasks had independently picked the `m6` id prefix for their new cluster section -
+  `triage-quant`'s renamed to `m9` to avoid the collision. Several follow-up edits to
+  `test_batch_wave.py` landed at 279: split `test_validate_a_batch_with_nothing_picked` (a
+  `subTest(cancel_backorder)` loop) into two distinct tests (+1), dropped
+  `test_batch_form_confirms_its_draft_pickings` (no extra value over the other batch tests) (-1),
+  renamed `test_batch_estimated_shipping_weight_and_volume` to match this suite's naming convention
+  and swapped its one-off `product_a`/`product_b` for the common `self.product`/`other_product`
+  (no count change), and split both remaining `subTest` loops in `TestBatchWaveAuto` into four
+  distinct tests (+2): `test_picking_is_auto_batched_once_ready` →
+  `test_picking_joins_a_batch_once_stock_arrives` +
+  `test_picking_joins_a_batch_once_a_partial_quantity_is_set_by_hand`, and
+  `test_unpicked_picking_is_auto_batched_again_after_batch_validation`'s manual branch →
+  `test_unpicked_picking_stays_unbatched_after_manual_batch_validation`. `test_batch_wave.py` has no
+  `subTest` calls left anywhere. The count drifts a little between runs for reasons unrelated to the
   refactor; what matters is 0 failed / 0 errors.
 - Contributors so far: `arm` (everything up to 2026-11, plus 2026-12-02/04 batches reconciled onto
   the skill split and the full `triage-quant` pass plus its owner review round — history 36, 38-41),

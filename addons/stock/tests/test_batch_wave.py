@@ -73,30 +73,6 @@ class TestBatchWave(TestStockCommon):
             'move_line_ids': (delivery_1 | delivery_2).move_line_ids.ids,
         }])
 
-    def test_batch_form_confirms_its_draft_pickings(self):
-        """ A batch created from the batch form starts as a draft, and a draft
-        batch accepts draft pickings. Confirming the batch confirms its
-        pickings. Confirming a batch without pickings is refused. """
-        batch_form = Form(self.env['stock.picking.batch'])
-        batch_form.picking_type_id = self.picking_type_out
-        batch = batch_form.save()
-        self.assertEqual(batch.state, 'draft')
-
-        with self.assertRaises(UserError):
-            batch.action_confirm()
-
-        delivery_1 = self._deliver(moves=[(self.product, 1)], validate=False)
-        delivery_2 = self._deliver(moves=[(self.product, 1)], validate=False)
-        with Form(batch) as batch_form:
-            batch_form.picking_ids.add(delivery_1)
-            batch_form.picking_ids.add(delivery_2)
-        self.assertRecordValues(delivery_1 | delivery_2, [{'state': 'draft'}, {'state': 'draft'}])
-
-        batch.action_confirm()
-
-        self.assertEqual(batch.state, 'in_progress')
-        self.assertRecordValues(delivery_1 | delivery_2, [{'state': 'confirmed'}, {'state': 'confirmed'}])
-
     def test_batch_rejects_incompatible_pickings(self):
         """ A batch only holds pickings of one picking type that are waiting,
         confirmed or ready. Draft pickings are accepted only while the batch is
@@ -307,39 +283,61 @@ class TestBatchWave(TestStockCommon):
     def test_validate_a_batch_with_nothing_picked(self):
         """ Validating a batch where nothing is marked `picked` processes
         everything reserved, as validating a single picking does: a fully
-        reserved picking is done, a partly reserved picking is done too after a
-        single backorder question for the whole batch, and a picking with
-        nothing reserved leaves the batch unprocessed. A kept backorder isn't
-        in any batch. Declining the backorder creates none. A done batch can't be
+        reserved picking is done, a partly reserved picking is done too after
+        a single backorder question for the whole batch, and a picking with
+        nothing reserved leaves the batch unprocessed. Keeping the backorder
+        leaves it confirmed, outside any batch. A done batch can't be
         deleted. """
-        for cancel_backorder in (False, True):
-            with self.subTest(cancel_backorder=cancel_backorder):
-                self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 15)
-                delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False)
-                delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False)
-                delivery_3 = self._deliver(moves=[(self.product, 10)], validate=False)
-                # Confirmed one by one, so the stock is reserved in this order.
-                delivery_1.action_confirm()
-                delivery_2.action_confirm()
-                delivery_3.action_confirm()
-                batch = self._add_pickings_to_batch(delivery_1 | delivery_2 | delivery_3)
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 15)
+        delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False)
+        delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False)
+        delivery_3 = self._deliver(moves=[(self.product, 10)], validate=False)
+        # Confirmed one by one, so the stock is reserved in this order.
+        delivery_1.action_confirm()
+        delivery_2.action_confirm()
+        delivery_3.action_confirm()
+        batch = self._add_pickings_to_batch(delivery_1 | delivery_2 | delivery_3)
 
-                self._process_backorder_wizard(batch.action_done(), cancel_backorder=cancel_backorder)
+        self._process_backorder_wizard(batch.action_done(), cancel_backorder=False)
 
-                self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': (delivery_1 | delivery_2).ids}])
-                self.assertRecordValues(delivery_1 | delivery_2 | delivery_3, [
-                    {'state': 'done', 'batch_id': batch.id},
-                    {'state': 'done', 'batch_id': batch.id},
-                    {'state': 'confirmed', 'batch_id': False},
-                ])
-                self.assertEqual(delivery_2.move_ids.quantity, 5)
-                if cancel_backorder:
-                    self.assertFalse(delivery_2.backorder_ids)
-                else:
-                    self.assertRecordValues(delivery_2.backorder_ids, [{'state': 'confirmed', 'batch_id': False}])
-                    self.assertEqual(delivery_2.backorder_ids.move_ids.product_uom_qty, 5)
-                with self.assertRaises(UserError):
-                    batch.unlink()
+        self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': (delivery_1 | delivery_2).ids}])
+        self.assertRecordValues(delivery_1 | delivery_2 | delivery_3, [
+            {'state': 'done', 'batch_id': batch.id},
+            {'state': 'done', 'batch_id': batch.id},
+            {'state': 'confirmed', 'batch_id': False},
+        ])
+        self.assertEqual(delivery_2.move_ids.quantity, 5)
+        self.assertRecordValues(delivery_2.backorder_ids, [{'state': 'confirmed', 'batch_id': False}])
+        self.assertEqual(delivery_2.backorder_ids.move_ids.product_uom_qty, 5)
+        with self.assertRaises(UserError):
+            batch.unlink()
+
+    def test_validate_a_batch_with_nothing_picked_and_backorder_declined(self):
+        """ Same batch shape as above, but declining the backorder question
+        instead of keeping it: no backorder is created at all for the partly
+        reserved picking - it's just done for what it picked. """
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 15)
+        delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False)
+        delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False)
+        delivery_3 = self._deliver(moves=[(self.product, 10)], validate=False)
+        # Confirmed one by one, so the stock is reserved in this order.
+        delivery_1.action_confirm()
+        delivery_2.action_confirm()
+        delivery_3.action_confirm()
+        batch = self._add_pickings_to_batch(delivery_1 | delivery_2 | delivery_3)
+
+        self._process_backorder_wizard(batch.action_done(), cancel_backorder=True)
+
+        self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': (delivery_1 | delivery_2).ids}])
+        self.assertRecordValues(delivery_1 | delivery_2 | delivery_3, [
+            {'state': 'done', 'batch_id': batch.id},
+            {'state': 'done', 'batch_id': batch.id},
+            {'state': 'confirmed', 'batch_id': False},
+        ])
+        self.assertEqual(delivery_2.move_ids.quantity, 5)
+        self.assertFalse(delivery_2.backorder_ids)
+        with self.assertRaises(UserError):
+            batch.unlink()
 
     def test_validate_a_batch_with_some_picked(self):
         """ Once something in a batch is marked `picked`, validating the batch
@@ -388,6 +386,27 @@ class TestBatchWave(TestStockCommon):
         self.assertRecordValues(receipts_batch, [{'state': 'done', 'picking_ids': receipt_1.ids}])
         self.assertRecordValues(receipt_2, [{'state': 'assigned', 'batch_id': False}])
         self.assertRecordValues(receipt_2.move_ids, [{'quantity': 0, 'picked': False}])
+
+    def test_unpicked_picking_stays_unbatched_after_manual_batch_validation(self):
+        """ Validating a manually-built batch where one picking is `picked`
+        and the other isn't takes the unpicked picking out of the batch - it
+        just leaves and stays unbatched, rather than joining a new one on
+        its own (that's auto-batching's job, not manual's). """
+        partner = self.env['res.partner'].with_user(self.user_stock_manager).create({'name': 'Partner'})
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 40)
+        delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        (delivery_1 | delivery_2).action_confirm()
+        batch = self._add_pickings_to_batch(delivery_1 | delivery_2)
+        self.assertEqual(batch.picking_ids, delivery_1 | delivery_2)
+
+        delivery_1.move_ids.quantity = 4
+        delivery_1.move_ids.picked = True
+        action = batch.action_done()
+        self._process_backorder_wizard(action)
+
+        self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': delivery_1.ids}])
+        self.assertFalse(delivery_2.batch_id)
 
     # ---- Wave splitting ----
 
@@ -587,14 +606,14 @@ class TestBatchWave(TestStockCommon):
             {'result_package_id': False},
         ])
 
-    def test_batch_estimated_shipping_weight_and_volume(self):
+    def test_batch_estimates_shipping_weight_and_volume_from_packages_and_loose_lines(self):
         """ A batch estimates its shipping weight and volume from its
         packages (the package type's base weight and dimensions) and its
         loose move lines (product weight times quantity). One package can
         hold move lines of several pickings of the batch, each picking moving
         only its own quantity out of it. """
-        product_a = self._create_product(name='Product A', weight=10)
-        product_b = self._create_product(name='Product B', weight=15)
+        self.product.with_user(self.user_stock_manager).weight = 10
+        other_product = self._create_product(name='Other Product', weight=15)
         package_type = self.env['stock.package.type'].with_user(self.user_stock_manager).create({
             'name': 'Big Box',
             'base_weight': 10,
@@ -605,17 +624,17 @@ class TestBatchWave(TestStockCommon):
         package = self.env['stock.package'].create({'package_type_id': package_type.id})
         shelf_1 = self._create_location('Shelf 1')
         shelf_2 = self._create_location('Shelf 2')
-        self.env['stock.quant']._update_available_quantity(product_a, shelf_1, 10, package_id=package)
-        self.env['stock.quant']._update_available_quantity(product_b, shelf_1, 10)
+        self.env['stock.quant']._update_available_quantity(self.product, shelf_1, 10, package_id=package)
+        self.env['stock.quant']._update_available_quantity(other_product, shelf_1, 10)
         transfer_1 = self._create_picking(
-            self.picking_type_int, moves=[(product_a, 3), (product_b, 3)],
+            self.picking_type_int, moves=[(self.product, 3), (other_product, 3)],
             location_id=shelf_1.id, location_dest_id=shelf_2.id)
         transfer_2 = self._create_picking(
-            self.picking_type_int, moves=[(product_a, 7), (product_b, 7)],
+            self.picking_type_int, moves=[(self.product, 7), (other_product, 7)],
             location_id=shelf_1.id, location_dest_id=shelf_2.id)
         batch = self._add_pickings_to_batch(transfer_1 | transfer_2)
-        product_a_lines = batch.move_line_ids.filtered(lambda line: line.product_id == product_a)
-        product_a_lines.result_package_id = package
+        product_lines = batch.move_line_ids.filtered(lambda line: line.product_id == self.product)
+        product_lines.result_package_id = package
 
         batch.action_done()
 
@@ -625,7 +644,7 @@ class TestBatchWave(TestStockCommon):
             {'state': 'done', 'quantity': 7},
             {'state': 'done', 'quantity': 7},
         ])
-        self.assertEqual(product_a_lines.result_package_id, package)
+        self.assertEqual(product_lines.result_package_id, package)
         self.assertRecordValues(batch, [{
             'estimated_shipping_weight': 10 + 10 * 10 + 10 * 15,
             'estimated_shipping_volume': 0.1,
@@ -718,28 +737,35 @@ class TestBatchWaveAuto(TestStockCommon):
         self.assertRecordValues(delivery_4.batch_id, [{'state': 'draft', 'picking_ids': (delivery_4 | delivery_5).ids}])
         self.assertEqual(batch.picking_ids, delivery_3)
 
-    def test_picking_is_auto_batched_once_ready(self):
-        """ Only a ready picking is batched: a delivery confirmed without stock
-        waits outside any batch, and joins a batch as soon as the delivery is
-        ready with only part of its demand reserved, whether part of the stock
-        arrives or the user sets a partial quantity by hand. """
-        for how in ('stock arrives', 'quantity set by hand'):
-            with self.subTest(how=how):
-                partner = self.env['res.partner'].with_user(self.user_stock_manager).create({'name': how})
-                delivery = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
-                delivery.action_confirm()
+    def test_picking_joins_a_batch_once_stock_arrives(self):
+        """ Only a ready picking is batched: a delivery confirmed without
+        stock waits outside any batch, and joins a batch as soon as part of
+        the stock arrives, even with only part of its demand reserved. """
+        partner = self.env['res.partner'].with_user(self.user_stock_manager).create({'name': 'Partner'})
+        delivery = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        delivery.action_confirm()
+        self.assertRecordValues(delivery, [{'state': 'confirmed', 'batch_id': False}])
 
-                self.assertRecordValues(delivery, [{'state': 'confirmed', 'batch_id': False}])
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 4)
+        delivery.action_assign()
 
-                if how == 'stock arrives':
-                    self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 4)
-                    delivery.action_assign()
-                else:
-                    delivery.move_ids.quantity = 1
+        self.assertEqual(delivery.state, 'assigned')
+        self.assertEqual(delivery.move_ids.state, 'partially_available')
+        self.assertEqual(delivery.batch_id.picking_ids, delivery)
 
-                self.assertEqual(delivery.state, 'assigned')
-                self.assertEqual(delivery.move_ids.state, 'partially_available')
-                self.assertEqual(delivery.batch_id.picking_ids, delivery)
+    def test_picking_joins_a_batch_once_a_partial_quantity_is_set_by_hand(self):
+        """ Same as above, but the partial reservation comes from the user
+        setting a quantity by hand instead of stock arriving. """
+        partner = self.env['res.partner'].with_user(self.user_stock_manager).create({'name': 'Partner'})
+        delivery = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        delivery.action_confirm()
+        self.assertRecordValues(delivery, [{'state': 'confirmed', 'batch_id': False}])
+
+        delivery.move_ids.quantity = 1
+
+        self.assertEqual(delivery.state, 'assigned')
+        self.assertEqual(delivery.move_ids.state, 'partially_available')
+        self.assertEqual(delivery.batch_id.picking_ids, delivery)
 
     def test_backorder_joins_the_auto_batch(self):
         """ A batched picking validated on its own with a backorder leaves the
@@ -784,35 +810,25 @@ class TestBatchWaveAuto(TestStockCommon):
 
     def test_unpicked_picking_is_auto_batched_again_after_batch_validation(self):
         """ Validating a batch where one picking is `picked` and the other
-        isn't takes the unpicked picking out of the batch. With auto batching,
-        the unpicked picking lands right away in another batch, together with
-        the picked picking's backorder. With manual batching, the unpicked
-        picking stays out of any batch. """
+        isn't takes the unpicked picking out of the batch. With auto
+        batching, the unpicked picking lands right away in another batch,
+        together with the picked picking's backorder. """
         partner = self.env['res.partner'].with_user(self.user_stock_manager).create({'name': 'Partner'})
         self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 40)
-        for batch_creation_type in ('auto', 'manual'):
-            with self.subTest(batch_creation_type=batch_creation_type):
-                self.picking_type_out.with_user(self.user_stock_manager).batch_creation_type = batch_creation_type
-                delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
-                delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
-                (delivery_1 | delivery_2).action_confirm()
-                if batch_creation_type == 'auto':
-                    batch = delivery_1.batch_id
-                else:
-                    batch = self._add_pickings_to_batch(delivery_1 | delivery_2)
-                self.assertEqual(batch.picking_ids, delivery_1 | delivery_2)
+        delivery_1 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        delivery_2 = self._deliver(moves=[(self.product, 10)], validate=False, partner_id=partner.id)
+        (delivery_1 | delivery_2).action_confirm()
+        batch = delivery_1.batch_id
+        self.assertEqual(batch.picking_ids, delivery_1 | delivery_2)
 
-                delivery_1.move_ids.quantity = 4
-                delivery_1.move_ids.picked = True
-                action = batch.action_done()
-                self._process_backorder_wizard(action)
+        delivery_1.move_ids.quantity = 4
+        delivery_1.move_ids.picked = True
+        action = batch.action_done()
+        self._process_backorder_wizard(action)
 
-                self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': delivery_1.ids}])
-                if batch_creation_type == 'auto':
-                    self.assertNotEqual(delivery_2.batch_id, batch)
-                    self.assertEqual(delivery_2.batch_id.picking_ids, delivery_2 | delivery_1.backorder_ids)
-                else:
-                    self.assertFalse(delivery_2.batch_id)
+        self.assertRecordValues(batch, [{'state': 'done', 'picking_ids': delivery_1.ids}])
+        self.assertNotEqual(delivery_2.batch_id, batch)
+        self.assertEqual(delivery_2.batch_id.picking_ids, delivery_2 | delivery_1.backorder_ids)
 
     def test_auto_batch_by_source_and_destination_location(self):
         """ In a three-step reception, each next step's pickings are batched

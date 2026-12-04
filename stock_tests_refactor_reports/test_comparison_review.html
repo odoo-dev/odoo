@@ -17227,7 +17227,7 @@ pre {
         self.assertRecordValues(delivery_1.move_line_ids | delivery_2.move_line_ids, [
             {&#x27;result_package_id&#x27;: package.id},
             {&#x27;result_package_id&#x27;: False},
-        ])</pre></div></div></div></div></details><details class="test-row" id="row-batch-test_same_package_several_pickings"><summary><span class="row-old">test_same_package_several_pickings</span><span class="badge badge-kept">kept</span><span class="row-new">test_batch_estimated_shipping_weight_and_volume</span><span class="row-why">Package type dimensions changed to 1000 x 1000 x 100 mm so the volume is exactly 0.1 m³.</span></summary><div class="row-body"><div class="why-full">Package type dimensions changed to 1000 x 1000 x 100 mm so the volume is exactly 0.1 m³. Each move done with its own quantity (3 and 7), the guard of 3036cad27ded (OPW-2976150).</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_same_package_several_pickings</code><span class="code-loc">archive/test_batch_picking.py · TestBatchPicking02</span></div><pre>    def test_same_package_several_pickings(self):
+        ])</pre></div></div></div></div></details><details class="test-row" id="row-batch-test_same_package_several_pickings"><summary><span class="row-old">test_same_package_several_pickings</span><span class="badge badge-kept">kept</span><span class="row-new">test_batch_estimates_shipping_weight_and_volume_from_packages_and_loose_lines</span><span class="row-why">Package type dimensions changed to 1000 x 1000 x 100 mm so the volume is exactly 0.1 m³.</span></summary><div class="row-body"><div class="why-full">Package type dimensions changed to 1000 x 1000 x 100 mm so the volume is exactly 0.1 m³. Each move done with its own quantity (3 and 7), the guard of 3036cad27ded (OPW-2976150).</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_same_package_several_pickings</code><span class="code-loc">archive/test_batch_picking.py · TestBatchPicking02</span></div><pre>    def test_same_package_several_pickings(self):
         &quot;&quot;&quot;
         A batch with two transfers, source and destination are the same. The
         first picking contains 3 x P, the second one 7 x P. The 10 P are in a
@@ -17287,7 +17287,7 @@ pre {
             {&#x27;state&#x27;: &#x27;done&#x27;, &#x27;quantity&#x27;: 7},
             {&#x27;state&#x27;: &#x27;done&#x27;, &#x27;quantity&#x27;: 7},
         ])
-        self.assertEqual(pickings.move_line_ids.result_package_id, package)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_batch_estimated_shipping_weight_and_volume</code><span class="code-loc">addons/stock/tests/test_batch_wave.py · TestBatchWave</span></div><pre>    def test_batch_estimated_shipping_weight_and_volume(self):
+        self.assertEqual(pickings.move_line_ids.result_package_id, package)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_batch_estimates_shipping_weight_and_volume_from_packages_and_loose_lines</code><span class="code-loc">addons/stock/tests/test_batch_wave.py · TestBatchWave</span></div><pre>    def test_batch_estimates_shipping_weight_and_volume_from_packages_and_loose_lines(self):
         &quot;&quot;&quot; A batch estimates its shipping weight and volume from its
         packages (the package type&#x27;s base weight and dimensions) and its
         loose move lines (product weight times quantity). One package can
