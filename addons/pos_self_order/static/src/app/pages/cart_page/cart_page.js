@@ -135,13 +135,15 @@ export class CartPage extends Component {
             );
         }
 
-        const regularLines = [];
-        const serviceFeeLines = [];
-        for (const line of lines) {
-            (line.isServiceFeeLine() ? serviceFeeLines : regularLines).push(line);
-        }
+        // The fee is shown once, above the total (see `getServiceFeePrice`).
+        return lines.filter((line) => !line.isServiceFeeLine());
+    }
 
-        return [...regularLines, ...serviceFeeLines];
+    getServiceFeePrice() {
+        return this.selfOrder.currentOrder.serviceFeeLines.reduce(
+            (sum, line) => sum + this.getPrice(line),
+            0
+        );
     }
 
     getLineDisplayQty(line) {

@@ -25,6 +25,14 @@ export class OrdersHistoryPage extends Component {
         return line.displayPrice;
     }
 
+    /**
+     * The fee is left out of the order lines (see `getLinesToDisplay`): its lines show as one
+     * amount, with the totals.
+     */
+    getServiceFeePrice(order) {
+        return order.serviceFeeLines.reduce((sum, line) => sum + this.getPrice(line), 0);
+    }
+
     getOrderState(state) {
         return state === "draft" ? _t("Current") : state;
     }

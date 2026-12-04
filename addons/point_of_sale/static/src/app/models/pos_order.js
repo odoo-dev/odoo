@@ -679,6 +679,14 @@ export class PosOrder extends PosOrderAccounting {
         return [...regularLines, ...serviceFeeLines];
     }
 
+    /**
+     * A fee on an order mixing tax rates is stored as one line per rate, which reads as a
+     * duplicate: the fee lines are left out, the caller shows their sum once, on its own.
+     */
+    getLinesToDisplay(lines = this.lines) {
+        return lines.filter((line) => !line.isServiceFeeLine());
+    }
+
     get floatingOrderName() {
         return this.floating_order_name || this.tracking_number?.toString() || "";
     }
