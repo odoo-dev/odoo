@@ -68,7 +68,7 @@ export const muteAction = {
                 const hasWarning =
                     store.rtc.showMicrophonePermissionWarning ||
                     store.rtc.showMicrophoneSilentWarning;
-                if (!untrack(() => popover.isOpen) && action.actionRef() && hasWarning) {
+                if (!untrack(popover.isOpen) && action.actionRef() && hasWarning) {
                     popover.open(action.actionRef(), {});
                 } else {
                     popover.close();

@@ -1,4 +1,4 @@
-import { onWillUnmount, signal, untrack, useScope } from "@odoo/owl";
+import { computed, onWillUnmount, signal, untrack, useScope } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
 /**
@@ -13,8 +13,8 @@ import { useService } from "@web/core/utils/hooks";
  *    component on the target, with the given props.
  * @property {() => void} close
  *  - Signals the manager to remove the popover.
- * @property {boolean} isOpen
- *  - Whether the popover is currently open (reactive).
+ * @property {() => boolean} isOpen
+ *  - Whether the popover is currently open (computed).
  */
 
 /**
@@ -42,9 +42,7 @@ export function makePopover(addFn, component, options) {
             removeFn.set(remove);
         },
         close,
-        get isOpen() {
-            return Boolean(removeFn());
-        },
+        isOpen: computed(() => Boolean(removeFn())),
     };
 }
 

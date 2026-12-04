@@ -170,7 +170,7 @@ test("popover reopened while the previous one closes itself", async () => {
     parent.popover.open(queryOne(".second"), { text: "second" });
     await animationFrame();
     expect(".o_popover").toHaveText("second");
-    expect(parent.popover.isOpen).toBe(true);
+    expect(parent.popover.isOpen()).toBe(true);
 
     parent.popover.close();
     await animationFrame();
@@ -183,7 +183,7 @@ test("isOpen is reactive", async () => {
     }
 
     class Parent extends Component {
-        static template = xml`<span class="state" t-out="this.popover.isOpen ? 'open' : 'closed'"/>`;
+        static template = xml`<span class="state" t-out="this.popover.isOpen() ? 'open' : 'closed'"/>`;
 
         setup() {
             this.popover = usePopover(Comp);

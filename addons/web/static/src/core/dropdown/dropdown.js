@@ -349,7 +349,7 @@ export class Dropdown extends Component {
     }
 
     openPopover() {
-        if (untrack(() => this.popover.isOpen) || !this.isMounted) {
+        if (untrack(this.popover.isOpen) || !this.isMounted) {
             return;
         }
         if (!this.target || !this.target.isConnected) {
