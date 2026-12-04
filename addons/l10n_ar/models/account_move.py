@@ -4,7 +4,7 @@ from collections import defaultdict
 from odoo import models, fields, api, Command, _
 from odoo.exceptions import UserError, RedirectWarning, ValidationError
 from odoo.fields import Domain
-from odoo.tools import SQL, float_round, formatLang
+from odoo.tools import SQL, float_round, formatLang, format_list
 from dateutil.relativedelta import relativedelta
 import logging
 _logger = logging.getLogger(__name__)
@@ -268,8 +268,15 @@ class AccountMove(models.Model):
         posted_ar_invoices = posted & ar_invoices
         posted_ar_invoices._set_afip_responsibility()
         posted_ar_invoices._set_afip_service_dates()
-        posted_ar_invoices._l10n_ar_reverse_fx_note_exchange_moves()
+        # The reversals are named after the FX Note: done once it is numbered, see _set_deferred_name
+        posted_ar_invoices.filtered(lambda move: not move._is_awaiting_number())._l10n_ar_reverse_fx_note_exchange_moves()
         return posted
+
+    def _set_deferred_name(self):
+        # EXTENDS 'account'
+        numbered = super()._set_deferred_name()
+        numbered.filtered(lambda move: move.country_code == 'AR')._l10n_ar_reverse_fx_note_exchange_moves()
+        return numbered
 
     def _reverse_moves(self, default_values_list=None, cancel=False):
         if not default_values_list:
@@ -283,6 +290,11 @@ class AccountMove(models.Model):
 
     def action_l10n_ar_generate_fx_note(self):
         AccountMove = self.env['account.move']
+        if awaiting_number := self.filtered(lambda move: move._is_awaiting_number()):
+            raise UserError(self.env._(
+                "FX Notes can not be generated for %(invoices)s before they get their number.",
+                invoices=format_list(self.env, awaiting_number.mapped('display_name')),
+            ))
         net_per_invoice = {}
         for invoice in self.filtered('l10n_ar_fx_note_pending'):
             exchange_moves = invoice.line_ids.filtered(lambda line: line.account_type == 'asset_receivable').exchange_move_ids
