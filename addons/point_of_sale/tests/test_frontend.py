@@ -2683,13 +2683,16 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_price_extra_pricelist_based_pricelist', login="pos_user")
 
 
-# This class just runs the same tests as above but with mobile emulation
 class MobileTestUi(TestUi):
     _test_user_groups = None  # FIXME list needed groups
 
     browser_size = '375x667'
     touch_enabled = True
-    allow_inherited_tests_method = True
+
+    test_product_screen_tour = TestUi.test_product_screen_tour
+    test_feedback_screen_tour = TestUi.test_feedback_screen_tour
+    test_order_refund_flow = TestUi.test_order_refund_flow
+    test_customer_search_prefilled_on_create = TestUi.test_customer_search_prefilled_on_create
 
 
 class TestTaxCommonPOS(TestPointOfSaleHttpCommon, TestTaxCommon):

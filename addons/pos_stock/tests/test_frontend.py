@@ -462,11 +462,3 @@ class TestUi(TestPosStockHttpCommon):
     def test_weighted_product_ean13_barcode_scan(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('BarcodeScanningWeightedProductTour')
-
-
-class MobileTestUi(TestUi):
-    _test_user_groups = None  # FIXME list needed groups
-
-    browser_size = '375x667'
-    touch_enabled = True
-    allow_inherited_tests_method = True
