@@ -79,6 +79,7 @@
                             <field name="allow_operation_dependencies" invisible="1"/> <!-- duplicate hidden field kept to load allow_operation_dependencies for users without mrp.group_mrp_routings -->
                             <field name="product_id" groups="product.group_product_variant" options="{'no_create': True}"/>
                             <field name="product_id" groups="!product.group_product_variant" invisible="1"/> <!-- drives column_invisible of bom_product_template_attribute_value_ids for users without product.group_product_variant -->
+                            <field name="possible_product_template_attribute_value_ids" invisible="1"/> <!-- used in the list_optional_show context of bom_line_ids and operation_ids -->
                             <label for="product_qty" string="Quantity"/>
                             <div class="o_row">
                                 <field name="product_qty" class="mw-25"/>
@@ -105,7 +106,7 @@
                     </group>
                     <notebook>
                         <page string="Components" name="components">
-                            <field name="bom_line_ids" widget="one2many" context="{'default_parent_product_tmpl_id': product_tmpl_id, 'default_product_id': False, 'default_bom_id': id}">
+                            <field name="bom_line_ids" widget="one2many" context="{'default_parent_product_tmpl_id': product_tmpl_id, 'default_product_id': False, 'default_bom_id': id, 'list_optional_show': ['bom_product_template_attribute_value_ids'] if not id and not product_id and possible_product_template_attribute_value_ids.length &gt; 1 else False}">
                                 <list string="Components" editable="bottom">
                                     <control>
                                         <create string="Add a line"/>
@@ -129,7 +130,7 @@
                             invisible="type not in ('normal', 'phantom')"
                             groups="mrp.group_mrp_routings">
                                 <field name="operation_ids" invisible="operation_ids.length == 0"
-                                context="{'bom_id_invisible': True, 'default_bom_id': id, 'list_view_ref': 'mrp.mrp_routing_workcenter_bom_tree_view', 'target': 'new'}"/>
+                                context="{'bom_id_invisible': True, 'default_bom_id': id, 'list_view_ref': 'mrp.mrp_routing_workcenter_bom_tree_view', 'target': 'new', 'list_optional_show': ['bom_product_template_attribute_value_ids'] if not product_id and possible_product_template_attribute_value_ids.length &gt; 1 else False}"/>
                                 <div invisible="operation_ids.length != 0">
                                     <div class="o_mrp_routing_image bill_of_material position-relative">
                                         <img class="position-absolute" src="/mrp/static/img/routing_shopfloor.png" alt="Shop Floor"/>
