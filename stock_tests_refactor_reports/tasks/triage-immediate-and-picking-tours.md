@@ -2,10 +2,10 @@
 id: triage-immediate-and-picking-tours
 title: Triage archive/test_immediate.py + test_picking_tours.py
 kind: triage
-status: open
-owner:
-since:
-updated: 2026-12-02
+status: in-progress
+owner: arm
+since: 2026-12-04
+updated: 2026-12-04
 bucket: 1 Transfer flow
 size: 2 + 4 tests / 206 lines
 touches: tests/test_transfer_flow.py
