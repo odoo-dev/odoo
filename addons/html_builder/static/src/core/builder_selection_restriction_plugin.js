@@ -1,6 +1,11 @@
 import { Plugin } from "@html_editor/plugin";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_utils";
-import { getDeepestPosition, isElement, isIconElement } from "@html_editor/utils/dom_info";
+import {
+    getDeepestEditablePosition,
+    getDeepestPosition,
+    isElement,
+    isIconElement,
+} from "@html_editor/utils/dom_info";
 import { DIRECTIONS, leftPos, nodeSize, rightPos } from "@html_editor/utils/position";
 import { closestElement } from "@html_editor/utils/dom_traversal";
 
@@ -129,9 +134,11 @@ export class BuilderSelectionRestrictionPlugin extends Plugin {
      */
     selectAllInElement(element) {
         let selection = this.dependencies.selection.getEditableSelection();
-
-        const [newAnchorNode, newAnchorOffset] = getDeepestPosition(element, 0);
-        const [newFocusNode, newFocusOffset] = getDeepestPosition(element, nodeSize(element));
+        const [newAnchorNode, newAnchorOffset] = getDeepestEditablePosition(element, 0);
+        const [newFocusNode, newFocusOffset] = getDeepestEditablePosition(
+            element,
+            nodeSize(element)
+        );
 
         // First extend the selection to the start of the element from the
         // focusNode.

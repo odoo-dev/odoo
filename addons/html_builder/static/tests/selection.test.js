@@ -1,7 +1,8 @@
 import { setupHTMLBuilder } from "@html_builder/../tests/helpers";
 import { expect, test, describe } from "@odoo/hoot";
 import { contains } from "@web/../tests/web_test_helpers";
-import { queryOne } from "@odoo/hoot-dom";
+import { nodeSize } from "@html_editor/utils/position";
+import { manuallyDispatchProgrammaticEvent, queryOne } from "@odoo/hoot-dom";
 
 describe.current.tags("desktop");
 
@@ -42,4 +43,30 @@ test("selection should be were clicked, even when clicking away from popover", a
     const selection = thereEl.ownerDocument.getSelection();
     expect(selection.anchorNode.parentElement).toBe(thereEl);
     expect(selection.focusNode.parentElement).toBe(thereEl);
+});
+
+test("ctrl+a should select the whole column when it starts with a protected node", async () => {
+    const { getEditor } = await setupHTMLBuilder(
+        `<section><div class="container"><div class="col">
+            <h2><span data-oe-protected="true" contenteditable="false">Dear</span>, hello</h2>
+            <p id="first">first</p>
+            <p id="last">last</p>
+        </div></div></section>`
+    );
+    const editor = getEditor();
+    const firstEl = queryOne(":iframe #first");
+    const lastEl = queryOne(":iframe #last");
+    editor.shared.selection.setSelection({
+        anchorNode: firstEl.firstChild,
+        anchorOffset: nodeSize(firstEl.firstChild),
+    });
+    await manuallyDispatchProgrammaticEvent(editor.editable, "keydown", {
+        key: "a",
+        ctrlKey: true,
+    });
+    const { startContainer, endContainer, endOffset } =
+        editor.shared.selection.getEditableSelection();
+    expect(queryOne(":iframe h2").contains(startContainer)).toBe(true);
+    expect(endContainer).toBe(lastEl.firstChild);
+    expect(endOffset).toBe(nodeSize(lastEl.firstChild));
 });
