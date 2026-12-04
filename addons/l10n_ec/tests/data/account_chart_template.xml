@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="test_company_ec" model="res.company">
+        <field name="name">Test Company EC</field>
+        <field name="country_id" ref="base.ec"/>
+        <field name="currency_id" ref="base.USD"/>
+        <field name="account_opening_date" eval="False"/>
+    </record>
+    <record id="test_company_ec_2" model="res.company">
+        <field name="name">Test Company EC 2</field>
+        <field name="country_id" ref="base.ec"/>
+        <field name="currency_id" ref="base.USD"/>
+        <field name="account_opening_date" eval="False"/>
+    </record>
+    <function model="account.chart.template" name="_load" eval="(False, 'ec', obj().env.ref('l10n_ec.test_company_ec'), False)"/>
+    <function model="account.chart.template" name="_load" eval="(False, 'ec', obj().env.ref('l10n_ec.test_company_ec_2'), False)"/>
+</odoo>

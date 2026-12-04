@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="test_warehouse_ar_ri" model="stock.warehouse">
+        <field name="company_id" ref="l10n_ar.test_company_ar_ri"/>
+    </record>
+    <record id="test_warehouse_ar_ri_2" model="stock.warehouse">
+        <field name="company_id" ref="l10n_ar.test_company_ar_ri_2"/>
+    </record>
+</odoo>
