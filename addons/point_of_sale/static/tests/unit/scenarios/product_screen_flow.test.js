@@ -4,7 +4,9 @@ import { contains, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { localization } from "@web/core/l10n/localization";
 import { session } from "@web/session";
 import {
+    mountPosDialog,
     setupAndMountPosApp,
+    setupPosEnv,
     createTestProduct,
     createConfigurableChair,
     createPosTestTax,
@@ -12,6 +14,8 @@ import {
 } from "@point_of_sale/../tests/unit/utils";
 import { definePosModels } from "@point_of_sale/../tests/unit/data/generate_model_definitions";
 import * as Utils from "@point_of_sale/../tests/unit/ui_utils";
+import { ScaleScreen } from "@point_of_sale/app/screens/scale_screen/scale_screen";
+import { ScaleInterface } from "@point_of_sale/app/utils/scale/scale_interface";
 import {
     renderReceipt,
     renderOrderChangeReceipt,
@@ -459,4 +463,20 @@ test("group by category: cart, receipt and preparation ticket are sorted by cate
             (name) => ({ name })
         ),
     });
+});
+
+test("ScaleScreen: the weighing dialog can be closed on every screen size", async () => {
+    const store = await setupPosEnv();
+    store.scale = new ScaleInterface(store);
+    store.scale.setProduct({ display_name: "Whiteboard Pen" }, 2, 10);
+    await mountPosDialog(ScaleScreen, { getPayload: () => {} });
+
+    // A back arrow replaces the close button on small screens.
+    const isSmall = store.ui.isSmall();
+    expect(".modal-header .btn-close").toHaveCount(isSmall ? 0 : 1);
+    await contains(
+        isSmall ? ".modal-header button[data-icon=west]" : ".modal-header .btn-close"
+    ).click();
+    await animationFrame();
+    expect(".modal").toHaveCount(0);
 });
