@@ -993,7 +993,10 @@ class AccountMove(models.Model):
                 move.name = False
                 continue
             if move.date and not move_has_name and move.state != 'draft':
-                move._set_next_sequence()
+                if move._is_numbering_deferred():
+                    move.name = '/'  # numbered later, see _set_deferred_name
+                else:
+                    move._set_next_sequence()
 
         self._inverse_name()
 
@@ -4123,6 +4126,8 @@ class AccountMove(models.Model):
         if 'taxable_supply_date' in vals:
             new_taxable_supply_date = fields.Date.to_date(vals['taxable_supply_date']) or False
             moves_changing_taxable_supply_date = self.filtered(lambda m: m.taxable_supply_date != new_taxable_supply_date)
+        # Numbering a move posted without its number does not change it, see _is_numbering_deferred
+        moves_awaiting_number = self.filtered(lambda m: m._is_awaiting_number()) if 'name' in vals else self.browse()
 
         is_user_able_to_review, _unused = self._get_review_state_access_groups()
         move_ids_review_done = []
@@ -4168,7 +4173,7 @@ class AccountMove(models.Model):
                 check_fiscal_date = check_date = check_taxable_date = False
 
                 # You can't change the name of a move being inside a locked period.
-                if 'name' in vals and move.name != vals['name']:
+                if 'name' in vals and move.name != vals['name'] and move not in moves_awaiting_number:
                     check_fiscal_date = check_date = True
 
                 # You can't change the date of a move being inside a locked period.
@@ -4237,7 +4242,7 @@ class AccountMove(models.Model):
                     check_fiscal_date = check_date = check_taxable_date = False
 
                     # You can't change the name of a move being inside a locked period.
-                    if 'name' in vals:
+                    if 'name' in vals and move not in moves_awaiting_number:
                         check_fiscal_date = check_date = True
 
                     # You can't post a move inside a locked period.
@@ -4379,7 +4384,7 @@ class AccountMove(models.Model):
                 moves.mapped('document_tax_mode')
         return super()._flush()
 
-    @api.depends('partner_id', 'date', 'state', 'move_type')
+    @api.depends('partner_id', 'date', 'state', 'move_type', 'name')
     @api.depends_context('input_full_display_name')
     def _compute_display_name(self):
         for move in self:
@@ -4589,6 +4594,41 @@ class AccountMove(models.Model):
         if self.journal_id.payment_sequence and self.origin_payment_id or self.env.context.get('is_payment'):
             starting_sequence = "P" + starting_sequence
         return starting_sequence
+
+    def _is_numbering_deferred(self):
+        """ Return whether the move is numbered after being posted, instead of when it is posted.
+
+        To be overridden by the localizations whose numbers must be accepted by an authority, in the order of the
+        numbers: the move is posted with the name '/', and numbered by `_set_deferred_name` in the transaction that
+        records the acceptance. A rejection then consumes no number, the next move takes it.
+        """
+        self.ensure_one()
+        return False
+
+    def _is_awaiting_number(self):
+        """ Return whether the move is posted and waits for its number, see `_is_numbering_deferred` """
+        self.ensure_one()
+        return self.state == 'posted' and self.name in (False, '/') and self._is_numbering_deferred()
+
+    def _set_deferred_name(self):
+        """ Number the moves waiting for their number (see `_is_numbering_deferred`), in the order of their date.
+
+        The numbers stay locked until the end of the transaction: commit it once they are accepted, or roll it back
+        to free them.
+
+        :return: the numbered moves
+        """
+        moves = self.filtered(lambda move: move._is_awaiting_number()).sorted(lambda move: (move.date, move.id))
+        for move in moves:
+            move._set_next_sequence()
+        moves.flush_recordset()
+        # Hashed once numbered, see write()
+        if to_hash := moves.filtered(lambda move: move.journal_id.type != 'cash'):
+            to_hash._hash_moves()
+        # Sent once numbered, see account.move.send
+        if moves.filtered('sending_data'):
+            self.env.ref('account.ir_cron_account_move_send')._trigger()
+        return moves
 
     def _get_sequence_date_range(self, reset):
         if reset not in ('year_range', 'year_range_month'):
@@ -4889,7 +4929,8 @@ class AccountMove(models.Model):
         :param common_domain: a search domain that will be included in the returned domain in any case
         :param force_hash: if True, we'll check all moves posted, independently of journal settings
         """
-        domain = Domain(common_domain or Domain.TRUE) & Domain('state', '=', 'posted')
+        # The moves waiting for their number are hashed once numbered, see _set_deferred_name
+        domain = Domain(common_domain or Domain.TRUE) & Domain('state', '=', 'posted') & Domain('name', '!=', '/')
         if force_hash:
             return domain
         return domain & Domain('restrict_mode_hash_table', '=', True)
@@ -5685,6 +5726,8 @@ class AccountMove(models.Model):
                 'in_receipt': _('Draft Purchase Receipt'),
                 'entry': _('Draft Entry'),
             }[self.move_type]
+        elif self._is_awaiting_number():
+            name += _("%(move_type)s Awaiting Number", move_type=self.type_name)
         if self.name and self.name != '/':
             name = f"{name} {self.name}".strip()
             if self.env.context.get('input_full_display_name'):
@@ -6084,6 +6127,11 @@ class AccountMove(models.Model):
                                     ('type' & 'reversed_entry_id' are computed in the method).
         :return:                    An account.move recordset, reverse of the current self.
         '''
+        if awaiting_number := self.filtered(lambda move: move._is_awaiting_number()):
+            raise UserError(_(
+                "%(entries)s can not be reversed before they get their number.",
+                entries=format_list(self.env, awaiting_number.mapped('display_name')),
+            ))
         if not default_values_list:
             default_values_list = [{} for move in self]
 
@@ -7528,6 +7576,7 @@ class AccountMove(models.Model):
         domain = [
             ('sending_data', '!=', False),
             ('state', '=', 'posted'),
+            ('name', '!=', '/'),  # waiting for its number, see _set_deferred_name
         ]
         to_process = self.search(
             domain,

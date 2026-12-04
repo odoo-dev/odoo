@@ -4,7 +4,7 @@ from zlib import error as zlib_error
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
-from odoo.tools import pdf
+from odoo.tools import format_list, pdf
 
 
 class IrActionsReport(models.Model):
@@ -73,6 +73,11 @@ class IrActionsReport(models.Model):
                 data.update({'display_name_in_footer': True})
             if any(x.move_type == 'entry' for x in invoices):
                 raise UserError(_("Only invoices could be printed."))
+            if awaiting_number := invoices.filtered(lambda move: move._is_awaiting_number()):
+                raise UserError(_(
+                    "%(invoices)s can not be printed before they get their number.",
+                    invoices=format_list(self.env, awaiting_number.mapped('display_name')),
+                ))
 
         return super()._pre_render_qweb_pdf(report_ref, res_ids=res_ids, data=data)
 

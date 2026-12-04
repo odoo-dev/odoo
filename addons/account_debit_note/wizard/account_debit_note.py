@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api
+from odoo.tools import format_list
 from odoo.tools.translate import _
 from odoo.exceptions import UserError
 
@@ -71,6 +72,11 @@ class AccountDebitNote(models.TransientModel):
 
     def create_debit(self):
         self.ensure_one()
+        if awaiting_number := self.move_ids.filtered(lambda move: move._is_awaiting_number()):
+            raise UserError(self.env._(
+                "Debit notes can not be created for %(moves)s before they get their number.",
+                moves=format_list(self.env, awaiting_number.mapped('display_name')),
+            ))
         new_moves = self.env['account.move']
         for move in self.move_ids.with_context(include_business_fields=True): #copy sale/purchase links
             default_values = self._prepare_default_values(move)

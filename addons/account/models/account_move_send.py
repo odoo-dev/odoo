@@ -5,7 +5,7 @@ from markupsafe import Markup
 
 from odoo import Command, _, api, models, modules, tools
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import OrderedSet
+from odoo.tools import OrderedSet, format_list
 
 from odoo.addons.account.tools import after_commit
 
@@ -163,6 +163,14 @@ class AccountMoveSend(models.AbstractModel):
                     ),
                 }
 
+        if awaiting_number := moves.filtered(lambda move: move._is_awaiting_number()):
+            alerts['account_awaiting_number'] = {
+                'level': 'info',
+                'message': _(
+                    "These documents will be sent once they get their number: %(documents)s",
+                    documents=format_list(self.env, awaiting_number.mapped('display_name')),
+                ),
+            }
         return alerts
 
     # -------------------------------------------------------------------------
@@ -840,6 +848,24 @@ class AccountMoveSend(models.AbstractModel):
         ) if 'sending_methods' in custom_settings else True
 
     @api.model
+    def _postpone_until_numbered(self, moves, **custom_settings):
+        """ Keep the moves waiting for their number (see account.move._is_numbering_deferred) to be sent by the
+        sending cron once numbered: their documents can not be generated before.
+        """
+        sending_data = {
+            'author_user_id': self.env.user.id,
+            'author_partner_id': self.env.user.partner_id.id,
+            # The settings that can be stored, the other ones are taken from the defaults
+            **{
+                key: custom_settings[key]
+                for key in ('sending_methods', 'extra_edis', 'invoice_edi_format')
+                if custom_settings.get(key)
+            },
+        }
+        for move in moves:
+            move.sending_data = move.sending_data or sending_data
+
+    @api.model
     def _generate_and_send_invoices_post_commit(self, moves, **kwargs):
         """ Generate and send the moves once the current transaction is committed.
         The moves are flagged as being sent in the current transaction, so that the ones that could not
@@ -881,6 +907,9 @@ class AccountMoveSend(models.AbstractModel):
         :param custom_settings: settings to apply instead of related partner's defaults settings.
         """
         self._check_sending_data(moves, **custom_settings)
+        if awaiting_number := moves.filtered(lambda move: move._is_awaiting_number()):
+            self._postpone_until_numbered(awaiting_number, **custom_settings)
+            moves -= awaiting_number
         moves_data = {
             move.sudo(): {
                 **self._get_default_sending_settings(move, from_cron=from_cron, **custom_settings),
