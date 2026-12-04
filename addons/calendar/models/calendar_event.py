@@ -743,7 +743,7 @@ class Meeting(models.Model):
             default = {}
         # We need to make sure that the attendee_ids are recreated with new ids to avoid sharing attendees between events
         # The copy should not have the same attendee status than the original event
-        default.update(partner_ids=[Command.set([])], attendee_ids=[Command.set([])])
+        default.update(partner_ids=[Command.set([])], attendee_ids=[Command.set([])], videocall_channel_id=False)
         copied_event = super().copy(default)
         copied_event.write({'partner_ids': [(Command.set(self.partner_ids.ids))]})
         return copied_event

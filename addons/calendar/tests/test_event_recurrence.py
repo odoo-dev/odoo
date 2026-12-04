@@ -307,6 +307,11 @@ class TestCreateRecurrentEvents(TestRecurrentEvents):
         detached_events[0]._create_videocall_channel()
         # after channel is created, all other events should have the same channel
         self.assertEqual(detached_events[0].videocall_channel_id.id, self.event.videocall_channel_id.id)
+        self.event.write({"count": 4, "recurrence_update": "all_events"})
+        recurrent_events = self.event.recurrence_id.calendar_event_ids
+        self.assertEqual(len(recurrent_events), 4)
+        for event in recurrent_events:
+            self.assertEqual(event.videocall_channel_id, self.event.videocall_channel_id)
 
     @freeze_time('2023-03-27')
     def test_backward_pass_dst(self):

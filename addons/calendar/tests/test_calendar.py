@@ -492,6 +492,20 @@ class TestCalendar(SavepointCaseWithUserDemo):
         })
         self.assertTrue(set(new_partners) == set(self.event_tech_presentation.videocall_channel_id.channel_partner_ids.ids), 'new partners must be invited to the channel')
 
+    def test_copy_event_with_videocall_channel(self):
+        event = self.CalendarEvent.create({
+            "name": "Meeting",
+            "start": "2011-04-30 16:00:00",
+            "stop": "2011-04-30 18:30:00",
+        })
+        event._set_discuss_videocall_location()
+        event._create_videocall_channel()
+        user = new_test_user(self.env, login="alice_user", groups="base.group_user")
+        self.assertNotIn(user.partner_id, event.videocall_channel_id.channel_partner_ids)
+        copied_event = event.with_user(user).copy()
+        self.assertEqual(copied_event.partner_ids, event.partner_ids)
+        self.assertFalse(copied_event.videocall_channel_id)
+
     def test_unauthorized_user_cannot_add_attendee(self):
         """ Check that a user that doesn't have access to a private event cannot add attendees to it """
         attendee_model = self.env['calendar.attendee'].with_user(self.user_demo.id)
