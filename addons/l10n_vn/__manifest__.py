@@ -33,6 +33,7 @@ This is the module to manage the accounting chart, bank information for Vietnam 
         'data/account_tax_report_data.xml',
         'security/ir.access.csv',
         'views/account_move_views.xml',
+        'views/account_tax_views.xml',
         'views/account_journal_views.xml',
         'views/res_bank_views.xml',
         'views/symbol_views.xml',
