@@ -14,17 +14,26 @@ it is read whole by every session of every contributor.
 
 Counts below are snapshots: re-check against the files and a `grep` before relying on them.
 
-## Snapshot (2026-12-03)
+## Snapshot (2026-12-04)
 
 - **Archived files fully triaged**: `test_move.py` (171/171 — file still to delete, task
   `delete-archive-test-move`), `test_move2.py`, `test_stock_return_picking.py`, `test_inventory.py` +
   `test_quant_inventory_mode.py`, `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
-  (deleted, history 37). The other 22 archived files are open tasks.
-- Last full run: `--test-tags /stock` **228/228, 0 errors** (history 37). The count drifts a little
-  between runs for reasons unrelated to the refactor; what matters is 0 failed / 0 errors.
-- Contributors so far: `arm` (everything up to 2026-11, plus a 2026-12-02 batch reconciled onto the
-  skill split — history 36), `lase` (the 2026-12-02 skill split and this layout), `amahm` (batch & wave,
-  history 37). In migrated `history/` and `decisions/`, "User" means `arm`.
+  (deleted, history 37), `test_quant.py` (68/68, deleted — task `triage-quant` done). The other 22
+  archived files are open tasks.
+- Last full run: `--test-tags /stock` **277/277, 0 errors**, confirmed on a real DB right after
+  rebasing `arm`'s `triage-quant` work (history 40-41, 247/247 on its own — an extended owner review
+  pass that kept finding more to cut after the suite was already green: 8 tests dropped outright
+  across several rounds, 2 merged into one, and 2 dropped exact-string assertions in the GS1 barcode
+  tests restored after being caught on review) onto `amahm`'s batch & wave work (history 37,
+  228/228 on its own). The rebase also needed a `test_comparison_review.html` fix: both tasks had
+  independently picked the `m6` id prefix for their new cluster section - `triage-quant`'s renamed to
+  `m9` to avoid the collision. The count drifts a little between runs for reasons unrelated to the
+  refactor; what matters is 0 failed / 0 errors.
+- Contributors so far: `arm` (everything up to 2026-11, plus 2026-12-02/04 batches reconciled onto
+  the skill split and the full `triage-quant` pass plus its owner review round — history 36, 38-41),
+  `lase` (the 2026-12-02 skill split and this layout), `amahm` (batch & wave, history 37). In
+  migrated `history/` and `decisions/`, "User" means `arm`.
 
 ## New layout (`addons/stock/tests/`)
 
@@ -35,7 +44,7 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
 | `test_transfer_flow.py` | `TestTransferFlow`, `TestTransferFlowMultiStep` | `stock.picking` / backorder behaviour, links between pickings, returns |
 | `test_warehouse_routing.py` | `TestWarehouseRouting`, `TestWarehouseRoutingMultiStep`, `TestWarehouseRoutingMultiCompany`, `TestPutaway` | routes, push/pull rules, replenishment, putaway |
 | `test_scrap.py` | `TestScrap` | scrap (second file of bucket 2) |
-| `test_inventory_adjustment.py` | `TestInventoryAdjustment` | quant counts, apply, conflicts |
+| `test_inventory_adjustment.py` | `TestInventoryAdjustment` | quant availability mechanics (first section - owner's call: `stock.quant` in general belongs here, not in `test_move.py`), quant counts, apply, conflicts |
 | `test_lot_serial.py` | `TestLotSerial` | lot/serial assignment mechanics |
 | `test_packing.py` | `TestPacking` | packages |
 | `test_reporting.py` | `TestReporting` (empty), `TestDeliverySlipReport` | reports, delivery slip |
@@ -50,10 +59,10 @@ Placement rules: decisions `move-vs-transfer-flow-dividing-line`, `multi-step-cl
 | # | Bucket | Target file | Open tasks |
 |---|---|---|---|
 | 1 | Transfer flow | `test_transfer_flow.py` | `triage-stock-flow`, `triage-immediate-and-picking-tours` |
-| 2 | Moves & reservation | `test_move.py`, `test_scrap.py` | `triage-move-lines`, `triage-quant` (removal strategy part) |
+| 2 | Moves & reservation | `test_move.py`, `test_scrap.py` | `triage-move-lines` |
 | 3 | Packaging | `test_packing.py` (renamed from `test_packaging.py` — decision `rename-test-packaging-to-test-packing`) | `triage-packing` |
 | 4 | Batch & wave | `test_batch_wave.py` | `triage-batch-wave` |
-| 5 | Inventory adjustments | `test_inventory_adjustment.py` | `triage-quant` (CRUD/relocate part) |
+| 5 | Inventory adjustments | `test_inventory_adjustment.py` | — (fully triaged) |
 | 6 | Serial/Lot | `test_lot_serial.py` | `triage-lot-serial` |
 | 7 | Warehouse, routing, replenishment | `test_warehouse_routing.py` | `triage-warehouse`, `triage-proc-rule`, `triage-old-rules`, `triage-replenish-orderpoint` |
 | 8 | Reporting & dashboards | `test_reporting.py` | `triage-reports`, `triage-report-tours-overview` |
@@ -83,7 +92,11 @@ One line each; the history entry has the full story. Add new ones here only if t
 - Tracked move without `picking_type_id`: `lot_name` is never resolved to a lot (01).
 - Confirm already reserves: receipts bypass reservation, other types default to `at_confirm` (01).
 - `quick_ref()` does no existence check; a deleted record fails later as `MissingError` (01).
-- `_gather(product, loc, strict=True)` without `lot_id` is only safe for untracked products (13).
+- `_gather(product, loc, strict=True)` requires an EXACT match on `lot_id`/`package_id`/`owner_id`
+  too, not just product+location - omitting one that the quant actually has (e.g. after changing its
+  lot or package) silently narrows the domain to "that field = False" and returns empty/wrong, not an
+  error. Bit this project repeatedly (13, 36, 39) - always pass every one of those four that the quant
+  in question actually carries, whenever `strict=True` is used (13).
 - Don't set a move's `date` inside a nested `move_ids` create command; write it after creation (21).
 - Multi-company in `setUpClass`: grant `company_ids` to `cls._test_user`, not `cls.env.user` (24).
 - `Form(record, view=<xmlid>)` works with kanban/list views too (25).
@@ -111,8 +124,38 @@ One line each; the history entry has the full story. Add new ones here only if t
   branch blocks setting `quantity` and `inventory_quantity` together (36).
 - `_apply_inventory()` creates a move even for a diff of exactly 0, unless under a
   `from_inverse_qty` context (36).
-- `stock.package`/`stock.quant` already grant full CRUD to `stock.group_stock_user` via
-  `ir.access.csv` — don't default to `with_user(self.user_stock_manager)` for them (36).
+- `stock.package`/`stock.quant` already grant `stock.group_stock_user` create/read/write (`cru`, no
+  `unlink`) via `ir.access.csv` — don't default to `with_user(self.user_stock_manager)` for them (36, 37).
 - A picking joining a batch takes the batch's `user_id`, cleared when the batch has none (37).
 - Auto wave moves a delivery's moves to split pickings at confirm: read `move_ids` before confirming (37).
 - A receipt set to 0 and `picked` in a validated batch stays `assigned` and leaves the batch, its move goes back to `confirmed` (37).
+- `_get_available_quantity`/`_update_available_quantity` both do `self = self.sudo()` as their first
+  line - no access boundary to test on them via a restricted user (37).
+- `_get_gather_domain()`'s non-strict branch uses `location_id 'child_of' location_id.id` - a parent
+  location's available quantity aggregates its sublocations by default; `strict=True` isolates the
+  exact location (37).
+- `_update_available_quantity` leaves a quant at `0`/`0` when it reaches zero, it doesn't delete it -
+  cleanup is a separate, deferred batch operation (`_unlink_zero_quants()`) (37).
+- `_update_reserved_quantity()` always returns `None` (its docstring claims `:return: available_quantity`
+  but the body has no `return`), its `strict` kwarg is accepted but never passed through, and it only
+  ever locks/updates one quant at a time - never distributes across several matching ones (38).
+- Reserving beyond what's available isn't blocked - it just pushes one quant further negative; the
+  default clamp-to-zero on `_get_available_quantity()` can hide this (aggregate reads unchanged while
+  the real number, visible via `allow_negative=True`, keeps getting worse) (38).
+- Reserving against a location with zero quants creates a brand new one out of thin air, at
+  `quantity=0` with `reserved_quantity` already set, rather than refusing or doing nothing (38).
+- `stock.quant.relocate`'s `dest_package_id` (and `stock.quant`'s own `package_id`) are gated
+  `groups="stock.group_tracking_lot"` in their views - a `Form` without that group can't read or set
+  them at all (`'dest_package_id' was not found in the view`); use `common.py`'s `_enable_packages()` (39).
+- A direct field write on an existing product (`self.product.categ_id = ...`,
+  `.property_stock_inventory = ...`), not just `.create()`, still needs
+  `with_user(self.user_stock_manager)` - `product.group_product_manager` gates product writes either way (39).
+- `move_quants(package_dest_id=False, unpack=False)` (the relocate wizard's own call) automatically
+  preserves the quant's existing package when no destination package is given - `False` means "keep
+  it", not "clear it" (39).
+- `product.template.categ_id` has no model-level default (no `required=True`, no default function) -
+  `common.py`'s `self.product` fixture is created without one, so `self.product.categ_id` is just
+  `False`. Writing a category-level field (`removal_strategy_id`, `packaging_reserve_method`, ...) onto
+  an empty `categ_id` is a silent no-op, not an error - always create and assign a dedicated
+  `product.category` first rather than mutating `self.product.categ_id` in place or reaching for a
+  demo/data-only category like `product.product_category_goods` (40).

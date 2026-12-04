@@ -90,3 +90,114 @@ class TestPacking(TestStockCommon):
 
         self.assertEqual(len(delivery.move_line_ids), 2)
         self.assertNotEqual(line_product.result_package_id, line_other.result_package_id)
+
+    # ---- Removal strategy: least-packages ----
+
+    def _set_least_packages_strategy(self):
+        """ Give `self.product` its own dedicated category, forcing the
+        least-packages removal strategy on it - scoped to this test only
+        (rolls back with the transaction, same as any other test state). """
+        least_packages_strategy = self.env['product.removal'].search([('method', '=', 'least_packages')])
+        category = self.env['product.category'].with_user(self.user_stock_manager).create({
+            'name': 'Least Packages', 'removal_strategy_id': least_packages_strategy.id,
+        })
+        self.product.with_user(self.user_stock_manager).categ_id = category
+
+    def _generate_packaged_stock(self, loose_qty=0, packages=()):
+        """ Receive `self.product` into stock: `loose_qty` units with no
+        package, plus one separate `stock.package` for each
+        `{'qty_per_package': ..., 'package_count': ...}` dict in `packages`
+        (e.g. `{'qty_per_package': 5, 'package_count': 10}` is 10 packages
+        of 5 units each - 50 units total, in 10 packages). """
+        move = self._create_move(self.product, self.supplier_location, self.stock_location)
+        move._action_confirm()
+
+        new_packages = self.env['stock.package'].create([{}] * sum(p['package_count'] for p in packages))
+        move_line_vals = [{'quantity': loose_qty}] if loose_qty else []
+        for pack in packages:
+            for _dummy in range(pack['package_count']):
+                package, new_packages = new_packages[0], new_packages[1:]
+                move_line_vals.append({'quantity': pack['qty_per_package'], 'result_package_id': package.id})
+        for vals in move_line_vals:
+            vals.update({
+                'move_id': move.id,
+                'product_id': self.product.id,
+                'uom_id': self.product.uom_id.id,
+                'location_id': self.supplier_location.id,
+                'location_dest_id': self.stock_location.id,
+            })
+        self.env['stock.move.line'].create(move_line_vals)
+        move.picked = True
+        move._action_done()
+
+    def test_least_packages_strategy_prefers_a_whole_matching_package(self):
+        """ The least-packages removal strategy prefers taking one whole
+        matching package over loose units, even when loose units alone
+        would be enough. """
+        self._set_least_packages_strategy()
+        self._generate_packaged_stock(loose_qty=2000, packages=[
+            {'qty_per_package': 5, 'package_count': 10},
+            {'qty_per_package': 50, 'package_count': 10},
+            {'qty_per_package': 1000, 'package_count': 2},
+        ])
+
+        move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=1000)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(len(move.move_line_ids), 1)
+        self.assertTrue(move.move_line_ids.package_id)
+
+    def test_least_packages_strategy_picks_the_minimal_set_of_packages(self):
+        """ The least-packages removal strategy picks the smallest possible
+        number of packages/lines that exactly cover the demand. """
+        self._set_least_packages_strategy()
+        self._generate_packaged_stock(packages=[
+            {'qty_per_package': 5, 'package_count': 10},
+            {'qty_per_package': 50, 'package_count': 10},
+            {'qty_per_package': 1000, 'package_count': 2},
+        ])
+
+        move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=1280)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(len(move.move_line_ids), 12)
+        self.assertRecordValues(
+            move.move_line_ids,
+            [{'quantity_product_uom': 1000}] + [{'quantity_product_uom': 50}] * 5 + [{'quantity_product_uom': 5}] * 6)
+
+    def test_least_packages_strategy_falls_back_to_the_best_leaf_when_no_exact_match(self):
+        """ When no combination of packages exactly matches the demand, the
+        strategy falls back to the best leaf found by its A* search. """
+        self._set_least_packages_strategy()
+        self._generate_packaged_stock(loose_qty=2, packages=[
+            {'qty_per_package': 5, 'package_count': 2},
+            {'qty_per_package': 10, 'package_count': 5},
+        ])
+
+        move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=13)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(len(move.move_line_ids), 2)
+        self.assertRecordValues(move.move_line_ids, [{'quantity_product_uom': 10}, {'quantity_product_uom': 3}])
+        self.assertEqual(move.move_line_ids[1].package_id.quant_ids.quantity, 5)
+
+    def test_least_packages_strategy_returns_everything_when_stock_is_short(self):
+        """ When there isn't enough stock to fill the demand at all, the
+        strategy just returns everything available. """
+        self._set_least_packages_strategy()
+        self._generate_packaged_stock(loose_qty=2, packages=[
+            {'qty_per_package': 5, 'package_count': 2},
+            {'qty_per_package': 10, 'package_count': 5},
+        ])
+
+        move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=90)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(len(move.move_line_ids), 8)
+        self.assertRecordValues(
+            move.move_line_ids,
+            [{'quantity_product_uom': 2}] + [{'quantity_product_uom': 10}] * 5 + [{'quantity_product_uom': 5}] * 2)

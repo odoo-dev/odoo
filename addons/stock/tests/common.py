@@ -360,6 +360,8 @@ class TestStockCommon(BaseCommon):
             return wizard.process_cancel_backorder()
         return wizard.process()
 
+    # ---- Batch & wave ----
+
     def _add_pickings_to_batch(self, pickings, batch=None, **values):
         """ Put `pickings` in a batch through the `stock.picking.to.batch`
         wizard.
@@ -398,6 +400,15 @@ class TestStockCommon(BaseCommon):
         ).create(wizard_values)
         wizard.attach_pickings()
         return move_lines.batch_id
+
+    @classmethod
+    def _enable_batch(cls):
+        """ Grant `cls.user_stock_manager` `stock.group_stock_picking_batch` -
+        needed for auto batch and auto wave on transfers built by
+        `_create_picking()`, which run as that user and only for a user in
+        the group. """
+        batch_group = cls.quick_ref('stock.group_stock_picking_batch')
+        cls.user_stock_manager.sudo().group_ids = [Command.link(batch_group.id)]
 
     def _create_warehouse(self, name, code, **values):
         warehouse_values = {
@@ -443,11 +454,11 @@ class TestStockCommon(BaseCommon):
         lot_group = self.quick_ref('stock.group_production_lot')
         (self.user_stock_manager | self.user_stock_user).sudo().group_ids = [Command.link(lot_group.id)]
 
-    @classmethod
-    def _enable_batch(cls):
-        """ Grant `cls.user_stock_manager` `stock.group_stock_picking_batch` -
-        needed for auto batch and auto wave on transfers built by
-        `_create_picking()`, which run as that user and only for a user in
-        the group. """
-        batch_group = cls.quick_ref('stock.group_stock_picking_batch')
-        cls.user_stock_manager.sudo().group_ids = [Command.link(batch_group.id)]
+    def _enable_packages(self):
+        """ Grant both `self.user_stock_manager` and `self.user_stock_user`
+        `stock.group_tracking_lot` - needed for anything that reads or
+        writes a quant's/wizard's own `package_id`-family fields through a
+        `Form` (e.g. `stock.quant.relocate`'s `dest_package_id`), which are
+        gated behind this group in their views. """
+        package_group = self.quick_ref('stock.group_tracking_lot')
+        (self.user_stock_manager | self.user_stock_user).sudo().group_ids = [Command.link(package_group.id)]

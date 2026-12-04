@@ -45,8 +45,9 @@ progresses. If something here looks stale or wrong, fix it in the same change.
     validate (including the immediate-validate wizard/backorder/error matrix),
     chaining pickings together, returns & exchanges. `TestTransferFlow`.
   - `test_move.py` — `stock.move`/`stock.move.line` mechanics:
-    reservation, removal strategy, UoM conversion, editing a reserved or a done
-    move, without going through a full picking flow. `TestStockMove`
+    reservation, removal strategy (closest/FIFO/LIFO), UoM conversion, the
+    quants cache built during `_action_done()`, editing a reserved or a
+    done move, without going through a full picking flow. `TestStockMove`
     (plain move-level) + `TestStockMoveMultiStep` (reservation across a
     real chained pick → ship delivery).
   - `test_scrap.py` — `stock.move.is_scrap`/`action_scrap()` behavior: impact
@@ -58,10 +59,14 @@ progresses. If something here looks stale or wrong, fix it in the same change.
     `TestWarehouseRouting` (routing/replenishment, not yet filled in) +
     `TestPutaway`.
   - `test_packing.py` — put in pack, package propagation, negative-quant
-    reconciliation.
+    reconciliation, the least-packages removal strategy (A*-search over
+    package combinations).
   - `test_batch_wave.py` — batch and wave picking.
-  - `test_inventory_adjustment.py` — inventory counts (apply/revert), direct
-    quant CRUD, relocating stock.
+  - `test_inventory_adjustment.py` — quant-level mechanics
+    (`_get_available_quantity`/`_update_available_quantity`/
+    `_update_reserved_quantity`), inventory counts (apply/revert), direct
+    quant CRUD and constraints, in-date tracking, GS1 barcode
+    generation, and the relocate wizard.
   - `test_lot_serial.py` — lot/serial tracking, serial number generation.
   - `test_reporting.py` — stock reports and the inventory overview dashboard.
   - `test_multicompany.py` — multi-company access, routing, quant visibility,
@@ -200,6 +205,11 @@ progresses. If something here looks stale or wrong, fix it in the same change.
 - `_enable_batch()` — grants `stock.group_stock_picking_batch` to
   `cls.user_stock_manager`, for a class relying on auto batch or auto wave
   (transfers built by `_create_picking()` run as that user).
+- `_enable_packages()` — grants `stock.group_tracking_lot` to both
+  `self.user_stock_manager` and `self.user_stock_user`, for a test that
+  reads or writes a quant's/wizard's own `package_id`-family fields through
+  a `Form` (e.g. `stock.quant.relocate`'s `dest_package_id`), gated behind
+  this group in their views.
 - `_process_backorder_wizard(action, cancel_backorder=False)` — processes the
   `stock.backorder.confirmation` wizard action returned by `button_validate()` /
   `stock.picking.batch.action_done()`.

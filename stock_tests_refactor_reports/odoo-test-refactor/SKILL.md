@@ -435,7 +435,60 @@ below).
    check what the code actually does for that case — rather than
    assuming "dropped" settled the question for good; the original test
    may simply have failed to assert the interesting part.
-
+22. **Don't consolidate several simple archived tests into one bigger
+   test just because they share the same underlying formula/mechanism,
+   when each one covers a basic, essential case on its own.** User: "keep
+   test_get_available_quantity_* separate since they are simple but test
+   basic and essential feature." First draft folded 6 small
+   `test_get_available_quantity_*` tests (no quants, one quant, several
+   quants, reservation subtracted, clamped-negative, allow_negative) into
+   one incremental test walking through all of them - User's correction
+   split them back into 6 separate, clearly-named tests. The
+   consolidation instinct (point 1's research pass, point 6's clean-base
+   rewrite) is for genuinely duplicate/near-duplicate archived tests, not
+   for a family of small, distinct, foundational scenarios that each
+   deserve to fail independently and be found by name.
+23. **A model-level bucket assignment can be more specific than the
+   module-level placement rule it looks like it falls under.** First
+   placed `stock.quant`'s own `_get_available_quantity`/
+   `_update_available_quantity` mechanics in the move bucket, reasoning
+   that moves are quant mechanics' biggest consumer - User corrected it:
+   "put the quant mechanics in test_inventory. stock.quant in general
+   make reference to the inventory now" - i.e. the model itself (not
+   which feature happens to exercise it most) decides the bucket. Also:
+   "it would be great to have simple unit tests that check the base at
+   the beginning of file" - foundational, low-level unit tests for a
+   model's own core API belong as the *first* section of whichever file
+   now owns that model, not wherever placement happens to feel most
+   natural by usage.
+24. **After changing a quant's `lot_id`/`package_id`/`owner_id`, re-gather
+   it with `strict=True` by passing that same field again - not just
+   product+location.** `_get_gather_domain()`'s strict branch matches all
+   four fields exactly; omitting one that the quant actually carries
+   silently narrows the domain to "that field = False", returning empty
+   or the wrong quant - not an error, just a wrong-looking assertion
+   failure that reads like a product bug. This single mistake (forgetting
+   `lot_id=`/`package_id=` on a post-change `_gather(..., strict=True)`
+   call) caused the large majority of first-pass failures in the
+   `triage-quant` bulk solo pass (history 39) - 8+ separate tests, several
+   different root-cause-looking symptoms (`False != 'expected'`,
+   `0 != 1`, `stock.lot(46,) != stock.lot()`, `stock.package() !=
+   stock.package(6,)`) that were all, in the end, this exact same bug.
+   Before writing a `_gather(..., strict=True)` call to check a quant
+   after any operation that could have changed its lot/package/owner,
+   check this first (STATE.md gotchas already flagged the `lot_id` half
+   of this since history 13 - it clearly wasn't internalized strongly
+   enough to prevent recurring, hence spelling it out as its own rule
+   here too).
+25. **Before closing out an archived file as fully triaged, diff every
+   `def test_` name in it against every archived test name mentioned
+   anywhere in its triage log - don't just trust that a cluster-by-cluster
+   (or solo-pass) read-through was exhaustive.** A solo pass over
+   `archive/test_quant.py` (history 39) missed one test entirely
+   (`test_change_tracking_1`) - not dropped, not merged, just absent from
+   every cluster list, found only by this exact name-for-name audit right
+   before deleting the file. Cheap insurance, worth doing on every file
+   before marking its triage task `done`.
 
 ## Where things live
 

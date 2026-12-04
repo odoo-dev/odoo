@@ -515,6 +515,25 @@ class TestStockMove(TestStockCommon):
             {'quantity': 3.0, 'location_id': shelf_1.id, 'lot_id': lot1.id, 'package_id': False},
         ])
 
+    def test_making_a_product_storable_retroactively_reserves_an_already_set_move(self):
+        """ A consumable move never reserves a quant - but flipping the
+        product to storable after the move's quantity is already set
+        retroactively creates the matching reserved quant, catching the
+        move's state up to where it should have been all along. """
+        consumable = self._create_product(name='Consumable', is_storable=False)
+        shelf = self._create_location('Shelf')
+        move = self._create_move(consumable, self.stock_location, shelf, product_uom_qty=5)
+        move._action_confirm()
+        move.quantity = 5
+
+        quant = self.env['stock.quant']._gather(consumable, self.stock_location, strict=True)
+        self.assertEqual(sum(quant.mapped('reserved_quantity')), 0)
+
+        consumable.with_user(self.user_stock_manager).is_storable = True
+
+        quant = self.env['stock.quant']._gather(consumable, self.stock_location, strict=True)
+        self.assertEqual(sum(quant.mapped('reserved_quantity')), 5)
+
     # ---- Forecast availability ----
 
     def test_move_quantity_in_move_uom_forecast_in_product_uom(self):
@@ -1210,6 +1229,106 @@ class TestStockMove(TestStockCommon):
         quant_lot2 = self.env['stock.quant']._gather(self.product_lot, pack_location, lot_id=lot2, strict=True)
         self.assertAlmostEqual(quant_lot2.in_date, initial_in_date_lot2, delta=timedelta(seconds=1))
 
+    def test_fifo_removal_strategy_picks_the_earliest_in_date_lot(self):
+        """ The default removal strategy is FIFO: of two lots received at
+        different times, the one received earlier is picked first. """
+        fifo_strategy = self.env['product.removal'].search([('method', '=', 'fifo')])
+        self.stock_location.with_user(self.user_stock_manager).removal_strategy_id = fifo_strategy
+        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
+        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        recent = Datetime.now()
+        older = recent - timedelta(days=5)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1, in_date=recent)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2, in_date=older)
+
+        move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(move.move_line_ids.lot_id, lot2)
+
+    def test_lifo_removal_strategy_picks_the_latest_in_date_lot(self):
+        """ LIFO reverses the default: the most recently received lot is
+        picked first. """
+        lifo_strategy = self.env['product.removal'].search([('method', '=', 'lifo')])
+        self.stock_location.with_user(self.user_stock_manager).removal_strategy_id = lifo_strategy
+        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
+        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        recent = Datetime.now()
+        older = recent - timedelta(days=5)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot1, in_date=recent)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot2, in_date=older)
+
+        move = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertEqual(move.move_line_ids.lot_id, lot1)
+
+    def test_closest_location_removal_strategy_picks_the_nearer_lot(self):
+        """ The 'Closest location' strategy picks the lot sitting in the
+        alphabetically-first sublocation, regardless of when it arrived. """
+        self.env.user.with_user(self.user_stock_manager).write(
+            {'group_ids': [Command.link(self.quick_ref('stock.group_stock_multi_locations').id)]})
+        closest_strategy = self.env['product.removal'].search([('method', '=', 'closest')])
+        self.stock_location.with_user(self.user_stock_manager).removal_strategy_id = closest_strategy
+        shelf_1 = self._create_location('Shelf 1')
+        shelf_2 = self._create_location('Shelf 2')
+        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
+        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf_2, 1, lot_id=lot1)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, shelf_1, 1, lot_id=lot2)
+
+        form = Form(self.env['stock.picking'].with_context(default_picking_type_id=self.picking_type_out.id))
+        form.location_id = self.stock_location
+        with form.move_ids.new() as move_form:
+            move_form.product_id = self.product_serial
+            move_form.product_uom_qty = 1
+        picking = form.save()
+        picking.action_confirm()
+
+        self.assertEqual(picking.move_ids.lot_ids, lot2)
+
+    def test_closest_location_removal_strategy_picks_the_nearer_quant(self):
+        """ Same 'Closest location' strategy, untracked product: requesting
+        less than one sublocation holds takes it from the nearer one first,
+        then spills into the next. """
+        closest_strategy = self.env['product.removal'].search([('method', '=', 'closest')])
+        self.stock_location.with_user(self.user_stock_manager).removal_strategy_id = closest_strategy
+        shelf_1 = self._create_location('Shelf 1')
+        shelf_2 = self._create_location('Shelf 2')
+        self.env['stock.quant'].create({'product_id': self.product.id, 'location_id': shelf_1.id, 'quantity': 2})
+        self.env['stock.quant'].create({'product_id': self.product.id, 'location_id': shelf_2.id, 'quantity': 3})
+
+        quants = self.env['stock.quant']._get_reserve_quantity(self.product, self.stock_location, 3)
+
+        self.assertEqual(quants[0][1], 2)
+        self.assertEqual(quants[0][0].location_id, shelf_1)
+        self.assertEqual(quants[1][1], 1)
+        self.assertEqual(quants[1][0].location_id, shelf_2)
+
+    def test_full_packaging_reservation_only_reserves_whole_packs(self):
+        """ "Reserve Only Full Packagings" caps a delivery's reservation at
+        the largest multiple of the packaging UoM actually in stock -
+        never a partial pack. """
+        category = self.env['product.category'].with_user(self.user_stock_manager).create({
+            'name': 'Full Packagings Only', 'packaging_reserve_method': 'full',
+        })
+        self.product.with_user(self.user_stock_manager).categ_id = category
+        delivery = self._deliver(moves=[(self.product, 20)], validate=False)
+        delivery.move_ids.packaging_uom_id = self.uom_pack_6
+
+        # Only 1 full 6-pack in stock (10 // 6 = 1): reservation caps at 6.
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 10)
+        delivery.action_confirm()
+        self.assertEqual(delivery.move_ids.quantity, 6)
+
+        # Plenty in stock: reservation caps at the largest multiple of 6
+        # not exceeding the demand of 20, i.e. 18.
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 50)
+        delivery.action_assign()
+        self.assertEqual(delivery.move_ids.quantity, 18)
+
     # ---- UoM conversion ----
 
     def test_edit_reserved_line_uom_recomputes_quant_reservation(self):
@@ -1328,6 +1447,21 @@ class TestStockMove(TestStockCommon):
         quant = self.env['stock.quant']._gather(oz_product, self.stock_location)
         self.assertEqual(quant.reserved_quantity, 0)
 
+    def test_serial_tracked_product_cannot_reserve_a_fractional_quantity(self):
+        """ A serial-tracked product only ever exists in whole units -
+        reserving a fractional demand (1.1) rounds down to what full units
+        are actually available, never reserving a fraction of one. """
+        lot1 = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_serial.id})
+        lot2 = self.env['stock.lot'].create({'name': 'lot2', 'product_id': self.product_serial.id})
+        for lot in (lot1, lot2):
+            self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot)
+
+        move = self._create_move(self.product_serial, self.stock_location, self.customer_location, product_uom_qty=1.1)
+        move._action_confirm()
+        move._action_assign()
+
+        self.assertFalse(move.quantity)
+
     # ---- Mixed lot/serial tracking reservation ----
 
     def test_reservation_spans_tracked_and_untracked_quants(self):
@@ -1442,6 +1576,33 @@ class TestStockMove(TestStockCommon):
 
         self._check_inventory(self.product_serial, {self.stock_location: 10}, lot=serial1)
         self._check_inventory(self.product_serial, {self.stock_location: -1}, lot=serial2)
+
+    # ---- Caching during _action_done ----
+
+    def test_a_new_move_does_not_disturb_an_already_reserved_lots_quant(self):
+        """ A delivery reserved (via FIFO) against one lot's quant isn't
+        disturbed when a second, unrelated delivery is confirmed and
+        reserves the other lot instead. """
+        lot_reserved = self.env['stock.lot'].create({'name': 'Reserved', 'product_id': self.product_serial.id})
+        lot_other = self.env['stock.lot'].create({'name': 'Other', 'product_id': self.product_serial.id})
+        recent = Datetime.now()
+        older = recent - timedelta(days=5)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot_reserved, in_date=older)
+        self.env['stock.quant']._update_available_quantity(self.product_serial, self.stock_location, 1, lot_id=lot_other, in_date=recent)
+
+        first_delivery = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
+        first_delivery._action_confirm()
+        first_delivery._action_assign()
+        self.assertEqual(first_delivery.move_line_ids.lot_id, lot_reserved)
+
+        second_delivery = self._out_move(self.product_serial, product_uom_qty=1, validate=False)
+        second_delivery._action_confirm()
+        second_delivery._action_assign()
+        self.assertEqual(second_delivery.move_line_ids.lot_id, lot_other)
+
+        reserved_quant = self.env['stock.quant']._gather(self.product_serial, self.stock_location, lot_id=lot_reserved, strict=True)
+        self.assertEqual(reserved_quant.reserved_quantity, 1)
+        self.assertEqual(first_delivery.state, 'assigned')
 
 
 class TestStockMoveMultiStep(TestStockCommon):

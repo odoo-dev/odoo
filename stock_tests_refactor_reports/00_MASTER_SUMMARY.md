@@ -26,15 +26,15 @@ one test now lives in `test_warehouse_routing.py` instead.
 
 | Bucket file | Status |
 |---|---|
-| `test_move.py` | **In progress** — 87 tests across 3 classes (`TestStockMove` 69 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
+| `test_move.py` | **In progress** — 95 tests across 3 classes (`TestStockMove` 77 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
 | `test_warehouse_routing.py` | **In progress** — 22 tests across 3 classes (`TestWarehouseRouting` 8 + `TestWarehouseRoutingMultiCompany` 1 + `TestPutaway` 13), see §2 |
 | `test_transfer_flow.py` | **In progress** — 41 tests across 2 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4), see §2 |
 | `test_scrap.py` | **In progress** — 10 tests (`TestScrap`), see §2 |
-| `test_packing.py` | **In progress** — 3 tests (`TestPacking`), see §2 |
+| `test_packing.py` | **In progress** — 7 tests (`TestPacking`), see §2 |
 | `test_reporting.py` | **In progress** — 6 tests (`TestDeliverySlipReport`), see §2 |
-| `test_lot_serial.py` | **In progress** — 7 tests (`TestLotSerial`), see §2 |
+| `test_lot_serial.py` | **In progress** — 8 tests (`TestLotSerial`), see §2 |
 | `test_batch_wave.py` | **In progress** - 30 tests across 2 classes (`TestBatchWave` 20 + `TestBatchWaveAuto` 10), see §2 |
-| `test_inventory_adjustment.py` | **In progress** — 20 tests (`TestInventoryAdjustment`), see §2 |
+| `test_inventory_adjustment.py` | **In progress** — 58 tests (`TestInventoryAdjustment`), see §2 |
 | ~~`test_multicompany.py`~~ | **Deleted** - its one test moved to `test_warehouse_routing.py` |
 
 **Archived files fully triaged**: `archive/test_move.py` (171 test methods -
@@ -47,7 +47,8 @@ methods across 6 classes, the second-largest),
 tests across both - see `test_inventory.md`), and, together as one batch,
 `archive/test_batch_picking.py` + `archive/test_wave_picking.py` +
 `archive/test_auto_waving.py` (45 tests, files deleted - see
-`test_batch_wave.md`). The other 22 archived
+`test_batch_wave.md`), and `archive/test_quant.py`
+(68 tests, now **deleted** - see `test_quant.md`). The other 22 archived
 files haven't been looked at yet since the initial coverage pass (see §4
 for what that pass found, kept for when their turn comes).
 
@@ -73,6 +74,28 @@ isn't:
 - `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
   (→ `test_batch_wave.py`): **reviewed** by the task owner (amahm), see
   `test_batch_wave.md`.
+- `test_quant.py` (→ mostly `test_inventory_adjustment.py`, plus
+  `test_move.py`, `test_packing.py`, and one test in `test_lot_serial.py`)
+  — **reviewed, owner signed off**. Done as a solo pass at the owner's
+  own request ("do all the clusters, I will review all at once" -
+  decision `solo-full-file-triage`), first verified green on a real DB
+  (258/258, 0 errors) after a bug-fixing round of its own (history
+  36-39). The owner's own review then went through every test live,
+  across several rounds: 13 archived tests ended up dropped outright
+  (quant-forbidden-field tests the owner didn't want protected; a
+  consignment test and a packaging-rounding test that didn't actually
+  exercise what their names claimed; a multi-company relocate test too
+  advanced for the wizard layer; a packaged-adjustment test, a
+  tracked-product auto-apply test, and an `_action_done` cache-scoping
+  test, each already covered by/observable through more basic tests
+  elsewhere), 2 merged into one, 2 dropped exact-string assertions in
+  the GS1 barcode tests restored after being caught on review, the
+  least-packages removal-strategy cluster moved to `test_packing.py`
+  (it's package-centric), and one overbuilt integration test (an
+  entire-pack-transfer scenario) rewritten onto a much simpler
+  FIFO-on-serial scenario proving the same point (history 40-41). Final:
+  **247/247, 0 errors**. See `test_quant.md` for the full test-by-test
+  detail.
 
 **`test_move.py` triage: COMPLETE.** Every one of its 170 original test
 methods has now been examined and decided — kept/ported, dropped, merged,
@@ -507,7 +530,7 @@ case.
 
 Final: `test_move_reservation.py` 1,097 lines/54 tests (the original 45 +
 3 of the 4 new initial-demand tests, the 4th having moved out, +
-`TestMoveReservationMultiStep`'s 6); `test_transfer_flow.py` 258
+`TestMoveReservationMultiStep`'s 6); `test_transfer_flow.py` 257
 lines/11 tests (9 + 2 new, new "Shipping policy" section). Real DB run,
 full `/stock` tag: 97/97 passing, 0 errors. Combined across the four
 active bucket files: 87/87 passing, 0 errors, ~9,648 queries, ~10.5s.
@@ -1874,3 +1897,6 @@ structure anyway, so it's directional, not a checklist):
 - `test_move2.md` — same, for `archive/test_move2.py` (triaged solo, not
   cluster-by-cluster - see the note at the top of that file).
 - `test_batch_wave.md`: same, for the three batch & wave archived files.
+- `test_quant.md` — same, for `archive/test_quant.py` (clusters A/B
+  cluster-by-cluster with the owner, clusters C-J as a solo pass, then an
+  extended owner review pass across several rounds - see §1).

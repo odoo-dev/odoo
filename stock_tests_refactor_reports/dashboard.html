@@ -101,23 +101,23 @@
   <div class="card">
     <div class="metrics-grid">
       <div class="metric">
-        <div class="num">8 / 30</div>
+        <div class="num">9 / 30</div>
         <div class="lbl">archived files fully triaged</div>
       </div>
       <div class="metric">
-        <div class="num">340 / 709</div>
+        <div class="num">408 / 709</div>
         <div class="lbl">archived tests decided so far</div>
       </div>
     </div>
     <p style="color: var(--muted); font-size: 12.5px; margin: 16px 0 6px;">Of all archived tests that ever existed — kept/ported vs. dropped vs. still untriaged:</p>
     <div class="stack-track">
-      <div class="stack-seg" style="width: 36.0%; background: var(--kept);" title="Kept / ported — 255">255</div>
-      <div class="stack-seg" style="width: 12.0%; background: var(--dropped);" title="Dropped — 85">85</div>
+      <div class="stack-seg" style="width: 43.7%; background: var(--kept);" title="Kept / ported — 310">310</div>
+      <div class="stack-seg" style="width: 13.8%; background: var(--dropped);" title="Dropped — 98">98</div>
     </div>
     <div class="legend">
-      <span><i class="swatch" style="background:var(--kept)"></i>Kept / ported (255)</span>
-      <span><i class="swatch" style="background:var(--dropped)"></i>Dropped (85)</span>
-      <span><i class="swatch" style="background:var(--pending-track)"></i>Not yet triaged (369)</span>
+      <span><i class="swatch" style="background:var(--kept)"></i>Kept / ported (310)</span>
+      <span><i class="swatch" style="background:var(--dropped)"></i>Dropped (98)</span>
+      <span><i class="swatch" style="background:var(--pending-track)"></i>Not yet triaged (301)</span>
     </div>
   </div>
 
@@ -126,14 +126,14 @@
     <table>
       <thead><tr><th>Test file</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>test_move.py</td><td class="status-progress">In progress — 87 tests, 3 classes</td></tr>
+        <tr><td>test_move.py</td><td class="status-progress">In progress — 95 tests, 3 classes</td></tr>
         <tr><td>test_warehouse_routing.py</td><td class="status-progress">In progress — 22 tests, 3 classes</td></tr>
         <tr><td>test_transfer_flow.py</td><td class="status-progress">In progress — 41 tests, 2 classes</td></tr>
         <tr><td>test_scrap.py</td><td class="status-progress">In progress — 10 tests</td></tr>
-        <tr><td>test_packing.py</td><td class="status-progress">In progress — 3 tests</td></tr>
+        <tr><td>test_packing.py</td><td class="status-progress">In progress — 7 tests</td></tr>
         <tr><td>test_reporting.py</td><td class="status-progress">In progress — 6 tests</td></tr>
-        <tr><td>test_lot_serial.py</td><td class="status-progress">In progress — 7 tests</td></tr>
-        <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 20 tests</td></tr>
+        <tr><td>test_lot_serial.py</td><td class="status-progress">In progress — 8 tests</td></tr>
+        <tr><td>test_inventory_adjustment.py</td><td class="status-progress">In progress — 58 tests</td></tr>
         <tr><td>test_batch_wave.py</td><td class="status-progress">In progress - 30 tests, 2 classes</td></tr>
         <tr><td style="text-decoration: line-through; color: var(--muted);">test_multicompany.py</td><td class="status-empty">Deleted — its one test moved to test_warehouse_routing.py</td></tr>
       </tbody>
@@ -162,7 +162,8 @@
     Local file, not published — open directly from <code>stock_tests_refactor_reports/dashboard.html</code>.
     For the "why" behind any number here: <code>00_MASTER_SUMMARY.md</code> (overall status/metrics) and,
     per archived file, <code>test_move.md</code> / <code>test_move2.md</code> /
-    <code>test_stock_return_picking.md</code> / <code>test_inventory.md</code> / <code>test_batch_wave.md</code>.
+    <code>test_stock_return_picking.md</code> / <code>test_inventory.md</code> / <code>test_batch_wave.md</code> /
+    <code>test_quant.md</code>.
   </footer>
 </div>
 </body>

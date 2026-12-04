@@ -44,6 +44,36 @@ class TestLotSerial(TestStockCommon):
         warning = move.onchange({'lot_ids': [Command.link(serial.id)]}, ['lot_ids'], {'lot_ids': {'context': {}}})
         self.assertIn('Unavailable Serial numbers', warning.get('warning', {}).get('message', ''))
 
+    def test_returning_and_re_receiving_the_same_serial_does_not_raise(self):
+        """ Receiving a serial, returning it in a package, then confirming a
+        brand new receipt reusing that same serial name doesn't incorrectly
+        trip the "max 1 unit per serial" constraint - the returned serial's
+        own quant is recognized, not double-counted against the new one. """
+        receipt1 = self._receipt(moves=[(self.product_serial, 1)], validate=False)
+        receipt1.action_confirm()
+        receipt1.move_line_ids.lot_name = 'sn1'
+        self._validate_picking(receipt1, confirm=False)
+        lot = receipt1.move_line_ids.lot_id
+
+        return_picking = receipt1._create_return()
+        return_picking.move_ids.product_uom_qty = 1
+        return_picking.action_assign()
+        return_picking.with_user(self.user_stock_manager).action_put_in_pack()
+        self._validate_picking(return_picking, confirm=False, assign=False)
+
+        self.assertEqual(return_picking.move_line_ids.lot_id, lot)
+        self.assertTrue(return_picking.move_line_ids.result_package_id)
+
+        receipt2 = self._receipt(moves=[(self.product_serial, 1)], validate=False)
+        receipt2.action_confirm()
+        receipt2.move_line_ids.lot_name = 'sn1'
+        self._validate_picking(receipt2, confirm=False)
+
+        final_quant = self.env['stock.quant']._gather(self.product_serial, self.stock_location, lot_id=lot, strict=True)
+        self.assertEqual(len(final_quant), 1)
+        self.assertEqual(final_quant.lot_id.name, 'sn1')
+        self.assertEqual(receipt2.state, 'done')
+
     def test_setting_move_lot_ids_guesses_each_lines_location_and_package(self):
         """ Setting serial numbers directly on the move creates one line per
         serial, each guessing its source location (and package) from where

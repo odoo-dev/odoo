@@ -17,6 +17,10 @@ Triage every test of `archive/test_stock_lot.py` and `archive/test_generate_seri
 
 ## Notes
 - `product_expiry` imports `test_generate_serial_numbers` (cross-addon, leave it broken for now).
+- `test_lot_serial.py` already has one test from a *different* task (`triage-quant`, history 39):
+  `test_returning_and_re_receiving_the_same_serial_does_not_raise` (from `archive/test_quant.py`,
+  moved here since it's fundamentally about serial mechanics around returns). Not part of this
+  file's own two archived files - don't re-triage it, it's already decided.
 
 ## Where I stopped
 (not started)
