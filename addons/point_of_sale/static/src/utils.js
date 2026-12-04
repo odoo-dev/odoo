@@ -2,6 +2,7 @@
 
 import { session } from "@web/session";
 import { cookie } from "@web/core/browser/cookie";
+import { getBundle } from "@web/core/assets";
 import { deserializeDateTime, deserializeDate } from "@web/core/l10n/dates";
 import { Time } from "@web/core/l10n/time";
 import { localeCompare } from "@web/core/l10n/utils";
@@ -184,6 +185,54 @@ export function getTimeUtil(date) {
 
 export function getColorScheme() {
     return cookie.get("pos_color_scheme") || "light";
+}
+
+function getBundleStylesheets(bundleName) {
+    return [...document.head.querySelectorAll("link[rel=stylesheet][href]")].filter((link) =>
+        new URL(link.href).pathname.split("/").at(-1).startsWith(`${bundleName}.`)
+    );
+}
+
+function preloadStylesheet(url, links) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    // A non-matching media downloads the sheet without applying it yet.
+    link.media = "not all";
+    link.href = url;
+    links.push(link);
+    return new Promise((resolve, reject) => {
+        link.addEventListener("load", resolve, { once: true });
+        link.addEventListener("error", () => reject(new Error(`The loading of ${url} failed`)), {
+            once: true,
+        });
+        document.head.append(link);
+    });
+}
+
+/**
+ * Replaces the stylesheets of `fromBundle` by those of `toBundle` without
+ * reloading the page, cross-fading the change when the browser supports view
+ * transitions. Only the CSS is swapped: the light and dark variants of a PoS
+ * bundle share the same JavaScript.
+ */
+export async function switchStyleBundle(fromBundle, toBundle) {
+    const { cssLibs } = await getBundle(toBundle);
+    const newLinks = [];
+    try {
+        await Promise.all(cssLibs.map((url) => preloadStylesheet(url, newLinks)));
+    } catch (error) {
+        newLinks.forEach((link) => link.remove());
+        throw error;
+    }
+    const swap = () => {
+        getBundleStylesheets(fromBundle).forEach((link) => link.remove());
+        newLinks.forEach((link) => (link.media = "all"));
+    };
+    if (document.startViewTransition) {
+        await document.startViewTransition(swap).updateCallbackDone;
+    } else {
+        swap();
+    }
 }
 
 /**

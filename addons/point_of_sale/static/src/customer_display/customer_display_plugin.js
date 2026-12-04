@@ -2,10 +2,16 @@ import { Plugin, signal } from "@odoo/owl";
 import { services } from "@web/core/services";
 import { session } from "@web/session";
 import { rpc } from "@web/core/network/rpc";
-import { getOnNotified, uuidv4 } from "@point_of_sale/utils";
+import { location } from "@web/core/browser/browser";
+import { getOnNotified, switchStyleBundle, uuidv4 } from "@point_of_sale/utils";
 import { logPosMessage } from "@point_of_sale/app/utils/pretty_console_log";
 
 export const CONSOLE_COLOR = "#F5B427";
+
+const CUSTOMER_DISPLAY_BUNDLES = {
+    light: "point_of_sale.customer_display_assets",
+    dark: "point_of_sale.customer_display_assets_dark",
+};
 
 /**
  * Display half of the customer display: receives the payloads a terminal sends
@@ -99,10 +105,15 @@ export class CustomerDisplayPlugin extends Plugin {
         if (!theme || this.currentTheme === theme) {
             return;
         }
-        const searchParams = new URLSearchParams(location.search);
-        searchParams.set("theme", theme);
-        // Reload page to apply the new theme
-        location.search = searchParams.toString();
+        const previousTheme = this.currentTheme;
+        this.currentTheme = theme;
+        const url = new URL(location.href);
+        url.searchParams.set("theme", theme);
+        history.replaceState(history.state, "", url);
+        switchStyleBundle(
+            CUSTOMER_DISPLAY_BUNDLES[previousTheme],
+            CUSTOMER_DISPLAY_BUNDLES[theme]
+        ).catch(() => location.reload());
     }
 }
 
