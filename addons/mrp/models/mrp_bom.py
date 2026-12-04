@@ -861,6 +861,28 @@ class MrpBomLine(models.Model):
         self.ensure_one()
         return (uom or self.uom_id).round(gross_qty * (self.expected_scrap_percentage or 0) / 100)
 
+    @api.depends('product_qty', 'expected_scrap_percentage')
+    def _compute_gross_product_qty(self):
+        for line in self:
+            line.gross_product_qty = line._get_qty_with_expected_scrap(line.product_qty)
+
+    def _get_qty_with_expected_scrap(self, qty):
+        """
+        Return the gross quantity to consume so that `product_qty` is still
+        available once the expected scrap is lost:  `product_qty` / (1 - scrap%).
+        e.g. 10 units with 20% of expected scrap -> 12.5 units gross quantity.
+        """
+        self.ensure_one()
+        return self.uom_id.round(qty / (1 - (self.expected_scrap_percentage or 0) / 100))
+
+    def _get_expected_scrap_qty(self, gross_qty, uom=None):
+        """
+        Return the part of `gross_product_qty` expected to be scrapped,
+        e.g. 2.5 for a gross quantity of 12.5 with 20% of scrap.
+        """
+        self.ensure_one()
+        return (uom or self.uom_id).round(gross_qty * (self.expected_scrap_percentage or 0) / 100)
+
     @api.constrains('bom_product_template_attribute_value_ids')
     def _check_bom_product_template_attribute_value_ids(self):
         errors = defaultdict(set)
