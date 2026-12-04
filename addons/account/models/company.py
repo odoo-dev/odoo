@@ -532,7 +532,7 @@ class ResCompany(models.Model):
                 ('id', 'not in', default_inactive_tax_ids),
             ])
             company_data = chart_template_data['res.company'][company.id]
-            default_sale_tax = ChartTemplate.ref(company_data['account_sale_tax_id'], raise_if_not_found=None)
+            default_sale_tax = ChartTemplate.ref(company_data.get('account_sale_tax_id', ''), raise_if_not_found=False)
             no_vat_tax = self._get_default_vat_disabled_tax()
 
             taxes_to_toggle.write({'active': not company.vat_disabled})
