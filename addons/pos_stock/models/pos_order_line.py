@@ -1,7 +1,9 @@
 from datetime import UTC
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import RedirectWarning, UserError
+
+from odoo.addons.stock.models.stock_rule import ProcurementException
 
 
 class PosOrderLine(models.Model):
@@ -103,6 +105,12 @@ class PosOrderLine(models.Model):
         }
 
     def _launch_stock_rule_from_pos_order_lines(self):
+        try:
+            return self.with_context(pos_raise_procurement_exception=True)._run_stock_rule_from_pos_order_lines()
+        except ProcurementException as e:
+            self._raise_procurement_error(e.procurement_exceptions)
+
+    def _run_stock_rule_from_pos_order_lines(self):
         procurements = []
         for line in self:
             line = line.with_company(line.company_id)
@@ -144,6 +152,18 @@ class PosOrderLine(models.Model):
                     moves._add_mls_related_to_order(lines, are_qties_done=False)
                     moves._recompute_state()
         return True
+
+    def _raise_procurement_error(self, procurement_errors):
+        message = '\n'.join(error for _procurement, error in procurement_errors)
+        product_tmpl = procurement_errors[0][0].product_id.product_tmpl_id
+        if not product_tmpl.with_user(self.env.user).has_access('write'):
+            raise UserError(message)
+        raise RedirectWarning(message, {
+            'type': 'ir.actions.act_window',
+            'res_model': 'product.template',
+            'res_id': product_tmpl.id,
+            'views': [(False, 'form')],
+        }, self.env._("Configure Product"))
 
     def _is_product_storable_fifo_avco(self):
         self.ensure_one()

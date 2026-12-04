@@ -5,6 +5,12 @@ class StockRule(models.Model):
     _inherit = 'stock.rule'
 
     @api.model
+    def run(self, procurements, raise_user_error=True):
+        if self.env.context.get('pos_raise_procurement_exception'):
+            raise_user_error = False
+        return super().run(procurements, raise_user_error=raise_user_error)
+
+    @api.model
     def _run_scheduler_tasks(self, use_new_cursor=False, company_id=False):
         super()._run_scheduler_tasks(use_new_cursor=use_new_cursor, company_id=company_id)
         self.env['pos.session']._alert_old_session()

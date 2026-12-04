@@ -1,13 +1,31 @@
 import { registry } from "@web/core/registry";
 import { odooExceptionTitleMap, ErrorDialog } from "@web/core/errors/error_dialogs";
 import { ConnectionLostError, RPCError } from "@web/core/network/rpc";
-import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { AlertDialog, ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
 
+function handleRedirectWarning(error, dialog) {
+    const [message, action, buttonText] = error.data.arguments;
+    if (!action?.res_model || !action.res_id) {
+        dialog.add(AlertDialog, { title: _t("Warning"), body: message });
+        return;
+    }
+    dialog.add(ConfirmationDialog, {
+        title: _t("Warning"),
+        body: message,
+        confirmLabel: buttonText,
+        confirm: () => window.open(`/odoo/${action.res_model}/${action.res_id}`, "_blank"),
+        cancel: () => {},
+        cancelLabel: _t("Close"),
+    });
+}
+
 export function handleRPCError(error, dialog) {
     const { data } = error;
-    if (odooExceptionTitleMap.has(error.exceptionName)) {
+    if (error.exceptionName === "odoo.exceptions.RedirectWarning") {
+        handleRedirectWarning(error, dialog);
+    } else if (odooExceptionTitleMap.has(error.exceptionName)) {
         const title = odooExceptionTitleMap.get(error.exceptionName).toString();
         dialog.add(AlertDialog, { title, body: data.message });
     } else {
