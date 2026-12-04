@@ -82,7 +82,7 @@ class TestResPartner(common.TestArCommon):
         })
         self.assertEqual(partner.l10n_ar_afip_code, '96')
         self.assertEqual(partner.l10n_ar_afip_id_value, '34654873')
-        self.assertEqual(partner._get_id_number_sanitize(), 34654873)
+        self.assertEqual(partner._l10n_ar_get_id_number_sanitize(), 34654873)
 
         partner = self.env['res.partner'].create({
             'name': "AR Person no DNI",

@@ -142,7 +142,7 @@ class ResPartner(models.Model):
             parent_company.l10n_ar_afip_responsibility_type_id = self.l10n_ar_afip_responsibility_type_id
         return parent_company
 
-    def ensure_vat(self):
+    def _l10n_ar_ensure_vat(self):
         """ This method is a helper that returns the VAT number is this one is defined if not raise an UserError.
 
         VAT is not mandatory field but for some Argentinean operations the VAT is required, for eg  validate an
@@ -166,7 +166,7 @@ class ResPartner(models.Model):
             mandatory_fields.add('l10n_ar_afip_responsibility_type_id')
         return mandatory_fields
 
-    def _get_id_number_sanitize(self):
+    def _l10n_ar_get_id_number_sanitize(self):
         """ Sanitize the identification number: drop its separators and return it as an integer,
         or as its alphanumeric value when it is not only made of digits (e.g. a passport).
         Returns 0 when no identifier is set, the number ARCA expects for an anonymous consumer."""

@@ -8,7 +8,7 @@ class AccountJournal(models.Model):
     _inherit = "account.journal"
 
     l10n_ar_afip_pos_system = fields.Selection(
-        selection='_get_l10n_ar_afip_pos_types_selection', string='ARCA POS System',
+        selection='_l10n_ar_get_arca_pos_types_selection', string='ARCA POS System',
         compute='_compute_l10n_ar_afip_pos_system', store=True, readonly=False,
         help="Argentina: Specify which type of system will be used to create the electronic invoice. This will depend on the type of invoice to be created.",
     )
@@ -35,7 +35,7 @@ class AccountJournal(models.Model):
         for journal in self:
             journal.l10n_ar_afip_pos_system = journal.l10n_ar_is_pos and journal.l10n_ar_afip_pos_system
 
-    def _get_l10n_ar_afip_pos_types_selection(self):
+    def _l10n_ar_get_arca_pos_types_selection(self):
         """ Return the list of values of the selection field. """
         return [
             ('II_IM', _('Pre-printed Invoice')),
@@ -47,7 +47,7 @@ class AccountJournal(models.Model):
             ('CF', _('External Fiscal Controller')),
         ]
 
-    def _get_journal_letter(self, counterpart_partner=False):
+    def _l10n_ar_get_journal_letter(self, counterpart_partner=False):
         """ Regarding the ARCA responsibility of the company and the type of journal (sale/purchase), get the allowed
         letters. Optionally, receive the counterpart partner (customer/supplier) and get the allowed letters to work
         with him. This method is used to populate document types on journals and also to filter document types on
@@ -95,12 +95,12 @@ class AccountJournal(models.Model):
             letters = list(set(letters) & set(counterpart_letters))
         return letters
 
-    def _get_journal_codes_domain(self):
+    def _l10n_ar_get_journal_codes_domain(self):
         self.ensure_one()
-        return self._get_codes_per_journal_type(self.l10n_ar_afip_pos_system)
+        return self._l10n_ar_get_codes_per_journal_type(self.l10n_ar_afip_pos_system)
 
     @api.model
-    def _get_codes_per_journal_type(self, afip_pos_system):
+    def _l10n_ar_get_codes_per_journal_type(self, afip_pos_system):
         usual_codes = ['1', '2', '3', '6', '7', '8', '11', '12', '13']
         mipyme_codes = ['201', '202', '203', '206', '207', '208', '211', '212', '213']
         invoice_m_code = ['51', '52', '53']
@@ -139,7 +139,7 @@ class AccountJournal(models.Model):
         return [('code', 'in', codes)]
 
     @api.constrains('l10n_ar_afip_pos_system')
-    def _check_afip_pos_system(self):
+    def _l10n_ar_check_arca_pos_system(self):
         journals = self.filtered(
             lambda j: j.l10n_ar_is_pos and j.type == 'purchase' and
             j.l10n_ar_afip_pos_system not in ['II_IM', 'RLI_RLM', 'RAW_MAW'])
@@ -150,7 +150,7 @@ class AccountJournal(models.Model):
             ))
 
     @api.constrains('l10n_ar_afip_pos_number')
-    def _check_afip_pos_number(self):
+    def _l10n_ar_check_arca_pos_number(self):
         if self.filtered(lambda j: j.l10n_ar_is_pos and j.l10n_ar_afip_pos_number == 0):
             raise ValidationError(_('Please define an ARCA POS number'))
 
@@ -158,7 +158,7 @@ class AccountJournal(models.Model):
             raise ValidationError(_('Please define a valid ARCA POS number (5 digits max)'))
 
     @api.onchange('l10n_ar_afip_pos_number', 'type')
-    def _onchange_set_short_name(self):
+    def _l10n_ar_onchange_set_short_name(self):
         """ Will define the ARCA POS Address field domain taking into account the company configured in the journal
         The short code of the journal only admit 5 characters, so depending on the size of the pos_number (also max 5)
         we add or not a prefix to identify sales journal.

@@ -6,7 +6,7 @@ class L10n_LatamDocumentType(models.Model):
     _inherit = 'l10n_latam.document.type'
 
     l10n_ar_letter = fields.Selection(
-        selection='_get_l10n_ar_letters',
+        selection='_l10n_ar_get_letters',
         string='Letters',
         help='Letters defined by the ARCA that can be used to identify the'
         ' documents presented to the government and that depends on the'
@@ -17,7 +17,7 @@ class L10n_LatamDocumentType(models.Model):
         ' means the VAT taxes are required for the invoices related to this document type, and those with "Zero" means'
         ' that only "VAT Not Applicable" tax is allowed.')
 
-    def _get_l10n_ar_letters(self):
+    def _l10n_ar_get_letters(self):
         """ Return the list of values of the selection field. """
         return [
             ('A', 'A'),

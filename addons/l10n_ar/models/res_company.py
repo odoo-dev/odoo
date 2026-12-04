@@ -26,7 +26,7 @@ class ResCompany(models.Model):
     )
 
     @api.onchange('country_id')
-    def onchange_country(self):
+    def _l10n_ar_onchange_country(self):
         """ Argentinean companies use round_globally as tax_calculation_rounding_method """
         for rec in self.filtered(lambda x: x.country_id.code == "AR"):
             rec.tax_calculation_rounding_method = 'round_globally'

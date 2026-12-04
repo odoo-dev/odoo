@@ -8,7 +8,7 @@ class AccountChartTemplate(models.AbstractModel):
     _inherit = 'account.chart.template'
 
     @api.model
-    def _get_ar_responsibility_match(self, chart_template):
+    def _l10n_ar_get_responsibility_match(self, chart_template):
         """ return responsibility type that match with the given chart_template code
         """
         match = {
@@ -25,7 +25,7 @@ class AccountChartTemplate(models.AbstractModel):
         Also, raise a warning if the user is trying to install a CoA that does not match with the defined ARCA
         Responsibility defined in the company
         """
-        coa_responsibility = self._get_ar_responsibility_match(template_code)
+        coa_responsibility = self._l10n_ar_get_responsibility_match(template_code)
         if coa_responsibility:
             company.write({
                 'l10n_ar_afip_responsibility_type_id': coa_responsibility.id,

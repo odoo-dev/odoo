@@ -578,4 +578,4 @@ class TestArManual(common.TestArCommon):
             ],
         )
         self.assertEqual(invoice.amount_total, 0.0)
-        self.assertEqual(invoice._get_vat(), [])
+        self.assertEqual(invoice._l10n_ar_get_vat(), [])

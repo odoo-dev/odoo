@@ -401,7 +401,7 @@ class StockPicking(models.Model):
             'E',  # SUJETO_GENERADOR
             '1' if recipient.l10n_ar_afip_responsibility_type_id.code == '5' else '0',  # DESTINATARIO_CONSUMIDOR_FINAL
             document_type or '',  # DESTINATARIO_TIPO_DOCUMENTO
-            str(recipient._get_id_number_sanitize()) if document_type else '',  # DESTINATARIO_DOCUMENTO
+            str(recipient._l10n_ar_get_id_number_sanitize()) if document_type else '',  # DESTINATARIO_DOCUMENTO
             recipient.vat if has_cuit else '',  # DESTINATARIO_CUIT
             recipient.name[:50],  # DESTINATARIO_RAZON_SOCIAL
             '0',  # DESTINATARIO_TENEDOR
