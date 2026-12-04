@@ -33,6 +33,31 @@ import { MAIN_EMBEDDINGS } from "@html_editor/others/embedded_components/embeddi
  */
 
 describe("Selection collapsed", () => {
+    test("should remove an empty block that has nothing to merge into", async () => {
+        await testEditor({
+            contentBefore: `<p>[]<br></p><a href="/c" class="oe_unremovable btn btn-primary">Contact Us</a>`,
+            stepFunction: deleteBackward,
+            contentAfter: `<div><a href="/c" class="oe_unremovable btn btn-primary">[]Contact Us</a></div>`,
+        });
+        await testEditor({
+            contentBefore: `<p>[]<br></p><p>abc</p>`,
+            stepFunction: deleteBackward,
+            contentAfter: `<p>[]abc</p>`,
+        });
+        await testEditor({
+            contentBefore: `<section contenteditable="false"><div class="container" contenteditable="true"><p>[]<br></p>\ufeff<a href="/c" class="oe_unremovable btn btn-primary">Contact Us</a></div></section>`,
+            stepFunction: deleteBackward,
+            contentAfter: `<section contenteditable="false"><div class="container" contenteditable="true"><p><a href="/c" class="oe_unremovable btn btn-primary">[]Contact Us</a></p></div></section>`,
+        });
+
+        const link = `<a href="/c" class="oe_unremovable btn btn-primary">Contact Us</a>`;
+        await testEditor({
+            contentBefore: `<section contenteditable="false"><div class="container" contenteditable="true">${link}<p>[]<br></p></div></section>`,
+            stepFunction: deleteBackward,
+            contentAfter: `<section contenteditable="false"><div class="container" contenteditable="true"><a href="/c" class="oe_unremovable btn btn-primary">Contact Us[]</a></div></section>`,
+        });
+    });
+
     describe("Basic", () => {
         test("should do nothing (1)", async () => {
             // TODO the addition of <br/> "correction" part was judged

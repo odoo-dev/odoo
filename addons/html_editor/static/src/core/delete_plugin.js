@@ -132,7 +132,10 @@ export class DeletePlugin extends Plugin {
         input_handlers: (ev) => this.onAndroidChromeInput?.(ev),
         selectionchange_handlers: withSequence(5, () => this.onAndroidChromeSelectionChange?.()),
         /** Overrides */
-        delete_backward_overrides: withSequence(30, this.deleteBackwardUnmergeable.bind(this)),
+        delete_backward_overrides: [
+            withSequence(30, this.deleteBackwardUnmergeable.bind(this)),
+            withSequence(40, this.deleteBackwardEmptyBlock.bind(this)),
+        ],
         delete_backward_word_overrides: withSequence(20, this.deleteBackwardUnmergeable.bind(this)),
         delete_backward_line_overrides: this.deleteBackwardUnmergeable.bind(this),
         delete_forward_overrides: withSequence(20, this.deleteForwardUnmergeable.bind(this)),
@@ -1399,6 +1402,39 @@ export class DeletePlugin extends Plugin {
     deleteBackwardUnmergeable(range) {
         const { startContainer, startOffset, endContainer, endOffset } = range;
         return this.deleteCharUnmergeable(endContainer, endOffset, startContainer, startOffset);
+    }
+
+    deleteBackwardEmptyBlock(range) {
+        const selection = this.dependencies.selection.getEditableSelection();
+        if (!selection.isCollapsed) {
+            return;
+        }
+        const block = closestBlock(range.endContainer);
+        const parent = block.parentElement;
+        const isInEditableRoot =
+            parent === this.editable ||
+            (parent.isContentEditable && !parent.parentElement?.isContentEditable);
+        if (!isInEditableRoot || !isEmpty(block) || this.isUnremovable(block)) {
+            return;
+        }
+        let previous = block.previousSibling;
+        while (previous?.nodeType === Node.TEXT_NODE && !isVisibleTextNode(previous)) {
+            previous = previous.previousSibling;
+        }
+        if (!previous) {
+            if (!block.nextSibling) {
+                return;
+            }
+            this.deleteForward(selection, "character");
+            return true;
+        }
+        if (isBlock(previous)) {
+            return;
+        }
+        block.remove();
+        const [anchorNode, anchorOffset] = endPos(previous);
+        this.dependencies.selection.setSelection({ anchorNode, anchorOffset });
+        return true;
     }
 
     // @todo @phoenix: write tests for this
