@@ -23,5 +23,8 @@
     ],
     'auto_install': True,
     'author': 'Odoo S.A.',
+    'test_data': [
+        'tests/data/stock_warehouse.xml',
+    ],
     'license': 'LGPL-3',
 }
