@@ -48,6 +48,7 @@ export class Settings extends Record {
     edgeBlurAmount = this.localStorage(10);
     showOnlyVideo = this.localStorage(false);
     useBlur = this.localStorage(false);
+    useCameraMirror = this.localStorage(false);
     /**
      * Manual dismissal of the blur performance warning, until the page
      * reloads. Seeing the warning once is enough.

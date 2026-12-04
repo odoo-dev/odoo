@@ -1,5 +1,6 @@
 import { fields, Record } from "@mail/model/export";
 import { BlurManager } from "@mail/discuss/call/common/blur_manager";
+import { MirrorManager } from "@mail/discuss/call/common/mirror_manager";
 import { BusPlugin } from "@bus/services/bus_plugin";
 import { PresencePlugin } from "@bus/services/presence_plugin";
 import { DiscussP2PPlugin } from "@mail/discuss/call/common/discuss_p2p_plugin";
@@ -580,6 +581,8 @@ export class Rtc extends Record {
         this.linkVoiceActivationDebounce = debounce(this.linkVoiceActivation, 500);
         this.upgradeConnectionDebounce = debounce(this._upgradeConnection, 15000, true);
         this.blurManager = undefined;
+        /** @type {MirrorManager} */
+        this.mirrorManager = undefined;
     }
 
     start() {
@@ -685,6 +688,25 @@ export class Rtc extends Record {
                 }
             },
             { immediate: true, initialRun: false }
+        );
+        this.onChange(
+            () => [this.store.settings.useCameraMirror],
+            function onChangeUseCameraMirror(useCameraMirror) {
+                if (!this.isSendingCamera || Boolean(this.mirrorManager) === useCameraMirror) {
+                    return;
+                }
+                if (useCameraMirror) {
+                    this.mirrorManager = new MirrorManager(this.cameraTrack);
+                    this.cameraTrack = this.mirrorManager.track;
+                } else {
+                    this.cameraTrack = this.mirrorManager.sourceTrack;
+                    this.mirrorManager.close();
+                    this.mirrorManager = undefined;
+                }
+                this.updateStream(this.localSession, this.cameraTrack);
+                this.network?.updateUpload("camera", this.cameraTrack);
+            },
+            { initialRun: false }
         );
         this.onChange(
             () => [this.store.settings.voiceActivationThreshold, this.store.settings.usePushToTalk],
@@ -2301,6 +2323,8 @@ export class Rtc extends Record {
             this.blurManager.close();
             this.blurManager = undefined;
         }
+        this.mirrorManager?.close();
+        this.mirrorManager = undefined;
         this.update({
             audioTrack: undefined,
             cameraTrack: undefined,
@@ -2544,6 +2568,8 @@ export class Rtc extends Record {
             switch (type) {
                 case "camera": {
                     this.cameraTrack = undefined;
+                    this.mirrorManager?.close();
+                    this.mirrorManager = undefined;
                     closeStream(this.sourceCameraStream);
                     this.sourceCameraStream = null;
                     break;
@@ -2675,8 +2701,12 @@ export class Rtc extends Record {
         }
         switch (type) {
             case "camera": {
+                this.mirrorManager?.close();
+                this.mirrorManager = this.store.settings.useCameraMirror
+                    ? new MirrorManager(outputTrack)
+                    : undefined;
                 Object.assign(this, {
-                    cameraTrack: outputTrack,
+                    cameraTrack: this.mirrorManager?.track ?? outputTrack,
                     isSendingCamera: Boolean(outputTrack),
                     sourceCameraStream: sourceStream,
                 });

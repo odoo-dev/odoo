@@ -55,8 +55,8 @@ export class CameraPreview extends Component {
                 this.videoRef(),
                 this.state.videoStream,
                 this.state.blurStream,
-                this.rtc.sourceCameraStream,
-                this.rtc.blurManager,
+                this.state.mirrorStream,
+                this.rtc.localSession?.getStream("camera"),
             ],
             () => this.assignStreamToVideoEl()
         );
@@ -100,34 +100,14 @@ export class CameraPreview extends Component {
         }
     }
 
-    async assignStreamToVideoEl() {
+    assignStreamToVideoEl() {
         const videoEl = this.videoRef();
         if (!videoEl) {
             return;
         }
-        const sourceCameraStream = this.rtc.sourceCameraStream;
-        const blurManager = this.rtc.blurManager;
-        let callBlurStream;
-        if (sourceCameraStream && blurManager) {
-            try {
-                callBlurStream = await blurManager.stream;
-            } catch {
-                // Fall back to the source stream if blur processing fails.
-            }
-        }
-        if (videoEl !== this.videoRef()) {
-            return;
-        }
-        const currentCallBlurStream =
-            sourceCameraStream === this.rtc.sourceCameraStream &&
-            blurManager === this.rtc.blurManager
-                ? callBlurStream
-                : null;
+        // in a call, show the camera as sent to the other participants
         videoEl.srcObject =
-            currentCallBlurStream ??
-            this.state.blurStream ??
-            this.rtc.sourceCameraStream ??
-            this.state.videoStream ??
-            null;
+            this.rtc.localSession?.getStream("camera") ||
+            (this.state.mirrorStream ?? this.state.blurStream ?? this.state.videoStream);
     }
 }

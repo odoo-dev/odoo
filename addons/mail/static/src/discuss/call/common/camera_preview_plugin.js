@@ -1,4 +1,5 @@
 import { StorePlugin } from "@mail/core/common/store_plugin";
+import { MirrorManager } from "@mail/discuss/call/common/mirror_manager";
 import { closeStream } from "@mail/utils/common/misc";
 
 import { onWillDestroy, Plugin, proxy, useOnChange, usePlugin } from "@odoo/owl";
@@ -23,6 +24,7 @@ export class CameraPreviewPlugin extends Plugin {
         cameraErrorCount: 0,
         isEnablingCamera: false,
         isRestartQueued: false,
+        mirrorStream: null,
         videoStream: null,
     });
 
@@ -82,6 +84,23 @@ export class CameraPreviewPlugin extends Plugin {
                 }
             },
             { initialRun: false }
+        );
+        useOnChange(
+            () => [
+                this.state.blurStream ?? this.state.videoStream,
+                this.store.settings.useCameraMirror,
+            ],
+            (stream, useCameraMirror) => {
+                if (!stream || !useCameraMirror) {
+                    return;
+                }
+                const mirrorManager = new MirrorManager(stream.getVideoTracks()[0]);
+                this.state.mirrorStream = new MediaStream([mirrorManager.track]);
+                return () => {
+                    mirrorManager.close();
+                    this.state.mirrorStream = null;
+                };
+            }
         );
         onWillDestroy(() => this.stopPreviewCapture());
     }
