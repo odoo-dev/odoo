@@ -1,37 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
-        <template id="courses_search_bar_inherit_survey" inherit_id="website_slides.courses_search_bar">
-            <xpath expr="//div[@id='navbarTagGroups']//ul" position="inside">
-                <li class="order-first">
-                    <a t-if="search_slide_category != 'certification'" class="btn btn-light"
-                    t-att-href="slide_query_url(tag=slugify_tags(search_tags.ids), my=search_my, search=search_term, slide_category='certification')">
-                        <t t-call="website_slides_survey.o_wss_certification_icon"/>
-                        <span class="ms-1">Certifications</span>
-                    </a>
-                </li>
+        <template id="courses_home_filters_inherit_survey" inherit_id="website_slides.courses_home_filters">
+            <xpath expr="//div[hasclass('o_wslides_home_filters_extra')]" position="inside">
+                <div class="form-check mb-0">
+                    <input type="checkbox" class="form-check-input post_link" t-attf-id="#{_id_prefix}_certification"
+                        t-att-checked="search_slide_category == 'certification'"
+                        t-att-data-post="slide_query_url(tag=slugify_tags(search_tags.ids), my=search_my, search=search_term, slide_category=None if search_slide_category == 'certification' else 'certification', sorting=search_sorting, prevent_redirect=True)"/>
+                    <label class="form-check-label" t-attf-for="#{_id_prefix}_certification">Certifications</label>
+                </div>
             </xpath>
         </template>
 
         <template id="course_card_inherit_survey" inherit_id="website_slides.course_card">
-            <xpath expr="//div/div" position="after">
-                <div t-if="channel.nbr_certification > 0" class="position-absolute py-1 px-2 h5" style="right:0; top:0">
-                    <t t-call="website_slides_survey.o_wss_certification_icon"/>
-                </div>
+            <xpath expr="//div[hasclass('o_wslides_course_card_media')]" position="inside">
+                <span t-if="channel.nbr_certification > 0" class="o_wslides_course_card_certification position-absolute top-0 end-0 z-1 d-flex mt-2 me-2 p-1 rounded-circle bg-white text-dark shadow-sm">
+                    <i class="oi oi-filled" data-icon="trophy" role="img" aria-label="Certification" title="Certification"/>
+                </span>
             </xpath>
         </template>
 
         <template id="courses_search_results_inherit_survey" inherit_id="website_slides.courses_search_results">
             <xpath expr="//t[@t-call='website_slides.courses_search_tags']" position="before">
-                <t t-if="search_slide_category == 'certification'">
-                    <span class="align-items-baseline border d-inline-flex ps-2 rounded mb-2">
-                        <span class="align-items-center me-1">
-                            <t t-call="website_slides_survey.o_wss_certification_icon"/>
-                        </span>
-                        Certification
-                        <a t-att-href="slide_query_url(tag=slugify_tags(search_tags.ids), my=search_my, search=search_term)" class="btn border-0 py-1 post_link">&#215;</a>
-                    </span>
-                </t>
+                <button t-if="search_slide_category == 'certification'" type="button" class="o_wslides_home_chip post_link btn btn-sm border rounded-pill"
+                    t-att-data-post="slide_query_url(tag=slugify_tags(search_tags.ids), my=search_my, search=search_term, sorting=request.params.get('sorting') if request.params.get('sorting') in ('date', 'view', 'vote') else None, prevent_redirect=True)">
+                    <span class="visually-hidden"><t>Remove filter</t></span>
+                    <t>Certifications</t><i class="oi ms-1" data-icon="close" role="img" aria-hidden="true"/>
+                </button>
             </xpath>
         </template>
     </data>

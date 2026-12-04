@@ -1,0 +1,32 @@
+.o_wslides_home_search {
+    max-width: 26rem;
+}
+
+.o_wslides_home_profile_avatar {
+    width: 3rem;
+    height: 3rem;
+}
+
+.o_wslides_home_profile_link {
+    color: var(--link-color);
+    text-decoration: underline;
+}
+
+.o_wslides_home_progress {
+    height: .375rem;
+}
+
+.o_wslides_home_shelf_thumb {
+    width: 6rem;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.o_wslides_course_card.card {
+    --card-spacer-x: 1.25rem;
+    --card-spacer-y: 1.25rem;
+}
+
+.o_wslides_course_card .o_wslides_background_image img {
+    object-fit: cover;
+}

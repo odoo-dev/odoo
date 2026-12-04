@@ -150,7 +150,7 @@ registry.category("web_tour.tours").add("course_member", {
         // eLearning: ending course redirect to /slides, course is completed now
         {
             content: "check that the course is marked as completed",
-            trigger: 'div:contains("Basics of Gardening") span:contains("Completed")',
+            trigger: '.o_wslides_course_card:contains("Basics of Gardening") .o_wslides_course_card_bottom:contains("Completed")',
         },
         // eLearning: go back on course and rate it
         {

@@ -195,4 +195,21 @@
     </button>
 </template>
 
+<template name="Course Card: Price" id="course_card" inherit_id="website_slides.course_card">
+    <xpath expr="//div[hasclass('o_wslides_course_card_price')]" position="inside">
+        <!-- no frontend request in AI previews; pricing needs it -->
+        <t t-if="request and request.is_frontend and channel.enroll == 'payment' and channel.product_id">
+            <!-- search to apply the product access rules, as the course page does -->
+            <t t-set="card_product" t-value="channel.env['product.product'].search([('id', '=', channel.product_id.id)])"/>
+            <t t-set="card_product_info" t-value="card_product.website_published and card_product._get_combination_info_variant()"/>
+            <t t-if="card_product_info">
+                <span class="text-nowrap" t-out="card_product_info['price']" t-options="{'widget': 'monetary', 'display_currency': card_product_info['currency']}"/>
+                <del t-if="card_product_info['has_discounted_price']" class="text-muted fw-normal text-nowrap"
+                    t-out="card_product_info['list_price']" t-options="{'widget': 'monetary', 'display_currency': card_product_info['currency']}"/>
+            </t>
+            <t t-else="">Course Unavailable</t>
+        </t>
+    </xpath>
+</template>
+
 </data></odoo>

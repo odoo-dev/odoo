@@ -9,7 +9,7 @@ registry.category("web_tour.tours").add("course_reviews", {
     steps: () => [
         {
             trigger:
-                '.card:has(a:contains("Basics of Gardening - Test")) .card-footer a:contains("Start now"), a:contains("Continue")',
+                '.o_wslides_home_shelf_row a.o_wslides_home_shelf_title:contains("Basics of Gardening - Test")',
             run: "click",
             expectUnloadPage: true,
         },
