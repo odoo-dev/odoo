@@ -4105,6 +4105,24 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
                 # Date of the reversal of the exchange move should be the last day of the month/year of the payment depending on the sequence format
                 self.assertEqual(exchange_move_reversal.date, fields.Date.to_date(expected_date))
 
+    @freeze_time('2019-01-01')
+    def test_exchange_move_date_credit_note_from_invoice(self):
+        """ The date of the exchange move created when reconciling a credit note with its invoice must not depend
+        on the `default_move_type` context, e.g. set by the action opened by the invoice's "Credit Note" button.
+        """
+        def reconcile_and_get_exchange_move(context):
+            invoice = self.init_invoice('out_invoice', amounts=[750.0], invoice_date='2016-01-20', currency=self.other_currency, post=True)
+            credit_note = self.init_invoice('out_refund', amounts=[750.0], invoice_date='2017-01-20', currency=self.other_currency, post=True)
+            invoice_line = invoice.line_ids.filtered(lambda l: l.account_id.account_type == 'asset_receivable')
+            credit_note.with_context(context).js_assign_outstanding_line(invoice_line.id)
+            return invoice_line.full_reconcile_id.partial_reconcile_ids.exchange_move_id
+
+        expected_move = reconcile_and_get_exchange_move({})
+        self.assertEqual(expected_move.date, fields.Date.to_date('2017-01-31'))
+        exchange_move = reconcile_and_get_exchange_move({'default_move_type': 'out_refund'})
+        self.assertEqual(exchange_move.move_type, 'entry')
+        self.assertEqual(exchange_move.date, expected_move.date)
+
     @freeze_time('2023-01-01')
     def test_change_first_journal_move_sequence(self):
         """Invoice name should not be reset when posting the invoice"""
