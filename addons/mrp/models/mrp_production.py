@@ -551,6 +551,7 @@ class MrpProduction(models.Model):
             move_per_production[group] = pickings
         for order in self:
             order.picking_ids = move_per_production.get(order.production_group_id, False)
+            order.picking_ids |= order.move_finished_ids.move_dest_ids.picking_id
             order.delivery_count = len(order.picking_ids)
 
     @api.depends('uom_id', 'product_qty', 'product_id.uom_id')
