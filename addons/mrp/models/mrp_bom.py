@@ -73,6 +73,7 @@ class MrpBom(models.Model):
     possible_product_template_attribute_value_ids = fields.Many2many(
         'product.template.attribute.value',
         compute='_compute_possible_product_template_attribute_value_ids')
+    show_apply_on_variants = fields.Boolean(compute='_compute_show_apply_on_variants')
     allow_operation_dependencies = fields.Boolean('Custom Operation Dependencies',
         help="Select to customize operation dependencies. When checked, operations will be in parallel by default.",
     )
@@ -104,6 +105,11 @@ class MrpBom(models.Model):
     def _compute_possible_product_template_attribute_value_ids(self):
         for bom in self:
             bom.possible_product_template_attribute_value_ids = bom.product_tmpl_id.valid_product_template_attribute_line_ids.product_template_value_ids._only_active()
+
+    @api.depends('product_id', 'possible_product_template_attribute_value_ids')
+    def _compute_show_apply_on_variants(self):
+        for bom in self:
+            bom.show_apply_on_variants = not bom.product_id and len(bom.possible_product_template_attribute_value_ids) > 1
 
     @api.depends('bom_line_ids')
     def _compute_component_count(self):
@@ -789,6 +795,7 @@ class MrpBomLine(models.Model):
         index=True, ondelete='cascade', required=True)
     parent_product_tmpl_id = fields.Many2one('product.template', 'Parent Product Template', related='bom_id.product_tmpl_id')
     possible_bom_product_template_attribute_value_ids = fields.Many2many(related='bom_id.possible_product_template_attribute_value_ids')
+    show_apply_on_variants = fields.Boolean(related='bom_id.show_apply_on_variants')
     bom_product_template_attribute_value_ids = fields.Many2many(
         'product.template.attribute.value', string="Apply on Variants", ondelete='restrict',
         ui_domain="[('id', 'in', possible_bom_product_template_attribute_value_ids)]",
@@ -961,6 +968,7 @@ class MrpBomByproduct(models.Model):
         'mrp.routing.workcenter', 'Produced in Operation', check_company=True,
         ui_domain="[('id', 'in', allowed_operation_ids)]")
     possible_bom_product_template_attribute_value_ids = fields.Many2many(related='bom_id.possible_product_template_attribute_value_ids')
+    show_apply_on_variants = fields.Boolean(related='bom_id.show_apply_on_variants')
     bom_product_template_attribute_value_ids = fields.Many2many(
         'product.template.attribute.value', string="Apply on Variants", ondelete='restrict',
         ui_domain="[('id', 'in', possible_bom_product_template_attribute_value_ids)]",
