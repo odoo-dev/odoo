@@ -367,11 +367,21 @@ export class WebsiteBuilderClientAction extends Component {
         // now, and if it comes first, we'll get a crash. So we make sure that we
         // properly wait for the iframe to be completely ready.
         await this.waitForIframeReady();
+        const iframeWindow = this.websiteContent().contentWindow;
+        const editServiceStarted = new Promise((resolve) =>
+            iframeWindow.addEventListener("WEBSITE-EDIT-SERVICE-STARTED", resolve, { once: true })
+        );
         await Promise.all([
             loadBundle("website.assets_inside_builder_iframe", {
                 targetDoc: this.websiteContent().contentDocument,
             }),
         ]);
+        // The iframe starts the services of a loaded bundle after the ones
+        // still starting, such as lazy loaded livechat services. The editor
+        // needs website_edit to be listening when its plugins start.
+        if (!this.websiteService.websiteRootInstance.env.services.website_edit) {
+            await editServiceStarted;
+        }
     }
 
     /**
