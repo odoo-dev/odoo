@@ -202,6 +202,7 @@ class StockMove(models.Model):
     show_lots_text = fields.Boolean("Show lot_name", compute="_compute_show_info")
     scrap_reason_tag_ids = fields.Many2many('stock.scrap.reason.tag', string='Scrap Reason')
     should_replenish_scrapped = fields.Boolean('Should Replenish')
+    show_scrap_replenish_warning = fields.Boolean(compute='_compute_show_scrap_replenish_warning')
     weight = fields.Float(compute='_compute_weight', digits='Stock Weight', store=True)
 
     _product_location_index = models.Index("(product_id, location_id, location_dest_id, company_id, state)")
@@ -392,6 +393,11 @@ class StockMove(models.Model):
                         move.reference += f' ({move.create_uid.display_name})'
             else:
                 move.reference = move.picking_id.name
+
+    @api.depends('should_replenish_scrapped', 'product_id')
+    def _compute_show_scrap_replenish_warning(self):
+        for move in self:
+            move.show_scrap_replenish_warning = move.should_replenish_scrapped and not move._is_scrap_replenishable()
 
     def _should_count_for_quantity_received(self):
         return self.location_usage in ('supplier', 'transit')
@@ -2964,8 +2970,10 @@ Please change the quantity done or the rounding precision in your settings.""",
 
     def _action_replenish(self, values=False):
         self.ensure_one()
-        values = values or {}
-        self.with_context(clean_context(self.env.context)).env['stock.rule'].run([self.env['stock.rule'].Procurement(
+        self.with_context(clean_context(self.env.context)).env['stock.rule'].run([self._prepare_scrap_procurement(values)])
+
+    def _prepare_scrap_procurement(self, values=False):
+        return self.env['stock.rule'].Procurement(
             self.product_id,
             self.quantity,
             self.uom_id,
@@ -2973,8 +2981,57 @@ Please change the quantity done or the rounding precision in your settings.""",
             self.origin,
             self.origin,
             self.company_id,
-            values
-        )])
+            values or {},
+        )
+
+    def _is_scrap_replenishable(self):
+        self.ensure_one()
+        if not self.product_id or not self.location_id:
+            return True
+        procurement = self._prepare_scrap_procurement()
+        if self.env['stock.rule']._skip_procurement(procurement):
+            return True
+        rule = self.env['stock.rule']._get_rule(procurement.product_id, procurement.location_id, procurement.values)
+        return rule
+
+    def _add_scrapped_qty_to_orderpoints(self):
+        """ Report the scrapped quantities as "To Order" on manual orderpoints, so the
+        need stays visible in the replenishment report when it can't be procured.
+        """
+        scrapped_qty_by_key = defaultdict(float)
+        for move in self:
+            product_qty = move.uom_id._compute_quantity(move.quantity, move.product_id.uom_id)
+            scrapped_qty_by_key[move.product_id, move.location_id, move.company_id] += product_qty
+
+        # Stock users can only read orderpoints, while they are the ones scrapping.
+        Orderpoint = self.env['stock.warehouse.orderpoint'].sudo()
+        # Archived orderpoints are included: they are part of the (product, location, company) unique constraint.
+        orderpoints = Orderpoint.with_context(active_test=False).search([
+            ('product_id', 'in', self.product_id.ids),
+            ('location_id', 'in', self.location_id.ids),
+            ('company_id', 'in', self.company_id.ids),
+        ])
+        orderpoint_by_key = {
+            (orderpoint.product_id, orderpoint.location_id, orderpoint.company_id): orderpoint
+            for orderpoint in orderpoints
+        }
+        orderpoint_vals_list = []
+        for (product, location, company), qty in scrapped_qty_by_key.items():
+            orderpoint = orderpoint_by_key.get((product, location, company))
+            if orderpoint:
+                orderpoint.write({
+                    'qty_to_order_manual': orderpoint.qty_to_order + qty,
+                    'snoozed_until': False,
+                    'snooze_reason': False,
+                    'active': True,
+                })
+            else:
+                orderpoint_vals_list.append({
+                    **Orderpoint._get_orderpoint_values(product.id, location.id),
+                    'company_id': company.id,
+                    'qty_to_order_manual': qty,
+                })
+        Orderpoint.create(orderpoint_vals_list)
 
     def _prepare_scrap_move_vals(self):
         self.ensure_one()
@@ -2988,9 +3045,15 @@ Please change the quantity done or the rounding precision in your settings.""",
         self.is_scrap = True
         self.write(self._prepare_scrap_move_vals())
         move = self._action_done()
+        moves_to_update_orderpoints = self.env['stock.move']
         for move in self:
-            if move.should_replenish_scrapped:
+            if not move.should_replenish_scrapped:
+                continue
+            if move._is_scrap_replenishable():
                 move._action_replenish()
+            else:
+                moves_to_update_orderpoints |= move
+        moves_to_update_orderpoints._add_scrapped_qty_to_orderpoints()
         return move
 
     def action_scrap(self):
