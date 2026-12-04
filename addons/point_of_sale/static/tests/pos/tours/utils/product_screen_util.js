@@ -603,12 +603,6 @@ export function totalAmountIs(amount) {
 export function modeIsActive(mode) {
     return inLeftSide(Numpad.isActive(mode));
 }
-export function hasNoCashDifference() {
-    return {
-        content: "Closing popup should not have any cash difference",
-        trigger: ".close-pos-popup:not(.amount-difference)",
-    };
-}
 export function cashDifferenceIs(val) {
     return [
         {
@@ -781,32 +775,6 @@ export function checkTotalAmountStriclyLessThan(amount) {
             }
         },
     };
-}
-
-export function selectCategoryAndAddProduct(categoryName, productName) {
-    return [
-        {
-            trigger: `.category-button > div span:contains(${categoryName})`,
-            run: "click",
-        },
-        ...addOrderline(productName, "1"),
-    ];
-}
-
-export function verifyCategorySequence(categories) {
-    return categories.map((category, index) => ({
-        content: `Verify '${category}' category has sequence number ${index + 1}`,
-        trigger: `.category-button > div span:contains("${category}")`,
-    }));
-}
-
-export function verifyOrderlineSequence(products) {
-    return products.map((productName, index) => ({
-        content: `Verify orderline for '${productName}' is at seq ${index + 1}`,
-        trigger: `.order-container .orderline:nth-child(${
-            index + 1
-        }) span:contains("${productName}")`,
-    }));
 }
 
 export function checkProductExtraPrice(productName, extraAmount) {

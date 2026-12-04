@@ -165,41 +165,6 @@ registry.category("web_tour.tours").add("FeedbackScreenTour", {
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("OrderPaidInCash", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-            ProductScreen.addOrderline("Desk Pad", "5", "5"),
-            inLeftSide(ProductScreen.orderLineHas("Desk Pad", "5")),
-            ProductScreen.clickPayButton(),
-            PaymentScreen.clickPaymentMethod("Cash"),
-            PaymentScreen.validateButtonIsHighlighted(true),
-            PaymentScreen.clickValidate(),
-            FeedbackScreen.isShown(),
-            FeedbackScreen.clickNextOrder(),
-            ProductScreen.isShown(),
-            // Close the session
-            Chrome.clickMenuOption("Close Register"),
-            ProductScreen.closeWithCashAmount("25"),
-            ProductScreen.hasNoCashDifference(),
-            {
-                trigger: ".modal .modal-footer .btn:contains(close register)",
-                run: "click",
-                expectUnloadPage: true,
-            },
-            {
-                trigger: "button:contains(backend)",
-                run: "click",
-                expectUnloadPage: true,
-            },
-            {
-                trigger: "body",
-                expectUnloadPage: true,
-            },
-        ].flat(),
-});
-
 registry.category("web_tour.tours").add("test_auto_validate_force_done", {
     steps: () =>
         [

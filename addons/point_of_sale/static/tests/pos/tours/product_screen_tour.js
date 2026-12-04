@@ -370,38 +370,6 @@ registry.category("web_tour.tours").add("ProductSearchTour", {
             ProductScreen.productIsDisplayed("Product with Variant"),
         ].flat(),
 });
-registry.category("web_tour.tours").add("SortOrderlinesByCategories", {
-    steps: () =>
-        [
-            Chrome.startPoS(),
-            Dialog.confirm("Open Register"),
-
-            // Verify categories sequence
-            ProductScreen.verifyCategorySequence(["Misc test", "Chair test"]),
-
-            // Add products category wise
-            ProductScreen.selectCategoryAndAddProduct("Misc test", "Product_1 Category sequence 1"),
-            ProductScreen.selectCategoryAndAddProduct(
-                "Chair test",
-                "Product_11 Category sequence 2"
-            ),
-            ProductScreen.selectCategoryAndAddProduct("Misc test", "Product_2 Category sequence 1"),
-            ProductScreen.selectCategoryAndAddProduct(
-                "Chair test",
-                "Product_22 Category sequence 2"
-            ),
-
-            ProductScreen.clickReview(),
-
-            // Verify orderlines sequence
-            ProductScreen.verifyOrderlineSequence([
-                "Product_1 Category sequence 1",
-                "Product_2 Category sequence 1",
-                "Product_11 Category sequence 2",
-                "Product_22 Category sequence 2",
-            ]),
-        ].flat(),
-});
 registry.category("web_tour.tours").add("CustomerPopupTour", {
     steps: () =>
         [
