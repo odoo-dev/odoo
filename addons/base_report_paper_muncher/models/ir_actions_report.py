@@ -80,8 +80,9 @@ class IrActionsReport(models.Model):
             self.get_paperformat()
         )
 
-        if not isinstance(bodies, (list, tuple)):
-            bodies = list(bodies)
+        # Bodies given as iterables of pieces of html are not streamed to paper-muncher (yet): they are served with
+        # their Content-Length, which requires them to be complete.
+        bodies = [body if isinstance(body, str) else ''.join(body) for body in bodies]
 
         headers = footers = None
         if paper_muncher().has_capability('per-input-decoration'):

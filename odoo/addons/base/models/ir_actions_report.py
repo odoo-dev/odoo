@@ -6,7 +6,7 @@ import typing
 import re
 from ast import literal_eval
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 import lxml.html
 import requests
@@ -860,7 +860,7 @@ class IrActionsReport(models.Model):
     def _run_pdf_engine_without_processing(
         self,
         engine_name: str,
-        bodies: Sequence[str],
+        bodies: Iterable[str | Iterable[str]],
         report_ref: str | typing.Literal[False] = False,
         *,
         header: str | None = None,
@@ -869,6 +869,14 @@ class IrActionsReport(models.Model):
         specific_paperformat_args: dict | None = None,
         **kwargs,
     ) -> bytes:
+        """Render html documents using the associated PDF engine, without any processing of the html.
+
+        :param engine_name: The name of the pdf engine to use.
+        :param bodies: The html documents to convert to pdf. It can be any iterable (consumed once, in order), and each
+            document is either a string or an iterable of strings (the successive pieces of the document, as returned
+            by ``ir.qweb``'s ``_render_iter`` for example). An engine supporting it consumes those lazily, so that a
+            large document doesn't need to be entirely in memory.
+        """
         # If we reach here it means no module handled the pdf rendering with the given engine_name.
         e = NotImplementedError(f"Unknown PDF engine: {engine_name}")
         raise e

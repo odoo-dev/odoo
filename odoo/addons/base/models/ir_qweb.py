@@ -726,6 +726,29 @@ class IrQweb(models.AbstractModel):
                   instead of `str`)
         :rtype: MarkupSafe
         """
+        return Markup(''.join(self._render_iter(template, values, **options)))
+
+    @api.model
+    def _render_iter(self, template: int | str | etree._Element, values: dict | None = None, **options) -> Iterator[str]:
+        """ Render the template specified by the given name, like :meth:`_render`,
+        but return an iterator on the successive pieces of the rendering instead
+        of joining them.
+
+        This allows to render a document without ever having it entirely in
+        memory: the pieces can be written (to a file, a socket, ...) as they are
+        generated. Combined with template values that are themselves lazy
+        (``t-foreach`` accepts any iterable), the data of the document doesn't
+        need to be entirely in memory either.
+
+        The template is compiled and the values are checked when this method is
+        called; the rendering itself happens while the iterator is consumed, and
+        that must be done before the cursor of the environment is closed.
+
+        :param template: etree, xml_id, template name (see _get_template)
+        :param dict values: template values to be used for rendering
+        :param options: used to compile the template (see :meth:`_render`)
+        :returns: iterator of the (markup-safe) strings composing the rendering
+        """
         # profiling code
         current_thread = threading.current_thread()
         execution_context_enabled = getattr(current_thread, 'profiler_params', {}).get('execution_context_qweb')
@@ -757,8 +780,7 @@ class IrQweb(models.AbstractModel):
             'qweb_loaded_codes': {},
         }
 
-        iterator = irQweb._render_iterall(template, None, values, root_values, process)
-        return Markup(''.join(iterator))
+        return irQweb._render_iterall(template, None, values, root_values, process)
 
     def _render_iterall(self, view_ref, method, values, root_values, process, directive='render') -> Iterator[str]:
         """ Iterate over the generator method.

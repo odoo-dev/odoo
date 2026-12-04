@@ -23,6 +23,9 @@ from odoo.tools import config, find_in_path, parse_version, split_every
 
 _logger = logging.getLogger(__name__)
 
+# Number of pieces of a body given as an iterable that are joined together before being written
+BODY_PIECES_BUFFER_SIZE = 4096
+
 
 def _split_table(tree, max_rows):
     """
@@ -430,6 +433,14 @@ class IrActionsReport(models.Model):
                 prefix = f'report.body.tmp.{body_idx}.'
                 body_file = stack.enter_context(tempfile.NamedTemporaryFile(suffix='.html', prefix=prefix, delete_on_close=False))
                 with closing(body_file):
+                    if not isinstance(body, str):
+                        # The body is given as an iterable of pieces of html: write them as they come, so that neither
+                        # the document nor the data it is generated from need to be entirely in memory.
+                        for pieces in split_every(BODY_PIECES_BUFFER_SIZE, body):
+                            body_file.write(''.join(pieces).encode())
+                        paths.append(body_file.name)
+                        continue
+
                     # HACK: wkhtmltopdf doesn't like big table at all and the
                     #       processing time become exponential with the number
                     #       of rows (like 1H for 250k rows).
