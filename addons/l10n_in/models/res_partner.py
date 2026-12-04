@@ -47,6 +47,12 @@ class ResPartner(models.Model):
              "Thus, PAN acts as an identifier for the person with the tax department."
     )
 
+    l10n_in_pan_holder_name = fields.Char(
+        string="PAN Holder Name",
+        related='l10n_in_pan_entity_id.holder_name',
+        readonly=False,
+    )
+
     display_pan_warning = fields.Boolean(string="Display pan warning", compute="_compute_display_pan_warning")
     l10n_in_gst_state_warning = fields.Char(compute="_compute_l10n_in_gst_state_warning")
     l10n_in_is_gst_registered_enabled = fields.Boolean(compute="_compute_l10n_in_gst_registered_and_status")
@@ -153,7 +159,20 @@ class ResPartner(models.Model):
         pan_entity = self.env['l10n_in.pan.entity'].search([('name', '=', pan_number)], limit=1)
         if not pan_entity:
             context = clean_context(self.env.context)
-            pan_entity = self.env['l10n_in.pan.entity'].with_context(context).create({'name': pan_number})
+            pan_entity = self.env['l10n_in.pan.entity'].with_context(context).create(
+                {
+                    'name': pan_number,
+                    'holder_name': self.commercial_company_name,
+                },
+            )
+            self.env.user._bus_send('simple_notification', {
+                'type': 'info',
+                'message': self.env._(
+                    "PAN %(pan)s created. Please verify its holder name: %(holder_name)s",
+                    pan=pan_entity.name,
+                    holder_name=pan_entity.holder_name,
+                ),
+            })
         return pan_entity
 
     def action_l10n_in_verify_gstin_status(self):
