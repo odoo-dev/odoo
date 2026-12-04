@@ -166,6 +166,7 @@ class ProductProduct(models.Model):
         dates_in_the_past = False
         # only to_date as to_date will correspond to qty_available
         to_date = self.env.company._to_datetime_upper_bound(to_date)
+        non_storable_products = self.filtered(lambda p: not p.is_storable)
 
         if to_date and to_date < fields.Datetime.now():
             dates_in_the_past = True
@@ -192,7 +193,7 @@ class ProductProduct(models.Model):
                 domain_move_out += [('move_line_ids.owner_id', '=', False)]
         if package_id is not None:
             domain_quant += [('package_id', '=', package_id)]
-        if dates_in_the_past:
+        if dates_in_the_past or (self.env.context.get('with_non_storable') and non_storable_products):
             _, domain_move_in_done, domain_move_out_done = self.with_context(
                 skip_in_progress=True,
             )._get_domain_locations()
@@ -230,20 +231,26 @@ class ProductProduct(models.Model):
             max_date = self.env.context['to_date'] if self.env.context.get('to_date') and self.env.context.get('fresh_qty_forecast') else self.env.context['with_expiration']
             domain_quant += [('removal_date', '<=', max_date)]
             expired_unreserved_quants_res = {product.id: quantity - reserved_quantity for product, quantity, reserved_quantity in Quant._read_group(domain_quant, ['product_id'], ['quantity:sum', 'reserved_quantity:sum'])}
-        moves_in_res_past = defaultdict(float)
-        moves_out_res_past = defaultdict(float)
+        moves_in_done_qty = defaultdict(float)
+        moves_out_done_qty = defaultdict(float)
+        MoveLine = self.env['stock.move.line'].with_context(active_test=False)
         if dates_in_the_past:
             # Calculate the moves that were done before now to calculate back in time (as most questions will be recent ones)
             domain_move_in_done = [('state', '=', 'done'), ('move_id.date', '>', to_date)] + domain_move_in_done
             domain_move_out_done = [('state', '=', 'done'), ('move_id.date', '>', to_date)] + domain_move_out_done
-            MoveLine = self.env['stock.move.line'].with_context(active_test=False)
-            moves_in_res_past = defaultdict(float)
             for product, quantity in MoveLine._read_group(domain_move_in_done, ['product_id'], ['quantity_product_uom:sum']):
-                moves_in_res_past[product.id] += quantity
+                moves_in_done_qty[product.id] += quantity
 
-            moves_out_res_past = defaultdict(float)
             for product, quantity in MoveLine._read_group(domain_move_out_done, ['product_id'], ['quantity_product_uom:sum']):
-                moves_out_res_past[product.id] += quantity
+                moves_out_done_qty[product.id] += quantity
+        elif self.env.context.get('with_non_storable') and non_storable_products:
+            domain_move_in_done = [('state', '=', 'done'), ('product_id', 'in', non_storable_products.ids)] + domain_move_in_done
+            domain_move_out_done = [('state', '=', 'done'), ('product_id', 'in', non_storable_products.ids)] + domain_move_out_done
+            for product, quantity in MoveLine._read_group(domain_move_in_done, ['product_id'], ['quantity_product_uom:sum']):
+                moves_in_done_qty[product.id] += quantity
+
+            for product, quantity in MoveLine._read_group(domain_move_out_done, ['product_id'], ['quantity_product_uom:sum']):
+                moves_out_done_qty[product.id] += quantity
 
         res = dict()
         for product in self.with_context(prefetch_fields=False):
@@ -253,8 +260,8 @@ class ProductProduct(models.Model):
                 origin_product_id not in quants_res
                 and origin_product_id not in moves_in_res
                 and origin_product_id not in moves_out_res
-                and origin_product_id not in moves_in_res_past
-                and origin_product_id not in moves_out_res_past
+                and origin_product_id not in moves_in_done_qty
+                and origin_product_id not in moves_out_done_qty
                 and origin_product_id not in expired_unreserved_quants_res
             ):
                 res[product_id] = dict.fromkeys(
@@ -264,7 +271,9 @@ class ProductProduct(models.Model):
                 continue
             res[product_id] = {}
             if dates_in_the_past:
-                qty_available = quants_res.get(origin_product_id, [0.0])[0] - moves_in_res_past.get(origin_product_id, 0.0) + moves_out_res_past.get(origin_product_id, 0.0)
+                qty_available = quants_res.get(origin_product_id, [0.0])[0] - moves_in_done_qty.get(origin_product_id, 0.0) + moves_out_done_qty.get(origin_product_id, 0.0)
+            elif self.env.context.get('with_non_storable') and not product.is_storable:
+                qty_available = moves_in_done_qty.get(origin_product_id, 0.0) - moves_out_done_qty.get(origin_product_id, 0.0)
             else:
                 qty_available = quants_res.get(origin_product_id, [0.0])[0]
             reserved_quantity = quants_res.get(origin_product_id, [False, 0.0])[1]

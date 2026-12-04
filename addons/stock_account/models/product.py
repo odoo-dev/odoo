@@ -651,7 +651,8 @@ class ProductProduct(models.Model):
                 products_with_incremental_recompute = (
                     self.env['product.product'].concat(*extra_value.keys()) & products
                 ).sudo().with_context(
-                    allowed_company_ids=self.env.company.ids
+                    allowed_company_ids=self.env.company.ids,
+                    with_non_storable=True,
                 )._with_valuation_context()
                 products_with_incremental_recompute.fetch(['qty_available'])
                 for product in products_with_incremental_recompute:
