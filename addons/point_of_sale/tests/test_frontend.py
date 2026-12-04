@@ -29,6 +29,19 @@ def _create_image(color: int | str = 0, dims=(1920, 1080), format='JPEG'):
     return BinaryBytes(f.read())
 
 
+_mobile_tests = set()
+
+
+def run_on_mobile(test_method):
+    """Also run this test in `MobileTestUi`.
+
+    Only mark the tours that go through a screen, a button or a navigation
+    that differs on a small screen.
+    """
+    _mobile_tests.add(test_method)
+    return test_method
+
+
 class TestPointOfSaleHttpCommon(AccountTestInvoicingHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
@@ -660,15 +673,18 @@ class TestUi(TestPointOfSaleHttpCommon):
     def test_01_pos_basic_order(self):
         self.start_pos_tour('pos_pricelist')
 
+    @run_on_mobile
     def test_product_screen_tour(self):
         self.whiteboard_pen.write({
             'is_favorite': True
         })
         self.start_pos_tour('ProductScreenTour')
 
+    @run_on_mobile
     def test_payment_screen_tour(self):
         self.start_pos_tour('PaymentScreenTour')
 
+    @run_on_mobile
     def test_feedback_screen_tour(self):
         self.main_pos_config.write({
             'iface_tipproduct': True,
@@ -690,6 +706,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             message = self.env['mail.message'].search([('model', '=', 'pos.order'), ('res_id', '=', order.id)], limit=1)
             self.assertEqual(len(message.attachment_ids), 2, "Should have 2 attachments when basic receipt is True")
 
+    @run_on_mobile
     @skip('Temporary to fast merge new valuation: out-of-scope point-of-sale chrome tour, undeterministic since the inter-step macro delay was removed.')
     def test_02_pos_with_invoiced(self):
         self.pos_user.write({
@@ -710,6 +727,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         # Check if session name contains config name as prefix
         self.assertEqual(self.main_pos_config.name in last_order.session_id.name, True)
 
+    @run_on_mobile
     @skip('Temporary to fast merge new valuation: out-of-scope point-of-sale ticket-screen tour that fails for a non-valuation reason.')
     def test_05_ticket_screen(self):
         self.env['res.lang']._lang_get(self.pos_user.lang).write({'date_format': '%m.%d.%Y', 'time_format': '%I.%M.%S %p'})
@@ -733,6 +751,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         order_tips.sort()
         self.assertEqual(order_tips, [0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.8, 1.0, 1.5, 2.0, 10.0])
 
+    @run_on_mobile
     def test_ticket_screen_search_suggestions(self):
         """The search field suggestions must stay above the order list, on mobile too."""
         self.main_pos_config.with_user(self.pos_user).open_ui()
@@ -1149,6 +1168,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'TranslateProductNameTour', login="pos_user")
 
+    @run_on_mobile
     def test_allow_order_modification_after_validation_error(self):
         """
         User error as a result of validation should block the order.
@@ -1174,6 +1194,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             warning_outputs = [o for o in log_catcher.output if 'WARNING' in o]
             self.assertEqual(len(warning_outputs), 1, "Exactly one warning should be logged")
 
+    @run_on_mobile
     def test_order_refund_flow(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_order_refund_flow')
@@ -1222,6 +1243,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(report_order.price_total, 20.0)
         self.assertEqual(report_refund_order.price_total, -20.0)
 
+    @run_on_mobile
     def test_product_combo_price(self):
         """ Check that the combo has the expected price """
         self.desk_organizer.product_variant_id.write({"lst_price": 7})
@@ -1266,6 +1288,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(response.status_code, 200)
         self.assertTrue('Shop.png' in response.headers['Content-Disposition'])
 
+    @run_on_mobile
     def test_product_with_dynamic_attributes(self):
         dynamic_attribute = self.env['product.attribute'].create({
             'name': 'Dynamic Attribute',
@@ -1440,6 +1463,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'ProductSearchTour', login="pos_user")
 
+    @run_on_mobile
     def test_customer_popup(self):
         """Verify that the customer popup search & inifnite scroll work properly"""
         # Fillers make the preloaded list scrollable even without demo data
@@ -1454,6 +1478,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'CustomerPopupTour', login="pos_user")
 
+    @run_on_mobile
     def test_tracking_number_closing_session(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_tracking_number_closing_session', login="accountman")
@@ -1471,6 +1496,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         for i in range(len(references) - 1):
             self.assertEqual(int(references[i + 1].split('-')[-1]), int(references[i].split('-')[-1]) + 1, "There is a gap in the pos references")
 
+    @run_on_mobile
     def test_reload_page_before_payment_with_customer_account(self):
         self.customer_account_payment_method = self.env['pos.payment.method'].create({
             'name': 'Customer Account',
@@ -1484,6 +1510,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             login='pos_user',
         )
 
+    @run_on_mobile
     @freeze_time("2025-06-15 11:09")
     def test_cash_in_out(self):
         self.main_pos_config.with_user(self.pos_admin).open_ui()
@@ -1492,6 +1519,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(len(self.main_pos_config.current_session_id.bank_statement_line_ids), 1, "There should be one cash in/out statement line")
         self.assertEqual(self.main_pos_config.current_session_id.bank_statement_line_ids[0].amount, -5, "The cash in/out amount should be -5")
 
+    @run_on_mobile
     def test_edit_paid_order(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_edit_paid_order', login="pos_user")
@@ -1500,11 +1528,13 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertTrue(edited_orders[0].account_move)
         self.assertEqual(edited_orders[0].partner_id.name, 'Partner Test 1')
 
+    @run_on_mobile
     def test_reuse_empty_floating_order(self):
         """ Verify that after a payment, POS should reuse an existing empty floating order if available, instead of always creating new ones """
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_tour(f"/pos/ui?config_id={self.main_pos_config.id}", 'test_reuse_empty_floating_order', login="pos_user")
 
+    @run_on_mobile
     def test_order_and_invoice_amounts(self):
         payment_term = self.env['account.payment.term'].create({
             'name': "early_payment_term",
@@ -1547,6 +1577,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         self.assertAlmostEqual(order.amount_total, invoice.amount_total, places=2, msg="Order and Invoice amounts do not match.")
 
+    @run_on_mobile
     def test_product_create_update_from_frontend(self):
         ''' This test verifies product creation and updates product details from the POS frontend. '''
         self.pos_admin.write({
@@ -1802,6 +1833,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertAlmostEqual(lines[1].balance, -1071.86)  # Negative line and positive are aggregated
         self.assertAlmostEqual(lines[2].balance, 7771.0)
 
+    @run_on_mobile
     def test_preset_timing_retail(self):
         """
         Test to set order preset hour inside a tour
@@ -2070,6 +2102,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         self.assertNotIn(product_uom_three.id, loaded_product_uoms, f"Product UOM {product_uom_three} shouldn't be loaded as its product {product_three} is not included in the results")
 
+    @run_on_mobile
     def test_fast_payment_validation_from_product_screen_without_automatic_receipt_printing(self):
         self.preset_delivery = self.env['pos.preset'].create({
             'name': 'Delivery',
@@ -2124,6 +2157,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(len(order2.payment_ids), 1, "There should be one payment line")
         self.assertEqual(order2.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
 
+    @run_on_mobile
     def test_consistent_refund_process_between_frontend_and_backend(self):
         """
         Ensure that the partial refund process is consistent between the frontend and backend.
@@ -2254,6 +2288,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_search_more_skips_archived_variant')
 
+    @run_on_mobile
     def test_order_invoice_search(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.pos_user.group_ids = [Command.link(self.env.ref('account.group_account_invoice').id)]
@@ -2522,6 +2557,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.env['pos.session'].create({'name': 'Test Session', 'config_id': self.main_pos_config.id, 'user_id': self.pos_user.id})  # Skip the tax inclusion selection if not the first session opening
         self.start_tour("/odoo/point-of-sale", 'test_pos_open_ui_button', login="pos_user")
 
+    @run_on_mobile
     def test_customer_search_prefilled_on_create(self):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_customer_search_prefilled_on_create')
@@ -2683,13 +2719,17 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_price_extra_pricelist_based_pricelist', login="pos_user")
 
 
-# This class just runs the same tests as above but with mobile emulation
 class MobileTestUi(TestUi):
     _test_user_groups = None  # FIXME list needed groups
 
     browser_size = '375x667'
     touch_enabled = True
     allow_inherited_tests_method = True
+
+    def setUp(self):
+        if vars(TestUi).get(self._testMethodName) not in _mobile_tests:
+            self.skipTest("Not marked with `run_on_mobile`: this tour runs the same on a small screen.")
+        super().setUp()
 
 
 class TestTaxCommonPOS(TestPointOfSaleHttpCommon, TestTaxCommon):
