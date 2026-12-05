@@ -281,25 +281,35 @@ class IrAccess(models.Model):
     @api.ormcache(cache='stable')
     def _get_all_access(self) -> dict[str, tuple[AccessInfo, ...]]:
         """Return all the active access records as ``AccessInfo`` objects, grouped by model name."""
-        accesses = self.sudo().search_fetch(
-            [('active', '=', True)],
-            ['model_id', 'group_id', 'operation', 'domain'],
-            order='id',
-        )
-        # group accesses by model, and pre-evaluate domains if possible
+        self.flush_model(['active', 'model_id', 'group_id', 'operation', 'domain'])
+        self.env['ir.model'].flush_model(['model'])
+        rows = self.env.execute_query(SQL("""
+            SELECT a.id, m.model, a.group_id, a.operation, a.domain
+              FROM ir_access a
+              JOIN ir_model m ON m.id = a.model_id
+             WHERE a.active
+          ORDER BY a.id
+        """))
+        # group accesses by model, and pre-evaluate each distinct domain once per model
         result = defaultdict(list)
+        domains = {}
         env = self.env(su=True)
-        for access in accesses:
-            model_name = access.model_id.model
+        for access_id, model_name, group_id, operation, domain in rows:
             if model_name not in self.env.registry:
                 continue
-            domain = (access.domain or "").strip()
-            try:
-                domain = Domain(ast.literal_eval(domain)) if domain else Domain.TRUE
-                domain = domain.optimize(env[model_name])
-            except ValueError:
-                _logger.debug("_get_all_access: failed to evaluate domain", exc_info=True)
-            info = AccessInfo(access.id, access.group_id.id, access.operation, domain)
+            domain = (domain or "").strip()
+            if not domain:
+                domain = Domain.TRUE
+            elif (key := (model_name, domain)) in domains:
+                domain = domains[key]
+            else:
+                try:
+                    domain = Domain(ast.literal_eval(domain))
+                    domain = domain.optimize(env[model_name])
+                except ValueError:
+                    _logger.debug("_get_all_access: failed to evaluate domain", exc_info=True)
+                domains[key] = domain
+            info = AccessInfo(access_id, group_id or False, operation, domain)
             result[model_name].append(info)
 
         return frozendict({model_name: tuple(infos) for model_name, infos in result.items()})
