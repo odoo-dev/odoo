@@ -17,8 +17,8 @@ test("Channel subscription is renewed when channel is manually added", async () 
     const channelId = pyEnv["discuss.channel"].create({ name: "General", channel_member_ids: [] });
     await start();
     mockService("bus_service", {
-        forceUpdateChannels() {
-            expect.step("update-channels");
+        forceUpdateChannels({ fromId } = {}) {
+            expect.step(fromId ? "update-channels from joined" : "update-channels");
         },
     });
     await openDiscuss(channelId);
@@ -26,5 +26,9 @@ test("Channel subscription is renewed when channel is manually added", async () 
     await click("[title='Invite People']");
     await click(".o-discuss-ChannelInvitation-selectable:has(:text('Mitchell Admin'))");
     await click("[title='Invite']:enabled");
-    await expect.waitForSteps(["update-channels"]);
+    // The new self-member and the "joined" notification both renew the subscription, in an
+    // order that depends on whether the invite response or the notification comes first.
+    await expect.waitForSteps(["update-channels", "update-channels from joined"], {
+        ignoreOrder: true,
+    });
 });
