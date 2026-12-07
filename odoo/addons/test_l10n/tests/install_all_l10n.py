@@ -1,3 +1,5 @@
+from odoo import api
+from odoo.modules.registry import Registry
 from odoo.tests import standalone
 
 
@@ -15,3 +17,6 @@ def test_all_l10n(env):
         ('state', '=', 'uninstalled'),
     ])
     l10n_mods.button_immediate_install()
+    # the l10n test builds restore this database, generate their assets once here
+    with Registry(env.cr.dbname).cursor() as cr:
+        api.Environment(cr, api.SUPERUSER_ID, {})['ir.qweb']._pregenerate_assets_bundles()
