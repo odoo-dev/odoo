@@ -24,7 +24,8 @@ class ConsolidationRateMixin(models.AbstractModel):
 
     @api.depends_context('allowed_company_ids', 'consolidation_forced_currency_id')
     def _compute_consolidation_rate(self):
-        if len(self.env.companies.currency_id) <= 1:
+        consolidation_currency_id = self.env.context.get('consolidation_forced_currency_id') or self.env.company.currency_id.id
+        if len(self.env.companies.currency_id) <= 1 and self.env.company.currency_id.id == consolidation_currency_id:
             self.consolidation_rate = 1
             return
         query = self._search([('id', 'in', self.ids)])

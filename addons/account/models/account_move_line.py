@@ -904,8 +904,13 @@ class AccountMoveLine(models.Model):
 
         date_from = self.env.context.get('date_from')
         date_to = self.env.context.get('date_to')
+
+        current_rate_companies = self.env.companies
+        if consolidation_currency_id == self.env.company.currency_id.id:
+            current_rate_companies -= self.env.company
+
         rates, current = self.env['res.currency']._get_parsed_rates(
-            self.env.companies - self.env.company, date_from, date_to, current_date=self.env.context.get('cta_date_to'),
+            current_rate_companies, date_from, date_to, current_date=self.env.context.get('cta_date_to'),
         )
 
         raw_rates_alias = table._make_alias(f'raw_{currency_translation}')
@@ -955,7 +960,8 @@ class AccountMoveLine(models.Model):
     @api.depends_context('allowed_company_ids', 'consolidation_forced_currency_id', 'currency_translation', 'date_from', 'date_to', 'cta_date_to')
     def _compute_consolidation_rate(self):
         line2rate = {}
-        if len(self.env.companies.currency_id) > 1:
+        consolidation_currency_id = self.env.context.get('consolidation_forced_currency_id') or self.env.company.currency_id.id
+        if len(self.env.companies.currency_id) > 1 or self.env.company.currency_id.id != consolidation_currency_id:
             query = self._search([('id', 'in', self.ids)])
             line2rate = {aml_id: values for aml_id, *values in self.env.execute_query(query.select(
                 query.table.id,
