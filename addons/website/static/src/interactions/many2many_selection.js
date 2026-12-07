@@ -42,6 +42,12 @@ export class Many2ManySelection extends Interaction {
                 (optionEl) => [optionEl.value, optionEl]
             )
         );
+        this.pills = new Map(
+            [...this.el.querySelectorAll(".s_website_form_m2m_pill")].map((pillEl) => [
+                pillEl.dataset.value,
+                pillEl,
+            ])
+        );
         this.registerCleanup(() => {
             bootstrap
                 .getInstance(window.Dropdown, this.el.querySelector("[data-bs-toggle='dropdown']"))
@@ -50,10 +56,26 @@ export class Many2ManySelection extends Interaction {
         });
     }
 
+    /**
+     * Restores the saved selection and puts the pills back in option order, as
+     * rendered, so no reordered DOM is left behind (e.g. saved by the editor).
+     */
     restoreInitialSelection() {
-        for (const optionEl of this.options.values()) {
+        for (const [value, optionEl] of this.options) {
             optionEl.selected = optionEl.defaultSelected;
+            this.movePillLast(value);
         }
+    }
+
+    /**
+     * Moves the pill of the given option after all the other pills, so that
+     * pills are displayed in selection order.
+     *
+     * @param {string} value option value
+     */
+    movePillLast(value) {
+        // Moving the node (not CSS `order`) keeps tab order = visual order.
+        this.el.querySelector(".s_website_form_m2m_remove_all").before(this.pills.get(value));
     }
 
     /**
@@ -86,15 +108,22 @@ export class Many2ManySelection extends Interaction {
     }
 
     setAll(selected) {
-        for (const optionEl of this.options.values()) {
+        for (const [value, optionEl] of this.options) {
+            if (selected && !optionEl.selected) {
+                this.movePillLast(value);
+            }
             optionEl.selected = selected;
         }
         this.notifyChange();
     }
 
     onOptionClick(ev) {
-        const optionEl = this.options.get(ev.currentTarget.dataset.value);
+        const value = ev.currentTarget.dataset.value;
+        const optionEl = this.options.get(value);
         optionEl.selected = !optionEl.selected;
+        if (optionEl.selected) {
+            this.movePillLast(value);
+        }
         this.notifyChange();
     }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "@odoo/hoot";
-import { queryOne } from "@odoo/hoot-dom";
+import { queryAllAttributes, queryAllTexts, queryOne } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
 import { setupInteractionWhiteList, startInteractions } from "@web/../tests/public/helpers";
 import { contains, onRpc } from "@web/../tests/web_test_helpers";
@@ -105,6 +105,13 @@ function expectSelection(selectedIds) {
     );
 }
 
+/**
+ * @param {string[]} labels labels of the visible pills, in display order
+ */
+function expectPills(labels) {
+    expect(queryAllTexts(".s_website_form_m2m_pill:not(.d-none)")).toEqual(labels);
+}
+
 test("initial state reflects pre-selected options", async () => {
     await startM2mForm([1]);
     expectSelection([1]);
@@ -117,6 +124,16 @@ test("clicking a dropdown option toggles its selection and matching pill", async
     expectSelection([1, 2]);
     await clickItem(1);
     expectSelection([2]);
+});
+
+test("pills follow the selection order", async () => {
+    await startM2mForm([1]);
+    await openDropdown();
+    await clickItem(2);
+    expectPills(["One", "Two"]);
+    await clickItem(1);
+    await clickItem(1);
+    expectPills(["Two", "One"]);
 });
 
 test("removing a pill deselects only that option", async () => {
@@ -136,6 +153,13 @@ test("'Select all' selects every option & 'Deselect all' clears them", async () 
     expectSelection([]);
 });
 
+test("'Select all' shows the newly selected pills last", async () => {
+    await startM2mForm([2]);
+    await openDropdown();
+    await contains(".s_website_form_m2m_toggle_all").click();
+    expectPills(["Two", "One"]);
+});
+
 test("'Remove all' deselects every option", async () => {
     await startM2mForm([1, 2]);
     await contains(".s_website_form_m2m_remove_all").click();
@@ -150,6 +174,16 @@ test("cleanup restores the initial selection", async () => {
     expectSelection([1]);
 });
 
+test("cleanup puts the pills back in option order", async () => {
+    const core = await startM2mForm([]);
+    await openDropdown();
+    await clickItem(2);
+    await clickItem(1);
+    expectPills(["Two", "One"]);
+    core.stopInteractions();
+    expect(queryAllAttributes(".s_website_form_m2m_pill", "data-value")).toEqual(["1", "2"]);
+});
+
 test("form reset restores the saved selection", async () => {
     await startM2mForm([1]);
     await openDropdown();
@@ -161,14 +195,26 @@ test("form reset restores the saved selection", async () => {
     expectSelection([1]);
 });
 
+test("form reset puts the pills back in option order", async () => {
+    await startM2mForm([1, 2]);
+    await openDropdown();
+    await clickItem(1);
+    await clickItem(1);
+    expectPills(["Two", "One"]);
+    queryOne("form").reset();
+    await animationFrame();
+    expectPills(["One", "Two"]);
+});
+
 test("form submits the selected values", async () => {
     onRpc("/website/form/mail.mail", async (request) => {
         expect((await request.formData()).getAll("m2m_field")).toEqual(["1,2"]);
         expect.step("submitted");
     });
-    await startM2mForm([1]);
+    // Values are submitted in option order, whatever the selection order.
+    await startM2mForm([2]);
     await openDropdown();
-    await clickItem(2);
+    await clickItem(1);
     await contains(".s_website_form_send").click();
     expect.verifySteps(["submitted"]);
 });
