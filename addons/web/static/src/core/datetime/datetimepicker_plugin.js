@@ -10,6 +10,7 @@ import {
     proxy,
     signal,
     untrack,
+    useImmediateEffect,
     usePlugin,
     useScope,
 } from "@odoo/owl";
@@ -78,7 +79,6 @@ function getPickerDefaults() {
 
 const FOCUS_CLASSNAME = "text-primary";
 
-const dateTimeManagerList = new Set();
 const formatters = {
     date: formatDate,
     datetime: formatDateTime,
@@ -189,7 +189,6 @@ export class DateTimePickerManager {
     }
 
     destroy() {
-        dateTimeManagerList.delete(this);
         this.#disposeEffect();
     }
 
@@ -209,9 +208,6 @@ export class DateTimePickerManager {
         this.#pickerProps.focusedDateIndex = inputIndex;
 
         if (!this.isOpen()) {
-            for (const manager of dateTimeManagerList) {
-                manager.close();
-            }
             this.#popover.open(this.#getPopoverTarget(), {
                 pickerProps: this.#pickerProps,
                 showResetButton: this.#params.showResetButton,
@@ -502,8 +498,6 @@ export class DateTimePickerManager {
     }
 
     #setup() {
-        dateTimeManagerList.add(this);
-
         this.#disposeEffect = immediateEffect(() => {
             const nextStrPickerProps = JSON.stringify(this.#pickerProps);
             // Only the picker props are tracked, not what syncing the inputs reads
@@ -624,6 +618,8 @@ export class DateTimePickerManager {
 }
 
 export class DateTimePickerPlugin extends Plugin {
+    /** @type {import("@odoo/owl").Signal<Set<DateTimePickerManager>>} */
+    #pickers = signal.Set(new Set());
     #scope = useScope();
 
     /**
@@ -632,7 +628,29 @@ export class DateTimePickerPlugin extends Plugin {
      */
     create(params, options) {
         const scope = getScope() ?? this.#scope;
-        return scope.run(() => new DateTimePickerManager(params, options));
+        return scope.run(() => {
+            const picker = new DateTimePickerManager(params, options);
+            this.#pickers().add(picker);
+            // Only one picker can be open at a time
+            useImmediateEffect(() => {
+                if (picker.isOpen()) {
+                    untrack(() => this.#closeOtherPickers(picker));
+                }
+            });
+            onWillDestroy(() => this.#pickers().delete(picker));
+            return picker;
+        });
+    }
+
+    /**
+     * @param {DateTimePickerManager} picker
+     */
+    #closeOtherPickers(picker) {
+        for (const otherPicker of this.#pickers()) {
+            if (otherPicker !== picker) {
+                otherPicker.close();
+            }
+        }
     }
 }
 

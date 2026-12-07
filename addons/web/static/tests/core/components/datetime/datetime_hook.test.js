@@ -267,6 +267,51 @@ test("close popover when owner component is unmounted", async () => {
     expect(".o_datetime_picker").toHaveCount(0);
 });
 
+test("opening a picker closes the open one", async () => {
+    const pickers = [];
+
+    class TwoPickers extends Component {
+        static template = xml`
+            <div>
+                <input type="text" t-ref="this.firstRef"/>
+                <input type="text" t-ref="this.secondRef"/>
+            </div>
+        `;
+
+        firstRef = signal.ref();
+        secondRef = signal.ref();
+
+        setup() {
+            for (const [name, ref] of [
+                ["first", this.firstRef],
+                ["second", this.secondRef],
+            ]) {
+                const picker = useDateTimePicker({
+                    inputRefs: [ref],
+                    pickerProps: { value: false, type: "date" },
+                    onClose: () => expect.step(`${name} closed`),
+                });
+                pickers.push(picker);
+            }
+        }
+    }
+
+    await mountWithCleanup(TwoPickers);
+
+    // Open programmatically: a click on the second input would close the
+    // first picker by clicking away
+    pickers[0].open(0);
+    await animationFrame();
+    expect(".o_datetime_picker").toHaveCount(1);
+
+    pickers[1].open(0);
+    await animationFrame();
+    expect(".o_datetime_picker").toHaveCount(1);
+    expect(pickers[0].isOpen()).toBe(false);
+    expect(pickers[1].isOpen()).toBe(true);
+    expect.verifySteps(["first closed"]);
+});
+
 test("hide reset button in datetime picker popover", async () => {
     const pickerProps = {
         type: "datetime",
