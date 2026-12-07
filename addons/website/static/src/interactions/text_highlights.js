@@ -1,15 +1,10 @@
+import { loadBundle } from "@web/core/assets";
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
-import {
-    getCurrentTextHighlight,
-    adaptHighlightPosition,
-    makeHighlightSvgs,
-    closestToObserve,
-    getObservedEls,
-} from "@website/js/highlight_utils";
 
 export class TextHighlight extends Interaction {
     static selector = "#wrapwrap";
+    static selectorHas = ".o_text_highlight";
     dynamicContent = {
         _root: {
             "t-on-text_highlight_added": ({ target }) => this.onTextHighlightAdded(target),
@@ -21,6 +16,11 @@ export class TextHighlight extends Interaction {
         this.observed = new WeakSet();
         this.resizeObserver = new window.ResizeObserver(this.updateEntries.bind(this));
         this.mutationObserver = new window.MutationObserver(this.updateEntries.bind(this));
+    }
+
+    async willStart() {
+        await loadBundle("website.assets_text_highlight");
+        this.highlightUtils = odoo.loader.modules.get("@website/js/highlight_utils");
     }
 
     start() {
@@ -38,6 +38,12 @@ export class TextHighlight extends Interaction {
         this.waitForAnimationFrame(() => this._updateEntries(entries));
     }
     _updateEntries(entries) {
+        const {
+            adaptHighlightPosition,
+            closestToObserve,
+            getCurrentTextHighlight,
+            makeHighlightSvgs,
+        } = this.highlightUtils;
         const closestToObserves = new Set();
         for (const { target, addedNodes = [], removedNodes = [] } of entries) {
             const elements = [target, ...addedNodes, ...removedNodes]
@@ -52,9 +58,9 @@ export class TextHighlight extends Interaction {
             }
             closestToObserves.add(closestToObserve(target, this.el));
         }
-        for (const closestToObserve of closestToObserves) {
-            const highlightEls = [...closestToObserve.querySelectorAll(".o_text_highlight")];
-            const highlightEl = closestToObserve.closest(".o_text_highlight");
+        for (const observedEl of closestToObserves) {
+            const highlightEls = [...observedEl.querySelectorAll(".o_text_highlight")];
+            const highlightEl = observedEl.closest(".o_text_highlight");
             if (highlightEl) {
                 highlightEls.unshift(highlightEl);
             }
@@ -78,6 +84,7 @@ export class TextHighlight extends Interaction {
      * @param {HTMLElement} el
      */
     handleEl(el) {
+        const { closestToObserve, getObservedEls } = this.highlightUtils;
         this.observed.add(el);
         // The `ResizeObserver` cannot detect the width change on highlight
         // units (`.o_text_highlight_item`) as long as the width of the entire

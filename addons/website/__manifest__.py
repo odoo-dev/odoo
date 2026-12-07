@@ -318,7 +318,6 @@
             'website/static/src/js/content/compatibility.js',
             'website/static/src/js/user_custom_javascript.js',
             'website/static/src/js/http_cookie.js',
-            'website/static/src/js/highlight_utils.js',
             'website/static/src/client_actions/website_preview/website_builder_action.editor.css',
             'website/static/src/components/user_switch.*',
             'website/static/src/components/location_selector/**/*',
@@ -341,6 +340,10 @@
             ('remove', 'website/static/src/js/content/adapt_content.js'),
             ('remove', 'website/static/src/js/content/generate_video_iframe.js'),
             ('remove', 'website/static/src/js/content/age_verification_content_blur.js'),
+        ],
+        # Lazy loaded by the text highlight interaction.
+        'website.assets_text_highlight': [
+            'website/static/src/js/highlight_utils.js',
         ],
         'website.assets_inside_builder_iframe': [
             ('include', 'html_builder.assets_inside_builder_iframe'),

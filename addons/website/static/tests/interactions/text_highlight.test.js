@@ -20,9 +20,14 @@ const highlightTemplate = `
     </p>
 `;
 
-test("text_highlight is started when there is an element #wrapwrap", async () => {
+test("text_highlight is started when #wrapwrap contains a highlight", async () => {
     const { core } = await startInteractions(highlightTemplate);
     expect(core.interactions).toHaveLength(1);
+});
+
+test("text_highlight is not started when there is no highlight", async () => {
+    const { core } = await startInteractions(`<p>No highlight here.</p>`);
+    expect(core.interactions).toHaveLength(0);
 });
 
 test("[resize] update the number of highlight items when necessary", async () => {
@@ -62,7 +67,7 @@ test("[rtl] SVG positionned inside highlighted text", async () => {
             position.push("afterBottom");
         }
         return position.join() || "inside";
-    }
+    };
     await startInteractions(`
       <p style="direction: rtl">
         اَلْعَرَﺐِﻳَّ<span class="o_text_highlight o_text_highlight_circle_1" style="--text-highlight-width: 2px;">ةُ<br>اَ</span>لْعَرَبِيَّةُ
