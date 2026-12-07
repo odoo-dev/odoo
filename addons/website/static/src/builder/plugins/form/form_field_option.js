@@ -53,7 +53,6 @@ export class FormFieldOption extends BaseOptionComponent {
             { name: _t("Multiple Checkboxes"), value: "one2many" },
             { name: _t("Radio Buttons"), value: "selection" },
             { name: _t("Selection"), value: "many2one" },
-            { name: _t("Multi Selection"), value: "many2many_selection" },
             { name: _t("Date"), value: "date" },
             { name: _t("Date & Time"), value: "datetime" },
             { name: _t("File Upload"), value: "binary" },
@@ -300,9 +299,7 @@ export class FormFieldOption extends BaseOptionComponent {
         const el = this.env.getEditingElement();
         return (
             !isFieldCustom(el) &&
-            ["selection", "many2one", "many2many", "many2many_selection"].includes(
-                el.dataset.type
-            ) &&
+            ["selection", "many2one", "many2many"].includes(el.dataset.type) &&
             !el.querySelector("input[type='file']")
         );
     }
@@ -320,6 +317,15 @@ export class FormFieldOption extends BaseOptionComponent {
     get isMultipleInputs() {
         const el = this.env.getEditingElement();
         return !!getMultipleInputs(el);
+    }
+    /**
+     * Only the checkbox lists of x2many fields can be displayed as a dropdown.
+     *
+     * @returns {boolean}
+     */
+    get canDisplayAsDropdown() {
+        const el = this.env.getEditingElement();
+        return ["one2many", "many2many", "tags"].includes(el.dataset.type);
     }
     get isMonetaryField() {
         const el = this.env.getEditingElement();

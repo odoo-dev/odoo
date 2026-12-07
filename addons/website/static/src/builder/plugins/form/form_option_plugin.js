@@ -36,7 +36,6 @@ import {
     rerenderField,
     getFormCacheKey,
     getDescriptionPosition,
-    many2manyDefaultSelection,
 } from "./utils";
 import { SyncCache } from "@html_builder/utils/sync_cache";
 import { _t } from "@web/core/l10n/translation";
@@ -601,8 +600,11 @@ export class FormOptionPlugin extends Plugin {
         if (activeField.type !== field.type) {
             field.value = "";
             field.propertyValue = "";
+            // Only checkbox lists can be displayed as a dropdown.
+            if (field.formatInfo.multiPosition === "dropdown") {
+                field.formatInfo.multiPosition = "horizontal";
+            }
         }
-        many2manyDefaultSelection(field);
         const targetEl = oldFieldEl.querySelector(".s_website_form_input");
         if (targetEl) {
             if (["checkbox", "radio"].includes(targetEl.getAttribute("type"))) {
@@ -815,12 +817,11 @@ export class FormOptionPlugin extends Plugin {
             const field = Object.assign({}, fields[getFieldName(fieldEl)]);
             const type = getFieldType(fieldEl);
 
-            const isMultiple = ["one2many", "many2many", "many2many_selection"].includes(type);
-            const optionText = selectEl
-                ? _t("Option List")
+            const [optionText, checkType] = selectEl
+                ? [_t("Option List"), "exclusive_boolean"]
                 : type === "selection"
-                ? _t("Radio Button List")
-                : _t("Checkbox List");
+                ? [_t("Radio Button List"), "exclusive_boolean"]
+                : [_t("Checkbox List"), "boolean"];
             const defaults = [...fieldEl.querySelectorAll("[checked], [selected]")].map((el) =>
                 isSmallInteger(el.value) ? parseInt(el.value) : el.value
             );
@@ -835,9 +836,9 @@ export class FormOptionPlugin extends Plugin {
                     ? _t("Options are based on existing data and can't be edited here.")
                     : undefined,
                 addItemTitle: _t("Add New Option"),
-                checkType: isMultiple ? "boolean" : "exclusive_boolean",
+                checkType,
                 defaultItemName: _t("Item"),
-                hasDefault: isMultiple ? "multiple" : "unique",
+                hasDefault: ["one2many", "many2many"].includes(type) ? "multiple" : "unique",
                 defaults: JSON.stringify(defaults),
                 availableRecords: availableRecords,
                 newRecordId: isFieldCustom(fieldEl) ? getNewRecordId(fieldEl) : "",
@@ -1488,14 +1489,14 @@ export class LinkStateToCountryAction extends BuilderAction {
 }
 export class MultiCheckboxDisplayAction extends BuilderAction {
     static id = "multiCheckboxDisplay";
-    apply({ editingElement: fieldEl, value }) {
-        const targetEl = getMultipleInputs(fieldEl);
-        const isHorizontal = value === "horizontal";
-        for (const el of targetEl.querySelectorAll(".checkbox, .radio")) {
-            el.classList.toggle("col-lg-4", isHorizontal);
-            el.classList.toggle("col-md-6", isHorizontal);
-        }
-        targetEl.dataset.display = value;
+    static dependencies = ["websiteFormOption"];
+    load(context) {
+        return this.dependencies.websiteFormOption.prepareFields(context);
+    }
+    apply({ editingElement: fieldEl, value, loadResult: fields }) {
+        const field = getActiveField(fieldEl, { fields });
+        field.formatInfo.multiPosition = value;
+        this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
     }
     isApplied({ editingElement: fieldEl, value }) {
         const targetEl = getMultipleInputs(fieldEl);
@@ -1620,7 +1621,9 @@ export class SetEmptyPlaceholderAction extends BuilderAction {
         this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
     }
     getValue({ editingElement: fieldEl }) {
-        return fieldEl.querySelector(".s_website_form_empty_option")?.textContent;
+        return fieldEl.querySelector(
+            ".s_website_form_empty_option, .s_website_form_multiple_placeholder"
+        )?.textContent;
     }
 }
 export class SelectTextareaValueAction extends BuilderAction {

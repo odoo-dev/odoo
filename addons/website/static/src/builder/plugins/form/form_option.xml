@@ -109,15 +109,10 @@
     </BuilderRow>
     <t t-set="valueList" t-value="this.loadedFieldOptionData()?.valueList"/>
     <BuilderRow label.translate="Selection type">
-        <BuilderSelect dropdownClass="'o_hb_select_dropdown o_hb_selectMenu_dropdown'" t-if="this.isExistingFieldSelectType and valueList"
+        <BuilderSelect t-if="this.isExistingFieldSelectType and valueList"
             id="'existing_field_select_type_opt'" preview="false" action="'existingFieldSelectType'"
         >
-            <t t-if="this.isExistingFieldSelectTypeMultiple">
-                <div class="o_select_menu_group px-1 fw-bolder">Multiple Selection</div>
-                <BuilderSelectItem actionValue="'many2many'">Checkbox</BuilderSelectItem>
-                <BuilderSelectItem actionValue="'many2many_selection'">Dropdown List</BuilderSelectItem>
-                <div class="o_select_menu_group px-1 fw-bolder">Single Selection</div>
-            </t>
+            <BuilderSelectItem actionValue="'many2many'" t-if="this.isExistingFieldSelectTypeMultiple">Checkbox</BuilderSelectItem>
             <BuilderSelectItem actionValue="'many2one'">Dropdown List</BuilderSelectItem>
             <BuilderSelectItem actionValue="'selection'">Radio</BuilderSelectItem>
         </BuilderSelect>
@@ -128,6 +123,7 @@
         >
             <BuilderSelectItem action="'multiCheckboxDisplay'" actionValue="'horizontal'">Horizontal</BuilderSelectItem>
             <BuilderSelectItem action="'multiCheckboxDisplay'" actionValue="'vertical'">Vertical</BuilderSelectItem>
+            <BuilderSelectItem t-if="this.canDisplayAsDropdown" id="'multi_check_display_dropdown_opt'" action="'multiCheckboxDisplay'" actionValue="'dropdown'">Dropdown</BuilderSelectItem>
         </BuilderSelect>
     </BuilderRow>
     <BuilderRow label.translate="Height" level="1" applyTo="'textarea'">
@@ -161,6 +157,7 @@
         <BuilderTextInput attributeAction="'placeholder'"
             applyTo="`input[type='text'], input[type='email'], input[type='number'], input[type='tel'], input[type='url'], textarea`"
         />
+        <BuilderTextInput t-if="this.isActiveItem('multi_check_display_dropdown_opt')" action="'setEmptyPlaceholder'"/>
     </BuilderRow>
     <BuilderRow label.translate="Default Value" t-if="!this.isOtherOptionSupported">
         <BuilderTextInput action="'selectTextareaValue'" applyTo="'textarea'"/>

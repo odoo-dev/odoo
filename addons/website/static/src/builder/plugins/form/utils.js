@@ -269,7 +269,10 @@ export function setActiveProperties(fieldEl, field) {
     const selectInputEl = fieldEl.querySelector("select");
     const description = fieldEl.querySelector(".s_website_form_field_description");
     const label = fieldEl.querySelector(".s_website_form_label_content");
-    field.placeholder = input?.placeholder || "";
+    field.placeholder =
+        input?.placeholder ||
+        fieldEl.querySelector(".s_website_form_multiple_placeholder")?.textContent ||
+        "";
     if (input) {
         // textarea value has no attribute,  date/datetime timestamp property is formated
         field.value = input.getAttribute("value") || input.value;
@@ -644,21 +647,4 @@ export function getDefaultFieldType(field) {
         return "many2one";
     }
     return field.type;
-}
-
-/**
- * Ensures a `many2many_selection` field keeps a default selection when
- * `allowEmpty` is disabled.
- *
- * @param {Object} field The field object
- */
-export function many2manyDefaultSelection(field) {
-    if (
-        field.type === "many2many_selection" &&
-        !field.allowEmpty &&
-        field.records.length &&
-        !field.records.some((rec) => rec.selected)
-    ) {
-        field.records[0].selected = true;
-    }
 }

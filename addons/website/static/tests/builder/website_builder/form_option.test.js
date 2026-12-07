@@ -551,6 +551,72 @@ test("Correctly set field dependency name at selected field rename", async () =>
     expect(`.o-main-components-container  .o-dropdown-item:contains('${newName}')`).toHaveCount(1);
 });
 
+describe("Checkbox list displayed as a dropdown", () => {
+    beforeEach(async () => {
+        onRpc("get_authorized_fields", () => ({}));
+        await setupWebsiteBuilder(formWithConditionOnChexbox, { loadIframeBuilderTemplates: true });
+        // Clicking a checkbox selects the field and checks the checkbox.
+        await contains(":iframe input[value='Option 2']").click();
+        await contains("[data-label='Display'] button").click();
+        await contains("[data-action-value='dropdown']").click();
+    });
+
+    test("checkboxes are listed in a dropdown, the checked ones as pills", async () => {
+        expect(":iframe .s_website_form_multiple").toHaveAttribute("data-display", "dropdown");
+        expect(":iframe .dropdown-menu input[type='checkbox']").toHaveCount(3);
+        expect(":iframe input[value='Option 2']").toBeChecked();
+        expect(queryAllTexts(":iframe .s_website_form_multiple_pill:not(.d-none)")).toEqual([
+            "Option 2",
+        ]);
+        // The field label targets the dropdown toggle.
+        expect(":iframe [data-bs-toggle='dropdown']").toHaveAttribute("id", "ofwe8fyqws37");
+        expect(":iframe .s_website_form_field[data-type='char']").toHaveAttribute(
+            "data-visibility-dependency",
+            "Custom Text"
+        );
+
+        await contains("[data-label='Display'] button").click();
+        await contains("[data-action-value='vertical']").click();
+        expect(":iframe .s_website_form_multiple").toHaveAttribute("data-display", "vertical");
+        expect(":iframe .s_website_form_multiple_pills").toHaveCount(0);
+        expect(":iframe input[value='Option 2']").toBeChecked();
+    });
+
+    test("default values set in the option list are shown as pills", async () => {
+        await contains(".o_we_table_wrapper tr:nth-of-type(3) .o-checkbox input").click();
+        expect(":iframe .s_website_form_multiple").toHaveAttribute("data-display", "dropdown");
+        expect(":iframe input[value='Option 3']").toBeChecked();
+        expect(queryAllTexts(":iframe .s_website_form_multiple_pill:not(.d-none)")).toEqual([
+            "Option 2",
+            "Option 3",
+        ]);
+    });
+
+    test("placeholder can be edited and is kept when the field is re-rendered", async () => {
+        expect(":iframe .s_website_form_multiple_placeholder").toHaveText("Select...");
+        expect("[data-action-id='setEmptyPlaceholder'] input").toHaveValue("Select...");
+
+        await contains("[data-action-id='setEmptyPlaceholder'] input").edit("Pick some");
+        expect(":iframe .s_website_form_multiple_placeholder").toHaveText("Pick some");
+
+        await contains("[data-action-id='setDescription'] .form-switch").click();
+        expect(":iframe .s_website_form_field_description").toHaveCount(1);
+        expect(":iframe .s_website_form_multiple_placeholder").toHaveText("Pick some");
+    });
+
+    test("changing the field type resets the dropdown display", async () => {
+        await contains(".o_hb_options_container [data-label='Type'] button").click();
+        await contains(".o_popover [data-choice-index]:contains('Radio Buttons')").click();
+        expect(":iframe .s_website_form_multiple").toHaveAttribute("data-display", "horizontal");
+        expect(":iframe .s_website_form_multiple input[type='radio']").toHaveCount(3);
+
+        // Radio buttons cannot be displayed as a dropdown.
+        await contains("[data-label='Display'] button").click();
+        expect(".o-dropdown--menu [data-action-value='vertical']").toHaveCount(1);
+        expect("[data-action-value='dropdown']").toHaveCount(0);
+    });
+});
+
 test("Visibility dependency on radio field with 'Add other' option", async (fieldDependencyName = "Option 1") => {
     onRpc("get_authorized_fields", () => ({}));
     await setupWebsiteBuilder(`
@@ -1370,61 +1436,6 @@ describe("Many2one Field", () => {
             expect(".modal-dialog .o_left_panel .o_list_item").toHaveCount(records.length - 2);
             expect(".modal-dialog .o_right_panel .o_list_item").toHaveCount(2);
         });
-    });
-});
-
-describe("Many2Many Field", () => {
-    beforeEach(async () => {
-        onRpc("get_authorized_fields", () => ({
-            recipient_ids: {
-                name: "recipient_ids",
-                relation: "res.partner",
-                string: "To (Partners)",
-                type: "many2many",
-            },
-        }));
-        await setupWebsiteBuilder(`
-            <section class="s_website_form">
-                <form action="/website/form/" method="post" data-model_name="res.partner">
-                    <div class="s_website_form_rows">
-                        <div data-name="Field" class="s_website_form_field" data-type="many2many_selection">
-                            <label class="s_website_form_label">
-                                <span class="s_website_form_label_content">To (Partners)</span>
-                            </label>
-                            <div class="s_website_form_m2m_selection dropdown">
-                                <select multiple="multiple" class="s_website_form_input d-none" name="recipient_ids">
-                                    <option value="9" selected="selected">Partner One</option>
-                                    <option value="20" selected="selected">Partner Two</option>
-                                    <option value="36">Partner Three</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </section>
-        `);
-        await contains(":iframe .s_website_form_label_content").click();
-    });
-
-    test("Selection type for m2m fields lists a Multiple and a Single section", async () => {
-        await contains("button[id='existing_field_select_type_opt']").click();
-        expect(".o_popover .o_select_menu_group:contains('Multiple Selection')").toHaveCount(1);
-        expect(".o_popover .o_select_menu_group:contains('Single Selection')").toHaveCount(1);
-        expect(".o_popover [data-action-value='many2many_selection']").toHaveCount(1);
-    });
-
-    test("toggling only option off enables Allow Empty", async () => {
-        const selectedOptions = ":iframe select.s_website_form_input option[selected]";
-        const emptyOption = ":iframe .s_website_form_empty_option";
-
-        expect(selectedOptions).toHaveCount(2);
-        expect(emptyOption).toHaveCount(0);
-
-        await contains(".o_we_table_wrapper table input[type=checkbox]").click();
-        await contains(".o_we_table_wrapper table input[type=checkbox]:checked").click();
-
-        expect(selectedOptions).toHaveCount(0);
-        expect(emptyOption).toHaveCount(1);
     });
 });
 
