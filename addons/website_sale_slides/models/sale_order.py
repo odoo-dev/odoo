@@ -7,30 +7,24 @@ class SaleOrder(models.Model):
     _inherit = "sale.order"
 
     def _action_confirm(self):
-        """ If the product of an order line is a 'course', we add the client of the sale_order
-        as a member of the channel(s) on which this product is configured (see slide.channel.product_id). """
-        result = super(SaleOrder, self)._action_confirm()
-
-        so_lines = self.env['sale.order.line'].search(
-            [('order_id', 'in', self.ids)]
-        )
-        products = so_lines.mapped('product_id')
-        related_channels = self.env['slide.channel'].search(
-            [('product_id', 'in', products.ids), ('enroll', '=', 'payment')],
-        )
-        channel_products = related_channels.mapped('product_id')
-
-        channels_per_so = {sale_order: self.env['slide.channel'] for sale_order in self}
-        for so_line in so_lines:
-            if so_line.product_id in channel_products:
-                for related_channel in related_channels:
-                    if related_channel.product_id == so_line.product_id:
-                        channels_per_so[so_line.order_id] = channels_per_so[so_line.order_id] | related_channel
-
-        for sale_order, channels in channels_per_so.items():
-            channels.sudo()._action_add_members(sale_order.partner_id)
-
+        result = super()._action_confirm()
+        self._add_course_members()
         return result
+
+    def _add_course_members(self):
+        """ Enroll the customers in the courses sold by their order. """
+        for order, channels in self._get_course_channels_per_order().items():
+            channels._action_add_members(order.partner_id)
+
+    def _get_course_channels_per_order(self):
+        """ Return the courses sold on payment by each order: {sale.order: slide.channel}. """
+        channels = self.env['slide.channel'].search([
+            ('product_id', 'in', self.order_line.product_id.ids), ('enroll', '=', 'payment'),
+        ])
+        return {
+            order: channels.filtered(lambda channel, order=order: channel.product_id in order.order_line.product_id)
+            for order in self
+        }
 
     def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
         """Forbid quantity updates on courses lines."""

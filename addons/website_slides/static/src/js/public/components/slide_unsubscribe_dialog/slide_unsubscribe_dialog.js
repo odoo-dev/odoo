@@ -12,6 +12,8 @@ export class SlideUnsubscribeDialog extends Component {
         isFollower: t.boolean().optional(),
         visibility: t.string(),
         enroll: t.string().optional(),
+        canLeave: t.boolean().optional(),
+        leaveWarning: t.string().optional(),
         close: t.function(),
     });
 

@@ -16,6 +16,7 @@
         <t t-if="this.state.mode === 'leave'">
             <p>Do you really want to leave the course?</p>
             <p>All progress will be lost until you rejoin this course.</p>
+            <p t-if="this.props.leaveWarning" class="alert alert-warning" t-out="this.props.leaveWarning"/>
         </t>
       </div>
 
@@ -23,7 +24,7 @@
         <t t-if="this.state.mode === 'subscription'">
             <button class="btn btn-primary" t-att-disabled="this.state.buttonDisabled" t-on-click="() => this.onClickSubscriptionSubmit()">Save</button>
             <button class="btn" t-att-disabled="this.state.buttonDisabled" t-on-click="() => this.props.close()">Discard</button>
-            <button class="btn btn-danger ms-auto" t-att-disabled="this.state.buttonDisabled" t-on-click="() => this.onClickLeaveCourse()">or Leave the course</button>
+            <button t-if="this.props.canLeave !== false" class="btn btn-danger ms-auto" t-att-disabled="this.state.buttonDisabled" t-on-click="() => this.onClickLeaveCourse()">or Leave the course</button>
         </t>
         <t t-if="this.state.mode === 'leave'">
             <button class="btn btn-danger" t-att-disabled="this.state.buttonDisabled" t-on-click="() => this.onClickLeaveCourseSubmit()">Leave the course</button>
