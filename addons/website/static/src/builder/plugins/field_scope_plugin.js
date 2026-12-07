@@ -31,7 +31,7 @@ export class FieldScopePlugin extends Plugin {
         const oeExpression = fieldEl.dataset["oeExpression"];
         const fieldModel = fieldEl.dataset["oeModel"];
         const fieldId = fieldEl.dataset["oeId"];
-        const fieldExpression = oeExpression.split(".")[0]; // Be carefull to chaining i.e. <div t-field="website.default_lang_id.name"/>
+        const fieldExpression = oeExpression.split(".")[0]; // TODO: fix chaining: support <div t-field="website.default_lang_id.name"/>
         const scopeCheckedArea = JSON.parse(areaEl.dataset.fieldScope);
         const scopeModelId = scopeCheckedArea[fieldExpression];
         if (scopeModelId) {
