@@ -20,7 +20,7 @@ class ResGroups(models.Model):
     _clear_cache_name = 'groups'
     _clear_cache_on_fields = {'implied_ids', 'implied_by_ids', 'name', 'comment', 'privilege_id', 'sequence'}
     name = fields.Char(required=True, translate=True)
-    user_ids = fields.Many2many('res.users', 'res_groups_users_rel', 'gid', 'uid', help='Users explicitly in this group')
+    user_ids = fields.Many2many('res.users', 'res_groups_users_rel', 'gid', 'uid', help='Users explicitly in this group', domain=[])
     all_user_ids = fields.Many2many('res.users', string='Users and implied users',
         compute='_compute_all_user_ids', search='_search_all_user_ids', inverse='_inverse_all_user_ids')
 
@@ -333,7 +333,7 @@ class ResGroups(models.Model):
 
     @api.depends('all_implied_by_ids.user_ids')
     def _compute_all_user_ids(self):
-        for group in self.with_context(active_test=False):
+        for group in self:
             group.all_user_ids = group.all_implied_by_ids.user_ids
 
     def _inverse_all_user_ids(self):
