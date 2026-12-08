@@ -41,7 +41,7 @@ class MrpProduction(models.Model):
     _description = 'Manufacturing Order'
     _date_name = 'date_start'
     _inherit = ['mail.thread', 'mail.activity.mixin', 'product.catalog.mixin']
-    _order = 'priority desc, date_start asc,id'
+    _order = 'date_start asc, sequence, id'
     _priority_field = 'priority'
 
     @api.model
@@ -86,6 +86,7 @@ class MrpProduction(models.Model):
     origin = fields.Char(
         'Source', copy=False,
         help="Reference of the document that generated this production order request.")
+    sequence = fields.Integer('Sequence', default=1, required=True)
 
     product_id = fields.Many2one(
         'product.product', 'Product',

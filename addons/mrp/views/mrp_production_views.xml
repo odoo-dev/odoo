@@ -50,6 +50,7 @@
                             confirm-title="Cancel Manufacturing Orders" confirm-label="Cancel these Orders" invisible="context.get('hide_list_header')"/>
                     </header>
                     <field name="company_id" column_invisible="True"/> <!-- needed by the company-dependent domain of the check_company fields of this multi-edit list -->
+                    <field name="sequence" widget="handle"/>
                     <field name="priority" optional="show" widget="priority" nolabel="1" width="20px"/>
                     <field name="name" decoration-bf="1"/>
                     <field name="date_start" optional="show" widget="relative_date"/>
