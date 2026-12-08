@@ -53,6 +53,11 @@ class StockWarehouse(models.Model):
         'Routes',
         ui_domain="[('warehouse_selectable', '=', True), '|', ('company_id', '=', False), ('company_id', '=', company_id)]",
         help='Defaults routes through the warehouse', check_company=True, copy=False)
+    all_route_ids = fields.Many2many(
+        'stock.route', 'stock_route_warehouse', 'warehouse_id', 'route_id',
+        'All Routes',
+        help='Defaults routes through the warehouse, including archived ones',
+        check_company=True, copy=False, domain=[])
     reception_steps = fields.Selection([
         ('one_step', 'Receive and Store (1 step)'),
         ('two_steps', 'Receive then Store (2 steps)'),
@@ -82,7 +87,8 @@ class StockWarehouse(models.Model):
     delivery_route_id = fields.Many2one('stock.route', 'Delivery Route', ondelete='restrict', copy=False)
     resupply_wh_ids = fields.Many2many(
         'stock.warehouse', 'stock_wh_resupply_table', 'supplied_wh_id', 'supplier_wh_id',
-        'Resupply From', help="Routes will be created automatically to resupply this warehouse from the warehouses ticked")
+        string='Resupply From',
+        help="Routes will be created automatically to resupply this warehouse from the warehouses ticked")
     resupply_route_ids = fields.One2many(
         'stock.route', 'supplied_wh_id', 'Resupply Routes',
         help="Routes will be created for these resupply warehouses and you can select them on products and product categories", copy=False)
@@ -158,7 +164,7 @@ class StockWarehouse(models.Model):
 
             # manually update locations' warehouse since it didn't exist at their creation time
             view_location_id = self.env['stock.location'].browse(vals.get('view_location_id'))
-            (view_location_id | view_location_id.with_context(active_test=False).child_ids).write({'warehouse_id': warehouse.id})
+            (view_location_id | view_location_id.child_ids).write({'warehouse_id': warehouse.id})
 
         # set inter-warehouse/company transit locations on warehouse's partner
         warehouses._update_inter_warehouse_location_properties()
@@ -258,7 +264,7 @@ class StockWarehouse(models.Model):
 
                 rule_ids = self.env['stock.rule'].with_context(active_test=False).search([('warehouse_id', '=', warehouse.id)])
                 # Only modify route that apply on this warehouse.
-                warehouse.route_ids.filtered(lambda r: len(r.warehouse_ids) == 1).write({'active': vals['active']})
+                warehouse.all_route_ids.filtered(lambda r: len(r.warehouse_ids) == 1).write({'active': vals['active']})
                 rule_ids.write({'active': vals['active']})
 
                 if warehouse.active:
@@ -500,7 +506,7 @@ class StockWarehouse(models.Model):
             if route_data['route_create_values'].get('warehouse_selectable', False) or route_data['route_update_values'].get('warehouse_selectable', False):
                 routes.append(self[route_field])
         return {
-            'route_ids': [(4, route.id) for route in routes],
+            'all_route_ids': [(4, route.id) for route in routes],
         }
 
     def _get_routes_values(self):
@@ -909,7 +915,7 @@ class StockWarehouse(models.Model):
         if new_name:
             # TDE FIXME: replacing the route name ? not better to re-generate the route naming ?
             for warehouse in self:
-                routes = warehouse.route_ids
+                routes = warehouse.all_route_ids
                 for route in routes:
                     route.write({'name': route.name.replace(warehouse.name, new_name, 1)})
                     for pull in route.rule_ids:
@@ -1148,7 +1154,7 @@ class StockWarehouse(models.Model):
         return '%s: %s' % (self.name, name)
 
     def _get_all_routes(self):
-        routes = self.mapped('route_ids') | self.mapped('mto_pull_id').mapped('route_id')
+        routes = self.mapped('all_route_ids') | self.mapped('mto_pull_id').mapped('route_id')
         routes |= self.env['stock.route']._get_routes_with_no_warehouse()
         routes |= self.env["stock.route"].with_context(active_test=False).search([('supplied_wh_id', 'in', self.ids)])
         return routes

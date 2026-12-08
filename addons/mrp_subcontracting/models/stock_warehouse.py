@@ -61,7 +61,7 @@ class StockWarehouse(models.Model):
             route_id.active = False
         else:
             route_id.active = True
-            self.route_ids = [Command.link(route_id.id)]
+            self.all_route_ids = [Command.link(route_id.id)]
 
     def _get_routes_values(self):
         routes = super(StockWarehouse, self)._get_routes_values()
