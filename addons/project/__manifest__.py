@@ -211,6 +211,8 @@
 
             ('include', 'html_editor.assets_editor'),
             'html_editor/static/src/backend/**/*',
+            # the portal users keep the media dialog (see project_sharing_media_plugin.js)
+            ('remove', 'html_editor/static/src/backend/media_manager/**/*'),
             'html_editor/static/src/fields/**/*',
             'html_editor/static/src/scss/html_editor.common.scss',
             'html_editor/static/src/scss/base_style.scss',
