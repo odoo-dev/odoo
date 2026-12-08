@@ -381,7 +381,7 @@ class DiscussChannel(models.Model):
     @api.depends('channel_member_ids.partner_id')
     def _compute_channel_partner_ids(self):
         for channel in self:
-            channel.channel_partner_ids = channel.channel_member_ids.partner_id
+            channel.channel_partner_ids = channel.channel_member_ids.partner_id.filtered('active')
 
     def _inverse_channel_partner_ids(self):
         new_members = []
@@ -1550,7 +1550,7 @@ class DiscussChannel(models.Model):
             self._update_last_interest_dt()
         if special_mentions := kwargs.pop("special_mentions", []):
             partners = self.env['res.partner'].browse(partner_ids or [])
-            partner_members = self.channel_member_ids.partner_id
+            partner_members = self.channel_partner_ids
             if "everyone" in special_mentions:
                 partners |= partner_members
             if "here" in special_mentions:
@@ -2084,7 +2084,7 @@ class DiscussChannel(models.Model):
             # the chat was created concurrently, let the request be retried to join
             # the chat instead.
             raise ConcurrencyError("chat created concurrently") from e
-        channel._broadcast(partners.with_context(active_test=True).user_ids)
+        channel._broadcast(partners.user_ids)
         return channel
 
     def _allow_invite_by_email(self):
