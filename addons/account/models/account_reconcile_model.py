@@ -129,7 +129,7 @@ class AccountReconcileModel(models.Model):
         copy=False,
     )
     match_journal_ids = fields.Many2many('account.journal', string='Journals',
-        domain=[('type', 'in', ('bank', 'cash', 'credit'))],
+        domain=[('type', 'in', ('bank', 'cash', 'credit')), ('active', '=', True)],
         check_company=True,
         help='The reconciliation model will only be available from the selected journals.')
     match_amount = fields.Selection(selection=[

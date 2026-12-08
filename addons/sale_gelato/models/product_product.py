@@ -14,7 +14,7 @@ class ProductProduct(models.Model):
         " graphics correctly placed on it.",
         comodel_name="product.document",
         inverse_name="res_id",
-        domain=[("is_gelato", "=", True)],
+        domain=[("is_gelato", "=", True), ('active', '=', True)],
         readonly=True,
     )
 

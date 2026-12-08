@@ -26,7 +26,7 @@ class DeliveryCarrier(models.Model):
 
     route_ids = fields.Many2many(
         'stock.route', 'stock_route_shipping', 'shipping_id', 'route_id', 'Routes',
-        domain=[('shipping_selectable', '=', True)])
+        domain=[('shipping_selectable', '=', True), ('active', '=', True)])
 
     # -------------------------- #
     # API for external providers #

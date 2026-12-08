@@ -169,7 +169,7 @@ class CalendarRecurrence(models.Model):
         return self.base_event_id._microsoft_values(fields_to_sync, initial_values={**dict(initial_values), 'type': 'seriesMaster'})
 
     def _ensure_attendees_have_email(self):
-        self.calendar_event_ids.filtered(lambda e: e.active)._ensure_attendees_have_email()
+        self.calendar_event_ids._ensure_attendees_have_email()
 
     def _split_from(self, event, recurrence_values=None):
         """
