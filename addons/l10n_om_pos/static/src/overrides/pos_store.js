@@ -1,0 +1,19 @@
+import { patch } from "@web/core/utils/patch";
+import { PosStore } from "@point_of_sale/app/store/pos_store";
+import { roundCurrency } from "@point_of_sale/app/models/utils/currency";
+
+patch(PosStore.prototype, {
+    getReceiptHeaderData(order) {
+        const result = super.getReceiptHeaderData(...arguments);
+        if (this.company.country_id?.code === "OM") {
+            // A Simplified Tax Invoice may be issued when the supplies, excluding tax, are below
+            // OMR 500 (Decision No. 456/2022, article 146). Refunds keep the Tax Invoice title.
+            result.is_simplified =
+                Boolean(order) &&
+                !order.is_empty() &&
+                !order._isRefundOrder() &&
+                roundCurrency(order.get_total_without_tax(), this.currency) < 500;
+        }
+        return result;
+    },
+});
