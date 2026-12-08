@@ -1296,6 +1296,19 @@ class IrQweb(models.AbstractModel):
     def _get_preload_attribute_xmlids(self):
         return ['t-call']
 
+    def _is_code_cached(self, ref: str) -> bool:
+        """ Return whether the compiled code of the template ``ref`` (from a
+        t-call) is cached for the current context: it is not compiled again, so
+        its view does not need to be preloaded. Only for the templates of the
+        template map (no query); the editor needs the views of the t-calls. """
+        cache = getattr(type(self)._generate_code_cached, '__cache__', None)
+        context = self.env.context
+        if cache is None or context.get('inherit_branding') or context.get('edit_translations'):
+            return False
+        View = self.env['ir.ui.view']
+        info = View._get_template_map().get(_id_or_xmlid(ref), context.get('active_test', True))
+        return info is not None and cache.get_value(self, info['id']) is not None
+
     def _preload_trees(self, refs: Sequence[int | str]):
         """ Preload all tree and subtree (from t-call and other '_get_preload_attribute_xmlids' values).
 
@@ -1345,7 +1358,7 @@ class IrQweb(models.AbstractModel):
                 if '{' not in el.get(ref_name) and '<' not in el.get(ref_name) and '/' not in el.get(ref_name)
             )
         assert not any(not f for f in sub_refs), "template is required"
-        self._preload_trees(list(sub_refs))
+        self._preload_trees([ref for ref in sub_refs if not self._is_code_cached(ref)])
 
         # not found template
         for ref in missing_refs:
