@@ -258,7 +258,7 @@ class AccountReport(models.Model):
             elif not report.availability_condition:
                 report.availability_condition = 'always'
 
-    @api.depends('section_report_ids')
+    @api.depends('section_report_ids.active')
     def _compute_use_sections(self):
         for report in self:
             report.use_sections = bool(report.section_report_ids)
@@ -391,7 +391,7 @@ class AccountReport(models.Model):
     @api.ondelete(at_uninstall=False)
     def _unlink_if_no_variant(self):
         if self.variant_report_ids:
-            raise UserError(_("You can't delete a report that has variants."))
+            raise UserError(_("You can't delete a report that has active variants."))
 
     @api.depends('name', 'country_id')
     def _compute_display_name(self):

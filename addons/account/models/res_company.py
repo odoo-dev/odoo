@@ -144,7 +144,7 @@ class ResCompany(models.Model):
         check_company=True,
         domain=[('account_type', 'in', ('expense', 'expense_other'))])
     anglo_saxon_accounting = fields.Boolean(string="Use anglo-saxon accounting")
-    bank_journal_ids = fields.One2many('account.journal', 'company_id', domain=[('type', '=', 'bank')], string='Bank Journals')
+    bank_journal_ids = fields.One2many('account.journal', 'company_id', domain=[('type', '=', 'bank'), ('active', '=', True)], string='Bank Journals')
     incoterm_id = fields.Many2one('account.incoterms', string='Default incoterm',
         help='International Commercial Terms are a series of predefined commercial terms used in international transactions.')
 
@@ -580,7 +580,7 @@ class ResCompany(models.Model):
         for company in self:
             company.user_hard_lock_date = max(
                 c.hard_lock_date or date.min
-                for c in company.with_context(active_test=False).sudo().parent_ids
+                for c in company.sudo().parent_ids
             )
 
     @api.depends('account_fiscal_country_id')
