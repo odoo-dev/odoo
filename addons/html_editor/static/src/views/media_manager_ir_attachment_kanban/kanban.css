@@ -29,7 +29,7 @@
                     transition: scale 0.3s ease-out;
                 }
             }
-            // the play icon over the thumbnail of a video
+            /* the play icon over the thumbnail of a video */
             .o_video_thumbnail {
                 place-items: center;
                 > * {
@@ -63,7 +63,7 @@
             left: 0;
             right: 0;
             height: auto;
-            // Keep the tags visible on the card; the other details only show on hover.
+            /* Keep the tags visible on the card; the other details only show on hover. */
             &:has(.o_media_tags) {
                 display: block;
                 background-color: transparent;
@@ -92,10 +92,10 @@
             cursor: pointer;
             width: 20px;
             height: 20px;
-            color: desaturate($o-main-favorite-color, 80%);
+            color: color-mix(in srgb, var(--o-main-favorite-color) 20%, var(--o-gray-600));
             opacity: 0.8;
             &:hover{
-                color : $o-main-favorite-color;
+                color: var(--o-main-favorite-color);
                 opacity: 1;
             }
         }
@@ -103,11 +103,11 @@
             color: rgba(255,255,255,0.8);
         }
         &.o_record_starred:not(.o_record_selected) {
-            background-color: lighten($o-main-favorite-color, 30%);
-            border-color: $o-main-favorite-color;
+            background-color: color-mix(in srgb, var(--o-main-favorite-color) 45%, var(--o-white));
+            border-color: var(--o-main-favorite-color);
 
             .o_record_box_star {
-                color: desaturate($o-main-favorite-color, 35%);
+                color: color-mix(in srgb, var(--o-main-favorite-color) 65%, var(--o-gray-600));
             }
         }
     }
@@ -169,7 +169,7 @@
     width: 220px;
 }
 
-// the tag switches of the side panel: dimmed until switched on
+/* the tag switches of the side panel: dimmed until switched on */
 .media-manager-side-panel-tags .btn {
     background-color: var(--o-colorlist-bg-subtle);
     border-color: var(--o-colorlist-border);
