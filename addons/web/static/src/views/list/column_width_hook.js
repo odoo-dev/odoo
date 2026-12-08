@@ -239,7 +239,11 @@ function computeWidths(table, state, allowedWidth, startingWidths) {
         _columnWidths[index] = OPEN_FORM_VIEW_BUTTON_WIDTH;
     }
     if (state.hasActionsColumn) {
-        _columnWidths[_columnWidths.length - 1] = DELETE_BUTTON_WIDTH;
+        const optionalColumnsButton =
+            utils.isSmall() && headers.at(-1).querySelector(".o_optional_columns .btn");
+        _columnWidths[_columnWidths.length - 1] = optionalColumnsButton
+            ? optionalColumnsButton.offsetWidth
+            : DELETE_BUTTON_WIDTH;
     }
     const columnWidthSpecs = getWidthSpecs(columns);
     const columnOffset = state.hasSelectors ? 1 : 0;
