@@ -4361,3 +4361,23 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
             leave_form.request_date_to = date(2026, 4, 15)
             self.assertEqual(leave_form.number_of_days, 7)
             self.assertEqual(leave_form.allocation_display_warning, "Only 6.0 day(s) available")
+
+    def test_accrual_plan_nonexistent_dates(self):
+        """ The day selections must only allow the days of the selected month and
+            writing a nonexistent date (30 February) raises an error
+        """
+        accrual_plan = self.dummy_accrual_plan
+        level = self.env['hr.leave.accrual.level'].create({'accrual_plan_id': accrual_plan.id})
+        date_fields = [
+            (accrual_plan, 'carryover_day', 'carryover_month', 'carryover_allowed_days', '2', 29),
+            (level, 'first_month_day', 'first_month', 'first_month_allowed_days', '4', 30),
+            (level, 'second_month_day', 'second_month', 'second_month_allowed_days', '9', 30),
+            (level, 'yearly_day', 'yearly_month', 'yearly_allowed_days', '2', 29),
+        ]
+        for record, day_field, month_field, allowed_days_field, month, days in date_fields:
+            with self.subTest(day_field=day_field):
+                record[day_field] = days
+                record[month_field] = month
+                self.assertEqual(record[allowed_days_field], [str(day) for day in range(1, days + 1)])
+                with self.assertRaises(ValidationError):
+                    record[day_field] = str(days + 1)

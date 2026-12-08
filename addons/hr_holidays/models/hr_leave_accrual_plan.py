@@ -5,8 +5,8 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
-from odoo.addons.hr_holidays.models.hr_leave_accrual_plan_level import _get_selection_days
 
+from odoo.addons.hr_holidays.models.hr_leave_accrual_plan_level import _get_days_in_month, _get_selection_days
 
 class HrLeaveAccrualPlan(models.Model):
     _name = 'hr.leave.accrual.plan'
@@ -45,6 +45,9 @@ class HrLeaveAccrualPlan(models.Model):
     carryover_day = fields.Selection(
         _get_selection_days, compute='_compute_carryover_day',
         export_string_translation=False, store=True, readonly=False, default='1')
+    carryover_allowed_days = fields.Json(
+        compute="_compute_carryover_allowed_days", export_string_translation=False,
+    )
     carryover_month = fields.Selection([
         ("1", "January"),
         ("2", "February"),
@@ -61,6 +64,16 @@ class HrLeaveAccrualPlan(models.Model):
     ], export_string_translation=False, default=lambda self: str((fields.Date.context_today(self)).month))
     added_value_type = fields.Selection([('day', 'Days'), ('hour', 'Hours')],
         export_string_translation=False, default="day", store=True)
+
+    @api.constrains('carryover_day', 'carryover_month')
+    def _check_carryover_day_in_month(self):
+        for plan in self:
+            # 2020 is a leap year, so monthrange(2020, february) will return [2, 29]
+            days_in_month = monthrange(2020, int(plan.carryover_month))[1]
+            if int(plan.carryover_day) > days_in_month:
+                raise ValidationError(self.env._(
+                    "This month only has %(days)s days, please select another day.", days=days_in_month,
+                ))
 
     @api.depends('company_id')
     def _compute_allowed_work_entry_type_ids(self):
@@ -119,6 +132,11 @@ class HrLeaveAccrualPlan(models.Model):
         for plan in self:
             # 2020 is a leap year, so monthrange(2020, february) will return [2, 29]
             plan.carryover_day = str(min(monthrange(2020, int(plan.carryover_month))[1], int(plan.carryover_day)))
+
+    @api.depends("carryover_month")
+    def _compute_carryover_allowed_days(self):
+        for plan in self:
+            plan.carryover_allowed_days = _get_days_in_month(plan.carryover_month)
 
     def action_open_accrual_plan_employees(self):
         self.ensure_one()

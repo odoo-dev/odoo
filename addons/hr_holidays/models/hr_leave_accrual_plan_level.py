@@ -10,6 +10,11 @@ from odoo.tools.date_utils import get_timedelta
 def _get_selection_days(self):
     return [(str(i), str(i)) for i in range(1, 32)]
 
+def _get_days_in_month(month):
+    if not month:
+        return [str(day) for day in range(1, 32)]
+    # 2020 is a leap year, so February gets 29 days
+    return [str(day) for day in range(1, monthrange(2020, int(month))[1] + 1)]
 
 class HrLeaveAccrualLevel(models.Model):
     _name = 'hr.leave.accrual.level'
@@ -83,6 +88,9 @@ class HrLeaveAccrualLevel(models.Model):
         ('5', 'May'),
         ('6', 'June'),
     ], default="1", export_string_translation=False)
+    first_month_allowed_days = fields.Json(
+        compute="_compute_allowed_days", export_string_translation=False,
+    )
     second_month_day = fields.Selection(
         _get_selection_days, compute='_compute_second_month_day', store=True, readonly=False, default='1',
         export_string_translation=False)
@@ -94,6 +102,9 @@ class HrLeaveAccrualLevel(models.Model):
         ('11', 'November'),
         ('12', 'December')
     ], default="7", export_string_translation=False)
+    second_month_allowed_days = fields.Json(
+        compute="_compute_allowed_days", export_string_translation=False,
+    )
     yearly_option = fields.Selection([
         ('date', 'On the'),
         ('anniversary', 'On the Allocation date\'s anniversary')
@@ -112,6 +123,9 @@ class HrLeaveAccrualLevel(models.Model):
         ('11', 'November'),
         ('12', 'December')
     ], default="1", export_string_translation=False)
+    yearly_allowed_days = fields.Json(
+        compute="_compute_allowed_days", export_string_translation=False,
+    )
     yearly_day = fields.Selection(
         _get_selection_days, compute='_compute_yearly_day', store=True, readonly=False, default='1',
         export_string_translation=False)
@@ -201,6 +215,21 @@ class HrLeaveAccrualLevel(models.Model):
             if level.cap_accrued_time and level.maximum_leave <= 0:
                 raise UserError(self.env._("You cannot have a balance cap on accrued time set to 0."))
 
+    @api.constrains('first_month_day', 'first_month', 'second_month_day', 'second_month', 'yearly_day', 'yearly_month')
+    def _check_day_in_month(self):
+        for level in self:
+            for day_field, month_field in [
+                ('first_month_day', 'first_month'),
+                ('second_month_day', 'second_month'),
+                ('yearly_day', 'yearly_month'),
+            ]:
+                # 2020 is a leap year, so monthrange(2020, february) will return [2, 29]
+                days_in_month = monthrange(2020, int(level[month_field]))[1]
+                if int(level[day_field]) > days_in_month:
+                    raise ValidationError(self.env._(
+                        "This month only has %(days)s days, please select another day.", days=days_in_month,
+                    ))
+
     @api.depends('start_count', 'start_type')
     def _compute_sequence(self):
         # Not 100% accurate because of odd months/years, but good enough
@@ -246,6 +275,13 @@ class HrLeaveAccrualLevel(models.Model):
     @api.depends("yearly_month")
     def _compute_yearly_day(self):
         self._set_day("yearly_day", "yearly_month")
+
+    @api.depends("first_month", "second_month", "yearly_month")
+    def _compute_allowed_days(self):
+        for level in self:
+            level.first_month_allowed_days = _get_days_in_month(level.first_month)
+            level.second_month_allowed_days = _get_days_in_month(level.second_month)
+            level.yearly_allowed_days = _get_days_in_month(level.yearly_month)
 
     @api.depends('cap_accrued_time')
     def _compute_maximum_leave(self):
