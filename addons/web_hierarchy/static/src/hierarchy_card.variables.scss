@@ -1,0 +1,11 @@
+/*
+ * Color of the hierarchy nodes: the color of the color list entry the node
+ * names in its o_colorlist_color_* class, read by hierarchy_card.css.
+ */
+.o_hierarchy_node_color {
+    @for $i from 1 through length($o-colors) {
+        &.o_colorlist_color_#{$i - 1} {
+            --o-colorlist-color: #{nth($o-colors, $i)};
+        }
+    }
+}

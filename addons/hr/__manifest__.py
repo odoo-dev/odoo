@@ -68,10 +68,6 @@
             "hr/static/src/core/common/**/*",
             "hr/static/src/core/web/**/*",
             'hr/static/src/**/*',
-            ('remove', 'hr/static/src/views/hr_employee_hierarchy/*'),
-        ],
-        'web.assets_backend_lazy': [
-            'hr/static/src/views/hr_employee_hierarchy/*',
         ],
         'im_livechat.assets_embed_core': [
             'hr/static/src/core/common/**/*',
