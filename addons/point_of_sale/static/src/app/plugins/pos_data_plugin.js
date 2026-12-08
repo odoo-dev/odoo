@@ -1056,7 +1056,7 @@ export class PosDataPlugin extends Plugin {
                         context: { active_test: false },
                     };
                     data.search_params["product.template"] = {
-                        domain: [["product_variant_ids", "in", Array.from(ids)]],
+                        domain: [["all_product_variant_ids", "in", Array.from(ids)]],
                         context: { active_test: false },
                     };
                 } else {
