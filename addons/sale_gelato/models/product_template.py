@@ -25,7 +25,7 @@ class ProductTemplate(models.Model):
         " graphics correctly placed on it.",
         comodel_name="product.document",
         inverse_name="res_id",
-        domain=[("is_gelato", "=", True)],
+        domain=[("is_gelato", "=", True), ('active', '=', True)],
         readonly=True,
     )
     gelato_missing_images = fields.Boolean(
@@ -34,7 +34,7 @@ class ProductTemplate(models.Model):
 
     # === COMPUTE METHODS === #
 
-    @api.depends("product_variant_ids.gelato_product_uid")
+    @api.depends("all_product_variant_ids.gelato_product_uid")
     def _compute_gelato_product_uid(self):
         self._compute_template_field_from_variant_field("gelato_product_uid")
 

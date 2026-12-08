@@ -275,7 +275,7 @@ class PosConfig(models.Model):
                             'name': table.table_number,
                             'url': self._get_self_order_url(table.id),
                         }
-                        for table in floor.table_ids.filtered("active")
+                        for table in floor.table_ids
                     ]
                 }
                 for floor in self.floor_ids]
@@ -469,7 +469,7 @@ class PosConfig(models.Model):
             ('type', '!=', 'cash'),
             ('id', 'in', payment_methods_ids),
         ]).ids
-        config = self.env['pos.config'].create({
+        self.env['pos.config'].create({
             'name': _('Kiosk'),
             'company_id': self.env.company.id,
             'journal_id': journal.id,
@@ -477,8 +477,6 @@ class PosConfig(models.Model):
             'limit_categories': True,
             'iface_available_categ_ids': restaurant_categories,
             'module_pos_restaurant': True,
-        })
-        config.write({
             'self_ordering_mode': 'kiosk',
             'self_ordering_pay_after': 'each',
         })
