@@ -279,7 +279,7 @@ class ForumPost(models.Model):
         for post in self:
             post.self_reply = post.parent_id.create_uid == post.create_uid
 
-    @api.depends('child_ids')
+    @api.depends('child_ids.active')
     def _compute_child_count(self):
         for post in self:
             post.child_count = len(post.child_ids)
@@ -289,10 +289,10 @@ class ForumPost(models.Model):
         for post in self:
             post.uid_has_answered = post.env.uid in post.child_ids.create_uid.ids
 
-    @api.depends('child_ids.is_correct')
+    @api.depends('child_ids.is_correct', 'child_ids.active')
     def _compute_has_validated_answer(self):
         for post in self:
-            post.has_validated_answer = any(answer.is_correct for answer in post.child_ids)
+            post.has_validated_answer = any(answer.active and answer.is_correct for answer in post.child_ids)
 
     @api.depends_context('uid')
     def _compute_post_karma_rights(self):
@@ -376,7 +376,7 @@ class ForumPost(models.Model):
             if post.parent_id.state == 'flagged':
                 raise UserError(_('Posting answer on a [Flagged] question is not possible.'))
             if post.forum_id.mode == 'questions' and \
-                post.create_uid in (post.parent_id.child_ids.filtered('active') - post).create_uid:
+                post.create_uid in (post.parent_id.child_ids - post).create_uid:
                 raise UserError(_('You can post only one answer.'))
 
     @api.model_create_multi

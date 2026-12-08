@@ -11,7 +11,7 @@ class ResPartnerBank(models.Model):
     _inherit = ['res.partner.bank', 'mail.thread', 'mail.activity.mixin']
 
     journal_id = fields.One2many(
-        'account.journal', 'bank_account_id', domain=[('type', '=', 'bank')], string='Account Journal', readonly=True,
+        'account.journal', 'bank_account_id', domain=[('type', '=', 'bank'), ('active', '=', True)], string='Account Journal', readonly=True,
         check_company=True,
         help="The accounting journal corresponding to this bank account.")
     has_phishing_warnings = fields.Boolean(compute='_compute_has_phishing_warnings', store=True)
