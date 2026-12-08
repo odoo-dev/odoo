@@ -2,9 +2,12 @@
 
 from unittest.mock import patch
 
+from psycopg2 import IntegrityError
+
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Command
-from odoo.tests.common import TransactionCase, new_test_user, tagged
+from odoo.tests.common import HttpCase, TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
 
 from odoo.addons.html_editor.controllers.main import attachment_create
 
@@ -45,6 +48,13 @@ class TestMediaManager(TransactionCase):
         tag.name = 'Hero'
         with self.assertRaises(AccessError):
             tag.unlink()
+
+    def test_tag_name_is_unique_in_all_languages(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        Tag = self.env['html_editor.media.tag']
+        Tag.create({'name': 'Banner'})
+        with self.assertRaises(IntegrityError), mute_logger('odoo.sql_db'):
+            Tag.with_context(lang='fr_FR').create({'name': 'Banner'})
 
     def test_tagging_requires_write_access(self):
         tag = self.env['html_editor.media.tag'].create({'name': 'Banner'})
@@ -135,3 +145,92 @@ class TestMediaManager(TransactionCase):
         # the platforms also accept their urls without a scheme
         video = attachment_create(Attachment, url='www.youtube.com/watch?v=dQw4w9WgXcQ', mimetype='video/x-youtube')
         self.assertEqual(video.mimetype, 'video/x-youtube')
+
+    def test_add_video_file_url(self):
+        Attachment = self.env['ir.attachment']
+        with patch('odoo.addons.html_editor.controllers.main.requests.head') as head:
+            head.return_value.status_code = 200
+            # the mimetype of a video file is that of its extension...
+            head.return_value.headers = {}
+            video = attachment_create(Attachment, url='https://www.example.com/videos/my-video.mp4')
+            # ... or the content type of its url
+            head.return_value.headers = {'content-type': 'video/webm'}
+            stream = attachment_create(Attachment, url='https://cdn.example.com/stream/123456')
+            # other content types are not kept
+            head.return_value.headers = {'content-type': 'video/x-msvideo'}
+            page = attachment_create(Attachment, url='https://cdn.example.com/page/123456')
+        self.assertRecordValues(video + stream + page, [
+            {'name': 'my-video.mp4', 'type': 'url', 'mimetype': 'video/mp4'},
+            {'name': '123456', 'type': 'url', 'mimetype': 'video/webm'},
+            {'name': '123456', 'type': 'url', 'mimetype': 'application/octet-stream'},
+        ])
+
+    def test_add_url_content_type_with_parameters(self):
+        with patch('odoo.addons.html_editor.controllers.main.requests.head') as head:
+            head.return_value.status_code = 200
+            head.return_value.headers = {'content-type': 'image/PNG; charset=utf-8'}
+            image = attachment_create(self.env['ir.attachment'], url='https://cdn.example.com/image/123456')
+        self.assertEqual(image.mimetype, 'image/png')
+
+    def test_add_media_url_refuses_unsupported_types(self):
+        Attachment = self.env['ir.attachment']
+        url = 'https://cdn.example.com/image/123456'
+        with patch('odoo.addons.html_editor.controllers.main.requests.head') as head:
+            head.return_value.status_code = 200
+            head.return_value.headers = {'content-type': 'image/avif'}
+            with self.assertRaises(UserError):
+                attachment_create(Attachment, url=url, is_media=True)
+            self.assertFalse(Attachment.search([('url', '=', url)]))
+            # the type is that of the extension when the server gives none
+            head.return_value.headers = {}
+            image = attachment_create(Attachment, url='https://example.com/a.png?v=1', is_media=True)
+            self.assertEqual(image.mimetype, 'image/png')
+            # the name given by the client does not tell the type
+            with self.assertRaises(UserError):
+                attachment_create(Attachment, name='image.png', url=url, is_media=True)
+            image = attachment_create(Attachment, name='document.pdf', url='https://example.com/b.png', is_media=True)
+            self.assertEqual(image.mimetype, 'image/png')
+
+
+@tagged('post_install', '-at_install')
+class TestMediaManagerRoutes(HttpCase):
+
+    def test_remove_image_used_in_a_view(self):
+        """The image is found by the url the editor inserts, with or without access token."""
+        self.authenticate('admin', 'admin')
+        images = self.env['ir.attachment'].create([
+            {'name': f'{name}.png', 'raw': b'data', 'mimetype': 'image/png', 'public': True}
+            for name in ('public', 'private', 'unused')
+        ])
+        public, private, _unused = images
+        view = self.env['ir.ui.view'].create({
+            'name': 'Page with images',
+            'type': 'qweb',
+            'arch': f"""<div>
+                <img src="{public.image_src}"/><img src="{private.image_src}?access_token=abc"/>
+            </div>""",
+        })
+        blocked = self.make_jsonrpc_request('/html_editor/attachment/remove', {'ids': images.ids})
+        expected = [{'id': view.id, 'name': 'Page with images'}]
+        self.assertEqual(blocked, {str(public.id): expected, str(private.id): expected})
+        self.assertEqual(images.exists(), public + private)
+
+    def test_save_library_media_tells_the_media_of_each_attachment(self):
+        self.authenticate('admin', 'admin')
+        with patch('odoo.addons.html_editor.controllers.main.requests') as requests:
+            requests.codes.ok = 200
+            requests.post.return_value.status_code = 200
+            requests.post.return_value.json.return_value = {
+                '2': 'https://library.example.com/two.svg',
+                '1': 'https://library.example.com/one.svg',
+            }
+            requests.get.return_value.headers = {'content-type': 'image/svg+xml'}
+            requests.get.return_value.content = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+            media = {'query': 'team', 'is_dynamic_svg': False}
+            saved = self.make_jsonrpc_request(
+                '/html_editor/save_library_media', {'media': {'1': media, '2': media}},
+            )
+        self.assertEqual(
+            [(info['library_media_id'], info['name']) for info in saved],
+            [('2', 'team_two.svg'), ('1', 'team_one.svg')],
+        )

@@ -84,13 +84,14 @@ export const uploadService = {
             incrementId() {
                 fileId++;
             },
-            uploadUrl: async (url, { resModel, resId, name, mimetype }, onUploaded) => {
+            uploadUrl: async (url, { resModel, resId, name, mimetype, isMedia }, onUploaded) => {
                 const attachment = await rpc("/html_editor/attachment/add_url", {
                     url,
                     res_model: resModel,
                     res_id: resId,
                     ...(name && { name }),
                     ...(mimetype && { mimetype }),
+                    ...(isMedia && { is_media: true }),
                 });
                 await onUploaded(attachment);
             },

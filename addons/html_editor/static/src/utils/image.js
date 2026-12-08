@@ -1,15 +1,17 @@
 import { Cache } from "@web/core/utils/cache";
 import { isColorGradient } from "@web/core/utils/colors";
+import { getCSSVariableValue, getHtmlStyle } from "./formatting";
 
-const SUPPORTED_MIMETYPES = [
-    "image/gif",
-    "image/jpe",
-    "image/jpeg",
+export const IMAGE_MIMETYPES = [
     "image/jpg",
+    "image/jpeg",
+    "image/jpe",
     "image/png",
     "image/svg+xml",
+    "image/gif",
     "image/webp",
 ];
+export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".jpe", ".png", ".svg", ".gif", ".webp"];
 
 const headResponseCache = new Cache(async (src) => {
     if (!src) {
@@ -84,7 +86,7 @@ export async function getMimetype(image, data = image.dataset) {
             return null;
         }
         const contentType = response.headers.get("content-type");
-        if (!SUPPORTED_MIMETYPES.some((mimetype) => contentType.startsWith(mimetype))) {
+        if (!IMAGE_MIMETYPES.some((mimetype) => contentType.startsWith(mimetype))) {
             return null;
         }
         if (contentType.startsWith("image/svg+xml")) {
@@ -176,4 +178,27 @@ export function getBgImageURLFromURL(url) {
         return fullURL.href.slice(fullURL.origin.length);
     }
     return matchedURL;
+}
+
+/**
+ * The illustrations of the media library are dynamic SVGs: their url gives
+ * their colors, set to those of the given document.
+ *
+ * @param {string} url
+ * @param {Document} document
+ * @returns {string}
+ */
+export function getThemeColoredUrl(url, document) {
+    if (!url?.startsWith("/html_editor/shape/") && !url?.startsWith("/web_editor/shape/")) {
+        return url;
+    }
+    const coloredUrl = new URL(url, window.location.origin);
+    const htmlStyle = getHtmlStyle(document);
+    for (const key of coloredUrl.searchParams.keys()) {
+        const match = key.match(/^c([1-5])$/);
+        if (match) {
+            coloredUrl.searchParams.set(key, getCSSVariableValue(`o-color-${match[1]}`, htmlStyle));
+        }
+    }
+    return coloredUrl.pathname + coloredUrl.search;
 }

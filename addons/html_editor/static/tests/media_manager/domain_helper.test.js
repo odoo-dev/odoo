@@ -63,6 +63,24 @@ describe("in every context", () => {
         ).toBe(false, { message: "restricted to the images (e.g. replacing an image)" });
     });
 
+    test("and the video files, added by url", () => {
+        const videoFile = {
+            name: "my-video.mp4",
+            type: "url",
+            url: "https://example.com/video/my-video.mp4",
+        };
+        expect(matches(MEDIA_MANAGER_BASE_DOMAIN, { ...videoFile, mimetype: "video/mp4" })).toBe(
+            true
+        );
+        expect(
+            matches(MEDIA_MANAGER_BASE_DOMAIN, { ...videoFile, mimetype: "video/x-msvideo" })
+        ).toBe(false, { message: "not playable by the browsers" });
+        expect(matches(MEDIA_MANAGER_BASE_DOMAIN, { mimetype: "video/mp4", type: "binary" })).toBe(
+            false,
+            { message: "only added by url" }
+        );
+    });
+
     test("technical attachments are hidden", () => {
         for (const [values, reason] of [
             [{ name: "image.png.crop" }, "cropped copy"],

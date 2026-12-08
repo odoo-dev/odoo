@@ -6,7 +6,8 @@ import {
     convertSecondsToTimestamp,
     convertTimestampToSeconds,
 } from "@html_editor/main/media/video/utils";
-import { matchPlatformUrl } from "@html_editor/main/media/video/video_providers";
+import { matchKnownVideoUrl } from "@html_editor/main/media/video/video_providers";
+import { VideoFilePreview } from "@html_editor/main/media/media_dialog/video_selector";
 
 /**
  * The options the user can set, displayed if the platform supports them (see
@@ -28,16 +29,17 @@ const OPTIONS = {
 };
 
 /**
- * Set the options of a platform's video, with a preview, before inserting it
- * or to edit it.
+ * Set the options of a video (of a platform, or a video file), with a preview,
+ * before inserting it or to edit it.
  */
 export class VideoOptionsDialog extends Component {
     static template = "html_editor.VideoOptionsDialog";
-    static components = { Dialog, Switch };
+    static components = { Dialog, Switch, VideoFilePreview };
 
     props = useProps({
-        /** the url of a platform's video (see `matchPlatformUrl`) */
+        /** the url of the video (see `matchKnownVideoUrl`) */
         url: t.string(),
+        isVideoFile: t.boolean().optional(false),
         /** the current options of the video, when editing it */
         options: t.object().optional(() => ({})),
         confirmLabel: t.string().optional(() => _t("Insert")),
@@ -47,7 +49,9 @@ export class VideoOptionsDialog extends Component {
     });
 
     setup() {
-        const { provider, urlMatch } = matchPlatformUrl(this.props.url);
+        const { provider, urlMatch } = matchKnownVideoUrl(this.props.url, {
+            isVideoFile: this.props.isVideoFile,
+        });
         this.provider = provider;
         this.urlMatch = urlMatch;
         // the options of the url, overridden by the current ones
@@ -124,20 +128,22 @@ export class VideoOptionsDialog extends Component {
 }
 
 /**
- * Let the user set the options of a platform's video.
+ * Let the user set the options of a video.
  *
  * @param {Function} addDialog see the `dialog` service
  * @param {Object} params
- * @param {string} params.url the url of a platform's video
+ * @param {string} params.url the url of the video
+ * @param {boolean} [params.isVideoFile] whether the url is a video file
  * @param {Object} [params.options] the current options of the video
  * @param {string} [params.confirmLabel]
  * @returns {Promise<Object|undefined>} the video data (see `getVideoUrlData`
  *      of the providers), undefined if the user discarded the options
  */
-export async function chooseVideoOptions(addDialog, { url, options, confirmLabel }) {
+export async function chooseVideoOptions(addDialog, { url, isVideoFile, options, confirmLabel }) {
     let videoData;
     await addDialog(VideoOptionsDialog, {
         url,
+        ...(isVideoFile && { isVideoFile }),
         ...(options && { options }),
         ...(confirmLabel && { confirmLabel }),
         confirm: (data) => (videoData = data),

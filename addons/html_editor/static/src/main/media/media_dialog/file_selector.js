@@ -10,17 +10,6 @@ import { useDebounced } from "@web/core/utils/timing";
 import { SearchMedia } from "./search_media";
 import { Component, onWillStart, proxy, signal, t, useListener, useProps, xml } from "@odoo/owl";
 
-export const IMAGE_MIMETYPES = [
-    "image/jpg",
-    "image/jpeg",
-    "image/jpe",
-    "image/png",
-    "image/svg+xml",
-    "image/gif",
-    "image/webp",
-];
-export const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".jpe", ".png", ".svg", ".gif", ".webp"];
-
 export const ATTACHMENT_FIELDS = [
     "id",
     "name",

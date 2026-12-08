@@ -4,11 +4,14 @@ import { _t } from "@web/core/l10n/translation";
 import {
     getRecordDomain,
     IMAGES_DOMAIN,
+    VIDEO_FILES_DOMAIN,
     VIDEOS_DOMAIN,
 } from "@html_editor/main/media/media_manager/domain_helper";
 import {
+    matchKnownVideoUrl,
     VIDEO_CLASS,
     VIDEO_ELEMENT_SELECTOR,
+    VIDEO_FILE_MIMETYPES,
     VIDEO_URL_MIMETYPES,
 } from "@html_editor/main/media/video/video_providers";
 import { applyMediaClasses } from "@html_editor/main/media/media_dialog/media_dialog_utils";
@@ -20,7 +23,7 @@ import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
 import { chooseVideoOptions } from "@html_editor/main/media/video/video_options_dialog/video_options_dialog";
 import { loadImage } from "@html_editor/utils/image_processing";
 import { closestElement } from "@html_editor/utils/dom_traversal";
-import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
+import { getThemeColoredUrl, isSrcCorsProtected } from "@html_editor/utils/image";
 import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
 import {
     getBaseResId,
@@ -43,7 +46,7 @@ const MEDIA_TYPE_DOMAINS = {
  */
 
 /**
- * @typedef {((params: { url: string, options?: Object }) => HTMLElement|undefined)[]} media_manager_video_element_providers
+ * @typedef {((params: { url: string, isVideoFile?: boolean, options?: Object }) => HTMLElement|undefined)[]} media_manager_video_element_providers
  * Build the element of a video chosen in the media manager, with its options
  * (see VideoPlugin). The videos are only listed when there is a provider.
  */
@@ -91,6 +94,20 @@ export class MediaManagerPlugin extends MediaPlugin {
     }
 
     /**
+     * The media of a kind: the videos are those of the platforms, and the
+     * video files when the editor allows them (`allowVideoFile`).
+     *
+     * @param {import("@html_editor/main/media/media_manager/helpers").MediaType} type
+     * @returns {Array}
+     */
+    getMediaTypeDomain(type) {
+        if (type === VIDEO_TYPE && this.config.allowVideoFile) {
+            return Domain.or([VIDEOS_DOMAIN, VIDEO_FILES_DOMAIN]).toList();
+        }
+        return MEDIA_TYPE_DOMAINS[type];
+    }
+
+    /**
      * The kinds of media the media manager can list and import here: the
      * images when the editor allows them, and the videos when it can insert
      * them.
@@ -125,49 +142,98 @@ export class MediaManagerPlugin extends MediaPlugin {
     }
 
     /**
-     * The illustrations of the media library are dynamic SVGs: their url
-     * gives their colors, set to those of the edited document.
+     * As the media dialog: the private attachments are displayed with an
+     * access token, for the readers who cannot access them (e.g. website
+     * visitors).
      *
-     * @param {string} url
-     * @returns {string}
+     * @param {Object[]} records the chosen attachments
+     * @returns {Promise<Map<number, string>>} the tokens by attachment id
      */
-    getThemeColoredUrl(url) {
-        if (!url?.startsWith("/html_editor/shape/") && !url?.startsWith("/web_editor/shape/")) {
-            return url;
+    async getAccessTokens(records) {
+        const privateImages = records.filter(
+            (record) => !record.public && !record.url && record.mimetype?.startsWith("image/")
+        );
+        const tokens = new Map(privateImages.map((record) => [record.id, record.access_token]));
+        const missingIds = [...tokens.keys()].filter((id) => !tokens.get(id));
+        if (missingIds.length) {
+            const newTokens = await this.services.orm.call(
+                "ir.attachment",
+                "generate_access_token",
+                [missingIds]
+            );
+            missingIds.forEach((id, index) => tokens.set(id, newTokens[index]));
         }
-        const coloredUrl = new URL(url, window.location.origin);
-        const htmlStyle = getHtmlStyle(this.document);
-        for (const key of coloredUrl.searchParams.keys()) {
-            const match = key.match(/^c([1-5])$/);
-            if (match) {
-                coloredUrl.searchParams.set(
-                    key,
-                    getCSSVariableValue(`o-color-${match[1]}`, htmlStyle)
-                );
-            }
-        }
-        return coloredUrl.pathname + coloredUrl.search;
+        return tokens;
     }
 
     /**
-     * As the media dialog: a private attachment is displayed with an access
-     * token, for the readers who cannot access it (e.g. website visitors).
-     *
-     * @param {string} src
      * @param {Object} record the chosen attachment
-     * @returns {Promise<string>}
+     * @param {Object} params
+     * @param {string} [params.accessToken]
+     * @param {boolean} params.isImageField whether the image is the value of a field
+     * @returns {Promise<HTMLImageElement|undefined>} undefined if the image
+     *      cannot be used, the user is notified
      */
-    async getAccessibleSrc(src, record) {
-        if (record.public || record.url) {
-            return src;
+    async createImageElement(record, { accessToken, isImageField }) {
+        const src = getThemeColoredUrl(record.image_src || record.local_url, this.document);
+        if (isImageField && record.mimetype === "image/webp" && (await isSrcCorsProtected(src))) {
+            // no jpeg variant can be made of it, which the reports need
+            this.notifyUnusableMedia(
+                _t(
+                    "You can not replace a field by this image. If you want to use this image, first save it on your computer and then upload it here."
+                )
+            );
+            return;
         }
-        let accessToken = record.access_token;
-        if (!accessToken) {
-            [accessToken] = await this.services.orm.call("ir.attachment", "generate_access_token", [
-                record.id,
-            ]);
+        let imageEl;
+        try {
+            imageEl = await loadImage(src);
+        } catch {
+            this.notifyUnusableMedia(
+                _t('The image "%s" could not be loaded.', record.display_name ?? "")
+            );
+            return;
         }
-        return `${src}?access_token=${encodeURIComponent(accessToken)}`;
+        imageEl.src = accessToken ? `${src}?access_token=${encodeURIComponent(accessToken)}` : src;
+        // as the media dialog: not the name of the file, which describes nothing
+        imageEl.alt = record.description || "";
+        // linked to the edited record when it is saved, see
+        // `extractUnmappedAttachmentsIds`
+        imageEl.dataset.attachmentId = record.id;
+        return imageEl;
+    }
+
+    /**
+     * @param {Object} record the chosen attachment
+     * @param {Object} [videoOptions] chosen by the user if not given
+     * @returns {Promise<HTMLElement|undefined>} undefined if the user discarded
+     *      the options, or if the video cannot be used (the user is notified)
+     */
+    async createVideoElement({ url, mimetype, display_name }, videoOptions) {
+        const isVideoFile = VIDEO_FILE_MIMETYPES.includes(mimetype);
+        if (!matchKnownVideoUrl(url, { isVideoFile })) {
+            this.notifyUnusableMedia(
+                _t('The link of the video "%s" is not supported.', display_name ?? "")
+            );
+            return;
+        }
+        const { addDialog } = this.dependencies.dialog;
+        const options =
+            videoOptions ?? (await chooseVideoOptions(addDialog, { url, isVideoFile }))?.options;
+        if (!options) {
+            return;
+        }
+        for (const provider of this.getResource("media_manager_video_element_providers")) {
+            const videoEl = provider({ url, isVideoFile, options });
+            if (videoEl) {
+                return videoEl;
+            }
+        }
+    }
+
+    /** @param {string} message */
+    notifyUnusableMedia(message) {
+        this.services.notification.add(message, { type: "danger", sticky: true });
     }
 
     /**
@@ -226,6 +292,8 @@ export class MediaManagerPlugin extends MediaPlugin {
      * @param {Object} [params.videoOptions] the options of the chosen videos
      *      (autoplay, loop, hideControls, ...), not set by the user then (e.g.
      *      a background video).
+     * @param {boolean} [params.addFieldImage] whether the chosen image becomes
+     *      the value of an image field
      * @param {Function} [params.save] called with the chosen element (their
      *      list with `multiSelect`), the chosen attachments, `undefined` (the
      *      tab of the media dialog) and the replaced media, instead of
@@ -233,7 +301,6 @@ export class MediaManagerPlugin extends MediaPlugin {
      * @param {HTMLElement} [editableEl] the editable of the edited record
      */
     openMediaManager(params = {}, editableEl = null) {
-        const videoElementProviders = this.getResource("media_manager_video_element_providers");
         const recordInfo = this.getRecordInfo(editableEl);
         const availableMediaTypes = this.getAvailableMediaTypes();
         // A video is replaced by a video, an image by an image.
@@ -252,9 +319,12 @@ export class MediaManagerPlugin extends MediaPlugin {
         );
         const domain = Domain.and([
             this.getDomain(recordInfo),
-            Domain.or(allowedMediaTypes.map((type) => MEDIA_TYPE_DOMAINS[type])),
+            Domain.or(allowedMediaTypes.map((type) => this.getMediaTypeDomain(type))),
         ]).toList();
         const multiSelect = params.multiSelect ?? !(mediaToReplace || params.save);
+        const isImageField = !!(
+            params.addFieldImage || mediaToReplace?.closest("[data-oe-type=image]")
+        );
         const dialogProps = getMediaManagerDialogProps(recordInfo);
         const searchDefaults = Object.entries(params.searchDefaults ?? {}).map(([name, value]) => [
             `search_default_${name}`,
@@ -265,6 +335,7 @@ export class MediaManagerPlugin extends MediaPlugin {
             context: { ...dialogProps.context, ...Object.fromEntries(searchDefaults) },
             domain,
             allowedMediaTypes,
+            allowVideoFile: !!this.config.allowVideoFile,
             ...(this.config.onAttachmentChange && {
                 onAttachmentChange: this.config.onAttachmentChange,
             }),
@@ -274,38 +345,26 @@ export class MediaManagerPlugin extends MediaPlugin {
                 if (!records.length) {
                     return;
                 }
+                const accessTokens = await this.getAccessTokens(records);
                 const elements = [];
+                const usedRecords = [];
                 for (const record of records) {
-                    if (VIDEO_URL_MIMETYPES.includes(record.mimetype)) {
-                        const options =
-                            params.videoOptions ??
-                            (
-                                await chooseVideoOptions(this.dependencies.dialog.addDialog, {
-                                    url: record.url,
-                                })
-                            )?.options;
-                        if (!options) {
-                            // the user discarded the options of this video
-                            continue;
-                        }
-                        const videoEl = this.createVideoElement(videoElementProviders, {
-                            url: record.url,
-                            options,
-                        });
-                        if (videoEl) {
-                            elements.push(videoEl);
-                        }
-                        continue;
+                    const isVideo =
+                        VIDEO_FILE_MIMETYPES.includes(record.mimetype) ||
+                        VIDEO_URL_MIMETYPES.includes(record.mimetype);
+                    const el = isVideo
+                        ? await this.createVideoElement(record, params.videoOptions)
+                        : await this.createImageElement(record, {
+                              accessToken: accessTokens.get(record.id),
+                              isImageField,
+                          });
+                    if (el) {
+                        elements.push(el);
+                        usedRecords.push(record);
                     }
-                    const src = this.getThemeColoredUrl(record.image_src || record.local_url);
-                    // as the media dialog: with the name of the file
-                    const imageEl = await loadImage(src);
-                    imageEl.src = await this.getAccessibleSrc(src, record);
-                    imageEl.alt = record.display_name ?? "";
-                    // linked to the edited record when it is saved, see
-                    // `extractUnmappedAttachmentsIds`
-                    imageEl.dataset.attachmentId = record.id;
-                    elements.push(imageEl);
+                }
+                if (!elements.length) {
+                    return;
                 }
                 for (const el of elements) {
                     this.inheritMediaClasses(el, mediaToReplace);
@@ -317,7 +376,7 @@ export class MediaManagerPlugin extends MediaPlugin {
                 if (params.save) {
                     // same arguments as the media dialog (without its tab)
                     const selection = multiSelect ? elements : elements[0];
-                    await params.save(selection, records, undefined, mediaToReplace);
+                    await params.save(selection, usedRecords, undefined, mediaToReplace);
                     return;
                 }
                 // in sequence: each media is inserted after the previous one
@@ -327,20 +386,6 @@ export class MediaManagerPlugin extends MediaPlugin {
                 }
             },
         });
-    }
-
-    /**
-     * @param {media_manager_video_element_providers} providers
-     * @param {{ url: string, options?: Object }} params
-     * @returns {HTMLElement|undefined}
-     */
-    createVideoElement(providers, params) {
-        for (const provider of providers) {
-            const videoEl = provider(params);
-            if (videoEl) {
-                return videoEl;
-            }
-        }
     }
 }
 

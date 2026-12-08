@@ -18,7 +18,11 @@ from odoo.http.stream import STATIC_CACHE_LONG
 from odoo.tools.image import image_process
 from odoo.tools.mimetypes import guess_mimetype
 
-from ..models.ir_attachment import SUPPORTED_IMAGE_MIMETYPES, SUPPORTED_VIDEO_URL_MIMETYPES
+from ..models.ir_attachment import (
+    SUPPORTED_IMAGE_MIMETYPES,
+    SUPPORTED_VIDEO_FILE_MIMETYPES,
+    SUPPORTED_VIDEO_URL_MIMETYPES,
+)
 from ..tools import search_icons
 from .svg_utils import get_shape_svg, make_shaped_image, update_svg_colors
 from odoo.addons.iap.tools import iap_tools
@@ -75,11 +79,13 @@ def get_existing_attachment(IrAttachment, vals):
     return IrAttachment.search(domain, limit=1) or None
 
 
-def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view', mimetype=None):
+def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view', mimetype=None, is_media=False):
     """Create and return a new attachment.
 
     :param mimetype: only for an url attachment: the mimetype of a third party
         video platform (see SUPPORTED_VIDEO_URL_MIMETYPES).
+    :param is_media: only for an url attachment: refuse the urls which are
+        neither an image nor a video file.
     """
     # The platform of the url is only checked by the editor. The url may have
     # no scheme (e.g. "www.youtube.com/watch?v=..."), but no other than http(s).
@@ -128,13 +134,22 @@ def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False
         })
         # The code issues a HEAD request to retrieve headers from the URL.
         # This approach is beneficial when the URL doesn't conclude with an
-        # image extension. By verifying the MIME type, the code ensures that
-        # only supported image types are incorporated into the data.
+        # image or video extension. By verifying the MIME type, the code
+        # ensures that only supported image and video file types are
+        # incorporated into the data.
         response = requests.head(url, timeout=10)
         if response.status_code == 200:
-            mime_type = response.headers.get('content-type')
-            if mime_type in SUPPORTED_IMAGE_MIMETYPES:
+            # without its parameters, e.g. "image/png; charset=utf-8"
+            mime_type = (response.headers.get('content-type') or '').split(';')[0].strip().lower()
+            if mime_type in SUPPORTED_IMAGE_MIMETYPES or mime_type in SUPPORTED_VIDEO_FILE_MIMETYPES:
                 attachment_data['mimetype'] = mime_type
+        if is_media:
+            # from the content type or the url only: the name is given by the
+            # client and does not tell what the url is
+            mime_type = IrAttachment._compute_mimetype({'mimetype': attachment_data.get('mimetype'), 'url': url})
+            if mime_type not in SUPPORTED_IMAGE_MIMETYPES and mime_type not in SUPPORTED_VIDEO_FILE_MIMETYPES:
+                raise UserError(IrAttachment.env._("This link is neither a supported image nor a supported video."))
+            attachment_data['mimetype'] = mime_type
     else:
         raise UserError(_("You need to specify either data or url to create an attachment."))
 
@@ -415,9 +430,12 @@ class HTML_Editor(Controller):
         return attachment._get_media_info()
 
     @route(['/web_editor/attachment/add_url', '/html_editor/attachment/add_url'], type='jsonrpc', auth='user', methods=['POST'], website=True)
-    def add_url(self, url, res_id=False, res_model='ir.ui.view', name='', mimetype=None, **kwargs):
+    def add_url(self, url, res_id=False, res_model='ir.ui.view', name='', mimetype=None, is_media=False, **kwargs):
         self._clean_context()
-        attachment = attachment_create(request.env['ir.attachment'], name=name, url=url, res_id=res_id, res_model=res_model, mimetype=mimetype)
+        attachment = attachment_create(
+            request.env['ir.attachment'], name=name, url=url, res_id=res_id, res_model=res_model,
+            mimetype=mimetype, is_media=is_media,
+        )
         return attachment._get_media_info()
 
     @route(['/web_editor/modify_image/<model("ir.attachment"):attachment>', '/html_editor/modify_image/<model("ir.attachment"):attachment>'], type="jsonrpc", auth="user", website=True)

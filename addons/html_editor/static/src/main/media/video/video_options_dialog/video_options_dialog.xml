@@ -17,7 +17,9 @@
                 <div class="col o_video_options_preview">
                     <div class="media_iframe_video">
                         <div t-att-class="this.previewSizeClass"/>
-                        <iframe t-att-src="this.videoData.embedUrl" class="shadow"
+                        <VideoFilePreview t-if="this.props.isVideoFile"
+                            src="this.videoData.embedUrl" options="this.videoData.options"/>
+                        <iframe t-else="" t-att-src="this.videoData.embedUrl" class="shadow"
                             allowfullscreen="allowfullscreen" frameborder="0"/>
                     </div>
                 </div>

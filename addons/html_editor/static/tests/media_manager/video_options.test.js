@@ -6,13 +6,20 @@ import {
     queryAll,
     queryOne,
     test,
+    press,
     waitFor,
     waitForNone,
     waitUntil,
 } from "@odoo/hoot";
-import { contains, MockServer, onRpc } from "@web/../tests/web_test_helpers";
+import { contains, MockServer, onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { PLATFORMS } from "@html_editor/main/media/video/video_providers";
+import { VideoFile } from "@html_editor/main/media/video/providers/video_file";
+import { NO_EMBEDDED_COMPONENTS_FALLBACK_PLUGINS } from "@html_editor/plugin_sets";
+import { setupEditor } from "../_helpers/editor";
+import { expectElementCount } from "../_helpers/ui_expectations";
+import { insertText } from "../_helpers/user_actions";
 import {
+    CARD,
     defineMediaManagerModels,
     EDITED_PARTNER_ID,
     getCardNames,
@@ -467,5 +474,233 @@ describe("video of an editor without the embedded components", () => {
         await waitForNone(".modal");
         expect(`${NOTES} .media_iframe_video`).toHaveCount(0);
         expect(getEmbeddedVideoProps().params).toMatchObject({ loop: false });
+    });
+});
+
+describe("video files", () => {
+    const VIDEO_FILE_URL = "https://example.com/video/my-video.mp4";
+    const EDITABLE = ".odoo-editor-editable";
+    const PREVIEW = `${DIALOG} .o_video_options_preview video`;
+    const VIDEO_FILE_CARD = `${CARD}:has(.o_image[title='my-video.mp4'])`;
+    /** @param {boolean} allowVideoFile */
+    const getConfig = (allowVideoFile) => ({
+        // the videos of an editor without the embedded components
+        includePlugins: NO_EMBEDDED_COMPONENTS_FALLBACK_PLUGINS,
+        allowVideoFile,
+    });
+    /** the urls checked as video files */
+    let probedUrls;
+
+    beforeEach(() => {
+        probedUrls = new Set();
+        // A video file url is accepted once its metadata loaded, which no
+        // test environment can carry out for real.
+        patchWithCleanup(VideoFile, {
+            isValidVideoUrl(url) {
+                probedUrls.add(url);
+                return Promise.resolve(url.endsWith(".mp4") && [url]);
+            },
+        });
+        // as the server: the mimetype of a video file is that of its url
+        onRpc("/html_editor/attachment/add_url", async (request) => {
+            const { params } = await request.json();
+            const id = MockServer.env["ir.attachment"].create({
+                name: params.url.split("/").pop(),
+                mimetype: "video/mp4",
+                type: "url",
+                url: params.url,
+                local_url: params.url,
+                public: true,
+            });
+            return MockServer.env["ir.attachment"].read([id], ["name", "mimetype", "url"])[0];
+        });
+    });
+
+    /**
+     * Open the media manager in an editor, without the embedded components.
+     *
+     * @param {Object} [params]
+     * @param {boolean} [params.allowVideoFile=true]
+     * @param {Object[]} [params.attachments] created before opening it
+     */
+    async function openMediaManager({ allowVideoFile = true, attachments = [] } = {}) {
+        const { editor } = await setupEditor("<p>ab[]cd</p>", {
+            config: getConfig(allowVideoFile),
+        });
+        for (const values of attachments) {
+            MockServer.env["ir.attachment"].create(values);
+        }
+        await insertText(editor, "/media");
+        await expectElementCount(".o-we-powerbox", 1);
+        await press("Enter");
+        await waitForMediaManager();
+        return editor;
+    }
+
+    /** In the opened media manager, import the url of a video file and choose it. */
+    async function chooseVideoFile() {
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(VIDEO_FILE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${VIDEO_FILE_CARD} .o_kanban_image`).click();
+        await contains(".modal .o_select_button:enabled").click();
+        await waitFor(DIALOG);
+        expect([...probedUrls]).toEqual([VIDEO_FILE_URL]);
+    }
+
+    async function insert() {
+        await contains(`${DIALOG} .modal-footer .btn-primary:contains(Insert)`).click();
+        await waitForNone(".modal");
+    }
+
+    test("insert a video file with the default options", async () => {
+        await openMediaManager();
+        await chooseVideoFile();
+        expect(PREVIEW).toHaveAttribute("src", VIDEO_FILE_URL);
+        await insert();
+
+        const containerEl = await waitFor(`${EDITABLE} div.media_iframe_video`);
+        const videoEl = queryOne(`${EDITABLE} div.media_iframe_video video`);
+        expect(`${EDITABLE} div.media_iframe_video iframe`).toHaveCount(0);
+        expect(containerEl.dataset.platform).toBe("video_file");
+        // the container holds what the `<video>` element is rebuilt from
+        expect(containerEl.dataset.baseUrl).toBe(VIDEO_FILE_URL);
+        expect(containerEl.dataset.embedUrl).toBe(VIDEO_FILE_URL);
+        expect(videoEl).toHaveAttribute("src", VIDEO_FILE_URL);
+        expect(videoEl).toHaveAttribute("controls");
+        expect(videoEl).not.toHaveAttribute("loop");
+        expect(videoEl).not.toHaveAttribute("autoplay");
+    });
+
+    test("insert a video file with the chosen options", async () => {
+        await openMediaManager();
+        await chooseVideoFile();
+        // the fullscreen button of a native player cannot be hidden
+        expect(queryAll(`${DIALOG} [data-option]`).map((el) => el.dataset.option)).toEqual([
+            "autoplay",
+            "loop",
+            "hideControls",
+            "isVertical",
+            "startFrom",
+        ]);
+        await toggleOption("loop");
+        await toggleOption("autoplay");
+        await toggleOption("hideControls");
+        await insert();
+
+        const videoEl = await waitFor(`${EDITABLE} div.media_iframe_video video`);
+        expect(videoEl).toHaveAttribute("loop");
+        expect(videoEl).toHaveAttribute("autoplay");
+        expect(videoEl).toHaveAttribute("muted");
+        // the attribute is not enough on an element not created by the parser
+        expect(videoEl.muted).toBe(true);
+        expect(videoEl).not.toHaveAttribute("controls");
+        // stored on the container as well, the `<video>` is rebuilt from it
+        const containerEl = queryOne(`${EDITABLE} div.media_iframe_video`);
+        expect(JSON.parse(containerEl.dataset.videoOptions)).toMatchObject({
+            loop: true,
+            autoplay: true,
+            hideControls: true,
+        });
+    });
+
+    test("the preview of a video file plays when autoplay is enabled", async () => {
+        patchWithCleanup(HTMLMediaElement.prototype, {
+            play() {
+                expect.step("play");
+                return Promise.resolve();
+            },
+            pause() {
+                expect.step("pause");
+            },
+        });
+        await openMediaManager();
+        await chooseVideoFile();
+        const videoEl = queryOne(PREVIEW);
+        expect(videoEl.muted).toBe(false);
+        expect.verifySteps(["pause"]);
+
+        await toggleOption("autoplay");
+        await waitUntil(() => videoEl.muted);
+        expect.verifySteps(["play"]);
+
+        await toggleOption("autoplay");
+        await waitUntil(() => !videoEl.muted);
+        expect.verifySteps(["pause"]);
+
+        // closing the dialog pauses the preview to abort its download
+        await contains(`${DIALOG} .modal-footer .btn-secondary`).click();
+        await waitForNone(DIALOG);
+        expect.verifySteps(["pause"]);
+    });
+
+    test("an url that is not a video is not imported", async () => {
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(
+            "https://www.myvideos.com/page/123456789",
+            { confirm: false }
+        );
+        await waitFor(`${SIDE_PANEL} .o_we_url_warning`);
+        expect(`${SIDE_PANEL} .o_we_url_warning`).toHaveAttribute(
+            "title",
+            /does not seem to be a video file or a video of a supported platform/
+        );
+        expect([...probedUrls]).toEqual(["https://www.myvideos.com/page/123456789"]);
+    });
+
+    test("the video files are only listed and imported when allowed", async () => {
+        await openMediaManager({
+            allowVideoFile: false,
+            attachments: [
+                {
+                    name: "my-video.mp4",
+                    mimetype: "video/mp4",
+                    type: "url",
+                    url: VIDEO_FILE_URL,
+                    local_url: VIDEO_FILE_URL,
+                    public: true,
+                },
+            ],
+        });
+        expect(VIDEO_FILE_CARD).toHaveCount(0);
+        expect(VIDEO_CARD).toHaveCount(2);
+
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(VIDEO_FILE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_warning`);
+        expect(`${SIDE_PANEL} .o_we_url_warning`).toHaveAttribute(
+            "title",
+            /does not seem to be a video of a supported platform/
+        );
+        // not even checked
+        expect([...probedUrls]).toEqual([]);
+    });
+
+    test("edit the options of a video file, read from its element", async () => {
+        // no `controls` attribute: the "Hide player controls" option is on
+        const { editor } = await setupEditor(
+            `<p>ab</p>
+            <div class="media_iframe_video" data-platform="video_file">
+                <div class="css_editable_mode_display"></div>
+                <div class="media_iframe_video_size"></div>
+                <video src="${VIDEO_FILE_URL}" playsinline="" contenteditable="false" loop=""></video>
+            </div>`,
+            { config: getConfig(true) }
+        );
+        editor.shared.video.editVideoElement(queryOne(`${EDITABLE} .media_iframe_video`));
+        await waitFor(DIALOG);
+        expect(`${option("loop")} input[type=checkbox]`).toBeChecked();
+        expect(`${option("hideControls")} input[type=checkbox]`).toBeChecked();
+        expect(PREVIEW).toHaveAttribute("src", VIDEO_FILE_URL);
+
+        await toggleOption("loop");
+        await contains(`${DIALOG} .modal-footer .btn-primary:contains(Save)`).click();
+        await waitForNone(".modal");
+        const videoEl = queryOne(`${EDITABLE} .media_iframe_video video`);
+        expect(videoEl).not.toHaveAttribute("loop");
+        expect(videoEl).not.toHaveAttribute("controls");
+        expect(videoEl).toHaveAttribute("src", VIDEO_FILE_URL);
     });
 });

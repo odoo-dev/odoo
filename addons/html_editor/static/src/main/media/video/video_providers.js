@@ -47,18 +47,38 @@ export function getVideoMimetype(platform) {
 export const VIDEO_URL_MIMETYPES = Object.values(PLATFORMS).map(getVideoMimetype);
 
 /**
- * The url and the options of a platform's video element built by
+ * The mimetypes of the url attachments of the video files: those the browsers
+ * can play (see `VideoFile`).
+ */
+export const VIDEO_FILE_MIMETYPES = VideoFile.playableMimetypes;
+
+/**
+ * The url and the options of a video element built by
  * {@link renderVideoElements} (or by an older version of the editor), to edit
- * it. The options are encoded in its embed url.
+ * it. The options of a platform's video are encoded in its embed url, those of
+ * a video file are the attributes of its `<video>` element.
  *
  * @param {HTMLElement} el the video element, or an element inside it
- * @returns {{ url: string, options: Object } | null} null if it is not the
- *      video of a platform (e.g. a video file)
+ * @returns {{ url: string, options: Object, isVideoFile: boolean } | null}
+ *      null if it is not a video of a supported platform nor a video file
  */
 export function getVideoElementData(el) {
     const videoEl = el.closest(`.${VIDEO_CLASS}`);
     if (!videoEl) {
         return null;
+    }
+    const isVertical = videoEl.dataset.isVertical === "true";
+    const playerEl = videoEl.querySelector("video");
+    if (videoEl.dataset.platform === VideoFile.id || playerEl) {
+        const url = videoEl.dataset.baseUrl || playerEl?.getAttribute("src");
+        if (!url) {
+            return null;
+        }
+        const { options } = VideoFile.getVideoUrlData([url], {
+            ...JSON.parse(videoEl.dataset.videoOptions || "{}"),
+            ...(playerEl && VideoFile.getOptionsFromElement(playerEl)),
+        });
+        return { url, options: { ...options, isVertical }, isVideoFile: true };
     }
     let embedUrl =
         videoEl.dataset.embedUrl ||
@@ -76,7 +96,8 @@ export function getVideoElementData(el) {
     const { options } = match.provider.getVideoUrlData(match.urlMatch);
     return {
         url: videoEl.dataset.baseUrl || embedUrl,
-        options: { ...options, isVertical: videoEl.dataset.isVertical === "true" },
+        options: { ...options, isVertical },
+        isVideoFile: false,
     };
 }
 
@@ -131,6 +152,19 @@ export function matchPlatformUrl(url) {
         }
     }
     return null;
+}
+
+/**
+ * The provider of the url of a known video, without checking a video file
+ * again (e.g. a video of the media library, or of the document).
+ *
+ * @param {string} url
+ * @param {Object} [params]
+ * @param {boolean} [params.isVideoFile=false]
+ * @returns {{ provider: typeof VIDEO_PROVIDERS[string], urlMatch: Array } | null}
+ */
+export function matchKnownVideoUrl(url, { isVideoFile = false } = {}) {
+    return isVideoFile ? { provider: VideoFile, urlMatch: [url] } : matchPlatformUrl(url);
 }
 
 /**

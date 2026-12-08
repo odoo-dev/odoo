@@ -1,7 +1,7 @@
 import { KanbanRecord } from "@web/views/kanban/kanban_record";
 import { useFileViewer } from "@web/core/file_viewer/file_viewer_plugin";
 
-import { IMAGE_MIMETYPES } from "@html_editor/main/media/media_manager/helpers";
+import { IMAGE_MIMETYPES } from "@html_editor/utils/image";
 
 export class MediaManagerKanbanRecord extends KanbanRecord {
     static template = "html_editor.MediaManagerKanbanRecord";

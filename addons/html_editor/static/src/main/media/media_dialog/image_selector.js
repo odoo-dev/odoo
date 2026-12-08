@@ -4,8 +4,13 @@ import { rpc } from "@web/core/network/rpc";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { DEFAULT_PALETTE } from "@html_editor/utils/color";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
-import { Attachment, FileSelector, IMAGE_EXTENSIONS, IMAGE_MIMETYPES } from "./file_selector";
-import { isSrcCorsProtected } from "@html_editor/utils/image";
+import { Attachment, FileSelector } from "./file_selector";
+import {
+    getThemeColoredUrl,
+    IMAGE_EXTENSIONS,
+    IMAGE_MIMETYPES,
+    isSrcCorsProtected,
+} from "@html_editor/utils/image";
 import { DebugModePlugin } from "@web/core/debug_mode_plugin";
 
 export class AutoResizeImage extends Attachment {
@@ -255,27 +260,11 @@ export class ImageSelector extends FileSelector {
                 }
             }
         }
-        // Color-substitution for dynamic SVG attachment
-        const primaryColors = {};
-        const htmlStyle = getHtmlStyle(document);
-        for (let color = 1; color <= 5; color++) {
-            primaryColors[color] = getCSSVariableValue("o-color-" + color, htmlStyle);
-        }
         return attachments.map((attachment) => {
             if (attachment.image_src.startsWith("/")) {
-                const newURL = new URL(attachment.image_src, window.location.origin);
-                // Set the main colors of dynamic SVGs to o-color-1~5
-                if (
-                    attachment.image_src.startsWith("/html_editor/shape/") ||
-                    attachment.image_src.startsWith("/web_editor/shape/")
-                ) {
-                    newURL.searchParams.forEach((value, key) => {
-                        const match = key.match(/^c([1-5])$/);
-                        if (match) {
-                            newURL.searchParams.set(key, primaryColors[match[1]]);
-                        }
-                    });
-                } else {
+                const coloredUrl = getThemeColoredUrl(attachment.image_src, document);
+                const newURL = new URL(coloredUrl, window.location.origin);
+                if (!/^\/(html|web)_editor\/shape\//.test(newURL.pathname)) {
                     // Set height so that db images load faster
                     newURL.searchParams.set("height", 2 * this.MIN_ROW_HEIGHT);
                 }
@@ -414,27 +403,7 @@ export class ImageSelector extends FileSelector {
             .concat(savedMedia)
             .map((attachment) => {
                 // Color-customize dynamic SVGs with the theme colors
-                if (
-                    attachment.image_src &&
-                    (attachment.image_src.startsWith("/html_editor/shape/") ||
-                        attachment.image_src.startsWith("/web_editor/shape/"))
-                ) {
-                    const colorCustomizedURL = new URL(
-                        attachment.image_src,
-                        window.location.origin
-                    );
-                    const htmlStyle = getHtmlStyle(document);
-                    colorCustomizedURL.searchParams.forEach((value, key) => {
-                        const match = key.match(/^c([1-5])$/);
-                        if (match) {
-                            colorCustomizedURL.searchParams.set(
-                                key,
-                                getCSSVariableValue(`o-color-${match[1]}`, htmlStyle)
-                            );
-                        }
-                    });
-                    attachment.image_src = colorCustomizedURL.pathname + colorCustomizedURL.search;
-                }
+                attachment.image_src = getThemeColoredUrl(attachment.image_src, document);
                 return attachment;
             });
         return Promise.all(

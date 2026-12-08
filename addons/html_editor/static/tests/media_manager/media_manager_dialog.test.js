@@ -18,11 +18,8 @@ import {
 } from "@odoo/hoot";
 import { MediaManagerKanbanRenderer } from "@html_editor/views/media_manager_ir_attachment_kanban/kanban_renderer";
 import { mockDate } from "@odoo/hoot-mock";
-import {
-    IMAGE_MIMETYPES,
-    IMAGE_TYPE,
-    VIDEO_TYPE,
-} from "@html_editor/main/media/media_manager/helpers";
+import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
+import { IMAGE_MIMETYPES } from "@html_editor/utils/image";
 import {
     contains,
     editSearch,
@@ -635,6 +632,33 @@ describe("upload", () => {
         });
         await animationFrame();
         expect(`${SIDE_PANEL} .o_we_url_success`).toHaveCount(1);
+    });
+
+    test("an image url is checked and imported with its query string", async () => {
+        const url = "https://example.com/image?format=png&signature=abc";
+        const originalFetch = window.fetch;
+        patchWithCleanup(window, {
+            Image: class {
+                set src(src) {
+                    Promise.resolve().then(() => (src === url ? this.onload() : this.onerror()));
+                }
+            },
+            fetch: (input, ...args) =>
+                input === url
+                    ? Promise.reject(new TypeError("CORS"))
+                    : originalFetch(input, ...args),
+        });
+        onRpc("/html_editor/attachment/add_url", async (request) => {
+            const { params } = await request.json();
+            expect.step(`add_url ${params.url} is_media=${params.is_media}`);
+            return {};
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(url, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        await contains(`${SIDE_PANEL} .btn-import-url`).click();
+        await expect.waitForSteps([`add_url ${url} is_media=true`]);
     });
 
     test("switch the url input from an image link to a video link", async () => {

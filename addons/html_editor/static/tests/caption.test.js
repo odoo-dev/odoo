@@ -562,7 +562,7 @@ describe("replace an image", () => {
         await click("button[name='replace_image']");
         await waitForMediaManager();
         await contains(`${card("logo.png")} .o_kanban_image`).click();
-        await waitFor(`${EDITABLE} img[alt='logo.png']`);
+        await waitFor(`${EDITABLE} img[data-attachment-id]`);
         await waitForNone(".modal");
         expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(0);
     }
@@ -580,7 +580,7 @@ describe("replace an image", () => {
             stepFunction: replaceImageWithLogo,
             contentAfter: unformat(
                 `<figure>
-                    <img src="${PNG_DATA_URL}" alt="logo.png" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">
+                    <img src="${PNG_DATA_URL}" alt="" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">
                     <figcaption>Hello</figcaption>
                 </figure>
                 <h1>[]Heading</h1>`
@@ -612,7 +612,7 @@ describe("replace an image", () => {
             },
             contentAfter: unformat(
                 `<figure>
-                    [<img src="${PNG_DATA_URL}" alt="logo.png" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">]
+                    [<img src="${PNG_DATA_URL}" alt="" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">]
                     <figcaption>abc</figcaption>
                 </figure>
                 <h1>Heading</h1>`
@@ -635,7 +635,7 @@ describe("replace an image", () => {
                 await press(["ctrl", "z"]);
                 await animationFrame();
                 expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(1);
-                expect(`${EDITABLE} img[alt='logo.png']`).toHaveCount(0);
+                expect(`${EDITABLE} img[data-attachment-id]`).toHaveCount(0);
             },
             contentAfter: unformat(`
                 <figure>
@@ -665,7 +665,7 @@ describe("replace an image", () => {
         await press(["ctrl", "z"]);
         await animationFrame();
         expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(1);
-        expect(`${EDITABLE} img[alt='logo.png']`).toHaveCount(0);
+        expect(`${EDITABLE} img[data-attachment-id]`).toHaveCount(0);
         // the caption is unchanged
         const span = el.querySelector("figcaption > span.o_caption_editable");
         expect(span.textContent).toBe(captionText);
