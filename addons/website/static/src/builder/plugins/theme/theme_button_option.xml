@@ -1,91 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
+<!-- [PROP] The Style select of a button type (`btnType`): on its Theme row and in its panel. -->
+<t t-name="website.ThemeButtonStylePicker">
+    <BuilderSelect action="'customizeButtonStyle'" actionParam="btnType.id">
+        <BuilderSelectItem actionValue="'fill'">Fill</BuilderSelectItem>
+        <BuilderSelectItem actionValue="'outline'">Outline</BuilderSelectItem>
+    </BuilderSelect>
+</t>
+
+<t t-name="website.ThemeButtonStyleRow">
+    <t t-set="btnType" t-value="this.props.rows.props.btnType"/>
+    <BuilderRow t-if="this.props.row.id === 'fontFamily'" label.translate="Font Family">
+        <ThemeFontFamilyOption
+            cssVariable="`buttons-${btnType}-font`"
+            buttonIcon="'delete'"
+            buttonIconClass="'oi-filled'"
+            buttonTitle.translate="Reset to Default Font Family"/>
+    </BuilderRow>
+    <ThemeFontWeightOption t-elif="this.props.row.id === 'fontWeight'"
+        regularVariables="[`btn-${btnType}-font-weight`]"
+        fontVariable="`buttons-${btnType}-font`"
+    />
+    <BuilderRow t-elif="this.props.row.id === 'border'" label.translate="Border" action="this.props.rows.props.action">
+        <t t-call="html_builder.ButtonBorderInputs" rows="this.props.rows"/>
+        <span class="o_hb_btn_border_swatch d-block flex-shrink-0 rounded-circle"
+            t-att-data-tooltip="this.borderColorTooltip"
+            t-attf-style="width: var(--o-we-sidebar-content-field-colorpicker-size); height: var(--o-we-sidebar-content-field-colorpicker-size); border: var(--o-we-sidebar-content-field-border-width) solid var(--o-we-bg-darkest); cursor: not-allowed; background-color: {{ this.borderColor.value }};"/>
+    </BuilderRow>
+</t>
+
 <t t-name="website.ThemeButtonOption">
     <BuilderContext preview="false">
-        <BuilderRow label.translate="Primary Style">
-            <BuilderSelect action="'customizeButtonStyle'" actionParam="'primary'">
-                <BuilderSelectItem actionValue="'fill'">Fill</BuilderSelectItem>
-                <BuilderSelectItem actionValue="'outline'" id="'btn_primary_outline_opt'">Outline</BuilderSelectItem>
-                <BuilderSelectItem actionValue="'flat'">Flat</BuilderSelectItem>
-            </BuilderSelect>
-        </BuilderRow>
-        <BuilderRow t-if="this.isActiveItem('btn_primary_outline_opt')"
-            level="1" label.translate="Border Width"
-            action="'customizeWebsiteVariable'"
-        >
-            <BuilderNumberInput actionParam="'btn-primary-outline-border-width'" unit="'px'" saveUnit="'rem'"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Secondary Style">
-            <BuilderSelect action="'customizeButtonStyle'" actionParam="'secondary'">
-                <BuilderSelectItem actionValue="'fill'">Fill</BuilderSelectItem>
-                <BuilderSelectItem actionValue="'outline'" id="'btn_secondary_outline_opt'">Outline</BuilderSelectItem>
-                <BuilderSelectItem actionValue="'flat'">Flat</BuilderSelectItem>
-            </BuilderSelect>
-        </BuilderRow>
-        <BuilderRow t-if="this.isActiveItem('btn_secondary_outline_opt')"
-            level="1" label.translate="Border Width"
-            action="'customizeWebsiteVariable'"
-        >
-            <BuilderNumberInput actionParam="'btn-secondary-outline-border-width'" unit="'px'" saveUnit="'rem'"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Font Family">
-            <ThemeFontFamilyOption
-                cssVariable="'buttons-font'"
-                buttonIcon="'delete'"
-                buttonIconClass="'oi-filled'"
-                buttonTitle.translate="Reset to Default Font Family"/>
-        </BuilderRow>
-        <BuilderRow label.translate="Padding" tooltip.translate="Vertical and Horizontal padding" action="'customizeWebsiteVariable'">
-            <BuilderNumberInput actionParam="'btn-padding-y'" unit="'px'" saveUnit="'rem'" tooltip.translate="Vertical padding" prefixIcon="'height'"/>
-            <BuilderNumberInput actionParam="'btn-padding-x'" unit="'px'" saveUnit="'rem'" tooltip.translate="Horizontal padding" prefixIcon="'arrow_range'"/>
-            <t t-set-slot="collapse">
-                <BuilderRow label.translate="Small" tooltip.translate="Vertical and Horizontal padding" level="1">
-                    <BuilderNumberInput actionParam="'btn-padding-y-sm'" unit="'px'" saveUnit="'rem'" tooltip.translate="Vertical padding" prefixIcon="'height'"/>
-                    <BuilderNumberInput actionParam="'btn-padding-x-sm'" unit="'px'" saveUnit="'rem'" tooltip.translate="Horizontal padding" prefixIcon="'arrow_range'"/>
-                </BuilderRow>
-                <BuilderRow label.translate="Large" tooltip.translate="Vertical and Horizontal padding" level="1">
-                    <BuilderNumberInput actionParam="'btn-padding-y-lg'" unit="'px'" saveUnit="'rem'" tooltip.translate="Vertical padding" prefixIcon="'height'"/>
-                    <BuilderNumberInput actionParam="'btn-padding-x-lg'" unit="'px'" saveUnit="'rem'" tooltip.translate="Horizontal padding" prefixIcon="'arrow_range'"/>
-                </BuilderRow>
-            </t>
-        </BuilderRow>
-        <BuilderRow label.translate="Font Size" action="'customizeWebsiteVariable'">
-            <BuilderNumberInput actionParam="'btn-font-size'" unit="'px'" saveUnit="'rem'"/>
-            <t t-set-slot="collapse">
-                <BuilderRow label.translate="Small" level="1">
-                    <BuilderNumberInput actionParam="'btn-font-size-sm'" unit="'px'" saveUnit="'rem'"/>
-                </BuilderRow>
-                <BuilderRow label.translate="Large" level="1">
-                    <BuilderNumberInput actionParam="'btn-font-size-lg'" unit="'px'" saveUnit="'rem'"/>
-                </BuilderRow>
-            </t>
-        </BuilderRow>
-        <ThemeFontWeightOption
-            regularVariables="['btn-font-weight']"
-            boldVariables="['btn-font-weight-bold']"
-            fontVariable="'buttons-font'"
-        />
-        <BuilderRow label.translate="Round Corners" action="'customizeWebsiteVariable'">
-            <BuilderNumberInput actionParam="'btn-border-radius'" unit="'px'" saveUnit="'rem'"/>
-            <t t-set-slot="collapse">
-                <BuilderRow label.translate="Small" level="1">
-                    <BuilderNumberInput actionParam="'btn-border-radius-sm'" unit="'px'" saveUnit="'rem'"/>
-                </BuilderRow>
-                <BuilderRow label.translate="Large" level="1">
-                    <BuilderNumberInput actionParam="'btn-border-radius-lg'" unit="'px'" saveUnit="'rem'"/>
-                </BuilderRow>
-            </t>
-        </BuilderRow>
-        <BuilderRow label.translate="On Click Effect">
-            <BuilderSelect action="'websiteConfig'">
-                <!-- TODO implicit removal of assets -->
-                <BuilderSelectItem actionParam="{vars: {'btn-ripple': 'false'}, assets: []}">None</BuilderSelectItem>
-                <BuilderSelectItem
-                    actionParam="{vars: {'btn-ripple': 'true'}, assets: ['website.ripple_effect_scss', 'website.ripple_effect_js']}"
-                >Ripple</BuilderSelectItem>
-            </BuilderSelect>
-        </BuilderRow>
+        <t t-foreach="this.btnTypes" t-as="btnType" t-key="btnType.id">
+            <BuilderRow label="btnType.label">
+                <t t-call="website.ThemeButtonStylePicker"/>
+                <t t-call="html_builder.ButtonStylePanel" panelLabel="btnType.label">
+                    <BuilderRow label.translate="Style">
+                        <t t-call="website.ThemeButtonStylePicker"/>
+                    </BuilderRow>
+                    <ThemeButtonStyleRows scopes="['theme']" btnType="btnType.id" action="'customizeWebsiteVariable'" paramPrefix="`btn-${btnType.id}-`" saveUnit="'rem'" sizes="this.sizes"/>
+                </t>
+            </BuilderRow>
+        </t>
+        <ButtonEffectRows scope="'theme'"/>
     </BuilderContext>
 </t>
 

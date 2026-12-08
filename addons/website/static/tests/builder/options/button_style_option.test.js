@@ -59,12 +59,16 @@ test("keep current style when switching from button", async () => {
         loadIframeBundles: true,
     });
 
-    const computedStyle = getComputedStyle(queryOne(":iframe p > a"));
-    const buttonSecondaryStyles = {
-        "background-color": computedStyle.backgroundColor,
-        border: computedStyle.border,
-        color: computedStyle.color,
+    const button = queryOne(":iframe p > a");
+    const look = () => {
+        const computedStyle = getComputedStyle(button);
+        return {
+            "background-color": computedStyle.backgroundColor,
+            border: computedStyle.border,
+            color: computedStyle.color,
+        };
     };
+    const buttonSecondaryLook = look();
     await contains(":iframe p > a").click();
 
     expect("[data-label=Type] .o_hb_select_toggle").toHaveText("Button Secondary");
@@ -72,44 +76,16 @@ test("keep current style when switching from button", async () => {
     await contains(".o_popover .dropdown-item:contains('Custom')").click();
 
     expect(":iframe p > a").toHaveClass("btn btn-custom");
-    expect(":iframe p > a").toHaveStyle(buttonSecondaryStyles, { inline: true });
-});
-
-test("should preview button styles in dropdown", async () => {
-    await setupWebsiteBuilder(
-        `<p>
-            <a href="#" class="btn btn-primary test-target">clickme</a>
-            <a href="#" class="btn btn-secondary test-target">clickme</a>
-        </p>`,
+    expect(look()).toEqual(buttonSecondaryLook);
+    // [PROP] The colors are copied inline; a border width equal to bare `.btn`'s is not.
+    expect(":iframe p > a").toHaveStyle(
         {
-            loadIframeBundles: true,
-        }
+            "background-color": buttonSecondaryLook["background-color"],
+            color: buttonSecondaryLook.color,
+        },
+        { inline: true }
     );
-
-    await contains(":iframe p > a.test-target").click();
-    // primary count=2 because it's shown both in dropdown list and trigger
-    expect(".o_hb_button_style_preview.btn-primary").toHaveCount(2);
-    expect(".o_hb_button_style_preview.btn-secondary").toHaveCount(1);
-    expect(".o_hb_button_style_preview.btn-custom").toHaveCount(1);
-
-    const primaryStyle = getComputedStyle(queryOne(":iframe .btn-primary.test-target"));
-    const secondaryStyle = getComputedStyle(queryOne(":iframe .btn-secondary.test-target"));
-    const previewVariables = [
-        "background-color",
-        "border-color",
-        "border-style",
-        "color",
-        "font-family",
-        "font-weight",
-        "text-transform",
-    ];
-
-    previewVariables.forEach((v) => {
-        expect(".o_hb_button_style_preview.btn-primary").toHaveStyle(`${v}: ${primaryStyle[v]}`);
-        expect(".o_hb_button_style_preview.btn-secondary").toHaveStyle(
-            `${v}: ${secondaryStyle[v]}`
-        );
-    });
+    expect(button.style.borderTopWidth).toBe("");
 });
 
 test("pencil icon highlights the targeted button row of the current preset only", async () => {
@@ -135,34 +111,4 @@ test("pencil icon highlights the targeted button row of the current preset only"
     expect(
         ".o_hb_row:has(.o_cc2) + .o_hb_collapse_content [data-label='Primary Buttons']"
     ).not.toHaveClass("o_hb_row_highlight");
-});
-
-test("button border width is not previewed", async () => {
-    await setupWebsiteBuilder(
-        `<p>
-            <a href="#" class="btn btn-custom test-target">clickme</a>
-        </p>`,
-        {
-            loadIframeBundles: true,
-        }
-    );
-
-    await contains(":iframe p > a.test-target").click();
-    await contains("[data-label='Border'] .o_we_color_preview").click();
-    await contains("button[data-color='#000000']").click();
-    await contains(".o_hb_options_container [data-label=Border] input").edit("3", {
-        confirm: "enter",
-    });
-    // If border width is > 0, previewed width is fixed to 2 px
-    expect(".o_hb_options_container .o_hb_select_toggle .o_hb_button_style_preview").toHaveStyle({
-        "border-width": "2px",
-    });
-
-    await contains(".o_hb_options_container [data-label=Border] input").edit("0", {
-        confirm: "enter",
-    });
-    // If border width is 0, previewed width is 0
-    expect(".o_hb_options_container .o_hb_select_toggle .o_hb_button_style_preview").toHaveStyle({
-        "border-width": "0px",
-    });
 });

@@ -2,8 +2,8 @@
 <templates xml:space="preserve">
 
 <t t-name="website.FontWeightPicker">
-    <BuilderSelect action="'customizeWebsiteFontWeight'" actionParam="{ mainParam: this.props.variables }" disabled="this.props.disabled">
-        <BuilderSelectItem actionValue="null">
+    <BuilderSelect action="this.props.action" actionParam="this.actionParam" disabled="this.props.disabled">
+        <BuilderSelectItem actionValue="this.props.autoValue">
             Auto
         </BuilderSelectItem>
         <t t-foreach="this.props.weights" t-as="weight" t-key="weight.value">
@@ -18,8 +18,10 @@
 </t>
 
 <t t-name="website.ThemeFontWeightOption">
+    <!-- [PROP] No Light / Bold variables given: an empty collapse, so no toggler. -->
     <BuilderRow
         label.translate="Font Weight"
+        observeCollapseContent="true"
         tooltip.translate="Controls the text's font weight. &quot;Auto&quot; inherits the parent value">
         <FontWeightPicker variables="this.props.regularVariables" weights="this.state.availableWeights"/>
         <t t-set-slot="collapse">

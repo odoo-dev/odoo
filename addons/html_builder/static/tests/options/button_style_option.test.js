@@ -1,8 +1,11 @@
 import { contains } from "@web/../tests/web_test_helpers";
 import { setupHTMLBuilder } from "@html_builder/../tests/helpers";
-import { animationFrame, expect, test, queryOne, describe } from "@odoo/hoot";
+import { expect, test, queryOne, describe } from "@odoo/hoot";
 
 describe.current.tags("desktop");
+
+// [PROP] A Custom button's Border row is in the Custom panel, not in the Style tab.
+const customBorder = ".o_hb_sliding_panel:not(.d-none) [data-label=Border]";
 
 test("popover should only show the label and url inputs", async () => {
     const { getEditor } = await setupHTMLBuilder(
@@ -53,11 +56,16 @@ test("should load the current style", async () => {
     expect(":iframe p > a").toHaveStyle(
         {
             "background-color": "rgb(0, 255, 0)",
-            border: "5px dashed rgb(0, 0, 255)",
             color: "rgb(255, 0, 0)",
         },
         { inline: true }
     );
+    const style = queryOne(":iframe p > a").style;
+    expect(style.getPropertyValue("border-style")).toBe("dashed");
+    expect(style.getPropertyValue("border-color")).toBe("rgb(0, 0, 255)");
+    // [PROP] The border width is a size: the same as bare `.btn`'s, so not inline.
+    expect(style.getPropertyValue("border-width")).toBe("");
+    expect(":iframe p > a").toHaveStyle({ "border-width": "5px" });
 });
 
 test("should load the current custom style correctly", async () => {
@@ -69,14 +77,13 @@ test("should load the current custom style correctly", async () => {
     expect("[data-label=Type] .o_hb_select_toggle").toHaveText("Custom");
     expect("[data-label=Text] .o_we_color_preview").toHaveStyle("background-color: rgb(0, 255, 0)");
     expect("[data-label=Fill] .o_we_color_preview").toHaveStyle("background-color: rgb(0, 0, 255)");
-    expect("[data-label=Border] .o_hb_input_number").toHaveValue("4");
-    expect("[data-label=Border] .o_hb_select_toggle .o_hb_border_preview").toHaveStyle(
+    await contains("[data-label=Type] .o_hb_btn_style_panel").click();
+    expect(`${customBorder} .o_hb_input_number`).toHaveValue(4);
+    expect(`${customBorder} .o_hb_select_toggle .o_hb_border_preview`).toHaveStyle(
         "border-style: dotted",
         { inline: true }
     );
-    expect("[data-label=Border] .o_we_color_preview").toHaveStyle(
-        "background-color: rgb(255, 0, 0)"
-    );
+    expect(`${customBorder} .o_we_color_preview`).toHaveStyle("background-color: rgb(255, 0, 0)");
 });
 
 test("should not have the link option type", async () => {
@@ -104,12 +111,13 @@ test("should correctly set custom style on button", async () => {
     await contains("[data-label=Fill] .o_we_color_preview").click();
     await contains(".o_color_button[data-color='#00FF00']").click();
 
-    await contains("[data-label=Border] .o_hb_input_number").edit("6");
+    await contains("[data-label=Type] .o_hb_btn_style_panel").click();
+    await contains(`${customBorder} .o_hb_input_number`).edit("6");
 
-    await contains("[data-label=Border] .o_we_color_preview").click();
+    await contains(`${customBorder} .o_we_color_preview`).click();
     await contains(".o_color_button[data-color='#0000FF']").click();
 
-    await contains("[data-label=Border] .o_hb_select_toggle").click();
+    await contains(`${customBorder} .o_hb_select_toggle`).click();
     await contains(".o_popover .dropdown-item[data-action-value=dotted]").click();
 
     expect(":iframe p > a").toHaveClass("btn btn-custom");
@@ -172,27 +180,27 @@ test("border works even if current border style is none", async () => {
 
     await contains("[data-label=Type] .o_hb_select_toggle").click();
     await contains(".o_popover .dropdown-item:contains('Custom')").click();
+    await contains("[data-label=Type] .o_hb_btn_style_panel").click();
 
-    expect("[data-label=Border] .o_hb_input_number").toHaveValue("0");
+    expect(`${customBorder} .o_hb_input_number`).toHaveValue(0);
 
-    await contains("[data-label=Border] .o_hb_input_number").edit("4");
-    await animationFrame();
+    await contains(`${customBorder} .o_hb_input_number`).edit("4");
 
-    expect("[data-label=Border] .o_hb_input_number").toHaveValue("4");
-    expect("[data-label=Border] .o_hb_select_toggle .o_hb_border_preview").toHaveStyle(
+    expect(`${customBorder} .o_hb_input_number`).toHaveValue(4);
+    expect(`${customBorder} .o_hb_select_toggle .o_hb_border_preview`).toHaveStyle(
         "border-style: solid",
         { inline: true }
     );
-    expect("[data-label=Border] .o_we_color_preview").toHaveStyle(
+    expect(`${customBorder} .o_we_color_preview`).toHaveStyle(
         "background-color: rgba(0, 0, 0, 0)",
         { inline: true }
     );
     expect(":iframe p > a").toHaveStyle(/border: 4px solid rgba(0, 0, 0, 0)/, { inline: true });
 
-    await contains("[data-label=Border] .o_we_color_preview").click();
+    await contains(`${customBorder} .o_we_color_preview`).click();
     await contains(".o_color_button[data-color='#0000FF']").click();
 
-    await contains("[data-label=Border] .o_hb_select_toggle").click();
+    await contains(`${customBorder} .o_hb_select_toggle`).click();
     await contains(".o_popover .dropdown-item[data-action-value=dotted]").click();
 
     expect(":iframe p > a").toHaveStyle(/border: 4px dotted rgb(0, 0, 255)/, { inline: true });

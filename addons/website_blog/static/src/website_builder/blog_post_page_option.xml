@@ -173,7 +173,7 @@
             editableOnly="false"/>
     </xpath>
 
-    <xpath expr="//button_style_option" position="attributes">
+    <xpath expr="//website_button_style_option" position="attributes">
         <attribute name="exclude" add=".o_wblog_category a.btn" separator=", "/>
     </xpath>
 </t>

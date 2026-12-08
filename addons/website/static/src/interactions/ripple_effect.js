@@ -2,7 +2,11 @@ import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
 
 export class RippleEffect extends Interaction {
-    static selector = ".btn, .dropdown-toggle, .dropdown-item";
+    // [PROP] The same links as the link effects of website.scss.
+    static selector = [
+        ".btn, .dropdown-toggle, .dropdown-item",
+        "a:not(.btn, .nav-link, .page-link, .list-group-item, .badge, .stretched-link, :has(img))",
+    ].join(", ");
     dynamicContent = {
         _root: {
             "t-on-click": this.onClick,
@@ -23,6 +27,9 @@ export class RippleEffect extends Interaction {
      * @param {MouseEvent} ev
      */
     onClick(ev) {
+        if (!this.isEnabled()) {
+            return;
+        }
         if (!this.rippleEl) {
             this.rippleEl = document.createElement("span");
             this.rippleEl.classList.add("o_ripple_item");
@@ -41,7 +48,10 @@ export class RippleEffect extends Interaction {
         const offsetX = rect.left + window.scrollX;
         // The diameter need to be recomputed because a change of window width
         // can affect the size of a button (e.g. media queries).
-        const diameter = Math.max(this.el.clientWidth, this.el.clientHeight);
+        // [PROP] An inline link has no client size.
+        const diameter =
+            Math.max(this.el.clientWidth, this.el.clientHeight) ||
+            Math.max(rect.width, rect.height);
 
         this.rippleEl.style.width = `${diameter}px`;
         this.rippleEl.style.height = `${diameter}px`;
@@ -54,6 +64,21 @@ export class RippleEffect extends Interaction {
             this.rippleEl?.remove();
             this.rippleEl = undefined;
         }, this.duration);
+    }
+
+    isEnabled() {
+        if (this.el.classList.contains("o_btn_click_none")) {
+            return false;
+        }
+        if (this.el.classList.contains("o_btn_click_ripple")) {
+            return true;
+        }
+        const style = getComputedStyle(document.documentElement);
+        const clickEffect = (name) => style.getPropertyValue(name).trim().replace(/['"]/g, "");
+        if (!this.el.matches(".btn, .dropdown-toggle, .dropdown-item")) {
+            return clickEffect("--link-click-effect") === "ripple";
+        }
+        return clickEffect("--btn-click-effect") !== "none";
     }
 }
 

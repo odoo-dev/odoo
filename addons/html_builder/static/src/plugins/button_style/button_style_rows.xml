@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.ButtonStyleRows">
+    <t t-foreach="this.rows" t-as="row" t-key="row.id">
+        <t t-if="row.Component" t-component="row.Component" rows="this" row="row"/>
+        <t t-elif="row.inputs" t-call="html_builder.ButtonSizedRow" rows="this"/>
+        <BuilderRow t-elif="row.id === 'textStyle'" label.translate="Text Style" action="this.props.action" actionParam="this.param('text-transform')">
+            <BuilderSelect>
+                <BuilderSelectItem actionValue="'none'">Normal</BuilderSelectItem>
+                <BuilderSelectItem actionValue="'uppercase'">Uppercase</BuilderSelectItem>
+            </BuilderSelect>
+        </BuilderRow>
+        <BuilderRow t-elif="row.id === 'fontFamily'" label.translate="Font Family">
+            <BuilderFontFamilyPicker styleAction="'font-family'" valueParamName="'styleActionValue'"/>
+        </BuilderRow>
+        <BuilderRow t-elif="row.id === 'fontWeight'" label.translate="Font Weight">
+            <BuilderSelect action="this.props.action" actionParam="this.param('font-weight')">
+                <BuilderSelectItem actionValue="'400'">Normal</BuilderSelectItem>
+                <BuilderSelectItem actionValue="'700'">Bold</BuilderSelectItem>
+            </BuilderSelect>
+        </BuilderRow>
+        <BuilderRow t-elif="row.id === 'border'" label.translate="Border" action="this.props.action">
+            <t t-call="html_builder.ButtonBorderInputs" rows="this"/>
+            <BuilderColorPicker t-if="this.props.scopes.includes('custom')" action="'buttonInlineStyle'" actionParam="'border-color'" enabledTabs="['solid', 'custom']"/>
+        </BuilderRow>
+    </t>
+</t>
+
+<!-- [PROP] The width and style inputs of a Border row. `rows`: the ButtonStyleRows. -->
+<t t-name="html_builder.ButtonBorderInputs">
+    <ButtonStyleNumberInput actionParam="rows.param('border-width')" unit="'px'" saveUnit="rows.props.saveUnit" min="0"/>
+    <BuilderSelect actionParam="rows.param('border-style')">
+        <t t-call="html_builder.BorderStyleItems"/>
+    </BuilderSelect>
+</t>
+
+<!--
+    [PROP] A row of number inputs, repeated in a collapsed sub-row per size. `rows`:
+    the ButtonStyleRows (action, param, sizes, saveUnit); `row`: { label,
+    inputs: { prop, tooltip, icon, min }[] }. The caller's component must know
+    ButtonStyleNumberInput.
+-->
+<t t-name="html_builder.ButtonSizedRow">
+    <BuilderRow label="row.label" action="rows.props.action" observeCollapseContent="!rows.props.sizes.length">
+        <t t-call="html_builder.ButtonSizedInputs" size="undefined"/>
+        <t t-set-slot="collapse">
+            <t t-foreach="rows.props.sizes" t-as="size" t-key="size.id">
+                <BuilderRow label="size.label" level="1">
+                    <t t-call="html_builder.ButtonSizedInputs"/>
+                </BuilderRow>
+            </t>
+        </t>
+    </BuilderRow>
+</t>
+
+<t t-name="html_builder.ButtonSizedInputs">
+    <t t-foreach="row.inputs" t-as="input" t-key="input.prop">
+        <ButtonStyleNumberInput actionParam="rows.param(input.prop, size?.id)" unit="'px'" saveUnit="rows.props.saveUnit" min="input.min" tooltip="input.tooltip" prefixIcon="input.icon"/>
+    </t>
+</t>
+
+</templates>

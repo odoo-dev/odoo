@@ -1097,6 +1097,47 @@ export class CustomizeWebsiteColorAction extends BuilderAction {
     }
 }
 
+/**
+ * [PROP] The button types with their own values on Theme > Button.
+ */
+export const THEME_BUTTON_TYPES = [
+    { id: "primary", label: _t("Primary Style") },
+    { id: "secondary", label: _t("Secondary Style") },
+];
+
+/**
+ * [PROP] The theme's value of a button type (`--btn-primary-font-size-lg`),
+ * unquoted; with `fallback`, the shared one (`--btn-font-size-lg`) when the
+ * type has none. No type: the shared one.
+ *
+ * @param {Document} document
+ * @param {string} type e.g. "primary", "" for the shared value
+ * @param {string} key e.g. "font-size"
+ * @param {Object} [options]
+ * @param {string} [options.size] "sm", "lg" or "" (none)
+ * @param {boolean} [options.fallback]
+ * @returns {string} "" if the theme has none
+ */
+export function getThemeButtonValue(document, type, key, { size = "", fallback = false } = {}) {
+    const htmlStyle = getHtmlStyle(document);
+    const suffix = size ? `-${size}` : "";
+    const read = (name) => getCSSVariableValue(name, htmlStyle).replace(/['"]/g, "");
+    return (
+        (type && read(`btn-${type}-${key}${suffix}`)) ||
+        (!type || fallback ? read(`btn-${key}${suffix}`) : "")
+    );
+}
+
+/**
+ * [PROP] The theme's Style of a button type (Theme > Button): "fill" or "outline".
+ *
+ * @param {Document} document
+ * @param {string} type "primary" or "secondary"
+ */
+export function getThemeButtonStyle(document, type) {
+    return getThemeButtonValue(document, type, "outline") === "true" ? "outline" : "fill";
+}
+
 export class CustomizeButtonStyleAction extends BuilderAction {
     static id = "customizeButtonStyle";
     static dependencies = ["customizeWebsite"];
@@ -1108,16 +1149,12 @@ export class CustomizeButtonStyleAction extends BuilderAction {
         return this.getValue({ params }) === value;
     }
     getValue({ params: { mainParam: which } }) {
-        const style = getHtmlStyle(this.document);
-        const isOutline = getCSSVariableValue(`btn-${which}-outline`, style);
-        const isFlat = getCSSVariableValue(`btn-${which}-flat`, style);
-        return isFlat === "true" ? "flat" : isOutline === "true" ? "outline" : "fill";
+        return getThemeButtonStyle(this.document, which);
     }
     async apply({ params: { mainParam: which, nullValue }, value }) {
         await this.dependencies.customizeWebsite.customizeWebsiteVariables(
             {
                 [`btn-${which}-outline`]: value === "outline" ? "true" : "false",
-                [`btn-${which}-flat`]: value === "flat" ? "true" : "false",
             },
             nullValue
         );

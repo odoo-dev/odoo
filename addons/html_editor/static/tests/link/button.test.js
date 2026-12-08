@@ -218,13 +218,9 @@ describe("Custom button style", () => {
         const optionsValues = [...queryOne("select[name='link_style_shape']").options].map(
             (opt) => opt.label
         );
-        expect(optionsValues).toInclude("Default");
-        expect(optionsValues).toInclude("Default + Rounded");
-        expect(optionsValues).toInclude("Outline");
-        expect(optionsValues).toInclude("Outline + Rounded");
-        expect(optionsValues).toInclude("Fill");
-        expect(optionsValues).toInclude("Fill + Rounded");
-        expect(optionsValues).toInclude("Flat");
+        expect(optionsValues).toEqual(["Fill", "Outline"]);
+        // [PROP] A button with no style class looks like Fill.
+        expect("select[name='link_style_shape']").toHaveValue("fill");
     });
 
     test("Editor don't allow target blank style by default", async () => {
@@ -264,16 +260,16 @@ describe("Custom button style", () => {
             ".o-we-link-type-dropdown .dropdown-item:contains('Button Primary')"
         ).click();
         await contains("select[name='link_style_size']").select("lg");
-        await contains("select[name='link_style_shape']").select("fill rounded-pill");
+        await contains("select[name='link_style_shape']").select("outline");
 
         expect(cleanLinkArtifacts(getContent(el))).toBe(
-            '<p><a href="http://test.test/" class="btn btn-lg rounded-pill btn-fill-primary">Hello</a></p>'
+            '<p><a href="http://test.test/" class="btn btn-lg btn-outline-primary">Hello</a></p>'
         );
 
         await contains(".o_we_apply_link").click();
 
         expect(cleanLinkArtifacts(getContent(el))).toBe(
-            '<p><a href="http://test.test/" class="btn btn-lg rounded-pill btn-fill-primary o_link_in_selection">Hello[]</a></p>'
+            '<p><a href="http://test.test/" class="btn btn-lg btn-outline-primary o_link_in_selection">Hello[]</a></p>'
         );
     });
 
@@ -289,30 +285,29 @@ describe("Custom button style", () => {
         await contains('select[name="link_style_shape"]').select("outline");
         expect(a).toHaveClass("btn btn-outline-primary");
 
-        // test fill + rounded
-        await contains('select[name="link_style_shape"]').select("fill rounded-pill");
-        expect(a).toHaveClass("btn btn-fill-primary rounded-pill");
+        await contains('select[name="link_style_shape"]').select("fill");
+        expect(a).toHaveClass("btn btn-fill-primary");
+        expect(a).not.toHaveClass("btn-outline-primary");
 
         await contains(".o_we_apply_link").click();
 
-        expect(a).toHaveClass("btn btn-fill-primary rounded-pill");
+        expect(a).toHaveClass("btn btn-fill-primary");
         expect(cleanLinkArtifacts(getContent(a))).toBe("link[]Label");
     });
 
-    test("Editor should replace rounded-circle with rounded-pill", async () => {
+    test("Editor shows the style of a rounded-circle button", async () => {
         await setupEditor(
-            '<p><a href="https://test.com/" class="btn btn-fill-primary rounded-circle">link[]Label</a></p>'
+            '<p><a href="https://test.com/" class="btn btn-outline-primary rounded-circle">link[]Label</a></p>'
         );
         const a = queryOne("p > a");
         await waitFor(".o-we-linkpopover");
         await click(".o_we_edit_link");
         await animationFrame();
-        expect('select[name="link_style_shape"]').toHaveValue("fill rounded-pill");
+        expect('select[name="link_style_shape"]').toHaveValue("outline");
 
         await click(".o_we_apply_link");
         await animationFrame();
-        expect(a).toHaveClass("btn btn-fill-primary rounded-pill");
-        expect(a).not.toHaveClass("rounded-circle");
+        expect(a).toHaveClass("btn btn-outline-primary rounded-circle");
     });
 });
 

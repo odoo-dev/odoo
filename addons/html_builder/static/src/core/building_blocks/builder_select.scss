@@ -54,6 +54,13 @@
     }
 }
 
+/* [PROP] A select joined to a button on its right (e.g. a reset ×), as Bootstrap's
+   .btn-group does for its direct children. */
+.o_hb_button_group > .o_hb_select_wrapper:not(:last-child) > .o_hb_select_toggle {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
 /* The following code handles the case where a select and a group of buttons are
    on the same row. In this situation, we want to show as much of the buttons’
    text as possible. (For Animation: "onScroll" or Layout: "Column") */

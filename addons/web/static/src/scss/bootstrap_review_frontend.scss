@@ -74,9 +74,14 @@ $o-btn-border-colors: () !default;
 }
 @each $color, $value in $theme-colors {
     $-bg-color: map-get($o-btn-bg-colors, $color) or $value;
-    $-border-color: increase-contrast(map-get($o-btn-border-colors, $color) or $-bg-color, $body-bg);
+    $-fill-border-color: map-get($o-btn-border-colors, $color) or $-bg-color;
+    $-border-color: increase-contrast($-fill-border-color, $body-bg);
     .btn-outline-#{$color} {
         @include button-outline-variant($-border-color);
+        // [PROP] The hover effects start from the Fill look of the same color.
+        --o-btn-hover-base-color: #{color-contrast($-bg-color)};
+        --o-btn-hover-base-bg: #{$-bg-color};
+        --o-btn-hover-base-border: #{$-fill-border-color};
     }
 }
 $o-btn-flat-defaults: () !default;

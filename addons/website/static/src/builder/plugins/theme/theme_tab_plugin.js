@@ -5,6 +5,7 @@ import { withSequence } from "@html_editor/utils/resource";
 import { ThemeAdvancedOption } from "./theme_advanced_option";
 import { ThemeShadowOption } from "./theme_shadow_option";
 import { ThemeButtonOption } from "./theme_button_option";
+import { ButtonEffectRows } from "../button_effect_rows";
 import { ThemeColorsOption } from "./theme_colors_option";
 import { ThemeHeadingsOption } from "./theme_headings_option";
 import { CustomizeWebsiteFontFamilyAction } from "./theme_fontfamily_option";
@@ -145,7 +146,7 @@ export class ThemeTabPlugin extends Plugin {
             ),
             withSequence(
                 OPTION_POSITIONS.BUTTON,
-                this.getThemeOptionBlock("theme-button", _t("Button"), ThemeButtonOption)
+                this.getThemeOptionBlock("theme-button", _t("Buttons"), ThemeButtonOption)
             ),
             withSequence(
                 OPTION_POSITIONS.LINK,
@@ -154,6 +155,7 @@ export class ThemeTabPlugin extends Plugin {
                     _t("Link"),
                     class ThemeLinkOption extends BaseOptionComponent {
                         static template = "website.ThemeLinkOption";
+                        static components = { ButtonEffectRows };
                     }
                 )
             ),

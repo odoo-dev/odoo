@@ -678,6 +678,10 @@ pre {
             }
             .btn-outline-primary {
                 @include button-outline-variant($-btn-primary-outline-color);
+                // [PROP] The hover effects start from the Fill look (web bootstrap_review_frontend.scss).
+                --o-btn-hover-base-color: #{color-contrast($-btn-primary-color)};
+                --o-btn-hover-base-bg: #{$-btn-primary-color};
+                --o-btn-hover-base-border: #{$-btn-primary-border-color};
             }
 
             /* Secondary */
@@ -689,6 +693,10 @@ pre {
             }
             .btn-outline-secondary {
                 @include button-outline-variant($-btn-secondary-outline-color);
+                // [PROP] The hover effects start from the Fill look (web bootstrap_review_frontend.scss).
+                --o-btn-hover-base-color: #{color-contrast($-btn-secondary-color)};
+                --o-btn-hover-base-bg: #{$-btn-secondary-color};
+                --o-btn-hover-base-border: #{$-btn-secondary-border-color};
             }
 
             /* 'Active' states. Note: this only emulates very common components

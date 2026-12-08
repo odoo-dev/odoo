@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.ButtonFontWeightOption">
+    <BuilderRow label.translate="Font Weight">
+        <FontWeightPicker
+            action="'buttonInlineStyle'"
+            actionParam="{ mainParam: 'font-weight', inlineOnly: true, force: true, allowImportant: false }"
+            autoValue="''"
+            weights="this.state.weights"/>
+    </BuilderRow>
+</t>
+
+</templates>

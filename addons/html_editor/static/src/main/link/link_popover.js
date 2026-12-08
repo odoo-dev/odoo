@@ -124,7 +124,8 @@ export class LinkPopover extends Component {
             directDownload: true,
             isDocument: false,
             buttonSize: getButtonSize(linkElement),
-            buttonShape: getButtonShape(linkElement),
+            // [PROP] A button with no style class looks like Fill.
+            buttonShape: getButtonShape(linkElement) || "fill",
             isImage: this.props.isImage,
             showReplaceTitleBanner: this.props.showReplaceTitleBanner,
             canReplaceTitle: !linkElement.querySelector(`img,${ICON_SELECTOR}`),
@@ -494,7 +495,10 @@ export class LinkPopover extends Component {
         return computeButtonClasses(this.props.linkElement, {
             type: this.state.type,
             size: this.state.buttonSize,
-            shape: this.state.buttonShape,
+            shape:
+                this.state.buttonShape === "fill" && !getButtonShape(this.props.linkElement)
+                    ? ""
+                    : this.state.buttonShape,
         });
     }
 

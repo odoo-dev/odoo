@@ -36,13 +36,8 @@ export const BUTTON_TYPES = [
 ];
 
 export const BUTTON_SHAPES = [
-    { shape: "", label: "Default" },
-    { shape: "rounded-pill", label: "Default + Rounded" },
-    { shape: "outline", label: "Outline" },
-    { shape: "outline rounded-pill", label: "Outline + Rounded" },
-    { shape: "fill", label: "Fill" },
-    { shape: "fill rounded-pill", label: "Fill + Rounded" },
-    { shape: "flat", label: "Flat" },
+    { shape: "fill", label: _t("Fill") },
+    { shape: "outline", label: _t("Outline") },
 ];
 
 export const BUTTON_SIZES = [
@@ -53,8 +48,7 @@ export const BUTTON_SIZES = [
 
 export function computeButtonClasses(el, { type, size, shape }) {
     const classes = [...el.classList].filter(
-        (value) =>
-            !value.match(/^(btn.*|rounded-(circle|pill)|flat|(text|bg)-(o-color-\d$|\d{3}$))$/)
+        (value) => !value.match(/^(btn.*|(text|bg)-(o-color-\d$|\d{3}$))$/)
     );
 
     if (!type || type === "link") {
@@ -66,18 +60,7 @@ export function computeButtonClasses(el, { type, size, shape }) {
         classes.push(`btn-${size}`);
     }
 
-    let shapePrefix = "";
-    if (shape) {
-        const shapeValues = shape.split(" ");
-        if (["outline", "fill"].includes(shapeValues[0])) {
-            shapePrefix = `${shapeValues[0]}-`;
-            classes.push(...shapeValues.slice(1));
-        } else {
-            classes.push(...shapeValues);
-        }
-    }
-
-    classes.push(`btn-${shapePrefix}${type}`);
+    classes.push(shape ? `btn-${shape}-${type}` : `btn-${type}`);
 
     return classes.filter(Boolean).join(" ");
 }
@@ -95,33 +78,5 @@ export function getButtonSize(el) {
 }
 
 export function getButtonShape(el) {
-    const shapeToRegex = (shape) => {
-        const parts = shape.trim().split(/\s+/);
-        const regexParts = parts.map((cls) => {
-            if (["outline", "fill"].includes(cls)) {
-                cls = `btn-${cls}`;
-            } else if (cls === "rounded-pill") {
-                // Rounded matches both rounded-pill and rounded-circle buttons.
-                cls = "rounded-(pill|circle)";
-            }
-            return `(?=.*\\b${cls}\\b)`;
-        });
-        return { regex: new RegExp(regexParts.join("")), nbParts: parts.length };
-    };
-    // If multiple shapes match, prefer the one with more specificity.
-    let shapeMatched = "";
-    let matchScore = 0;
-    for (const { shape } of BUTTON_SHAPES) {
-        if (!shape) {
-            continue;
-        }
-        const { regex, nbParts } = shapeToRegex(shape);
-        if (regex.test(el.className)) {
-            if (matchScore < nbParts) {
-                matchScore = nbParts;
-                shapeMatched = shape;
-            }
-        }
-    }
-    return shapeMatched;
+    return el.className.match(/\bbtn-(fill|outline)-/)?.[1] || "";
 }

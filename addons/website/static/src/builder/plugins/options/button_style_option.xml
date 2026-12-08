@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.WebsiteButtonStyleOption" t-inherit="html_builder.ButtonStyleOption" t-inherit-mode="primary">
+    <xpath expr="//t[@t-call='html_builder.ButtonShapeSelect']" position="replace">
+        <ThemeResetSelect value="this.getOwnShape" themeValue="this.getDefaultShape" resetProps="this.getShapeResetProps">
+            <t t-set-slot="default"><t t-call="html_builder.ButtonShapeSelect"/></t>
+        </ThemeResetSelect>
+    </xpath>
+    <xpath expr="//BuilderRow[@label.translate='Style']" position="after">
+        <ButtonEffectRows t-if="this.state.currentButtonType !== 'link'" scope="'button'"/>
+    </xpath>
+</t>
+
+</templates>

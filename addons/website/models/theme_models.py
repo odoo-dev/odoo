@@ -291,16 +291,36 @@ class ThemeUtils(models.AbstractModel):
                 'buttons-font': 'null',
                 'color-palettes-number': 'null',
                 'color-palettes-name': 'null',
-                'btn-ripple': 'null',
+                'btn-click-effect': 'null',
+                'btn-hover-effect': 'null',
+                'link-hover-effect': 'null',
+                'link-click-effect': 'null',
                 'header-template': 'null',
                 'footer-template': 'null',
                 'footer-scrolltop': 'null',
+                **{
+                    f'btn-{button_type}-{key}': 'null'
+                    for button_type in ('primary', 'secondary')
+                    for key in (
+                        'outline', 'outline-border-width',
+                        'border-width', 'border-style', 'text-transform',
+                        'font-weight',
+                        *(f'{name}{size}'
+                          for name in ('padding-y', 'padding-x', 'margin-y', 'margin-x', 'font-size', 'border-radius')
+                          for size in ('', '-sm', '-lg')),
+                    )
+                },
+                **{
+                    f'btn-{name}{size}': 'null'
+                    for name in ('padding-y', 'padding-x', 'font-size', 'border-radius')
+                    for size in ('', '-sm', '-lg')
+                },
+                'btn-font-weight': 'null',
+                'btn-font-weight-bold': 'null',
+                'buttons-primary-font': 'null',
+                'buttons-secondary-font': 'null',
             }
         )
-
-        # Reinitialize effets
-        self.disable_asset("website.ripple_effect_scss")
-        self.disable_asset("website.ripple_effect_js")
 
         # Reinitialize header templates
         for view in self._header_templates[:-1]:

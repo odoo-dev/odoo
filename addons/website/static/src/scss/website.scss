@@ -3,6 +3,27 @@
 $o-theme-navbar-logo-height: $nav-link-height !default;
 $o-theme-navbar-fixed-logo-height: $nav-link-height !default;
 
+// [PROP] The values a button type uses when the theme sets none for it.
+$o-btn-shared-values: (
+    'padding-y': $btn-padding-y,
+    'padding-x': $btn-padding-x,
+    'font-size': $btn-font-size,
+    'border-radius': $btn-border-radius,
+    'padding-y-sm': $btn-padding-y-sm,
+    'padding-x-sm': $btn-padding-x-sm,
+    'font-size-sm': $btn-font-size-sm,
+    'border-radius-sm': $btn-border-radius-sm,
+    'padding-y-lg': $btn-padding-y-lg,
+    'padding-x-lg': $btn-padding-x-lg,
+    'font-size-lg': $btn-font-size-lg,
+    'border-radius-lg': $btn-border-radius-lg,
+    // [PROP] A type's medium margin never applies to its small and large buttons.
+    'margin-y-sm': 0,
+    'margin-x-sm': 0,
+    'margin-y-lg': 0,
+    'margin-x-lg': 0,
+);
+
 :root {
     /* Border color
        Let borders color adapt according to body and CCs. Also, set a fallback
@@ -147,6 +168,17 @@ $o-theme-navbar-fixed-logo-height: $nav-link-height !default;
     @include print-variable('btn-border-radius', $btn-border-radius);
     @include print-variable('btn-border-radius-sm', $btn-border-radius-sm);
     @include print-variable('btn-border-radius-lg', $btn-border-radius-lg);
+    @each $-type in ('primary', 'secondary') {
+        @each $-size in ('', '-sm', '-lg') {
+            @each $-prop in ('padding-y', 'padding-x', 'font-size', 'border-radius') {
+                $-key: '#{$-prop}#{$-size}';
+                @include print-variable('btn-#{$-type}-#{$-key}', o-website-value('btn-#{$-type}-#{$-key}') or map-get($o-btn-shared-values, $-key));
+            }
+        }
+        @include print-variable('btn-#{$-type}-border-width', o-btn-border-width($-type) or $btn-border-width);
+        @include print-variable('buttons-#{$-type}-font', o-website-value('buttons-#{$-type}-font') or o-website-value('buttons-font') or o-website-value('font'));
+        @include print-variable('set-buttons-#{$-type}-font', o-get-font-info('buttons-#{$-type}'));
+    }
 
     @include print-variable('box-shadow-color', $box-shadow-color);
     @include print-variable('box-shadow-offset-x', $box-shadow-offset-x);
@@ -943,6 +975,193 @@ font[class*='bg-'] {
     }
 }
 
+/* [PROP] Button effects */
+// [PROP] Every hover effect starts from the Fill look of the type: its own
+// colors on Fill, the `--o-btn-hover-base-*` variables on Outline (set by web's
+// bootstrap_review_frontend.scss and html_editor's color combinations). A
+// `.btn-<type>` with the Outline Style gets them through `@extend`. Darken mixes
+// the colors with black whatever the text color (Bootstrap lightens a Fill with
+// a dark text).
+.btn-primary, .btn-fill-primary, .btn-outline-primary,
+.btn-secondary, .btn-fill-secondary, .btn-outline-secondary {
+    --o-btn-darken-color: var(--o-btn-hover-base-color, var(--#{$prefix}btn-color));
+    --o-btn-darken-bg: color-mix(in srgb, var(--o-btn-hover-base-bg, var(--#{$prefix}btn-bg)) #{100% - $btn-hover-bg-shade-amount}, black);
+    --o-btn-darken-border: color-mix(in srgb, var(--o-btn-hover-base-border, var(--#{$prefix}btn-border-color)) #{100% - $btn-hover-border-shade-amount}, black);
+
+    // [PROP] Darken, before the other theme effects so that they win when
+    // chosen.
+    &:hover,
+    &:focus-visible {
+        color: var(--o-btn-darken-color);
+        background-color: var(--o-btn-darken-bg);
+        border-color: var(--o-btn-darken-border);
+    }
+}
+// [PROP] html_editor's Darken of a Custom button (`filter: invert(.2)`)
+// leaves the Outline Style out. The other theme effects win over this rule.
+.btn-outline-custom:hover {
+    filter: invert(.2);
+}
+// [PROP] An effect is an item in button_effect_rows.js and a branch of this
+// mixin. `$theme`: a Primary / Secondary button, whose hover starts from its
+// hover base; else a Custom button, whose colors are inline, so its effects are
+// filters.
+@mixin o-btn-hover-effect($effect, $theme: false) {
+    $-color: var(--o-btn-hover-base-color, var(--#{$prefix}btn-color));
+    $-bg: var(--o-btn-hover-base-bg, var(--#{$prefix}btn-bg));
+    $-border: var(--o-btn-hover-base-border, var(--#{$prefix}btn-border-color));
+    @if $effect == 'none' or $effect == 'lift' {
+        &:hover,
+        &:focus-visible {
+            @if $theme {
+                color: $-color;
+                background-color: $-bg;
+                border-color: $-border;
+            } @else {
+                filter: none;
+            }
+        }
+    } @else if $effect == 'lighter' {
+        &:hover,
+        &:focus-visible {
+            @if $theme {
+                color: $-color;
+                background-color: color-mix(in srgb, #{$-bg} #{100% - $btn-hover-bg-shade-amount}, white);
+                border-color: color-mix(in srgb, #{$-border} #{100% - $btn-hover-bg-shade-amount}, white);
+            } @else {
+                filter: brightness(1.2);
+            }
+        }
+    }
+    @if $effect == 'lift' {
+        @include transition($btn-transition, transform .15s ease-in-out);
+        &:hover,
+        &:focus-visible {
+            transform: translateY(-4px);
+        }
+        &:hover {
+            box-shadow: $box-shadow;
+        }
+    }
+}
+// [PROP] `[class*='-custom']` matches a Custom button in every Style.
+@mixin -o-btn-hover-effects($effect) {
+    @each $-class in ('btn', 'btn-fill', 'btn-outline') {
+        @each $-type in ('primary', 'secondary') {
+            .#{$-class}-#{$-type} {
+                @include o-btn-hover-effect($effect, true);
+            }
+        }
+    }
+    .btn[class*='-custom'] {
+        @include o-btn-hover-effect($effect);
+    }
+}
+$-btn-hover-effect: o-website-value('btn-hover-effect');
+@if $-btn-hover-effect and $-btn-hover-effect != 'darken' {
+    @include -o-btn-hover-effects($-btn-hover-effect);
+}
+
+// [PROP] A button's own effect first undoes the theme's (html_editor's
+// `invert(.2)` is the Custom Darken), then adds its own.
+.btn[class*='-custom'] {
+    @each $-effect in ('none', 'darken', 'lighter', 'lift') {
+        &.o_btn_hover_#{$-effect} {
+            &:focus-visible {
+                filter: none;
+            }
+            &:hover,
+            &:focus-visible {
+                transform: none;
+            }
+            // [PROP] On hover too, so that the theme's Lighter filter doesn't stay.
+            &:hover {
+                box-shadow: none;
+                filter: none;
+            }
+            @if $-effect == 'darken' {
+                &:hover {
+                    filter: invert(.2);
+                }
+            }
+            @include o-btn-hover-effect($-effect);
+        }
+    }
+}
+// [PROP] A Primary / Secondary button's own effect looks like the same
+// effect picked in Theme > Button. It first undoes the theme's Lift; Darken
+// takes back the darkened colors that the theme's effect replaced.
+@each $-class in ('btn', 'btn-fill', 'btn-outline') {
+    @each $-type in ('primary', 'secondary') {
+        @each $-effect in ('none', 'darken', 'lighter', 'lift') {
+            .#{$-class}-#{$-type}.o_btn_hover_#{$-effect} {
+                &:hover,
+                &:focus-visible {
+                    transform: none;
+                    @if $-effect == 'darken' {
+                        color: var(--o-btn-darken-color);
+                        background-color: var(--o-btn-darken-bg);
+                        border-color: var(--o-btn-darken-border);
+                    }
+                }
+                &:hover {
+                    box-shadow: none;
+                }
+                @include o-btn-hover-effect($-effect, true);
+            }
+        }
+    }
+}
+
+/* [PROP] Link effects */
+// [PROP] The components' links keep their own colors. They are excluded in
+// `:where()`, so that the rule keeps the specificity of html_editor's link rules.
+@mixin -o-link-effect-selector($with-cc: false) {
+    a:not(.btn):where(:not(:has(img), .nav-link, .dropdown-item, .page-link, .list-group-item, .badge, .stretched-link)) {
+        @if $with-cc {
+            &:where(:not(.o_cc)) {
+                @content;
+            }
+        } @else {
+            @content;
+        }
+    }
+}
+$-link-hover-effect: o-website-value('link-hover-effect');
+@if $-link-hover-effect and $-link-hover-effect != 'darken' {
+    @include -o-link-effect-selector {
+        &:hover,
+        &:focus-visible {
+            @if $-link-hover-effect == 'none' {
+                // [PROP] Not `--link-color-rgb`: Bootstrap's `a:hover` changes it.
+                color: $link-color;
+            } @else if $-link-hover-effect == 'lighter' {
+                color: mix(white, $link-color, 15%);
+            } @else if $-link-hover-effect == 'lift' {
+                position: relative;
+                top: -4px;
+                box-shadow: $box-shadow;
+            }
+        }
+    }
+    @if $-link-hover-effect == 'none' or $-link-hover-effect == 'lighter' {
+        @for $-index from 1 through length($o-color-combinations) {
+            $-bg-color: o-color(map-get($colors, 'o-cc#{$-index}-bg'));
+            $-link: map-get($colors, 'o-cc#{$-index}-link');
+            $-link-color: if($-link, o-color($-link), map-get($theme-colors, 'primary'));
+            $-rest: auto-contrast($-link-color, $-bg-color, 'o-cc#{$-index}-link');
+            .o_cc#{$-index} {
+                @include -o-link-effect-selector(true) {
+                    &:hover,
+                    &:focus-visible {
+                        color: if($-link-hover-effect == 'none', $-rest, mix(white, $-rest, 15%));
+                    }
+                }
+            }
+        }
+    }
+}
+
 /* Buttons */
 .btn {
     &.flat {
@@ -960,6 +1179,104 @@ font[class*='bg-'] {
         &.btn-lg { @include button-size(.6rem, 1.8rem, $font-size-lg, 30px); }
         &.btn-sm { @include button-size(.3rem, .9rem, $font-size-sm, 30px); }
         &.btn-xs { @include button-size(.15rem, .45rem, ($font-size-base * .75), 30px); }
+    }
+}
+// [PROP] A type sets one hook per size, `--o-btn-<prop>-md|-sm|-lg`.
+// `.btn`, `.btn-sm` and `.btn-lg` each read only their own hook, else the shared
+// value, so that a type's medium value never reaches its small and large buttons.
+$-btn-size-props: ('padding-y', 'padding-x', 'font-size', 'border-radius', 'margin-y', 'margin-x');
+@mixin -o-btn-size-hooks($size) {
+    $-hook: if($size == '', '-md', $size);
+    @each $-prop in $-btn-size-props {
+        $-default: map-get($o-btn-shared-values, '#{$-prop}#{$size}') or 0px;
+        @if $-prop == 'font-size' and rfs-value($-default) != rfs-fluid-value($-default) {
+            --#{$prefix}btn-font-size: var(--o-btn-font-size#{$-hook}, #{rfs-fluid-value($-default)});
+            @include media-breakpoint-up(xl) {
+                --#{$prefix}btn-font-size: var(--o-btn-font-size#{$-hook}, #{rfs-value($-default)});
+            }
+        } @else {
+            --#{$prefix}btn-#{$-prop}: var(--o-btn-#{$-prop}#{$-hook}, #{$-default});
+        }
+    }
+}
+// [PROP] Same selectors as Bootstrap's `.btn`, `.btn-sm` and `.btn-lg`, after
+// them so that these win.
+.btn {
+    @include -o-btn-size-hooks('');
+}
+.btn-sm {
+    @include -o-btn-size-hooks('-sm');
+}
+.btn-lg {
+    @include -o-btn-size-hooks('-lg');
+}
+// [PROP] `.btn-fill-<type>` and `.btn-outline-<type>` are set by a button's
+// Style option.
+@each $-type in ('primary', 'secondary') {
+    .btn-#{$-type}, .btn-fill-#{$-type}, .btn-outline-#{$-type} {
+        $-radius-set: false;
+        @each $-size in ('', '-sm', '-lg') {
+            $-hook: if($-size == '', '-md', $-size);
+            @each $-prop in $-btn-size-props {
+                $-value: o-website-value('btn-#{$-type}-#{$-prop}#{$-size}');
+                @if $-value and $-prop == 'font-size' {
+                    @include rfs($-value, --o-btn-font-size#{$-hook});
+                } @else if $-value {
+                    --o-btn-#{$-prop}#{$-hook}: #{$-value};
+                    $-radius-set: $-radius-set or $-prop == 'border-radius';
+                }
+            }
+        }
+        // [PROP] Bootstrap's `.btn` sets no radius when `$enable-rounded` is off.
+        @if $-radius-set and not $enable-rounded {
+            border-radius: var(--#{$prefix}btn-border-radius);
+        }
+        $-text-transform: o-website-value('btn-#{$-type}-text-transform');
+        @if $-text-transform and $-text-transform != 'none' {
+            text-transform: unquote($-text-transform);
+        }
+        $-border-width: o-website-value('btn-#{$-type}-border-width');
+        @if $-border-width {
+            --#{$prefix}btn-border-width: #{$-border-width};
+        }
+        $-border-style: o-website-value('btn-#{$-type}-border-style');
+        @if $-border-style and $-border-style != 'solid' {
+            border-style: unquote($-border-style);
+        }
+        $-font: o-get-font-info('buttons-#{$-type}');
+        @if $-font and $-font != $o-theme-buttons-font {
+            font-family: $-font;
+        }
+        $-font-weight: o-website-value('btn-#{$-type}-font-weight');
+        @if $-font-weight {
+            --#{$prefix}btn-font-weight: #{$-font-weight};
+        }
+    }
+}
+// [PROP] A button's margin (its type's `--btn-margin-x|y`, or a Custom
+// button's inline one) applies only between buttons, in the page content. The
+// types with no margin get no rule, so that other margins stay.
+$-margin-buttons: ".btn[style*='--btn-margin-']";
+@each $-type in ('primary', 'secondary') {
+    @each $-key in ('margin-y', 'margin-x', 'margin-y-sm', 'margin-x-sm', 'margin-y-lg', 'margin-x-lg') {
+        @if o-website-value('btn-#{$-type}-#{$-key}') and not str-index($-margin-buttons, '.btn-#{$-type},') {
+            $-margin-buttons: "#{$-margin-buttons}, .btn-#{$-type}, .btn-fill-#{$-type}, .btn-outline-#{$-type}";
+        }
+    }
+}
+$-margin-exclusions: ".navbar, form, .input-group, .btn-group, .btn-group-vertical, .card, .dropdown-menu, .modal";
+main :is(#{$-margin-buttons}):not(:is(#{$-margin-exclusions}) *):not(.w-100) {
+    // [PROP] Each button takes half its margin on the side facing a neighbor
+    // button, so that a row's first and last buttons get no outer margin.
+    &:is(.btn + *),
+    &:has(+ .btn) {
+        margin-block: calc(var(--#{$prefix}btn-margin-y, 0px) / 2);
+    }
+    &:is(.btn + *) {
+        margin-inline-start: calc(var(--#{$prefix}btn-margin-x, 0px) / 2);
+    }
+    &:has(+ .btn) {
+        margin-inline-end: calc(var(--#{$prefix}btn-margin-x, 0px) / 2);
     }
 }
 

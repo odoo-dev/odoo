@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.ThemeResetSelect">
+    <div class="btn-group o_hb_button_group">
+        <t t-call-slot="default" state="this.state"/>
+        <BuilderButton t-if="this.state.differs" t-props="this.props.resetProps(this.state)"
+            title="this.resetTitle" preview="false" icon="'close_small'"
+            className="'btn-danger-color-hover border-start-0 rounded-start-0 m-0 py-0 flex-grow-0'"/>
+    </div>
+</t>
+
+</templates>

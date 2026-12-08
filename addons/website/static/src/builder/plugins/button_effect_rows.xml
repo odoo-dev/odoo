@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.ButtonEffectRows">
+    <t t-foreach="this.kinds" t-as="kind" t-key="kind">
+        <t t-set="effect" t-value="this.effects[kind]"/>
+        <BuilderRow label="effect.label">
+            <BuilderSelect t-if="this.props.scope === 'theme'" action="'customizeWebsiteVariable'" actionParam="`${this.props.target}-${effect.variable}`">
+                <t t-foreach="effect.items" t-as="item" t-key="item.value">
+                    <BuilderSelectItem actionValue="item.value"><t t-out="item.label"/></BuilderSelectItem>
+                </t>
+            </BuilderSelect>
+            <ThemeResetSelect t-else="" t-props="this.resetRows[kind]">
+                <t t-set-slot="default" t-slot-scope="select">
+                    <BuilderSelect>
+                        <t t-set-slot="fixedButton"><t t-out="this.getLabel(kind, select.state)"/></t>
+                        <t t-foreach="effect.items" t-as="item" t-key="item.value">
+                            <BuilderSelectItem classAction="effect.classPrefix + item.value"><t t-out="item.label"/></BuilderSelectItem>
+                        </t>
+                    </BuilderSelect>
+                </t>
+            </ThemeResetSelect>
+        </BuilderRow>
+    </t>
+</t>
+
+</templates>

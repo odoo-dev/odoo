@@ -74,6 +74,11 @@ $o-website-values: $-actual-user-website-values-palette !default;
 @function o-website-value($key) {
     @return map-get($o-website-values, $key);
 }
+// [PROP] A button type's border width: its own key, else the Outline width
+// that older sites set.
+@function o-btn-border-width($type) {
+    @return o-website-value('btn-#{$type}-border-width') or if(o-website-value('btn-#{$type}-outline'), o-website-value('btn-#{$type}-outline-border-width'), null);
+}
 
 $o-theme-navbar-logo-height: o-website-value('logo-height') !default;
 $o-theme-navbar-fixed-logo-height: o-website-value('fixed-logo-height') !default;

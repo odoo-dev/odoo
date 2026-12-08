@@ -1,44 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
+<!-- [PROP] The brush that opens a button style panel (`panelLabel`); the t-call body is the panel's content. -->
+<t t-name="html_builder.ButtonStylePanel">
+    <BuilderSlidingPanel label="panelLabel" icon="'brush'" extraClasses="'btn-primary oi oi-fw o_hb_btn_style_panel'">
+        <t t-set-slot="content"><t t-out="0"/></t>
+    </BuilderSlidingPanel>
+</t>
+
+<!-- [PROP] The Style select of a button. -->
+<t t-name="html_builder.ButtonShapeSelect">
+    <BuilderSelect action="'buttonStyleAction'" actionParam="'shape'">
+        <t t-foreach="this.buttonShapesData" t-as="shapeData" t-key="shapeData.shape">
+            <BuilderSelectItem actionValue="shapeData.shape" preview="false">
+                <t t-out="shapeData.label"/>
+            </BuilderSelectItem>
+        </t>
+    </BuilderSelect>
+</t>
+
 <t t-name="html_builder.ButtonStyleOption">
     <BuilderRow label.translate="Type">
         <BuilderSelect action="'buttonStyleAction'" actionParam="'type'">
-            <t t-set-slot="fixedButton">
-                <div class="d-flex me-2">
-                    <div class="btn my-2 w-100"
-                        t-attf-class="o_preview_alpha_background o_hb_button_style_preview btn-{{this.state.currentButtonType}} pe-none {{this.state.hasAlpha[this.state.currentButtonType] ? 'o_hb_has_alpha' : ''}}"
-                        t-att-style="this.state.buttonStyles[this.state.currentButtonType]"
-                    >
-                        <span class="text-truncate" t-out="this.state.currentButtonTypeData.label"/>
-                    </div>
-                </div>
-            </t>
             <t t-foreach="this.buttonTypesData.slice(1)" t-as="opt" t-key="opt.type">
                 <BuilderSelectItem actionValue="opt.type" preview="opt.type !== 'custom'">
                     <t t-call="html_builder.BuilderSelectItemWithEdit" editAction="opt.type === 'custom' ? false : this.getEditAction(opt.type)">
-                        <div class="d-flex gap-2">
-                            <div class="btn my-2" aria-hidden="true"
-                                t-attf-class="o_preview_alpha_background o_hb_button_style_preview btn-{{opt.type}} pe-none {{this.state.hasAlpha[opt.type] ? 'o_hb_has_alpha' : ''}}"
-                                t-att-style="this.state.buttonStyles[opt.type]">
-                                Aa
-                            </div>
-                            <div t-out="opt.label" class="my-2"/>
-                        </div>
+                        <t t-out="opt.label"/>
                     </t>
                 </BuilderSelectItem>
             </t>
         </BuilderSelect>
+        <t t-if="this.state.currentButtonType === 'custom'" t-call="html_builder.ButtonStylePanel" panelLabel="this.customPanelLabel">
+            <ButtonStyleRows scopes="this.rowScopes" saveUnit="this.saveUnit"/>
+        </t>
     </BuilderRow>
 
     <t t-if="this.state.currentButtonType === 'custom'">
         <BuilderRow label.translate="Text" level="1">
-            <BuilderColorPicker styleAction="'color'" enabledTabs="['solid', 'custom']" />
+            <BuilderColorPicker action="'buttonTextColorAction'" actionParam="'color'" enabledTabs="['solid', 'custom']" />
         </BuilderRow>
         <BuilderRow label.translate="Fill" level="1">
             <BuilderColorPicker action="'buttonFillColorAction'" actionParam="{ mainParam: 'background-color', allowImportant: false }" enabledTabs="['solid', 'custom', 'gradient']" />
         </BuilderRow>
-        <BorderConfigurator label.translate="Border" withRoundCorner="false" withBSClass="false" level="1"/>
     </t>
 
     <BuilderRow label.translate="Size">
@@ -50,14 +53,8 @@
             </t>
         </BuilderSelect>
     </BuilderRow>
-    <BuilderRow label.translate="Shape">
-        <BuilderSelect action="'buttonStyleAction'" actionParam="'shape'">
-            <t t-foreach="this.buttonShapesData" t-as="shapeData" t-key="shapeData.shape">
-                <BuilderSelectItem actionValue="shapeData.shape">
-                    <t t-out="shapeData.label"/>
-                </BuilderSelectItem>
-            </t>
-        </BuilderSelect>
+    <BuilderRow label.translate="Style">
+        <t t-call="html_builder.ButtonShapeSelect"/>
     </BuilderRow>
 </t>
 

@@ -14,10 +14,19 @@ export function getParsedWeight(value) {
 export class FontWeightPicker extends BaseOptionComponent {
     static template = "website.FontWeightPicker";
     props = useProps({
-        variables: t.array(),
+        variables: t.array().optional(),
         weights: t.array(),
         disabled: t.boolean().optional(false),
+        // [PROP] Another action than the theme variables' one (the Custom
+        // button writes an inline style): its actionParam and "Auto" value.
+        action: t.string().optional("customizeWebsiteFontWeight"),
+        actionParam: t.any().optional(),
+        autoValue: t.any().optional(null),
     });
+
+    get actionParam() {
+        return this.props.actionParam ?? { mainParam: this.props.variables };
+    }
 }
 
 export class ThemeFontWeightOption extends BaseOptionComponent {

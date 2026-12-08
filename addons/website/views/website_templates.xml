@@ -2898,19 +2898,6 @@
 <template id="pager" name="Pager" inherit_id="portal.pager">
 </template>
 
-<!-- Effect options -->
-<asset id="website.ripple_effect_scss" name="Ripple effect SCSS" active="False">
-    <field name="key">website.ripple_effect_scss</field>
-    <bundle>web.assets_frontend</bundle>
-    <path>/website/static/src/scss/options/ripple_effect.css</path>
-</asset>
-
-<asset id="website.ripple_effect_js" name="Ripple effect JS" active="False">
-    <field name="key">website.ripple_effect_js</field>
-    <bundle>web.assets_frontend</bundle>
-    <path>/website/static/src/interactions/ripple_effect.js</path>
-</asset>
-
 <!-- Error and special pages -->
 <template id="website_info" name="Odoo Information">
     <t t-set="head">

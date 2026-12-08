@@ -3,6 +3,7 @@ import { Plugin, shared } from "@html_editor/plugin";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
 import { showAddFontDialog } from "./add_font_dialog";
 import { TextEffectPlugin } from "@html_builder/plugins/font/text_effect_plugin";
+import { THEME_BUTTON_TYPES } from "../customize_website_plugin";
 
 export const FONT_VARIABLES_TO_RESET = {
     font: ["font-weight-normal", "lead-font-weight", "font-weight-bolder"],
@@ -13,12 +14,21 @@ export const FONT_VARIABLES_TO_RESET = {
         "display-font-weight-bold",
     ],
     "buttons-font": ["btn-font-weight", "btn-font-weight-bold"],
+    ...Object.fromEntries(
+        THEME_BUTTON_TYPES.map(({ id }) => [`buttons-${id}-font`, [`btn-${id}-font-weight`]])
+    ),
 };
+
+const PER_TYPE_FONT_VARIABLES = THEME_BUTTON_TYPES.map(({ id }) => `buttons-${id}-font`);
 
 export class WebsiteFontPlugin extends Plugin {
     static id = "websiteFont";
     static shared = shared(["addFont", "deleteFont"]);
     static dependencies = ["savePlugin", "builderFont", "customizeWebsite"];
+    /** @type {import("plugins").WebsiteResources} */
+    resources = {
+        fontCssVariables: PER_TYPE_FONT_VARIABLES,
+    };
 
     async addFont(variable) {
         const fontsData = await this.dependencies.builderFont.getFontsData();
@@ -83,6 +93,15 @@ export class WebsiteFontPlugin extends Plugin {
         // Adapt font variable indexes to the removal
         const style = getHtmlStyle(this.document);
         this.getResource("fontCssVariables").forEach((variable) => {
+            // [PROP] A per-type button font is printed with its fallback
+            // (the shared buttons font, or the body's): only `--set-<variable>`
+            // says the user picked it.
+            if (
+                PER_TYPE_FONT_VARIABLES.includes(variable) &&
+                !getCSSVariableValue(`set-${variable}`, style)
+            ) {
+                return;
+            }
             const value = getCSSVariableValue(variable, style);
             if (value.substring(1, value.length - 1) === fontName) {
                 // If an element is using the google font being removed, reset
