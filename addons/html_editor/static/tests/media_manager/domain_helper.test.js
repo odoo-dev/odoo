@@ -85,7 +85,25 @@ describe("record documentation", () => {
         expect(matches(domain, { public: false })).toBe(false);
     });
 
-    test("only the public images when there is no saved record", () => {
+    test("a new record: the public images and my images uploaded for its model", () => {
+        const domain = getRecordDomain("res.partner", -1);
+        const myNewRecordImage = {
+            public: false,
+            res_model: "res.partner",
+            res_id: false,
+            create_uid: user.userId,
+        };
+        expect(matches(domain, { public: true })).toBe(true);
+        expect(matches(domain, myNewRecordImage)).toBe(true);
+        expect(matches(domain, { ...myNewRecordImage, create_uid: user.userId + 1 })).toBe(false, {
+            message: "images uploaded by other users",
+        });
+        expect(matches(domain, { ...myNewRecordImage, res_model: "res.users" })).toBe(false, {
+            message: "images uploaded for another model",
+        });
+    });
+
+    test("the private images of no model are hidden", () => {
         for (const [resModel, resId] of [
             ["res.partner", undefined],
             [undefined, undefined],

@@ -223,6 +223,10 @@ export class IrAttachment extends webModels.IrAttachment {
     // fresh copies: the mock server updates its records in place
     _records = getAttachmentRecords();
     _views = getMediaManagerViews();
+
+    generate_access_token(ids) {
+        return [ids].flat().map((id) => `token_${id}`);
+    }
 }
 
 /**
@@ -256,17 +260,22 @@ export const PARTNER_FORM_ARCH = /* xml */ `
  * @param {Object} [params]
  * @param {number|false} [params.resId] false for a new partner
  * @param {number[]} [params.resIds] the records of the pager
+ * @param {string} [params.arch] e.g. to give options to the html field
  * @returns {Promise<{ editor: import("@html_editor/editor").Editor }>} the
  *  editor of the displayed record (updated when another record is displayed)
  */
-export async function openPartnerForm({ resId = EDITED_PARTNER_ID, resIds } = {}) {
+export async function openPartnerForm({
+    resId = EDITED_PARTNER_ID,
+    resIds,
+    arch = PARTNER_FORM_ARCH,
+} = {}) {
     const result = captureHtmlFieldEditor();
     await mountView({
         type: "form",
         resModel: "res.partner",
         resId: resId || undefined,
         resIds,
-        arch: PARTNER_FORM_ARCH,
+        arch,
     });
     return result;
 }

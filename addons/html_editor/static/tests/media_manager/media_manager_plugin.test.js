@@ -1,5 +1,5 @@
 import { describe, expect, queryAll, queryAllTexts, test, waitFor, waitForNone } from "@odoo/hoot";
-import { clickSave, contains, onRpc } from "@web/../tests/web_test_helpers";
+import { clickSave, contains, fields, onRpc, serverState } from "@web/../tests/web_test_helpers";
 import { MediaManagerPlugin } from "@html_editor/backend/media_manager/media_manager_plugin";
 import { MediaPlugin } from "@html_editor/main/media/media_plugin";
 import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
@@ -18,6 +18,7 @@ import {
     PARTNER_IMAGES,
     PARTNER_WITH_IMAGE_ID,
     PNG_DATA_URL,
+    ResPartner,
     VIDEO_CARD,
 } from "./media_manager_test_helpers";
 
@@ -92,6 +93,32 @@ test("replace an image from the toolbar: clicking an image replaces it", async (
     expect(queryAll(`${NOTES} img`).map((img) => img.alt)).toEqual(["logo.png"]);
 });
 
+test("a private image is inserted with an access token", async () => {
+    const { editor } = await openPartnerForm();
+    await openMediaManagerFromPowerbox(editor);
+    await clickCard("partner.jpg");
+    await clickCard("logo.png");
+    await contains(".modal .o_select_button").click();
+    await waitForNone(".modal");
+    expect(`${NOTES} img[alt='partner.jpg']`).toHaveAttribute("src", /\?access_token=token_3$/);
+    expect(`${NOTES} img[alt='partner.jpg']`).toHaveAttribute("data-attachment-id", "3");
+    expect(`${NOTES} img[alt='logo.png']`).toHaveAttribute("src", PNG_DATA_URL);
+    expect(`${NOTES} img[alt='logo.png']`).toHaveAttribute("data-attachment-id", "2");
+});
+
+test("the new image keeps the classes and style of the replaced one", async () => {
+    await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+    const [oldImg] = queryAll(`${NOTES} img[alt='old']`);
+    oldImg.classList.add("rounded", "o_modified_image_to_save");
+    oldImg.style.width = "50%";
+    await openMediaManagerFromImageToolbar("img[alt='old']");
+    await clickCard("logo.png");
+    await waitForNone(".modal");
+    expect(`${NOTES} img`).toHaveClass("img img-fluid o_we_custom_image rounded");
+    expect(`${NOTES} img`).not.toHaveClass("o_modified_image_to_save");
+    expect(`${NOTES} img`).toHaveAttribute("style", "width: 50%;");
+});
+
 test("the videos are listed when inserting media, not when replacing an image", async () => {
     const { editor } = await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
     await openMediaManagerFromPowerbox(editor);
@@ -100,6 +127,61 @@ test("the videos are listed when inserting media, not when replacing an image", 
 
     await openMediaManagerFromImageToolbar("img[alt='old']");
     expect(VIDEO_CARD).toHaveCount(0);
+});
+
+describe("videos of the html field", () => {
+    const SIDE_PANEL = ".modal .media-manager-side-panel";
+
+    /** @param {string} options the options of the html field */
+    async function openMediaManagerWithOptions(options) {
+        const { editor } = await openPartnerForm({
+            arch: /* xml */ `
+                <form>
+                    <field name="comment" widget="html" options="${options}"/>
+                </form>`,
+        });
+        await openMediaManagerFromPowerbox(editor);
+        return editor;
+    }
+
+    function expectVideos() {
+        expect(VIDEO_CARD).toHaveCount(2);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toHaveCount(1);
+    }
+
+    function expectNoVideo() {
+        expect(getCardNames()).toEqual(PARTNER_IMAGES);
+        expect(`${SIDE_PANEL} .btn-import-url`).toHaveCount(1);
+        expect(VIDEO_CARD).toHaveCount(0);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toHaveCount(0);
+    }
+
+    test("no video with 'allowVideo' = false", async () => {
+        await openMediaManagerWithOptions("{'allowVideo': False}");
+        expectNoVideo();
+    });
+
+    test("no video in a sanitized field without the embedded components", async () => {
+        // the videos would be removed by the sanitization
+        ResPartner._fields.comment = fields.Html({ sanitize: true });
+        await openMediaManagerWithOptions("{'embedded_components': False}");
+        expectNoVideo();
+    });
+
+    test("videos in a sanitized field without the embedded components with 'allowVideo' = true", async () => {
+        ResPartner._fields.comment = fields.Html({ sanitize_tags: true });
+        await openMediaManagerWithOptions("{'embedded_components': False, 'allowVideo': True}");
+        expectVideos();
+    });
+
+    test("videos when the code view is enabled", async () => {
+        serverState.debug = "1";
+        const editor = await openMediaManagerWithOptions("{'codeview': True}");
+        expect(editor.getResource("user_commands").map((command) => command.id)).toInclude(
+            "codeview"
+        );
+        expectVideos();
+    });
 });
 
 test("closing the media manager inserts nothing", async () => {

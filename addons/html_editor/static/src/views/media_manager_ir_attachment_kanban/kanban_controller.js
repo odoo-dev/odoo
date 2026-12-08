@@ -7,6 +7,7 @@ export const MediaManagerKanbanControllerProps = {
     baseResModel: t.string(),
     baseResId: t.number().optional(),
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    onAttachmentChange: t.function().optional(),
 };
 export class MediaManagerKanbanController extends KanbanController {
     static template = "html_editor.MediaManagerKanbanView";

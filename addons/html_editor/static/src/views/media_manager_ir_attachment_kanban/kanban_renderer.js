@@ -29,6 +29,8 @@ export const MediaManagerKanbanRendererProps = {
     // the kinds of media that can be imported: IMAGE_TYPE (upload, url) and
     // VIDEO_TYPE (url of a third party platform). Default: the images.
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // called with each uploaded attachment, as by the media dialog
+    onAttachmentChange: t.function().optional(),
 };
 
 export class MediaManagerKanbanRenderer extends KanbanRenderer {
@@ -279,13 +281,21 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     }
 
     /**
+     * The edited record, the uploaded attachments are linked to: none when it
+     * is not saved yet (see `getBaseResId`).
+     */
+    get uploadResId() {
+        return this.props.baseResId > 0 ? this.props.baseResId : false;
+    }
+
+    /**
      * The attachments are linked to the edited record. Only images can be
      * uploaded for now.
      */
     get uploadData() {
         return {
             resModel: this.props.baseResModel,
-            resId: this.props.baseResId,
+            resId: this.uploadResId,
             isImage: true,
         };
     }
@@ -305,7 +315,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         const { videoId } = provider.getVideoUrlData(urlMatch);
         const uploadData = {
             resModel: this.props.baseResModel,
-            resId: this.props.baseResId,
+            resId: this.uploadResId,
             name: videoId ? `${provider.name} - ${videoId}` : provider.name,
             mimetype: getVideoMimetype(provider),
         };
@@ -374,7 +384,8 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         );
     }
 
-    onFileUploaded(_attachment) {
+    onFileUploaded(attachment) {
+        this.props.onAttachmentChange?.(attachment);
         return this.env.model.load();
     }
 }

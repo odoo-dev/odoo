@@ -88,13 +88,21 @@ export const WEBSITE_DOMAIN = Domain.and([
 // -----------------------------------------------------------------------------
 
 /**
- * Images attached to the given record. A record that is not saved yet has no
- * attachment: it gets a domain matching nothing.
+ * Images attached to the given record. For a record that is not saved yet,
+ * the images the current user uploaded for its model: they are linked to it
+ * when it is saved. Without a model, a domain matching nothing.
  *
  * @param {string} resModel
  * @param {number} [resId]
  */
 export function getRecordAttachmentsDomain(resModel, resId) {
+    if (resModel && !(resId > 0)) {
+        return Domain.and([
+            [["res_model", "=", resModel]],
+            [["res_id", "=", false]],
+            MY_MEDIA_DOMAIN,
+        ]).toList();
+    }
     return [
         ["res_model", "=", resModel || false],
         ["res_id", "=", resId || -1],

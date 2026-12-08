@@ -30,10 +30,12 @@ export class Youtube extends AbstractThirdPartyVideo {
      */
     static getEmbedUrl(videoId, options = {}) {
         const noCookie = options.noCookie ? "-nocookie" : "";
-        if (options.loop) {
-            options.playlist = videoId;
-        }
-        const params = encodeOptionsToParams(options, Youtube.optionsConfig);
+        // A single video only loops as a playlist of itself. Not written in
+        // `options`, which the caller may keep as the state of the video.
+        const params = encodeOptionsToParams(
+            { ...options, playlist: options.loop ? videoId : "" },
+            Youtube.optionsConfig
+        );
         return `https://www.youtube${noCookie}.com/embed/${videoId}${params ? "?" + params : ""}`;
     }
     /**

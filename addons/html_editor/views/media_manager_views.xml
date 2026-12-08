@@ -44,6 +44,7 @@
                 <field name="name"/>
                 <field name="description"/>
                 <field name="local_url"/>
+                <field name="image_src"/>
                 <field name="image_width"/>
                 <field name="image_height"/>
                 <field name="url"/>

@@ -15,6 +15,8 @@ export const mediaManagerDialogProps = {
     baseResId: t.number(),
     // the kinds of media that can be imported
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // called with each uploaded attachment (e.g. to attach it to a message)
+    onAttachmentChange: t.function().optional(),
 };
 
 export class MediaManagerDialog extends SelectCreateDialog {
@@ -45,6 +47,7 @@ export class MediaManagerDialog extends SelectCreateDialog {
             baseResId: this.props.baseResId,
             allowedMediaTypes: this.props.allowedMediaTypes ?? [IMAGE_TYPE],
             onSelectionChanged: this.onSelectionChanged,
+            onAttachmentChange: this.props.onAttachmentChange,
         };
         return props;
     }
@@ -73,7 +76,8 @@ export function getMediaManagerDialogProps(recordInfo) {
     return {
         title: _t("Select a media"),
         resModel: "ir.attachment",
-        baseResModel: recordInfo.resModel ?? "ir.attachment",
+        // as the upload routes: without a record, the media are public
+        baseResModel: recordInfo.resModel ?? "ir.ui.view",
         baseResId: getBaseResId(recordInfo.resId),
         noCreate: true,
         domain: getRecordDomain(recordInfo.resModel, getBaseResId(recordInfo.resId)),

@@ -102,9 +102,7 @@ function mockUploadRoute() {
             mimetype: "image/png",
             type: "binary",
             res_model: params.res_model,
-            // the server keeps the -1 of a new record, the mock server only
-            // accepts the ids of existing records
-            res_id: params.res_id > 0 ? params.res_id : false,
+            res_id: params.res_id,
             local_url: PNG_DATA_URL,
             image_src: PNG_DATA_URL,
         });
@@ -407,7 +405,9 @@ describe("upload", () => {
         await openMediaManager({ resId: false });
         await contains(`${SIDE_PANEL} button:contains(Upload)`).click();
         await setInputFiles([new File(["x"], "uploaded.png", { type: "image/png" })]);
-        await expect.waitForSteps(["upload uploaded.png on res.partner,-1"]);
+        await expect.waitForSteps(["upload uploaded.png on res.partner,false"]);
+        // not linked to the record until it is saved, but listed
+        await waitFor(card("uploaded.png"));
     });
 
     test("drop files on the images: only the images are uploaded", async () => {
