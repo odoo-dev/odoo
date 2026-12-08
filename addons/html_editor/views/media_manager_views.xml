@@ -79,7 +79,7 @@
                                     <field name="display_name" />
                                 </div>
                                 <div t-if="record.type.raw_value == 'url'">
-                                    <i class="fa fa-globe" aria-label="Document url"/> <field name="url" widget="url"/>
+                                    <i class="oi" data-icon="public" aria-label="Document url"/> <field name="url" widget="url"/>
                                 </div>
                                 <div class="d-flex">
                                     <small class="text-truncate">
