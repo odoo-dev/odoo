@@ -1,4 +1,4 @@
-import { expect, test } from "@odoo/hoot";
+import { describe, expect, test } from "@odoo/hoot";
 import {
     manuallyDispatchProgrammaticEvent,
     click,
@@ -9,7 +9,7 @@ import {
     waitForNone,
 } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
-import { contains, onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { contains, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { CaptionPlugin } from "@html_editor/others/embedded_components/plugins/caption_plugin/caption_plugin";
 import { EMBEDDED_COMPONENT_PLUGINS } from "@html_editor/plugin_sets";
 import { MAIN_EMBEDDINGS } from "@html_editor/others/embedded_components/embedding_sets";
@@ -27,6 +27,12 @@ import { getContent, setSelection } from "./_helpers/selection";
 import { expectElementCount } from "./_helpers/ui_expectations";
 import { childNodeIndex, nodeSize } from "@html_editor/utils/position";
 import { parseHTML } from "@html_editor/utils/html";
+import {
+    card,
+    defineMediaManagerModels,
+    PNG_DATA_URL,
+    waitForMediaManager,
+} from "./media_manager/media_manager_test_helpers";
 
 class CaptionPluginWithPredictableId extends CaptionPlugin {
     getCaptionId() {
@@ -510,170 +516,125 @@ test("remove an image with a caption, using the backspace key", async () => {
     });
 });
 
-test("replace an image with a caption", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    await testEditor({
-        config: configWithEmbeddedCaption,
-        contentBefore: unformat(
-            `<figure>
-                <img src="/web/static/img/logo.png">
-                <figcaption>Hello</figcaption>
-            </figure>
-            <h1>[]Heading</h1>`
-        ),
-        stepFunction: async () => {
-            await click("img");
-            await waitFor(".o-we-toolbar button[name='replace_image']");
-            await click("button[name='replace_image']");
-            await waitFor(".o_select_media_dialog");
-            await click(".o_existing_attachment_cell .o_button_area");
-            await animationFrame();
-            expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-            expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
-        },
-        // TODO: fix the weird final selection
-        contentAfter: unformat(
-            `<figure>
-                <img src="/web/static/img/logo2.png" alt="" data-attachment-id="1" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">
-                <figcaption>Hello</figcaption>
-            </figure>
-            <h1>[]Heading</h1>`
-        ),
+describe("replace an image", () => {
+    defineMediaManagerModels();
+
+    const EDITABLE = ".odoo-editor-editable";
+
+    /** Replace the image of the editable by logo.png, from the media manager. */
+    async function replaceImageWithLogo() {
+        await click(`${EDITABLE} img`);
+        await waitFor(".o-we-toolbar button[name='replace_image']");
+        await click("button[name='replace_image']");
+        await waitForMediaManager();
+        await contains(`${card("logo.png")} .o_kanban_image`).click();
+        await waitFor(`${EDITABLE} img[alt='logo.png']`);
+        await waitForNone(".modal");
+        expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(0);
+    }
+
+    test("replace an image with a caption", async () => {
+        await testEditor({
+            config: configWithEmbeddedCaption,
+            contentBefore: unformat(
+                `<figure>
+                    <img src="/web/static/img/logo.png">
+                    <figcaption>Hello</figcaption>
+                </figure>
+                <h1>[]Heading</h1>`
+            ),
+            stepFunction: replaceImageWithLogo,
+            contentAfter: unformat(
+                `<figure>
+                    <img src="${PNG_DATA_URL}" alt="logo.png" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">
+                    <figcaption>Hello</figcaption>
+                </figure>
+                <h1>[]Heading</h1>`
+            ),
+        });
     });
-});
 
-test("remove caption when replacing an image with other media", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    const { el } = await setupEditorWithEmbeddedCaption(
-        unformat(
-            `<figure>
-                <img src="/web/static/img/logo.png">
-                <figcaption>Hello</figcaption>
-            </figure>
-            <p>abc</p>`
-        )
-    );
-    await click("img");
-    await waitFor(".o-we-toolbar button[name='replace_image']");
-    await click("button[name='replace_image']");
-    await waitFor(".o_select_media_dialog");
-    await click(".modal .modal-body .nav-item:nth-child(3) button"); // Icons
-    await waitFor(".modal .modal-body [data-icon='favorite']");
-    await click(".modal .modal-body [data-icon='favorite']");
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-    expect(getContent(el)).toBe(
-        '<p>\ufeff<span class="oi" data-icon="favorite" contenteditable="false">\u200b</span>[]\ufeff</p><p>abc</p>'
-    );
-});
-
-test("edit caption after replacing image", async () => {
-    onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    await testEditor({
-        config: configWithEmbeddedCaption,
-        contentBefore: unformat(
-            `<figure>
-                <img src="/web/static/img/logo.png">
-                <figcaption>ab</figcaption>
-            </figure>
-            <h1>[]Heading</h1>`
-        ),
-        stepFunction: async (editor) => {
-            await click("img");
-            await waitFor(".o-we-toolbar button[name='replace_image']");
-            await click("button[name='replace_image']");
-            await waitFor(".o_select_media_dialog");
-            await click(".o_existing_attachment_cell .o_button_area");
-            await animationFrame();
-            expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-            expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
-            const span = queryOne("figure > figcaption > span.o_caption_editable");
-            setSelection({ anchorNode: span, anchorOffset: span.childNodes.length });
-            await animationFrame();
-            expect(editor.document.activeElement).toBe(span);
-            await insertText(editor, "c");
-            expect(span.textContent).toBe("abc");
-            expect(editor.document.activeElement).toBe(span);
-            await click("img");
-            await animationFrame();
-        },
-        contentAfter: unformat(
-            `<figure>
-                [<img src="/web/static/img/logo2.png" alt="" data-attachment-id="1" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">]
-                <figcaption>abc</figcaption>
-            </figure>
-            <h1>Heading</h1>`
-        ),
+    test("edit caption after replacing image", async () => {
+        await testEditor({
+            config: configWithEmbeddedCaption,
+            contentBefore: unformat(
+                `<figure>
+                    <img src="/web/static/img/logo.png">
+                    <figcaption>ab</figcaption>
+                </figure>
+                <h1>[]Heading</h1>`
+            ),
+            stepFunction: async (editor) => {
+                await replaceImageWithLogo();
+                const span = queryOne("figure > figcaption > span.o_caption_editable");
+                setSelection({ anchorNode: span, anchorOffset: span.childNodes.length });
+                await animationFrame();
+                expect(editor.document.activeElement).toBe(span);
+                await insertText(editor, "c");
+                expect(span.textContent).toBe("abc");
+                expect(editor.document.activeElement).toBe(span);
+                await click(`${EDITABLE} img`);
+                await animationFrame();
+            },
+            contentAfter: unformat(
+                `<figure>
+                    [<img src="${PNG_DATA_URL}" alt="logo.png" data-attachment-id="2" class="img img-fluid o_we_custom_image o_attachment_pending_record_id">]
+                    <figcaption>abc</figcaption>
+                </figure>
+                <h1>Heading</h1>`
+            ),
+        });
     });
-});
 
-test("after replacing a captioned image, undo should revert to the original image and caption", async () => {
-    onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-    await testEditor({
-        config: configWithEmbeddedCaption,
-        contentBefore: unformat(
-            `<figure>
-                <img src="/web/static/img/logo.png" class="img-fluid test-image">
-                <figcaption></figcaption>
-            </figure>
-            <h1>[]Heading</h1>`
-        ),
-        stepFunction: async () => {
-            await click("img");
-            await waitFor(".o-we-toolbar button[name='replace_image']");
-            await click("button[name='replace_image']");
-            await waitFor(".o_select_media_dialog");
-            await click(".o_existing_attachment_cell .o_button_area");
-            await animationFrame();
-            expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-            expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
-            await press(["ctrl", "z"]);
-            await animationFrame();
-            expect("img[src='/web/static/img/logo.png']").toHaveCount(1);
-            expect("img[src='/web/static/img/logo2.png']").toHaveCount(0);
-        },
-        contentAfter: unformat(`
-            <figure>
-                [<img src="/web/static/img/logo.png" class="img-fluid test-image">]
-                <figcaption></figcaption>
-            </figure>
-            <h1>Heading</h1>
-        `),
+    test("after replacing a captioned image, undo should revert to the original image and caption", async () => {
+        await testEditor({
+            config: configWithEmbeddedCaption,
+            contentBefore: unformat(
+                `<figure>
+                    <img src="/web/static/img/logo.png" class="img-fluid test-image">
+                    <figcaption></figcaption>
+                </figure>
+                <h1>[]Heading</h1>`
+            ),
+            stepFunction: async () => {
+                await replaceImageWithLogo();
+                await press(["ctrl", "z"]);
+                await animationFrame();
+                expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(1);
+                expect(`${EDITABLE} img[alt='logo.png']`).toHaveCount(0);
+            },
+            contentAfter: unformat(`
+                <figure>
+                    [<img src="/web/static/img/logo.png" class="img-fluid test-image">]
+                    <figcaption></figcaption>
+                </figure>
+                <h1>Heading</h1>
+            `),
+        });
+    });
+
+    test("Should be able to revert image replace", async () => {
+        const captionText = "caption";
+        const { el } = await setupEditorWithEmbeddedCaption(
+            unformat(`
+                <p><br></p>
+                <figure>
+                    <img src="/web/static/img/logo.png" class="img-fluid test-image">
+                    <figcaption>${captionText}</figcaption>
+                </figure>
+                <h1>[]Heading</h1>
+            `)
+        );
+        await animationFrame();
+        await replaceImageWithLogo();
+
+        await press(["ctrl", "z"]);
+        await animationFrame();
+        expect(`${EDITABLE} img[src='/web/static/img/logo.png']`).toHaveCount(1);
+        expect(`${EDITABLE} img[alt='logo.png']`).toHaveCount(0);
+        // the caption is unchanged
+        const span = el.querySelector("figcaption > span.o_caption_editable");
+        expect(span.textContent).toBe(captionText);
     });
 });
 
@@ -1350,61 +1311,6 @@ test("removing an image caption inside list item should wrap image in a base con
             </ul>`
         ),
     });
-});
-
-test("Should be able to revert image replace", async () => {
-    onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/static/img/logo2.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-
-    const captionText = "caption";
-
-    const { el } = await setupEditorWithEmbeddedCaption(
-        unformat(`
-            <p><br></p>
-            <figure>
-                <img src="/web/static/img/logo.png" class="img-fluid test-image">
-                <figcaption>${captionText}</figcaption>
-            </figure>
-            <h1>[]Heading</h1>
-        `)
-    );
-
-    await animationFrame();
-
-    await click("img");
-    await waitFor(".o-we-toolbar button[name='replace_image']");
-    await click("button[name='replace_image']");
-
-    // Select the image
-    await waitFor(".o_select_media_dialog");
-    await click(
-        ".o_we_media_dialog_img_wrapper:has(img.o_we_attachment_highlight) + .o_button_area"
-    );
-    await animationFrame();
-
-    // Check the image was successfully replaced
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(0);
-    expect("img[src='/web/static/img/logo2.png']").toHaveCount(1);
-
-    // UNDO
-    await press(["ctrl", "z"]);
-    await animationFrame();
-
-    // Check the original image is back
-    expect("img[src='/web/static/img/logo.png']").toHaveCount(1);
-    expect("img[src='/web/static/img/logo2.png']").toHaveCount(0);
-
-    // Check the caption text is still the same
-    const span = el.querySelector("figcaption > span.o_caption_editable");
-    expect(span.textContent).toBe(captionText);
 });
 
 test("should toggle caption on an image with display:block (add and remove caption)", async () => {

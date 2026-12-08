@@ -1,6 +1,5 @@
 import { HtmlField } from "@html_editor/fields/html_field";
 import { FilePlugin } from "@html_editor/main/media/file_plugin";
-import { MediaDialog } from "@html_editor/main/media/media_dialog/media_dialog";
 import { stripHistoryIds } from "@html_editor/others/collaboration/collaboration_odoo_plugin";
 import {
     getEditableDescendants,
@@ -20,7 +19,6 @@ import {
     describe,
     expect,
     hover,
-    manuallyDispatchProgrammaticEvent,
     microTick,
     mockSendBeacon,
     press,
@@ -31,7 +29,7 @@ import {
     tick,
     waitFor,
 } from "@odoo/hoot";
-import { onWillDestroy, proxy, signal, useProps, xml } from "@odoo/owl";
+import { onWillDestroy, useProps, xml } from "@odoo/owl";
 import {
     clickModalButton,
     clickSave,
@@ -916,49 +914,6 @@ test("undo after discard html field changes in form", async () => {
     expect(`.o_form_button_cancel`).not.toBeVisible();
 });
 
-test("A new MediaDialog after switching record in a Form view should have the correct resId", async () => {
-    patch(MediaDialog.prototype, {
-        setup() {
-            expect.step(`${this.props.resModel} : ${this.props.resId}`);
-            this.size = "xl";
-            this.contentClass = "o_select_media_dialog";
-            this.title = "TEST";
-            this.tabs = [];
-            this.notebookPages = [];
-            this.activeTab = signal("");
-            this.isSaving = signal(false);
-            this.selectedMedia = proxy({});
-            // no call to super to avoid services dependencies
-            // this test only cares about the props given to the dialog
-        },
-        onTabChange() {},
-    });
-    await mountView({
-        type: "form",
-        resId: 1,
-        resIds: [1, 2],
-        resModel: "partner",
-        arch: `
-                <form>
-                    <field name="txt" widget="html"/>
-                </form>`,
-    });
-    expect(".odoo-editor-editable p:contains(first)").toHaveCount(1);
-
-    await contains(`.o_pager_next`).click();
-    expect(".odoo-editor-editable p:contains(second)").toHaveCount(1);
-
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/Media");
-    await animationFrame();
-    await expectElementCount(".o-we-powerbox", 1);
-    expect(".active .o-we-command-name").toHaveText("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect.verifySteps(["partner : 2"]);
-});
-
 test("Embed video by pasting video URL", async () => {
     Partner._records = [
         {
@@ -1002,38 +957,6 @@ test("Embed video by pasting video URL", async () => {
     expect(
         `div[data-embedded='video'] iframe[data-src="https://www.youtube.com/embed/${videoId}?enablejsapi=1&rel=0"]`
     ).toHaveCount(1);
-});
-
-test("Embedded video shouldn't have the 'media_iframe_video' class", async () => {
-    const videoId = "nbso3NVz3p8";
-    const videoURL = `https://www.youtube.com/watch?v=${videoId}`;
-
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html"/>
-            </form>`,
-    });
-
-    setSelectionInHtmlField();
-
-    // Open the video tab of the media dialog
-    await insertText(htmlEditor, "/video");
-    await waitFor(".o-we-powerbox");
-    await press("Enter");
-    await waitFor(".o_select_media_dialog");
-    expect(".o_select_media_dialog .nav-link:contains('Videos')").toHaveClass("active");
-    await animationFrame();
-
-    await contains(".o_video_dialog_form textarea").edit(videoURL);
-    await waitFor(".modal-dialog .modal-footer .btn-primary:not(:disabled)", { timeout: 2000 });
-    await contains(".modal-dialog .modal-footer .btn-primary").click();
-    await animationFrame();
-
-    expect("div[data-embedded='video']").not.toHaveClass("media_iframe_video");
 });
 
 test("isDirty should be false when the content is being transformed by the editor", async () => {
@@ -1215,283 +1138,6 @@ test("html field with a placeholder", async () => {
     );
 });
 
-test.tags("desktop");
-test("should display overlay on video hover and handle video replacement and removal correctly", async () => {
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-
-    // Insert video
-    await insertText(htmlEditor, "/video");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await contains(".modal-body .nav-link:contains('Videos')").click();
-    await waitFor("textarea[id='o_video_text']");
-
-    const input = queryOne("textarea[id='o_video_text']");
-    input.value = "https://www.youtube.com/embed/nbso3NVz3p8?rel=0&autoplay=0";
-    manuallyDispatchProgrammaticEvent(input, "input", {
-        inputType: "insertText",
-    });
-    await waitFor(".o_video_dialog_options", { timeout: 1500 });
-    await click(queryOne(".modal-footer").firstChild);
-    const embeddedVideoEl = await waitFor("div[data-embedded='video'] iframe");
-    const iframeSrcBefore = embeddedVideoEl.dataset.src;
-
-    // Hover on VideoBlock shows overlay
-    await hover(queryOne("div[data-embedded='video']"));
-    await expectElementCount(".video-overlay", 1);
-
-    // Click on overlay and choose Replace
-    await click(".video-overlay button");
-    await waitFor(".o-dropdown-item");
-    expect(queryAllTexts(".o-dropdown-item")[0]).toBe("Replace");
-    await click(".o-dropdown-item [data-icon='swap_horiz']");
-    await waitFor("textarea[id='o_video_text']");
-
-    // Replace video
-    const replaceInput = queryOne("textarea[id='o_video_text']");
-    replaceInput.value = "https://www.youtube.com/embed/gbE3azm_Io0?rel=0&autoplay=0";
-    manuallyDispatchProgrammaticEvent(replaceInput, "input", {
-        inputType: "insertText",
-    });
-    await waitFor(
-        '.o_video_dialog_iframe[data-src="https://www.youtube.com/embed/gbE3azm_Io0?enablejsapi=1&rel=0"]',
-        { timeout: 1500 }
-    );
-    await click(queryOne(".modal-footer").firstChild);
-
-    await waitFor(
-        `div[data-embedded='video'] iframe[data-src="https://www.youtube.com/embed/gbE3azm_Io0?enablejsapi=1&rel=0"]`
-    );
-    const iframeSrcAfter = embeddedVideoEl.dataset.src;
-    expect(iframeSrcBefore).not.toBe(iframeSrcAfter);
-
-    // Hover VideoBlock again, and choose Remove
-    await hover(queryOne("div[data-embedded='video']"));
-    await expectElementCount(".video-overlay", 1);
-    await click(".video-overlay button");
-    await waitFor(".o-dropdown-item");
-    expect(queryAllTexts(".o-dropdown-item")[1]).toBe("Remove");
-    await click(".o-dropdown-item [data-icon='delete'].oi-filled");
-    await expectElementCount('div[data-embedded="video"]', 0);
-});
-
-test("should preserve vertical video setting when reopening media dialog", async () => {
-    const videoId = "nbso3NVz3p8";
-    const videoURL = `https://www.youtube.com/watch?v=${videoId}`;
-
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-
-    // Open the video tab of the media dialog
-    await insertText(htmlEditor, "/video");
-    await waitFor(".o-we-powerbox");
-    await press("Enter");
-    await waitFor(".o_select_media_dialog");
-    expect(".o_select_media_dialog .nav-link:contains('Videos')").toHaveClass("active");
-    await animationFrame();
-
-    await contains(".o_video_dialog_form textarea").edit(videoURL);
-
-    // Wait for options to be rendered before interaction
-    await waitFor(".o_video_dialog_form .o_video_dialog_options");
-    await contains(
-        ".o_video_dialog_form .o_video_dialog_options label:contains(Vertical) input"
-    ).click();
-    await advanceTime(200); // debounce
-
-    // Confirm vertical class is applied in the preview area
-    await waitFor(".modal-content .media_iframe_video .media_iframe_video_size_for_vertical");
-    queryOne(".modal-content footer button:contains(Add)").click();
-    await animationFrame();
-
-    // In order to test the media dialog, we need to provide a real src for the iframe,
-    // otherwise the media dialog won't recognize the existing video as valid.
-    const iframeToFix = htmlEditor.editable.querySelector("iframe");
-    iframeToFix.src = iframeToFix.dataset.src;
-
-    // Hover on VideoBlock shows overlay
-    await hover(queryOne("div[data-embedded='video']"));
-    await expectElementCount(".video-overlay", 1);
-
-    // Click on overlay and choose Replace
-    await click(".video-overlay button");
-    await waitFor(".o-dropdown-item");
-    expect(queryAllTexts(".o-dropdown-item")[0]).toBe("Replace");
-    await click(".o-dropdown-item [data-icon='swap_horiz']");
-
-    // Ensure the vertical setting is still active
-    await waitFor(".o_video_dialog_form .o_video_dialog_options label:contains(Vertical) input");
-    expect(
-        ".o_video_dialog_form .o_video_dialog_options label:contains(Vertical) input"
-    ).toBeChecked();
-});
-
-test("MediaDialog contains 'Videos' tab by default in html field", async () => {
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Documents",
-        "Icons",
-        "Videos",
-    ]);
-});
-
-test("MediaDialog does not contain 'Videos' tab in html field when 'allowVideo' = false", async () => {
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-            <field name="txt" widget="html" options="{'allowVideo': False}"/>
-            </form>`,
-    });
-
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Documents",
-        "Icons",
-    ]);
-});
-
-test("MediaDialog does not contain 'Videos' tab when sanitize = true and embedded_components = false", async () => {
-    class SanitizePartner extends models.Model {
-        _name = "sanitize.partner";
-
-        txt = fields.Html({ sanitize: true });
-        _records = [{ id: 1, txt: "<p>first sanitize</p>" }];
-    }
-
-    defineModels([SanitizePartner]);
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "sanitize.partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html" options="{'embedded_components': False}"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Documents",
-        "Icons",
-    ]);
-});
-
-test("MediaDialog does not contain 'Videos' tab when sanitize = true and sanitize_tags = false", async () => {
-    class SanitizePartner extends models.Model {
-        _name = "sanitize.partner";
-
-        txt = fields.Html({ sanitize: true, sanitize_tags: false });
-        _records = [{ id: 1, txt: "<p>first sanitize</p>" }];
-    }
-
-    defineModels([SanitizePartner]);
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "sanitize.partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html" options="{'embedded_components': False}"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Documents",
-        "Icons",
-    ]);
-});
-
-test("MediaDialog contains 'Videos' tab when sanitize_tags = true and 'allowVideo' = true", async () => {
-    class SanitizePartner extends models.Model {
-        _name = "sanitize.partner";
-
-        txt = fields.Html({ sanitize_tags: true });
-        _records = [{ id: 1, txt: "<p>first sanitize tags</p>" }];
-    }
-
-    defineModels([SanitizePartner]);
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "sanitize.partner",
-        arch: `
-            <form>
-                <field name="txt" widget="html" options="{'allowVideo': True}"/>
-            </form>`,
-    });
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await waitFor(".o-we-powerbox");
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await animationFrame();
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Documents",
-        "Icons",
-        "Videos",
-    ]);
-});
-
 test("'Media' command is available by default", async () => {
     await mountView({
         type: "form",
@@ -1522,31 +1168,6 @@ test("'Media' command is not available when 'allowImage' = false", async () => {
     await insertText(htmlEditor, "/media");
     await animationFrame();
     expect(queryAllTexts(".o-we-command-name")).not.toInclude("Media");
-});
-
-test("MediaDialog does not contain 'Documents' tab in html field when 'allowMediaDocuments' = false", async () => {
-    await mountView({
-        type: "form",
-        resId: 1,
-        resModel: "partner",
-        arch: `
-            <form>
-            <field name="txt" widget="html" options="{'allowMediaDocuments': False}"/>
-            </form>`,
-    });
-
-    setSelectionInHtmlField();
-    await insertText(htmlEditor, "/media");
-    await expectElementCount(".o-we-powerbox", 1);
-    expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
-
-    await press("Enter");
-    await expectElementCount(".o_select_media_dialog", 1);
-    expect(queryAllTexts(".o_select_media_dialog .nav-tabs .nav-item")).toEqual([
-        "Images",
-        "Icons",
-        "Videos",
-    ]);
 });
 
 test("'Upload a file' command is not available when 'allowFile' = false", async () => {
@@ -2934,25 +2555,6 @@ describe("codeview enabled", () => {
         await insertText(htmlEditor, "/code");
         await waitFor(".o-we-powerbox");
         expect(queryAllTexts(".o-we-command-name")).toInclude("Code");
-    });
-
-    test("Video tab in media dialog should be available when codeview enabled", async () => {
-        await mountView({
-            type: "form",
-            resId: 1,
-            resModel: "partner",
-            arch: `
-                <form>
-                    <field name="txt" widget="html" options="{'codeview': True}"/>
-                </form>`,
-        });
-        const anchorNode = queryOne(`[name='txt'] .odoo-editor-editable p`);
-        setSelection({ anchorNode, anchorOffset: 0 });
-        await insertText(htmlEditor, "/video");
-        await waitFor(".o-we-powerbox");
-        await click(".o-we-powerbox .o-we-command-name:contains('Media')");
-        await waitFor(".o_select_media_dialog");
-        expect(".o_select_media_dialog .nav-link:contains('Videos')").toHaveCount(1);
     });
 });
 

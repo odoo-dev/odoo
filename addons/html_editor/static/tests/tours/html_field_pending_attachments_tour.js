@@ -1,6 +1,7 @@
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
 import { HtmlField } from "@html_editor/fields/html_field";
+import { imageCard, MEDIA_MANAGER, waitForMediaManager } from "./helpers/media_manager";
 
 patch(HtmlField.prototype, {
     onEditorLoad(editor) {
@@ -65,8 +66,8 @@ registry.category("web_tour.tours").add("html_field_pending_attachments_same_rec
             run: openMediaDialog,
         },
         {
-            content: "Verify the pasted attachment is listed in the saved record's dialog",
-            trigger: `.o_select_media_dialog button[aria-label="${PASTED_FILE_NAME}"]`,
+            content: "Verify the pasted attachment is listed in the saved record's media manager",
+            trigger: imageCard(PASTED_FILE_NAME),
         },
     ],
 });
@@ -96,24 +97,10 @@ registry.category("web_tour.tours").add("html_field_pending_attachments_other_re
             trigger: ".odoo-editor-editable",
             run: openMediaDialog,
         },
-        {
-            content: "Wait for the dialog body to render",
-            trigger: ".o_select_media_dialog .modal-body",
-        },
+        waitForMediaManager(),
         {
             content: "Verify the previous record's attachment is not listed",
-            trigger: ".o_select_media_dialog .modal-body",
-            async run() {
-                await new Promise((resolve) => setTimeout(resolve, 500));
-                const found = document.querySelector(
-                    `.o_select_media_dialog button[aria-label="${PASTED_FILE_NAME}"]`
-                );
-                if (found) {
-                    throw new Error(
-                        `${PASTED_FILE_NAME} should not appear in another new record's dialog`
-                    );
-                }
-            },
+            trigger: `${MEDIA_MANAGER} .o_kanban_renderer:not(:has(img[alt="${PASTED_FILE_NAME}"]))`,
         },
     ],
 });

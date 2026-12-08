@@ -4,12 +4,16 @@ import { closestElement } from "@html_editor/utils/dom_traversal";
 import { describe, expect, queryAllTexts, test } from "@odoo/hoot";
 import { click, pointerDown, press, tick, waitFor } from "@odoo/hoot-dom";
 import { animationFrame, advanceTime } from "@odoo/hoot-mock";
-import { onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { PowerboxPlugin } from "../src/main/powerbox/powerbox_plugin";
 import { setupEditor } from "./_helpers/editor";
 import { getContent, setSelection } from "./_helpers/selection";
 import { insertText, redo, splitBlock, undo } from "./_helpers/user_actions";
 import { expectElementCount } from "./_helpers/ui_expectations";
+import {
+    defineMediaManagerModels,
+    waitForMediaManager,
+} from "./media_manager/media_manager_test_helpers";
 
 describe.tags("desktop");
 describe("visibility", () => {
@@ -197,21 +201,15 @@ describe("buttons", () => {
         );
     });
 
-    test("should open image selector using power buttons", async () => {
-        onRpc("ir.attachment", "search_read", () => [
-            {
-                id: 1,
-                name: "logo",
-                mimetype: "image/png",
-                image_src: "/web/static/img/logo2.png",
-                access_token: false,
-                public: true,
-            },
-        ]);
-        await setupEditor("<p>[]<br></p>");
-        click(".o_we_power_buttons .power_button[data-icon='image']");
-        await animationFrame();
-        expect(".o_select_media_dialog").toBeVisible();
+    describe("media manager", () => {
+        defineMediaManagerModels();
+
+        test("should open the media manager using power buttons", async () => {
+            await setupEditor("<p>[]<br></p>");
+            await click(".o_we_power_buttons .power_button[data-icon='image']");
+            await waitForMediaManager();
+            expect(".modal-title").toHaveText("Select a media");
+        });
     });
 
     test("should open link popover in 'button primary' mode using power buttons", async () => {

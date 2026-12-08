@@ -30,6 +30,11 @@ import { execCommand } from "./_helpers/userCommands";
 import { expectElementCount } from "./_helpers/ui_expectations";
 import { VideoPlugin } from "@html_editor/main/media/video/video_plugin";
 import { deepEqual } from "@web/core/utils/objects";
+import {
+    defineMediaManagerModels,
+    VIDEO_CARD,
+    waitForMediaManager,
+} from "./media_manager/media_manager_test_helpers";
 
 function commandNames() {
     return queryAllTexts(".o-we-command-name");
@@ -481,17 +486,10 @@ describe("search", () => {
             expect(getContent(el)).toBe(`<p>/h[]</p>`);
         });
     });
-    describe("media dialog tabs", () => {
-        test("/icon + enter should open the media dialog directly on the Icons tab", async () => {
-            const { el, editor } = await setupEditor("<p>[]<br></p>");
-            await insertText(editor, "/icon");
-            await waitFor(".o-we-powerbox");
-            expect(commandNames(el)[0]).toBe("Media");
-            await press("Enter");
-            await waitFor(".o_select_media_dialog");
-            expect(".o_select_media_dialog .nav-link:contains('Icons')").toHaveClass("active");
-        });
-        test("/video + enter should open the media dialog directly on the Videos tab", async () => {
+    describe("media manager", () => {
+        defineMediaManagerModels();
+
+        test("/video + enter should open the media manager, with the videos", async () => {
             const { el, editor } = await setupEditor("<p>[]<br></p>", {
                 config: { includePlugins: [VideoPlugin] },
             });
@@ -499,8 +497,8 @@ describe("search", () => {
             await waitFor(".o-we-powerbox");
             expect(commandNames(el)[0]).toBe("Media");
             await press("Enter");
-            await waitFor(".o_select_media_dialog");
-            expect(".o_select_media_dialog .nav-link:contains('Videos')").toHaveClass("active");
+            await waitForMediaManager();
+            expect(VIDEO_CARD).toHaveCount(2);
         });
     });
 });
