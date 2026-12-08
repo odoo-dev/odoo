@@ -80,6 +80,39 @@
                 <button type="button" class="btn btn-link o_media_manager_reset_filters p-0 mt-2" t-on-click="this.resetSidePanelFilters">Reset filters</button>
             </div>
         </xpath>
+        <!-- the results of the external sources, after the attachments (see searchExternalMedia) -->
+        <xpath expr="//div[hasclass('o_kanban_ghost')]" position="before">
+            <t t-if="!this.props.list.isGrouped">
+                <article t-foreach="this.state.externalMedia" t-as="media" t-key="this.getExternalMediaKey(media)"
+                         class="o_media_manager_external_card o_card_record o_kanban_attachment d-flex position-relative flex-grow-0 flex-shrink-0"
+                         t-att-class="{ 'o_record_selected': this.isExternalMediaSelected(media) }"
+                         t-att-data-source="media.source"
+                         t-att-title="media.name"
+                         tabindex="0"
+                         t-on-click="() => this.toggleExternalMedia(media)"
+                         t-on-keydown="(ev) => this.onExternalMediaKeydown(ev, media)">
+                    <aside class="o_kanban_image">
+                        <div class="o_kanban_image_wrapper">
+                            <img t-att-src="media.thumbnailUrl" t-att-alt="media.name" loading="lazy"/>
+                        </div>
+                    </aside>
+                    <a t-if="media.author" class="o_media_manager_external_author position-absolute bottom-0 start-0 end-0 px-2 text-truncate"
+                       t-att-href="media.authorUrl" target="_blank" t-on-click.stop="() => {}" t-out="media.author"/>
+                </article>
+                <div t-foreach="this.state.externalErrors" t-as="error" t-key="error.source"
+                     class="o_media_manager_external_error w-100 my-2">
+                    <t t-if="error.Component" t-component="error.Component" t-props="error.props"/>
+                    <div t-else="" class="alert alert-info mb-0">
+                        <h4 t-out="error.title"/>
+                        <p t-if="error.subtitle" class="mb-0" t-out="error.subtitle"/>
+                    </div>
+                </div>
+                <div t-if="this.state.isFetchingExternalMedia or this.state.hasMoreExternalMedia" class="o_media_manager_external_load_more w-100 text-center my-2">
+                    <span t-if="this.state.isFetchingExternalMedia" class="oi oi-spin" data-icon="autorenew" title="Loading..."/>
+                    <button t-else="" type="button" class="btn btn-secondary" t-on-click="() => this.loadExternalMedia()">Load more results</button>
+                </div>
+            </t>
+        </xpath>
     </t>
 
 </templates>

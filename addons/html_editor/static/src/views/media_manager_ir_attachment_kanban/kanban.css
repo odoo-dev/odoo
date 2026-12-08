@@ -1,12 +1,12 @@
 .media-manager-kanban-view>main.o_content {
     padding-top: 16px;
-    .o_kanban_record {
+    .o_kanban_record, .o_media_manager_external_card {
         --Card-min-width: 154px;
         --KanbanRecord-width : 160px;
         --KanbanRecord--small-width : var(--KanbanRecord-width);
         height: var(--KanbanRecord-width);
     }
-    .o_kanban_renderer .o_kanban_record.o_kanban_attachment {
+    .o_kanban_renderer :is(.o_kanban_record, .o_media_manager_external_card).o_kanban_attachment {
         aside.o_kanban_image {
             width: 150px;
             height: 150px;
@@ -110,6 +110,22 @@
                 color: color-mix(in srgb, var(--o-main-favorite-color) 65%, var(--o-gray-600));
             }
         }
+    }
+}
+
+/* the results of the external sources (see searchExternalMedia), as the attachments */
+.media-manager-kanban-view .o_media_manager_external_card {
+    width: var(--KanbanRecord-width);
+    margin: var(--KanbanRecord-margin-v) var(--KanbanRecord-margin-h);
+    border: var(--border-width) solid var(--border-color);
+    background-color: var(--o-view-background-color);
+    cursor: pointer;
+    &.o_record_selected {
+        outline: 3px solid var(--KanbanColumn__highlight-selected-border);
+    }
+    .o_media_manager_external_author {
+        background-color: rgba(255, 255, 255, 0.8);
+        font-size: smaller;
     }
 }
 

@@ -17,7 +17,9 @@ import {
 } from "@html_editor/main/media/video/video_providers";
 import { onPatched, onWillStart, signal, t, usePlugin, useProps } from "@odoo/owl";
 import { useDebounced } from "@web/core/utils/timing";
+import { KeepLast } from "@web/core/utils/concurrency";
 import { _t } from "@web/core/l10n/translation";
+import { getExternalMediaSources, interleave } from "./external_media";
 
 /** The filters of the search view toggled from the side panel (see media_manager_views.xml). */
 const SIDE_PANEL_FILTERS = ["my_media_filter", "favorites_filter", "last_7_days_filter"];
@@ -29,6 +31,11 @@ export const MediaManagerKanbanRendererProps = {
     // the kinds of media that can be imported: IMAGE_TYPE (upload, url) and
     // VIDEO_TYPE (url of a third party platform). Default: the images.
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // list the results of the external sources (media library, Unsplash...)
+    // after the attachments matching a searched text
+    useMediaLibrary: t.boolean().optional(),
+    // called with the chosen external media and the text they were found with
+    onExternalSelectionChanged: t.function().optional(),
     // called with each uploaded attachment, as by the media dialog
     onAttachmentChange: t.function().optional(),
 };
@@ -70,6 +77,30 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
                 this.urlInputRef()?.focus();
             }
         });
+
+        // the results of the external sources for the searched text
+        this.state.externalMedia = [];
+        this.state.externalErrors = [];
+        this.state.selectedExternalMediaKeys = [];
+        this.state.isFetchingExternalMedia = false;
+        this.state.hasMoreExternalMedia = false;
+        this.externalQuery = "";
+        // the results of each source: { media, hasMore }
+        this.externalResults = {};
+        this.keepLastExternalMedia = new KeepLast();
+        // not awaited: the attachments are displayed without waiting for them
+        onWillStart(() => {
+            this.searchExternalMedia();
+        });
+        useBus(this.env.searchModel, "update", () => this.searchExternalMedia());
+    }
+
+    get showNoContentHelper() {
+        return (
+            super.showNoContentHelper &&
+            !this.state.externalMedia.length &&
+            !this.state.externalErrors.length
+        );
     }
 
     /**
@@ -187,6 +218,141 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
                     mediaTagId: tag.id,
                 }))
         );
+    }
+
+    // -----------------
+    // External media :
+    // -----------------
+
+    /**
+     * @returns {string} the text searched in the names of the media (the
+     *      filters alone do not search the external sources)
+     */
+    get searchedText() {
+        const { query, searchItems } = this.env.searchModel;
+        return query
+            .filter(
+                ({ searchItemId, autocompleteValue }) =>
+                    searchItems[searchItemId].type === "field" &&
+                    searchItems[searchItemId].fieldName === "name" &&
+                    typeof autocompleteValue?.value === "string"
+            )
+            .map(({ autocompleteValue }) => autocompleteValue.value.trim())
+            .filter(Boolean)
+            .join(" ");
+    }
+
+    /** Search the external sources, when the searched text changed. */
+    async searchExternalMedia() {
+        const query = this.props.useMediaLibrary ? this.searchedText : "";
+        if (query === this.externalQuery) {
+            return;
+        }
+        this.externalQuery = query;
+        this.externalResults = {};
+        this.state.externalMedia = [];
+        this.state.externalErrors = [];
+        this.state.hasMoreExternalMedia = false;
+        this.setSelectedExternalMedia([]);
+        if (query) {
+            await this.loadExternalMedia();
+        } else {
+            // forget the search in progress
+            this.keepLastExternalMedia.add(Promise.resolve());
+            this.state.isFetchingExternalMedia = false;
+        }
+    }
+
+    /**
+     * Load the next results of the sources which have more, after those
+     * already listed.
+     */
+    async loadExternalMedia() {
+        const query = this.externalQuery;
+        const sources = getExternalMediaSources().filter(
+            ([name]) => this.externalResults[name]?.hasMore ?? true
+        );
+        this.state.isFetchingExternalMedia = true;
+        const results = await this.keepLastExternalMedia.add(
+            Promise.all(
+                sources.map(async ([name, source]) => {
+                    const offset = this.externalResults[name]?.media.length ?? 0;
+                    try {
+                        return [
+                            name,
+                            await source.search(query, offset, {
+                                env: this.env,
+                                reload: () => this.reloadExternalMedia(),
+                            }),
+                        ];
+                    } catch {
+                        return [name, { media: [], hasMore: false }];
+                    }
+                })
+            )
+        );
+        // (not reached when another search started meanwhile)
+        const newMedia = [];
+        for (const [name, { media, hasMore, error }] of results) {
+            if (error) {
+                this.state.externalErrors.push({ source: name, ...error });
+            }
+            const previous = this.externalResults[name]?.media ?? [];
+            this.externalResults[name] = {
+                media: [...previous, ...media],
+                hasMore: !error && hasMore,
+            };
+            newMedia.push(media);
+        }
+        this.state.externalMedia.push(...interleave(newMedia));
+        this.state.hasMoreExternalMedia = Object.values(this.externalResults).some(
+            (result) => result.hasMore
+        );
+        this.state.isFetchingExternalMedia = false;
+    }
+
+    /** Search the external sources again, e.g. once one of them is set up. */
+    async reloadExternalMedia() {
+        this.externalQuery = "";
+        await this.searchExternalMedia();
+    }
+
+    /** @param {import("./external_media").ExternalMedia} media */
+    getExternalMediaKey(media) {
+        return `${media.source}_${media.id}`;
+    }
+
+    /** @param {import("./external_media").ExternalMedia} media */
+    isExternalMediaSelected(media) {
+        return this.state.selectedExternalMediaKeys.includes(this.getExternalMediaKey(media));
+    }
+
+    /** @param {import("./external_media").ExternalMedia} media */
+    toggleExternalMedia(media) {
+        const key = this.getExternalMediaKey(media);
+        const keys = this.state.selectedExternalMediaKeys;
+        this.setSelectedExternalMedia(
+            keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]
+        );
+    }
+
+    /**
+     * @param {KeyboardEvent} ev
+     * @param {import("./external_media").ExternalMedia} media
+     */
+    onExternalMediaKeydown(ev, media) {
+        if (ev.key === "Enter") {
+            this.toggleExternalMedia(media);
+        }
+    }
+
+    /** @param {string[]} keys */
+    setSelectedExternalMedia(keys) {
+        this.state.selectedExternalMediaKeys = keys;
+        const media = this.state.externalMedia.filter((item) =>
+            keys.includes(this.getExternalMediaKey(item))
+        );
+        this.props.onExternalSelectionChanged?.(media, this.externalQuery);
     }
 
     // -----------------

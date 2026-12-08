@@ -2,6 +2,7 @@ import { _t } from "@web/core/l10n/translation";
 import { omit } from "@web/core/utils/objects";
 import { getRecordDomain } from "@html_editor/main/media/media_manager/domain_helper";
 import { IMAGE_TYPE, MEDIA_TYPES } from "@html_editor/main/media/media_manager/helpers";
+import { saveExternalMedia } from "@html_editor/views/media_manager_ir_attachment_kanban/external_media";
 
 import {
     SelectCreateDialog,
@@ -15,6 +16,9 @@ export const mediaManagerDialogProps = {
     baseResId: t.number(),
     // the kinds of media that can be imported
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // list the results of the external sources (media library, Unsplash...)
+    // when a text is searched
+    useMediaLibrary: t.boolean().optional(),
     // called with each uploaded attachment (e.g. to attach it to a message)
     onAttachmentChange: t.function().optional(),
 };
@@ -36,6 +40,20 @@ export class MediaManagerDialog extends SelectCreateDialog {
                 this.select(resIds);
             }
         };
+
+        // the chosen media of the external sources, saved as attachments when
+        // the selection is confirmed
+        this.externalMedia = [];
+        this.externalQuery = "";
+        this.state.externalMediaCount = 0;
+        this.onExternalSelectionChanged = (media, query) => {
+            this.externalMedia = media;
+            this.externalQuery = query;
+            this.state.externalMediaCount = media.length;
+            if (media.length && !this.props.multiSelect) {
+                this.select([]);
+            }
+        };
     }
 
     get viewProps() {
@@ -47,16 +65,45 @@ export class MediaManagerDialog extends SelectCreateDialog {
             baseResId: this.props.baseResId,
             allowedMediaTypes: this.props.allowedMediaTypes ?? [IMAGE_TYPE],
             onSelectionChanged: this.onSelectionChanged,
+            useMediaLibrary: !!this.props.useMediaLibrary,
+            onExternalSelectionChanged: this.onExternalSelectionChanged,
             onAttachmentChange: this.props.onAttachmentChange,
         };
         return props;
     }
 
     async select(resIds) {
-        const records = this.records.filter((rec) => resIds.includes(rec.id));
-        if (this.props.onSelected) {
-            this.executeOnceAndClose(() => this.props.onSelected(resIds, records));
+        if (!this.props.onSelected) {
+            return;
         }
+        this.executeOnceAndClose(async () => {
+            const records = this.records.filter((rec) => resIds.includes(rec.id));
+            // the external media become attachments, given as the records of
+            // the kanban view
+            const attachments = await saveExternalMedia(this.externalMedia, {
+                query: this.externalQuery,
+                resModel: this.props.baseResModel,
+                // none when the edited record is not saved yet
+                resId: this.props.baseResId > 0 ? this.props.baseResId : false,
+                env: this.env,
+            });
+            for (const attachment of attachments) {
+                records.push({
+                    id: attachment.id,
+                    mimetype: attachment.mimetype,
+                    public: attachment.public,
+                    access_token: attachment.access_token,
+                    url: attachment.url,
+                    local_url: attachment.image_src,
+                    image_src: attachment.image_src,
+                    display_name: attachment.description || attachment.name,
+                });
+            }
+            await this.props.onSelected(
+                records.map((record) => record.id),
+                records
+            );
+        });
     }
 }
 

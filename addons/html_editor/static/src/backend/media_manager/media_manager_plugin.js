@@ -19,6 +19,7 @@ import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
 import { chooseVideoOptions } from "@html_editor/main/media/video/video_options_dialog/video_options_dialog";
 import { loadImage } from "@html_editor/utils/image_processing";
 import { closestElement } from "@html_editor/utils/dom_traversal";
+import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
 import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
 import {
     getBaseResId,
@@ -82,6 +83,50 @@ export class MediaManagerPlugin extends MediaPlugin {
             mediaTypes.push(VIDEO_TYPE);
         }
         return mediaTypes;
+    }
+
+    /**
+     * Whether the media manager lists the media of the external sources
+     * (media library, Unsplash...) for a searched text: in the html fields and
+     * the views, as the media dialog did, unless the editor config or the
+     * caller decide.
+     *
+     * @param {Object} recordInfo the edited record ({ resModel, field, type, ... })
+     * @param {Object} params see `openMediaManager`
+     * @returns {boolean}
+     */
+    useMediaLibrary(recordInfo, params) {
+        const { resModel, field, type } = recordInfo;
+        return !!(
+            params.useMediaLibrary ??
+            this.config.mediaModalParams?.useMediaLibrary ??
+            (field && ((resModel === "ir.ui.view" && field === "arch") || type === "html"))
+        );
+    }
+
+    /**
+     * The illustrations of the media library are dynamic SVGs: their url
+     * gives their colors, set to those of the edited document.
+     *
+     * @param {string} url
+     * @returns {string}
+     */
+    getThemeColoredUrl(url) {
+        if (!url?.startsWith("/html_editor/shape/") && !url?.startsWith("/web_editor/shape/")) {
+            return url;
+        }
+        const coloredUrl = new URL(url, window.location.origin);
+        const htmlStyle = getHtmlStyle(this.document);
+        for (const key of [...coloredUrl.searchParams.keys()]) {
+            const match = key.match(/^c([1-5])$/);
+            if (match) {
+                coloredUrl.searchParams.set(
+                    key,
+                    getCSSVariableValue(`o-color-${match[1]}`, htmlStyle)
+                );
+            }
+        }
+        return coloredUrl.pathname + coloredUrl.search;
     }
 
     /**
@@ -157,6 +202,8 @@ export class MediaManagerPlugin extends MediaPlugin {
      * @param {Object} [params.searchDefaults] the filters of the search view
      *      active by default, e.g. `{ my_media_filter: 1 }` (as the
      *      `search_default_*` keys of a context)
+     * @param {boolean} [params.useMediaLibrary] whether the media of the
+     *      external sources are listed for a searched text, see `useMediaLibrary`
      * @param {Object} [params.videoOptions] the options of the chosen videos
      *      (autoplay, loop, hideControls, ...), not set by the user then (e.g.
      *      a background video).
@@ -206,6 +253,7 @@ export class MediaManagerPlugin extends MediaPlugin {
                 onAttachmentChange: this.config.onAttachmentChange,
             }),
             multiSelect,
+            useMediaLibrary: this.useMediaLibrary(recordInfo, params),
             onSelected: async (resIds, records) => {
                 if (!records.length) {
                     return;
@@ -233,7 +281,7 @@ export class MediaManagerPlugin extends MediaPlugin {
                         }
                         continue;
                     }
-                    const src = record.image_src || record.local_url;
+                    const src = this.getThemeColoredUrl(record.image_src || record.local_url);
                     // as the media dialog: with the name of the file
                     const imageEl = await loadImage(src);
                     imageEl.src = await this.getAccessibleSrc(src, record);

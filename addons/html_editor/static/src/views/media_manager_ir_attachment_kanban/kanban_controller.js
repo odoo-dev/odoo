@@ -7,6 +7,8 @@ export const MediaManagerKanbanControllerProps = {
     baseResModel: t.string(),
     baseResId: t.number().optional(),
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    useMediaLibrary: t.boolean().optional(),
+    onExternalSelectionChanged: t.function().optional(),
     onAttachmentChange: t.function().optional(),
 };
 export class MediaManagerKanbanController extends KanbanController {
