@@ -13,8 +13,10 @@ import {
 import {
     getVideoMimetype,
     matchPlatformUrl,
+    matchVideoUrl,
     PLATFORMS,
 } from "@html_editor/main/media/video/video_providers";
+import { VideoFile } from "@html_editor/main/media/video/providers/video_file";
 import { onPatched, onWillStart, signal, t, usePlugin, useProps } from "@odoo/owl";
 import { useDebounced } from "@web/core/utils/timing";
 import { KeepLast } from "@web/core/utils/concurrency";
@@ -31,6 +33,8 @@ export const MediaManagerKanbanRendererProps = {
     // the kinds of media that can be imported: IMAGE_TYPE (upload, url) and
     // VIDEO_TYPE (url of a third party platform). Default: the images.
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // the url of a video file can also be imported as a video
+    allowVideoFile: t.boolean().optional(),
     // list the results of the external sources (media library, Unsplash...)
     // after the attachments matching a searched text
     useMediaLibrary: t.boolean().optional(),
@@ -114,18 +118,22 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     /**
      * @param {string} url
      * @returns {Promise<{ isValidUrl: boolean, isValidImageFormat: boolean, videoMatch: Object|null }>}
-     *      `videoMatch` is the platform of a video url (see `matchPlatformUrl`),
+     *      `videoMatch` is the provider of a video url (see `matchVideoUrl`),
      *      when the videos can be imported
      */
     async validateUrl(url) {
         const path = url.split("?")[0];
         const isValidUrl = isHttpUrl(path);
+        const canImportVideo = isValidUrl && this.canImport(VIDEO_TYPE);
         // the video platforms urls are pages, not images
-        const videoMatch =
-            (isValidUrl && this.canImport(VIDEO_TYPE) && matchPlatformUrl(url)) || null;
+        let videoMatch = (canImportVideo && matchPlatformUrl(url)) || null;
 
         const isValidImageFormat =
             isValidUrl && !videoMatch && this.canImport(IMAGE_TYPE) && (await canLoadImage(path));
+        if (canImportVideo && !videoMatch && !isValidImageFormat && this.props.allowVideoFile) {
+            // checking a video file loads it, only done when it is no image
+            videoMatch = await matchVideoUrl(url, { allowVideoFile: true });
+        }
         return { isValidUrl, isValidImageFormat, videoMatch };
     }
 
@@ -364,6 +372,14 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     }
 
     get urlWarningTitle() {
+        if (this.state.urlImportType === VIDEO_TYPE && this.props.allowVideoFile) {
+            return _t(
+                "The URL does not seem to be a video file or a video of a supported platform: %s",
+                Object.values(PLATFORMS)
+                    .map((platform) => platform.name)
+                    .join(", ")
+            );
+        }
         if (this.state.urlImportType === VIDEO_TYPE) {
             return _t(
                 "The URL does not seem to be a video of a supported platform: %s",
@@ -471,13 +487,18 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     }
 
     /**
-     * Store the url of a platform's video, the platform being given by the
-     * mimetype.
+     * Store the url of a video: the platform of a platform's video is given by
+     * the mimetype, that of a video file is guessed from its url (see
+     * `attachment_create`).
      *
      * @param {string} url
-     * @param {{ provider: typeof PLATFORMS[string], urlMatch: Array }} videoMatch
+     * @param {{ provider: typeof VIDEO_PROVIDERS[string], urlMatch: Array }} videoMatch
      */
     async uploadVideoUrl(url, { provider, urlMatch }) {
+        if (provider === VideoFile) {
+            await this.uploadUrl(url);
+            return;
+        }
         const { videoId } = provider.getVideoUrlData(urlMatch);
         const uploadData = {
             resModel: this.props.baseResModel,

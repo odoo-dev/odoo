@@ -18,7 +18,11 @@ from odoo.http.stream import STATIC_CACHE_LONG
 from odoo.tools.image import image_process
 from odoo.tools.mimetypes import guess_mimetype
 
-from ..models.ir_attachment import SUPPORTED_IMAGE_MIMETYPES, SUPPORTED_VIDEO_URL_MIMETYPES
+from ..models.ir_attachment import (
+    SUPPORTED_IMAGE_MIMETYPES,
+    SUPPORTED_VIDEO_FILE_MIMETYPES,
+    SUPPORTED_VIDEO_URL_MIMETYPES,
+)
 from ..tools import search_icons
 from .svg_utils import get_shape_svg, make_shaped_image, update_svg_colors
 from odoo.addons.iap.tools import iap_tools
@@ -121,12 +125,13 @@ def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False
         })
         # The code issues a HEAD request to retrieve headers from the URL.
         # This approach is beneficial when the URL doesn't conclude with an
-        # image extension. By verifying the MIME type, the code ensures that
-        # only supported image types are incorporated into the data.
+        # image or video extension. By verifying the MIME type, the code
+        # ensures that only supported image and video file types are
+        # incorporated into the data.
         response = requests.head(url, timeout=10)
         if response.status_code == 200:
             mime_type = response.headers.get('content-type')
-            if mime_type in SUPPORTED_IMAGE_MIMETYPES:
+            if mime_type in SUPPORTED_IMAGE_MIMETYPES or mime_type in SUPPORTED_VIDEO_FILE_MIMETYPES:
                 attachment_data['mimetype'] = mime_type
     else:
         raise UserError(_("You need to specify either data or url to create an attachment."))

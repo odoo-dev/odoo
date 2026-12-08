@@ -2,6 +2,7 @@ import { Plugin } from "@html_editor/plugin";
 import { VideoSelector } from "@html_editor/main/media/media_dialog/video_selector";
 import {
     getVideoElementData,
+    matchKnownVideoUrl,
     matchPlatformUrl,
     renderVideoElements,
     VIDEO_CLASS,
@@ -76,17 +77,21 @@ export class VideoPlugin extends Plugin {
     }
 
     /**
-     * Build the element of a platform's video from its url.
+     * Build the element of a video from its url.
      *
      * @param {Object} params
      * @param {string} params.url
+     * @param {boolean} [params.isVideoFile] whether the url is a video file
      * @param {Object} [params.options] the options of the video, overriding
      *      those of its url
      * @returns {HTMLElement|undefined} undefined if the url is not the video
-     *      of a supported platform
+     *      of a supported platform, or a video file when they are not allowed
      */
-    createVideoElementFromUrl({ url, options }) {
-        const match = matchPlatformUrl(url);
+    createVideoElementFromUrl({ url, isVideoFile = false, options }) {
+        if (isVideoFile && !this.config.allowVideoFile) {
+            return;
+        }
+        const match = matchKnownVideoUrl(url, { isVideoFile });
         if (!match) {
             return;
         }
@@ -98,7 +103,7 @@ export class VideoPlugin extends Plugin {
     }
 
     /**
-     * Edit the options of a platform's video of the document (built by
+     * Edit the options of a video of the document (built by
      * `renderVideoElements`, the embedded videos have their own menu).
      *
      * @param {HTMLElement} videoEl

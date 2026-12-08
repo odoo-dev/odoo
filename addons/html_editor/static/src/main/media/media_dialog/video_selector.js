@@ -56,7 +56,7 @@ class VideoIframe extends Component {
     });
 }
 
-class VideoFilePreview extends Component {
+export class VideoFilePreview extends Component {
     static template = "html_editor.VideoFilePreview";
     props = useProps({
         src: t.string(),

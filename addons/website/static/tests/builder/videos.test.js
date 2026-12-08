@@ -1,6 +1,6 @@
 import { expect, test } from "@odoo/hoot";
-import { dblclick, waitFor, waitForNone } from "@odoo/hoot-dom";
-import { contains } from "@web/../tests/web_test_helpers";
+import { dblclick, queryOne, waitFor, waitForNone } from "@odoo/hoot-dom";
+import { contains, MockServer } from "@web/../tests/web_test_helpers";
 import {
     CARD,
     VIDEO_CARD,
@@ -76,4 +76,66 @@ test("Description option sets the video description", async () => {
         "data-video-description",
         "My video description"
     );
+});
+
+const VIDEO_FILE_SRC = "https://example.com/video/my-video.mp4";
+const VIDEO_FILE_CARD = `${CARD}:has(.o_image[title='my-video.mp4'])`;
+
+/** A video file of the website media library (the website builder allows them). */
+function createVideoFileAttachment() {
+    MockServer.env["ir.attachment"].create({
+        name: "my-video.mp4",
+        mimetype: "video/mp4",
+        type: "url",
+        url: VIDEO_FILE_SRC,
+        local_url: VIDEO_FILE_SRC,
+        public: true,
+    });
+}
+
+test("insert a video file from the media manager", async () => {
+    await setupWebsiteBuilder(`
+        <div>
+            <div class="media_iframe_video o_snippet_drop_in_only">
+                <div class="css_editable_mode_display"></div>
+                <div class="media_iframe_video_size"></div>
+                <iframe frameborder="0" allowfullscreen="allowfullscreen" aria-label="Video"></iframe>
+            </div>
+        </div>
+    `);
+    createVideoFileAttachment();
+    await dblclick(":iframe iframe");
+    await waitForMediaManager();
+    await contains(`${VIDEO_FILE_CARD} .o_kanban_image`).click();
+    await waitFor(`${OPTIONS_DIALOG} .o_video_options_preview video`);
+    // the fullscreen button of a native player cannot be hidden
+    expect(`${OPTIONS_DIALOG} [data-option='hideFullscreen']`).toHaveCount(0);
+    await contains(`${OPTIONS_DIALOG} [data-option='loop'] input[type=checkbox]`).click();
+    await contains(`${OPTIONS_DIALOG} .modal-footer .btn-primary:contains(Insert)`).click();
+    await waitForNone(".modal");
+
+    const videoEl = await waitFor(":iframe .media_iframe_video video");
+    expect(":iframe .media_iframe_video iframe").toHaveCount(0);
+    expect(videoEl).toHaveAttribute("src", VIDEO_FILE_SRC);
+    expect(videoEl).toHaveAttribute("loop");
+    expect(queryOne(":iframe .media_iframe_video").dataset.platform).toBe("video_file");
+});
+
+test("a video file is replaced by another video", async () => {
+    await setupWebsiteBuilder(`
+        <div>
+            <div class="media_iframe_video o_snippet_drop_in_only" data-platform="video_file">
+                <div class="css_editable_mode_display"></div>
+                <div class="media_iframe_video_size"></div>
+                <video src="${VIDEO_FILE_SRC}" playsinline="" contenteditable="false" loop=""></video>
+            </div>
+        </div>
+    `);
+    createVideoFileAttachment();
+    await dblclick(":iframe video");
+    await waitForMediaManager();
+    // the videos of the platforms and the video files, no image
+    expect(VIDEO_FILE_CARD).toHaveCount(1);
+    expect(VIDEO_CARD).toHaveCount(3);
+    expect(CARD).toHaveCount(4);
 });

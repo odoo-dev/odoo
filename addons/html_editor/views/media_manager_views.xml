@@ -68,7 +68,9 @@
                                 <t t-elif="record.type.raw_value == 'url' and record.mimetype.value.startsWith('video/x-')">
                                     <field name="url" widget="media_manager_video_thumbnail"/>
                                 </t>
-                                <div t-else="" class="o_image o_image_thumbnail" t-att-data-mimetype="record.mimetype.value"/>
+                                <!-- e.g. the video files, added by url -->
+                                <div t-else="" class="o_image o_image_thumbnail" t-att-data-mimetype="record.mimetype.value"
+                                     t-att-title="record.name.raw_value"/>
                             </div>
                         </aside>
                         <main class="position-absolute" >

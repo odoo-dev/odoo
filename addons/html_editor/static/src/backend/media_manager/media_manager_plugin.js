@@ -3,11 +3,13 @@ import { Domain } from "@web/core/domain";
 import {
     getRecordDomain,
     IMAGES_DOMAIN,
+    VIDEO_FILES_DOMAIN,
     VIDEOS_DOMAIN,
 } from "@html_editor/main/media/media_manager/domain_helper";
 import {
     VIDEO_CLASS,
     VIDEO_ELEMENT_SELECTOR,
+    VIDEO_FILE_MIMETYPES,
     VIDEO_URL_MIMETYPES,
 } from "@html_editor/main/media/video/video_providers";
 import { applyMediaClasses } from "@html_editor/main/media/media_dialog/media_dialog_utils";
@@ -45,7 +47,7 @@ const MEDIA_TYPE_DOMAINS = {
  */
 
 /**
- * @typedef {((params: { url: string, options?: Object }) => HTMLElement|undefined)[]} media_manager_video_element_providers
+ * @typedef {((params: { url: string, isVideoFile?: boolean, options?: Object }) => HTMLElement|undefined)[]} media_manager_video_element_providers
  * Build the element of a video chosen in the media manager, with its options
  * (see VideoPlugin). The videos are only listed when there is a provider.
  */
@@ -69,6 +71,20 @@ export class MediaManagerPlugin extends MediaPlugin {
             }
         }
         return getRecordDomain(recordInfo.resModel, getBaseResId(recordInfo.resId));
+    }
+
+    /**
+     * The media of a kind: the videos are those of the platforms, and the
+     * video files when the editor allows them (`allowVideoFile`).
+     *
+     * @param {import("@html_editor/main/media/media_manager/helpers").MediaType} type
+     * @returns {Array}
+     */
+    getMediaTypeDomain(type) {
+        if (type === VIDEO_TYPE && this.config.allowVideoFile) {
+            return Domain.or([VIDEOS_DOMAIN, VIDEO_FILES_DOMAIN]).toList();
+        }
+        return MEDIA_TYPE_DOMAINS[type];
     }
 
     /**
@@ -233,7 +249,7 @@ export class MediaManagerPlugin extends MediaPlugin {
         );
         const domain = Domain.and([
             this.getDomain(recordInfo),
-            Domain.or(allowedMediaTypes.map((type) => MEDIA_TYPE_DOMAINS[type])),
+            Domain.or(allowedMediaTypes.map((type) => this.getMediaTypeDomain(type))),
         ]).toList();
         // a custom `save` gets a single element, unless it asks for several
         // (`multiImages`, as with the media dialog)
@@ -249,6 +265,7 @@ export class MediaManagerPlugin extends MediaPlugin {
             context: { ...dialogProps.context, ...Object.fromEntries(searchDefaults) },
             domain,
             allowedMediaTypes,
+            allowVideoFile: !!this.config.allowVideoFile,
             ...(this.config.onAttachmentChange && {
                 onAttachmentChange: this.config.onAttachmentChange,
             }),
@@ -260,12 +277,14 @@ export class MediaManagerPlugin extends MediaPlugin {
                 }
                 const elements = [];
                 for (const record of records) {
-                    if (VIDEO_URL_MIMETYPES.includes(record.mimetype)) {
+                    const isVideoFile = VIDEO_FILE_MIMETYPES.includes(record.mimetype);
+                    if (isVideoFile || VIDEO_URL_MIMETYPES.includes(record.mimetype)) {
                         const options =
                             params.videoOptions ??
                             (
                                 await chooseVideoOptions(this.dependencies.dialog.addDialog, {
                                     url: record.url,
+                                    isVideoFile,
                                 })
                             )?.options;
                         if (!options) {
@@ -274,6 +293,7 @@ export class MediaManagerPlugin extends MediaPlugin {
                         }
                         const videoEl = this.createVideoElement(videoElementProviders, {
                             url: record.url,
+                            isVideoFile,
                             options,
                         });
                         if (videoEl) {
@@ -315,7 +335,7 @@ export class MediaManagerPlugin extends MediaPlugin {
 
     /**
      * @param {media_manager_video_element_providers} providers
-     * @param {{ url: string, options?: Object }} params
+     * @param {{ url: string, isVideoFile?: boolean, options?: Object }} params
      * @returns {HTMLElement|undefined}
      */
     createVideoElement(providers, params) {

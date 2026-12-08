@@ -31,6 +31,14 @@ SUPPORTED_VIDEO_URL_MIMETYPES = {
     'video/x-youtube',
 }
 
+# The video files the browsers can play, stored as url attachments (see
+# VideoFile.playableMimetypes in static/src/main/media/video/providers/video_file.js).
+SUPPORTED_VIDEO_FILE_MIMETYPES = {
+    'video/mp4',
+    'video/ogg',
+    'video/webm',
+}
+
 
 class IrAttachment(models.Model):
     _inherit = "ir.attachment"

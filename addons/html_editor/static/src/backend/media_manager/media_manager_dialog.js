@@ -16,6 +16,8 @@ export const mediaManagerDialogProps = {
     baseResId: t.number(),
     // the kinds of media that can be imported
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
+    // the video files can be imported by url, with the videos
+    allowVideoFile: t.boolean().optional(),
     // list the results of the external sources (media library, Unsplash...)
     // when a text is searched
     useMediaLibrary: t.boolean().optional(),
@@ -64,6 +66,7 @@ export class MediaManagerDialog extends SelectCreateDialog {
             baseResModel: this.props.baseResModel,
             baseResId: this.props.baseResId,
             allowedMediaTypes: this.props.allowedMediaTypes ?? [IMAGE_TYPE],
+            allowVideoFile: !!this.props.allowVideoFile,
             onSelectionChanged: this.onSelectionChanged,
             useMediaLibrary: !!this.props.useMediaLibrary,
             onExternalSelectionChanged: this.onExternalSelectionChanged,

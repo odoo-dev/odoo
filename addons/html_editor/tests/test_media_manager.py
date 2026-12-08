@@ -119,3 +119,22 @@ class TestMediaManager(TransactionCase):
             attachment_create(Attachment, url=url, mimetype='image/png')
         with self.assertRaises(UserError):
             attachment_create(Attachment, name='video', data=b'data', mimetype='video/x-youtube')
+
+    def test_add_video_file_url(self):
+        Attachment = self.env['ir.attachment']
+        with patch('odoo.addons.html_editor.controllers.main.requests.head') as head:
+            head.return_value.status_code = 200
+            # the mimetype of a video file is that of its extension...
+            head.return_value.headers = {}
+            video = attachment_create(Attachment, url='https://www.example.com/videos/my-video.mp4')
+            # ... or the content type of its url
+            head.return_value.headers = {'content-type': 'video/webm'}
+            stream = attachment_create(Attachment, url='https://cdn.example.com/stream/123456')
+            # other content types are not kept
+            head.return_value.headers = {'content-type': 'video/x-msvideo'}
+            page = attachment_create(Attachment, url='https://cdn.example.com/page/123456')
+        self.assertRecordValues(video + stream + page, [
+            {'name': 'my-video.mp4', 'type': 'url', 'mimetype': 'video/mp4'},
+            {'name': '123456', 'type': 'url', 'mimetype': 'video/webm'},
+            {'name': '123456', 'type': 'url', 'mimetype': 'application/octet-stream'},
+        ])
