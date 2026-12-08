@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.FontWeightPicker">
+    <BuilderSelect action="this.props.action" actionParam="this.actionParam" disabled="this.props.disabled">
+        <BuilderSelectItem t-if="this.props.hasAuto" actionValue="null">
+            Auto
+        </BuilderSelectItem>
+        <t t-foreach="this.props.weights" t-as="weight" t-key="weight.value">
+            <BuilderSelectItem actionValue="`${weight.value}`">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span><t t-out="weight.label"/></span>
+                    <span>(<t t-out="weight.value"/>)</span>
+                </div>
+            </BuilderSelectItem>
+        </t>
+    </BuilderSelect>
+</t>
+
+</templates>

@@ -2125,6 +2125,10 @@ $o-selected-color-palettes-names: (
 // Website customizations
 //------------------------------------------------------------------------------
 
+// [PROP] The button types with their own values on Theme > Button (JS:
+// THEME_BUTTON_TYPES, Python: the theme reset).
+$o-btn-theme-types: ('primary', 'secondary');
+
 $o-base-website-values-palette: (
     'font-size-base': 1rem, // Need a set value as the value is used in bootstrap_overridden files
     'body-line-height': 1.5,
@@ -2163,12 +2167,13 @@ $o-base-website-values-palette: (
 
     'btn-primary-outline': false,
     'btn-secondary-outline': false,
-    'btn-primary-flat': false,
-    'btn-secondary-flat': false,
     'btn-primary-outline-border-width': 1px,
     'btn-secondary-outline-border-width': 1px,
-    'link-underline': 'hover', // 'never' / 'hover' / 'always'
-    'btn-ripple': false,
+    'link-underline': 'hover', // 'never' / 'hover' / 'always' / 'not-hover'
+    'btn-click-effect': 'none', // [PROP] 'none' / 'ripple'
+    'btn-hover-effect': 'darken', // [PROP] 'none' / 'darken' / 'lighter' / 'lift'
+    'link-hover-effect': 'darken', // [PROP] 'none' / 'darken' / 'lighter' / 'lift'
+    'link-click-effect': 'none', // [PROP] 'none' / 'ripple'
 
     'btn-padding-y': null, // Default to BS
     'btn-padding-x': null, // Default to BS
@@ -2183,6 +2188,13 @@ $o-base-website-values-palette: (
     'btn-border-radius': null, // Default to BS
     'btn-border-radius-sm': null, // Default to BS
     'btn-border-radius-lg': null, // Default to BS
+
+    // [PROP] Per-type keys (`btn-<type>-<prop>`): unset, a type uses the
+    // shared value above. Only the keys a select reads on `:root` are listed.
+    'btn-primary-border-style': 'solid',
+    'btn-primary-text-transform': 'none', // [PROP] 'none' / 'uppercase'
+    'btn-secondary-border-style': 'solid',
+    'btn-secondary-text-transform': 'none', // [PROP] 'none' / 'uppercase'
 
     'input-padding-y': null, // Default to BS
     'input-padding-x': null, // Default to BS
@@ -2208,6 +2220,8 @@ $o-base-website-values-palette: (
     'headings-font': null,
     'navbar-font': null,
     'buttons-font': null,
+    'buttons-primary-font': null,
+    'buttons-secondary-font': null,
 
     // Font weight mappings by context.
     'font-weight-normal': null, // Default to BS
@@ -2219,6 +2233,10 @@ $o-base-website-values-palette: (
     'display-font-weight-bold': null,
     'btn-font-weight': null, // Default to BS
     'btn-font-weight-bold': null,
+    'btn-primary-font-weight': null,
+    'btn-primary-font-weight-bold': null,
+    'btn-secondary-font-weight': null,
+    'btn-secondary-font-weight-bold': null,
 
     // Gradients
     'menu-gradient': null,
@@ -2284,6 +2302,8 @@ $o-font-aliases-to-keys: (
     'display-4': 'display-4-font',
     'navbar': 'navbar-font',
     'buttons': 'buttons-font',
+    'buttons-primary': 'buttons-primary-font',
+    'buttons-secondary': 'buttons-secondary-font',
 );
 $o-website-default-headings-font: 'Inter Tight';
 $o-website-values-palettes: (

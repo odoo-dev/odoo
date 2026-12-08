@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.ThemeButtonFontFamilyRow">
+    <t t-set="btnType" t-value="this.props.btnType"/>
+    <BuilderRow label.translate="Font Family">
+        <ThemeFontFamilyOption
+            cssVariable="`buttons-${btnType}-font`"
+            buttonIcon="'delete'"
+            buttonIconClass="'oi-filled'"
+            buttonTitle.translate="Reset to Default Font Family"/>
+    </BuilderRow>
+</t>
+
+<t t-name="website.ThemeButtonFontWeightRow">
+    <t t-set="btnType" t-value="this.props.btnType"/>
+    <ThemeFontWeightOption
+        regularVariables="[`btn-${btnType}-font-weight`]"
+        boldVariables="[`btn-${btnType}-font-weight-bold`]"
+        fontVariable="`buttons-${btnType}-font`"
+    />
+</t>
+
+<t t-name="website.ThemeButtonBorderConfigurator" t-inherit="html_builder.BorderConfiguratorOption" t-inherit-mode="primary">
+    <xpath expr="//BuilderNumberInput" position="replace">
+        <RevertOnClearNumberInput action="this.props.action" actionParam="this.getStyleActionParam('width')" unit="'px'" min="0" allowDecimals="false" composable="true"/>
+    </xpath>
+    <xpath expr="//BuilderColorPicker" position="replace">
+        <!-- [PROP] Inline size, as `.o_we_color_preview`, not reused: it looks clickable. -->
+        <span t-if="this.state.hasBorder" class="o_hb_btn_border_swatch d-block flex-shrink-0 rounded-circle"
+            t-att-data-tooltip="this.borderColorTooltip"
+            t-attf-style="width: var(--o-we-sidebar-content-field-colorpicker-size); height: var(--o-we-sidebar-content-field-colorpicker-size); border: var(--o-we-sidebar-content-field-border-width) solid var(--o-we-bg-darkest); cursor: not-allowed; background-color: {{ this.borderColor.value }};"/>
+    </xpath>
+</t>
+
+<t t-name="website.ThemeButtonPanel">
+    <t t-set="btnType" t-value="this.props.btnType"/>
+    <BuilderContext action="'customizeWebsiteVariable'">
+        <BuilderRow label.translate="Style">
+            <ButtonShapeSelect action="'customizeButtonStyle'" actionParam="btnType" defaultShape="'fill'"/>
+        </BuilderRow>
+        <ThemeButtonSelectRow label.translate="Text Style" btnType="btnType" prop="'text-transform'" items="this.textStyleItems"/>
+        <ThemeButtonFontFamilyRow btnType="btnType"/>
+        <ThemeButtonSizedRow label.translate="Font Size" btnType="btnType" inputs="this.inputs.fontSize"/>
+        <ThemeButtonFontWeightRow btnType="btnType"/>
+        <ThemeButtonSizedRow label.translate="Round Corners" btnType="btnType" inputs="this.inputs.roundCorners"/>
+        <ThemeButtonBorderConfigurator label.translate="Border" btnType="btnType"/>
+        <ThemeButtonSizedRow label.translate="Padding" btnType="btnType" inputs="this.inputs.padding"/>
+        <ThemeButtonSizedRow label.translate="Margin" btnType="btnType" inputs="this.inputs.margin"/>
+    </BuilderContext>
+</t>
+
+<t t-name="website.ThemeEffectRows">
+    <t t-foreach="this.kinds" t-as="kind" t-key="kind">
+        <t t-set="effect" t-value="this.effects[kind]"/>
+        <BuilderRow label="effect.label">
+            <BuilderSelect action="'customizeWebsiteVariable'" actionParam="`${this.props.target}-${effect.variable}`">
+                <t t-call="website.EffectRowItem"/>
+            </BuilderSelect>
+        </BuilderRow>
+    </t>
+</t>
+
+<t t-name="website.ThemeButtonOption">
+    <BuilderContext preview="false">
+        <t t-foreach="this.btnTypes" t-as="btnType" t-key="btnType.id">
+            <t t-set="rowId" t-value="this.getRowId(btnType.id)"/>
+            <BuilderRow label="btnType.label" highlightId="rowId">
+                <ButtonShapeSelect action="'customizeButtonStyle'" actionParam="btnType.id" defaultShape="'fill'"/>
+                <t t-call="html_builder.ButtonStylePanel" panelLabel="btnType.label" panelOpen="this.openPanelRowId === rowId">
+                    <ThemeButtonPanel btnType="btnType.id"/>
+                </t>
+            </BuilderRow>
+        </t>
+        <ThemeEffectRows/>
+    </BuilderContext>
+</t>
+
+</templates>

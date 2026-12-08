@@ -12,7 +12,7 @@ const BORDER_RADIUS_OPTIONS = [
 export class BorderConfigurator extends BaseOptionComponent {
     static template = "html_builder.BorderConfiguratorOption";
     static dependencies = ["builderActions"];
-    props = useProps({
+    static propShape = {
         label: t.string(),
         direction: t.string().optional(),
         withRoundCorner: t.boolean().optional(true),
@@ -21,7 +21,8 @@ export class BorderConfigurator extends BaseOptionComponent {
         action: t.string().optional("styleAction"),
         level: t.number().optional(),
         withRadiusPresets: t.boolean().optional(true),
-    });
+    };
+    props = useProps(this.constructor.propShape);
 
     setup() {
         super.setup();
@@ -40,7 +41,7 @@ export class BorderConfigurator extends BaseOptionComponent {
     }
     hasBorder(editingElement) {
         const { getAction } = this.dependencies.builderActions;
-        const styleActionValue = getAction("styleAction").getValue({
+        const styleActionValue = getAction(this.props.action).getValue({
             editingElement,
             params: {
                 mainParam: this.getStyleActionParam("width"),

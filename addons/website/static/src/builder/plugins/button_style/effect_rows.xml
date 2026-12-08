@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- [PROP] The items of an effect row's select (`effect`); EffectRows' itemProps gives their props. -->
+<t t-name="website.EffectRowItem">
+    <t t-foreach="effect.items" t-as="item" t-key="item.value">
+        <BuilderSelectItem t-props="this.itemProps(effect, item)"><t t-out="item.label"/></BuilderSelectItem>
+    </t>
+</t>
+
+</templates>

@@ -156,7 +156,7 @@
 <!-- Same reason: these option templates are defined in html_builder, so we xpath them here to place them in snippet_specific_options. -->
 <t t-inherit="website.BuilderOptions" t-inherit-mode="extension">
     <xpath expr="//t[@id='snippet_specific_options']" position="after">
-        <button_style_option selector="a.btn"/>
+        <website_button_style_option selector="a.btn"/>
         <alert_option
             template="html_builder.AlertOption"
             selector=".s_alert"/>

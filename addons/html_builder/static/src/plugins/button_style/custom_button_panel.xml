@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.CustomButtonPanel">
+    <BuilderContext action="'buttonInlineStyle'">
+        <ButtonSelectRow label.translate="Text Style" prop="'text-transform'" items="this.textStyleItems"/>
+        <ButtonSizedRow label.translate="Font Size" action="'buttonFontSize'" inputs="this.inputs.fontSize" saveUnit="this.saveUnit"/>
+        <ButtonSelectRow label.translate="Font Weight" prop="'font-weight'" items="this.fontWeightItems"/>
+        <ButtonSizedRow label.translate="Round Corners" inputs="this.inputs.roundCorners" saveUnit="this.saveUnit"/>
+        <BorderConfigurator label.translate="Border" action="'buttonInlineStyle'" withRoundCorner="false" withBSClass="false"/>
+        <ButtonSizedRow label.translate="Padding" action="'buttonPadding'" inputs="this.inputs.padding" saveUnit="this.saveUnit"/>
+    </BuilderContext>
+</t>
+
+</templates>

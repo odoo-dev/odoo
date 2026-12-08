@@ -632,11 +632,11 @@ registerWebsitePreviewTour(
             run: "click",
         },
         {
-            trigger: "[data-label=Shape] .o_hb_select_toggle",
+            trigger: "[data-label=Style] .o_hb_select_toggle",
             run: "click",
         },
         {
-            trigger: ".o_popover [data-action-value='rounded-pill']",
+            trigger: ".o_popover [data-action-value='outline']",
             run: "click",
         },
         {
@@ -649,7 +649,7 @@ registerWebsitePreviewTour(
         },
         {
             content: "Check the resulting button",
-            trigger: ":iframe .s_website_form_send.btn.btn-sm.btn-custom.rounded-pill",
+            trigger: ":iframe .s_website_form_send.btn.btn-sm.btn-outline-custom",
         },
         // Add a default value to a auto-fillable field.
         ...selectFieldByLabel("Your Name"),

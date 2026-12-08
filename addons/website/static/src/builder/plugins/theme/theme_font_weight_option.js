@@ -3,21 +3,13 @@ import { useDomState } from "@html_builder/core/utils";
 import { useProps, t } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { CustomizeWebsiteVariableAction } from "../customize_website_plugin";
+import { FontWeightPicker } from "../font/font_weight_picker";
 
 export function getParsedWeight(value) {
     if (value === "") {
         return null;
     }
     return parseInt(`${value}`.trim());
-}
-
-export class FontWeightPicker extends BaseOptionComponent {
-    static template = "website.FontWeightPicker";
-    props = useProps({
-        variables: t.array(),
-        weights: t.array(),
-        disabled: t.boolean().optional(false),
-    });
 }
 
 export class ThemeFontWeightOption extends BaseOptionComponent {

@@ -18,6 +18,7 @@ import { renderToElement } from "@web/core/utils/render";
 import { CompositeAction } from "@html_builder/core/composite_action_plugin";
 import { ImagePositionOverlay } from "@html_builder/plugins/image/image_position_overlay";
 import { loadImage } from "@html_editor/utils/image_processing";
+import { getThemeButtonStyle } from "./button_style/utils";
 
 /**
  * @typedef {((colors: string[]) => void)[]} on_website_color_updated_handlers
@@ -1097,6 +1098,10 @@ export class CustomizeWebsiteColorAction extends BuilderAction {
     }
 }
 
+/**
+ * [PROP] Sets a button type's Style on Theme > Button (Fill, Outline, ...), stored in the
+ * `btn-<type>-outline` website variable.
+ */
 export class CustomizeButtonStyleAction extends BuilderAction {
     static id = "customizeButtonStyle";
     static dependencies = ["customizeWebsite"];
@@ -1108,16 +1113,12 @@ export class CustomizeButtonStyleAction extends BuilderAction {
         return this.getValue({ params }) === value;
     }
     getValue({ params: { mainParam: which } }) {
-        const style = getHtmlStyle(this.document);
-        const isOutline = getCSSVariableValue(`btn-${which}-outline`, style);
-        const isFlat = getCSSVariableValue(`btn-${which}-flat`, style);
-        return isFlat === "true" ? "flat" : isOutline === "true" ? "outline" : "fill";
+        return getThemeButtonStyle(this.document, which);
     }
     async apply({ params: { mainParam: which, nullValue }, value }) {
         await this.dependencies.customizeWebsite.customizeWebsiteVariables(
             {
                 [`btn-${which}-outline`]: value === "outline" ? "true" : "false",
-                [`btn-${which}-flat`]: value === "flat" ? "true" : "false",
             },
             nullValue
         );

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.ButtonStyleOption">
+    <BuilderRow label.translate="Type">
+        <BuilderSelect action="'buttonTypeAction'">
+            <t t-foreach="this.buttonTypesData.slice(1)" t-as="opt" t-key="opt.type">
+                <BuilderSelectItem actionValue="opt.type" preview="opt.type !== 'custom'">
+                    <t t-call="html_builder.BuilderSelectItemWithEdit" editAction="opt.type === 'custom' ? false : this.getEditAction(opt.type)">
+                        <t t-out="opt.label"/>
+                    </t>
+                </BuilderSelectItem>
+            </t>
+        </BuilderSelect>
+        <t t-if="this.state.currentButtonType === 'custom'" t-call="html_builder.ButtonStylePanel" panelLabel="this.customPanelLabel">
+            <CustomButtonPanel/>
+        </t>
+    </BuilderRow>
+
+    <t t-if="this.state.currentButtonType === 'custom'">
+        <BuilderRow label.translate="Text" level="1">
+            <BuilderColorPicker action="'buttonTextColorAction'" actionParam="'color'" enabledTabs="['solid', 'custom']" />
+        </BuilderRow>
+        <BuilderRow label.translate="Fill" level="1">
+            <BuilderColorPicker action="'buttonFillColorAction'" actionParam="{ mainParam: 'background-color', allowImportant: false }" enabledTabs="['solid', 'custom', 'gradient']" />
+        </BuilderRow>
+    </t>
+
+    <BuilderRow label.translate="Size">
+        <BuilderSelect action="'buttonSizeAction'">
+            <t t-foreach="this.buttonSizesData" t-as="sizeData" t-key="sizeData.size">
+                <BuilderSelectItem actionValue="sizeData.size">
+                    <t t-out="sizeData.label"/>
+                </BuilderSelectItem>
+            </t>
+        </BuilderSelect>
+    </BuilderRow>
+    <BuilderRow label.translate="Style">
+        <ButtonShapeSelect withReset="this.shapeReset" defaultShape="this.defaultShape"/>
+    </BuilderRow>
+</t>
+
+</templates>

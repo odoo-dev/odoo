@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.WebsiteButtonFontFamilyPicker" t-inherit="html_builder.BuilderFontFamilyPicker" t-inherit-mode="primary">
+    <xpath expr="//t[@t-foreach='this.fonts']" position="attributes">
+        <attribute name="t-foreach">this.loadedFonts</attribute>
+    </xpath>
+    <xpath expr="//div[hasclass('o_we_add_font_btn')]" position="replace"/>
+</t>
+
+<t t-name="website.WebsiteButtonFontFamilyRow">
+    <BuilderRow label.translate="Font Family">
+        <WebsiteButtonFontFamilyPicker action="'buttonInlineStyle'" actionParam="'font-family'" valueParamName="'actionValue'"/>
+    </BuilderRow>
+</t>
+
+<t t-name="website.WebsiteButtonFontWeightRow">
+    <BuilderRow label.translate="Font Weight">
+        <!-- No × in the Custom panel (user 2026-12-14). -->
+        <FontWeightPicker
+            action="'buttonInlineStyle'"
+            actionParam="'font-weight'"
+            hasAuto="false"
+            weights="this.state.weights"/>
+    </BuilderRow>
+</t>
+
+<t t-name="website.ButtonEffectRows">
+    <t t-foreach="this.kinds" t-as="kind" t-key="kind">
+        <t t-set="effect" t-value="this.effects[kind]"/>
+        <BuilderRow label="effect.label">
+            <!-- No class: the theme's effect, shown as the label. Picking an effect, even the theme's, writes its class. -->
+            <ResetToDefaultSelect t-props="this.resetRows[kind]">
+                <t t-set-slot="default" t-slot-scope="select">
+                    <BuilderSelect>
+                        <t t-set-slot="fixedButton"><t t-out="this.getLabel(kind, select.state)"/></t>
+                        <t t-call="website.EffectRowItem"/>
+                    </BuilderSelect>
+                </t>
+            </ResetToDefaultSelect>
+        </BuilderRow>
+    </t>
+</t>
+
+<t t-name="website.WebsiteCustomButtonPanel" t-inherit="html_builder.CustomButtonPanel" t-inherit-mode="primary">
+    <xpath expr="//ButtonSelectRow[@label.translate='Text Style']" position="after">
+        <WebsiteButtonFontFamilyRow/>
+    </xpath>
+    <xpath expr="//ButtonSelectRow[@label.translate='Font Weight']" position="replace">
+        <WebsiteButtonFontWeightRow/>
+    </xpath>
+    <xpath expr="//ButtonSizedRow[@label.translate='Padding']" position="after">
+        <ButtonSizedRow label.translate="Margin" action="'websiteButtonMargin'" inputs="this.inputs.margin" saveUnit="this.saveUnit"/>
+    </xpath>
+</t>
+
+<t t-name="website.WebsiteButtonStyleOption" t-inherit="html_builder.ButtonStyleOption" t-inherit-mode="primary">
+    <xpath expr="//BuilderRow[@label.translate='Style']" position="after">
+        <ButtonEffectRows t-if="this.state.currentButtonType !== 'link'"/>
+    </xpath>
+</t>
+
+</templates>

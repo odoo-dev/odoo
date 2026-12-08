@@ -727,6 +727,11 @@ pre {
     background-color: transparent !important;
     background-image: none !important;
 }
+.btn-outline-custom[style*='--o-btn-custom-hover-color']:hover {
+    /* Over the fill, the text color of the button's Fill look, set inline
+       with the fill (its inline text color is the border's). */
+    color: var(--o-btn-custom-hover-color) !important;
+}
 
 @mixin o_full_screen_height {
     display: flex;

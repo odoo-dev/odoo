@@ -100,6 +100,49 @@ export function getNumericAndUnit(value) {
     }
     return [m[1].trim(), m[2].trim()];
 }
+
+// [PROP] Bootstrap's RFS settings (web/static/lib/bootstrap/scss/vendor/_rfs.scss), in px.
+const RFS_BASE = 20;
+const RFS_FACTOR = 10;
+const RFS_BREAKPOINT = 1200;
+const RFS_REM = 16;
+/**
+ * [PROP] Bootstrap's RFS (responsive font size) of a font size as a single CSS value,
+ * with no media query: a value up to 1.25rem stays as it is; a bigger one
+ * shrinks with the viewport below 1200px.
+ *
+ * e.g. rfs('2rem') -> 'min(2rem, calc(1.325rem + 0.9vw))'
+ *
+ * @param {string} value a length in px or rem
+ * @returns {string}
+ */
+export function rfs(value) {
+    const numericAndUnit = getNumericAndUnit(value);
+    if (!numericAndUnit || !["px", "rem"].includes(numericAndUnit[1])) {
+        return value;
+    }
+    const [number, unit] = numericAndUnit;
+    const px = parseFloat(number) * (unit === "rem" ? RFS_REM : 1);
+    if (px <= RFS_BASE) {
+        return value;
+    }
+    const minPx = RFS_BASE + (px - RFS_BASE) / RFS_FACTOR;
+    const vw = ((px - minPx) * 100) / RFS_BREAKPOINT;
+    // [PROP] 10 decimals, as Sass, to drop the float noise (1.3250000000000002).
+    const round = (n) => parseFloat(n.toFixed(10));
+    return `min(${value}, calc(${round(minPx / RFS_REM)}rem + ${round(vw)}vw))`;
+}
+/**
+ * [PROP] The font size an `rfs()` value was made from (its first `min()` value).
+ *
+ * e.g. parseRfs('min(2rem, calc(1.325rem + 0.9vw))') -> '2rem'
+ *
+ * @param {string} value
+ * @returns {string|null} null if `value` isn't a `min()`
+ */
+export function parseRfs(value) {
+    return value.match(/^min\(\s*([^,\s]+)\s*,/)?.[1] || null;
+}
 /**
  * Checks if two css values are equal.
  *

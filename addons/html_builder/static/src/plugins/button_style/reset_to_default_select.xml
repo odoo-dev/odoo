@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.ResetToDefaultSelect">
+    <t t-call-slot="default" state="this.state"/>
+    <BuilderButton t-if="this.state.differs" t-props="this.props.resetProps(this.state)"
+        title="this.resetTitle" preview="false" icon="'close'" className="'btn-danger-color-hover'"/>
+</t>
+
+</templates>

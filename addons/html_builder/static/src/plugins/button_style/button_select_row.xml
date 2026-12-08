@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.ButtonSelectRow">
+    <BuilderRow label="this.props.label" action="this.props.action" actionParam="this.param(this.props.prop)">
+        <BuilderSelect>
+            <t t-foreach="this.props.items" t-as="item" t-key="item.value">
+                <BuilderSelectItem actionValue="`${item.value}`"><t t-out="item.label"/></BuilderSelectItem>
+            </t>
+        </BuilderSelect>
+    </BuilderRow>
+</t>
+
+</templates>

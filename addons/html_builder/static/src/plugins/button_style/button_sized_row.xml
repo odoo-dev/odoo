@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="html_builder.ButtonSizedRow">
+    <BuilderRow label="this.props.label" action="this.props.action" observeCollapseContent="!this.sizes.length">
+        <t t-call="html_builder.ButtonSizedInputs" size="undefined"/>
+        <t t-set-slot="collapse">
+            <t t-foreach="this.sizes" t-as="btnSize" t-key="btnSize.size">
+                <BuilderRow label="btnSize.label" level="1">
+                    <t t-call="html_builder.ButtonSizedInputs" size="btnSize.size"/>
+                </BuilderRow>
+            </t>
+        </t>
+    </BuilderRow>
+</t>
+
+<t t-name="html_builder.ButtonSizedInputs">
+    <t t-foreach="this.props.inputs" t-as="input" t-key="input.prop">
+        <RevertOnClearNumberInput actionParam="this.param(input.prop, size)" unit="'px'" saveUnit="this.props.saveUnit" min="input.min" tooltip="input.tooltip" prefixIcon="input.icon"/>
+    </t>
+</t>
+
+</templates>

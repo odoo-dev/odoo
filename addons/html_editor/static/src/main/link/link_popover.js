@@ -22,6 +22,7 @@ import {
     BUTTON_SIZES,
     BUTTON_TYPES,
     computeButtonClasses,
+    DEFAULT_BUTTON_SHAPE,
     getButtonShape,
     getButtonSize,
     getButtonType,
@@ -124,7 +125,7 @@ export class LinkPopover extends Component {
             directDownload: true,
             isDocument: false,
             buttonSize: getButtonSize(linkElement),
-            buttonShape: getButtonShape(linkElement),
+            buttonShape: getButtonShape(linkElement) || DEFAULT_BUTTON_SHAPE,
             isImage: this.props.isImage,
             showReplaceTitleBanner: this.props.showReplaceTitleBanner,
             canReplaceTitle: !linkElement.querySelector(`img, ${ICON_SELECTOR}`),
@@ -494,7 +495,13 @@ export class LinkPopover extends Component {
         return computeButtonClasses(this.props.linkElement, {
             type: this.state.type,
             size: this.state.buttonSize,
-            shape: this.state.buttonShape,
+            // [PROP] Fill on a button with no style class keeps it bare;
+            // picked from Outline, it writes `btn-fill-<type>`.
+            shape:
+                this.state.buttonShape === DEFAULT_BUTTON_SHAPE &&
+                !getButtonShape(this.props.linkElement)
+                    ? ""
+                    : this.state.buttonShape,
         });
     }
 

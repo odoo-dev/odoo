@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<!-- [PROP] The brush that opens a button style panel (`panelLabel`, open at mount if `panelOpen`); the t-call body is the panel's content. -->
+<t t-name="html_builder.ButtonStylePanel">
+    <BuilderSlidingPanel label="panelLabel" icon="'brush'" extraClasses="'btn-primary oi oi-fw o_hb_btn_style_panel'" openByDefault="!!panelOpen">
+        <t t-set-slot="content"><t t-out="0"/></t>
+    </BuilderSlidingPanel>
+</t>
+
+</templates>
