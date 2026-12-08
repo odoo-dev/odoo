@@ -385,7 +385,12 @@ export class StaticList extends DataPoint {
                     return false;
                 }
                 if (canAbandon !== false && !validate) {
-                    this._abandonRecords([editedRecord], { force: true });
+                    const abandoned = this._abandonRecords([editedRecord], { force: true });
+                    if (abandoned.length) {
+                        // the parent record may hold values computed (by an onchange) while the
+                        // abandoned record was still in the list, so notify it of the removal
+                        await this._onUpdate();
+                    }
                 }
                 // if we still have an editedRecord, it means it hasn't been abandonned
                 editedRecord = this.editedRecord;
@@ -489,9 +494,17 @@ export class StaticList extends DataPoint {
     // Protected
     // -------------------------------------------------------------------------
 
+    /**
+     * @param {RelationalRecord[]} [records=this.records]
+     * @param {Object} [options]
+     * @param {boolean} [options.force=false]
+     * @returns {RelationalRecord[]} the abandoned records
+     */
     _abandonRecords(records = this.records, { force } = {}) {
+        const abandoned = [];
         for (const record of records) {
             if (record.canBeAbandoned && (force || !record._checkValidity())) {
+                abandoned.push(record);
                 const virtualId = record._virtualId;
                 const index = this._currentIds.findIndex((id) => id === virtualId);
                 this._currentIds.splice(index, 1);
@@ -511,6 +524,7 @@ export class StaticList extends DataPoint {
                 }
             }
         }
+        return abandoned;
     }
 
     async _addRecord(record, { position, sort = true } = {}) {
