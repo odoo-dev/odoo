@@ -7,6 +7,10 @@
         <xpath expr="//Dialog" position="attributes">
             <attribute name="size">"xl"</attribute>
         </xpath>
+        <!-- the chosen media of the external sources can be selected too -->
+        <xpath expr="//button[hasclass('o_select_button')]" position="attributes">
+            <attribute name="t-att-disabled">this.state.resIds.length === 0 and !this.state.externalMediaCount</attribute>
+        </xpath>
 
     </t>
 </templates>

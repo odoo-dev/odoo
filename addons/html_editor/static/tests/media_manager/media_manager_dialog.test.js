@@ -1,10 +1,12 @@
 import {
+    advanceTime,
     animationFrame,
     beforeEach,
     click,
     describe,
     edit,
     expect,
+    freezeTime,
     hover,
     manuallyDispatchProgrammaticEvent,
     queryAllTexts,
@@ -14,6 +16,7 @@ import {
     waitFor,
     waitForNone,
 } from "@odoo/hoot";
+import { MediaManagerKanbanRenderer } from "@html_editor/views/media_manager_ir_attachment_kanban/kanban_renderer";
 import { mockDate } from "@odoo/hoot-mock";
 import {
     IMAGE_MIMETYPES,
@@ -27,6 +30,7 @@ import {
     makeServerError,
     MockServer,
     onRpc,
+    patchWithCleanup,
     removeFacet,
     toggleMenuItem,
     toggleSearchBarMenu,
@@ -599,6 +603,38 @@ describe("upload", () => {
         expect.verifyErrors(["Unreachable"]);
         expect(`${SIDE_PANEL} input[name=url]`).toHaveValue(YOUTUBE_URL);
         expect(`${SIDE_PANEL} input[name=url]`).toBeEnabled();
+    });
+
+    test("a slow validation does not replace the status of the last typed url", async () => {
+        const validations = {
+            "https://slow.com/a.png": Promise.withResolvers(),
+            "https://fast.com/b.png": Promise.withResolvers(),
+        };
+        patchWithCleanup(MediaManagerKanbanRenderer.prototype, {
+            validateUrl: (url) => validations[url].promise,
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-url`).click();
+        freezeTime();
+        for (const url of Object.keys(validations)) {
+            await contains(`${SIDE_PANEL} input[name=url]`).edit(url, { confirm: false });
+            await advanceTime(500);
+        }
+        validations["https://fast.com/b.png"].resolve({
+            isValidUrl: true,
+            isValidImageFormat: true,
+            videoMatch: null,
+        });
+        await animationFrame();
+        expect(`${SIDE_PANEL} .o_we_url_success`).toHaveCount(1);
+
+        validations["https://slow.com/a.png"].resolve({
+            isValidUrl: false,
+            isValidImageFormat: false,
+            videoMatch: null,
+        });
+        await animationFrame();
+        expect(`${SIDE_PANEL} .o_we_url_success`).toHaveCount(1);
     });
 
     test("switch the url input from an image link to a video link", async () => {

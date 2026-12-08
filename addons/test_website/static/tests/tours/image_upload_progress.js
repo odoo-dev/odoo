@@ -4,8 +4,6 @@ import {
     unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
 
-import { FileSelectorControlPanel } from "@html_editor/main/media/media_dialog/file_selector";
-import { patch } from "@web/core/utils/patch";
 import {
     MEDIA_MANAGER,
     selectImage,
@@ -50,19 +48,6 @@ function getTestFiles() {
     ];
 }
 
-const patchMediaDialog = () =>
-    patch(FileSelectorControlPanel.prototype, {
-        async onChangeFileInput() {
-            let files = getTestFiles();
-            if (!this.props.multiSelect) {
-                files = [files[2]];
-            }
-            await this.props.uploadFiles(files);
-        },
-    });
-
-let unpatchMediaDialog = null;
-
 const insertSnippetsSteps = () => [
     ...insertSnippet({
         id: "s_text_image",
@@ -75,19 +60,6 @@ const insertSnippetsSteps = () => [
         groupName: "Images",
     }),
 ];
-
-const setupSteps = function () {
-    return [
-        {
-            content: "reload to load patch",
-            trigger: ".o_website_preview",
-            run() {
-                unpatchMediaDialog = patchMediaDialog();
-            },
-        },
-        ...insertSnippetsSteps(),
-    ];
-};
 
 /**
  * Upload files from the media manager, as a test cannot select local files.
@@ -232,26 +204,32 @@ registerWebsitePreviewTour(
         edition: true,
     },
     () => [
-        ...setupSteps(),
-        // 1. Check multi image upload
+        ...insertSnippetsSteps(),
         {
             content: "click on dropped snippet",
             trigger: ":iframe #wrap .s_image_gallery .img",
             run: "click",
         },
         {
-            content: "click on replace media to open image dialog",
+            content: "click on replace media to open the media manager",
             trigger: "button[data-action-id='replaceMedia']",
             run: "click",
         },
+        waitForMediaManager(),
         {
             content: "search 'fox' images",
-            trigger: ".o_we_search",
+            trigger: `${MEDIA_MANAGER} .o_searchview_input`,
             run: "edit fox",
         },
         {
+            content: "validate the search",
+            trigger: ".o_searchview_autocomplete .o-dropdown-item.focus",
+            run: "click",
+        },
+        {
+            // the search of the media library is mocked to find nothing
             content: "click on unsplash result", // note that unsplash is mocked
-            trigger: ".o_we_media_dialog_img_wrapper:has(img[alt~=fox]) + .o_button_area",
+            trigger: `${MEDIA_MANAGER} .o_media_manager_external_card[data-source=unsplash]:has(img[alt~=fox])`,
             run: "click",
         },
         {
@@ -268,9 +246,6 @@ registerWebsitePreviewTour(
             content: "unsplash image (mocked to logo) should have been used",
             trigger:
                 ":iframe #wrap .s_image_gallery img[data-original-src^='/unsplash/HQqIOc8oYro/fox']",
-            run() {
-                unpatchMediaDialog();
-            },
         },
     ]
 );

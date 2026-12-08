@@ -14,6 +14,9 @@
         'web.assets_frontend': [
             'web_unsplash/static/src/frontend/unsplash_beacon.js',
         ],
+        'web.assets_backend': [
+            'web_unsplash/static/src/media_manager/**/*',
+        ],
         'html_editor.assets_media_dialog': [
             'web_unsplash/static/src/media_dialog/**/*',
             'web_unsplash/static/src/unsplash_credentials/**/*',

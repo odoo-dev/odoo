@@ -12,6 +12,7 @@ import {
     imageCard,
     MEDIA_MANAGER,
     selectImage,
+    waitForMediaManager,
 } from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
@@ -26,25 +27,26 @@ registerWebsitePreviewTour(
             groupName: "Content",
         }),
         {
-            content: "Open the media dialog from the snippet",
+            content: "Open the media manager from the snippet",
             trigger: ":iframe .s_text_image img",
             run: "dblclick",
         },
+        waitForMediaManager(),
         {
             content: "Search for 'banner' to call the media library", // Mocked call
-            trigger: ".o_select_media_dialog .o_we_search",
+            trigger: `${MEDIA_MANAGER} .o_searchview_input`,
             run: "edit banner",
         },
         {
-            content: "Check that the media library is available",
-            trigger:
-                '.o_select_media_dialog:has(.o_we_search_select option[value="media-library"])',
+            content: "Validate the search",
+            trigger: ".o_searchview_autocomplete .o-dropdown-item.focus",
+            run: "click",
         },
         {
-            content:
-                "Ensure all images are loaded to avoid CORS is misconfigured on the API server, image will be treated as non-dynamic.",
-            trigger: ".modal .o_load_done_msg",
+            content: "Check that the media library result is listed",
+            trigger: `${MEDIA_MANAGER} .o_media_manager_external_card[data-source=media_library] img`,
         },
+        closeMediaManager(),
     ]
 );
 
