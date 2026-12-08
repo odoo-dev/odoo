@@ -369,7 +369,12 @@ class PosConfig(models.Model):
         google_places_api_key = self.env['ir.config_parameter'].sudo().get_str('google_address_autocomplete.google_places_api_key')
         record['_has_google_places_api_key'] = bool(google_places_api_key)
         record['_base_url'] = config.get_base_url()
+        record['_item_count_excluded_product_ids'] = config._get_item_count_excluded_products().ids
         return read_records
+
+    def _get_item_count_excluded_products(self):
+        delivery_presets = self.env['pos.preset'].search([('delivery_product_id', '!=', False)])
+        return super()._get_item_count_excluded_products() | delivery_presets.delivery_product_id
 
     def load_self_data(self):
         metadata = self._load_self_metadata()
