@@ -109,17 +109,17 @@ class CrmTeam(models.Model):
     member_warning = fields.Text('Membership Issue Warning', compute='_compute_member_warning')
     crm_team_member_ids = fields.One2many(
         'crm.team.member', 'crm_team_id', string='Sales Team Members',
-        context={'active_test': True},
         domain=[('active', '=', True)],
         help="Add members to automatically assign their documents to this sales team.")
     crm_team_member_all_ids = fields.One2many(
         'crm.team.member', 'crm_team_id', string='Sales Team Members (incl. inactive)',
-        context={'active_test': False})
+        domain=[],
+        help="All members, including inactive ones.")
     # UX options
     color = fields.Integer(string='Color Index', help="The color of the channel", default=_get_default_color)
     favorite_user_ids = fields.Many2many(
         'res.users', 'team_favorite_user_rel', 'team_id', 'user_id',
-        string='Favorite Members', default=_get_default_favorite_user_ids)
+        string='Favorite Members', default=_get_default_favorite_user_ids, domain=[])
     is_favorite = fields.Boolean(
         string='Show on dashboard', compute='_compute_is_favorite', inverse='_inverse_is_favorite',
         help="Favorite teams to display them in the dashboard and access them easily.")
