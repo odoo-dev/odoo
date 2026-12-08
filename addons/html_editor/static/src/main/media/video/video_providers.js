@@ -104,7 +104,8 @@ async function fetchVideoThumbnailUrl(url) {
     }
     const { provider, urlMatch } = match;
     try {
-        return (await provider.getThumbnailUrl(provider.getVideoUrlData(urlMatch).videoId)) || "";
+        // the thumbnail url is a promise for some platforms (Vimeo)
+        return (await provider.getVideoUrlData(urlMatch).thumbnailUrl) || "";
     } catch {
         return ""; // e.g. the Vimeo api is not reachable
     }
