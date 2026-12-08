@@ -1268,6 +1268,7 @@ class StockQuant(models.Model):
                                                      AND (round(inventory_quantity::numeric, %s) = 0 OR inventory_quantity IS NULL)
                                                      AND user_id IS NULL;"""
         params = (precision_digits, precision_digits, precision_digits)
+        self.env['stock.quant'].flush_model(['quantity', 'reserved_quantity', 'inventory_quantity', 'user_id'])
         self.env.cr.execute(query, params)
         quants = self.env['stock.quant'].browse([quant['id'] for quant in self.env.cr.dictfetchall()])
         quants.sudo().unlink()

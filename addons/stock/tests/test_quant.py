@@ -2003,3 +2003,16 @@ class TestStockQuantRemovalStrategy(TestStockCommon):
             {'product_id': products[0].id, 'location_id':  sublocation.id, 'package_id': packages[0].id, 'quantity': 1.0, 'reserved_quantity': 1.0},
             {'product_id': products[1].id, 'location_id':  sublocation.id, 'package_id': packages[0].id, 'quantity': 1.0, 'reserved_quantity': 1.0},
         ])
+
+    def test_unlink_zero_quants_unflushed(self):
+        """ Zero quants whose values are only in the ORM cache must be unlinked. """
+        product = self.env['product.product'].create({'name': 'Product', 'is_storable': True})
+        Quant = self.env['stock.quant']
+        Quant._update_available_quantity(product, self.stock_location, 1.0)
+        Quant._update_reserved_quantity(product, self.stock_location, 1.0)
+        quant = Quant._gather(product, self.stock_location)
+        quant.flush_recordset()
+        Quant._update_reserved_quantity(product, self.stock_location, -1.0)
+        Quant._update_available_quantity(product, self.stock_location, -1.0)
+        Quant._unlink_zero_quants()
+        self.assertFalse(quant.exists())
