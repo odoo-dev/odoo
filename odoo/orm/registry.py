@@ -61,7 +61,7 @@ _REGISTRY_CACHES = {
     'templates.cached_values': 2048, # arbitrary
     'groups': 64,  # see res.groups
 }
-SHARED_LRU_SIZE = 126  # size of the LRU of a cache in the shared memory, which holds its values
+SHARED_LRU_SIZE = 64  # size of the LRU of a cache in the shared memory, which holds its values
 
 # cache invalidation dependencies, as follows:
 # { 'cache_key': ('cache_container_1', 'cache_container_3', ...) }

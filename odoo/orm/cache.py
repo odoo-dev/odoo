@@ -131,9 +131,15 @@ class ormcache:
         try:
             value = d[key]
         except KeyError:
-            counter.miss += 1
-            counter.tx_miss += tx_first_lookup
-            return cache_default
+            shm_key = self.shared_key(model, key)
+            try:
+                if not shm_key:
+                    raise KeyError(key)
+                value = d[key] = get_shared_memory()[self.cache_name].get(shm_key)
+            except (KeyError, TypeError):
+                counter.miss += 1
+                counter.tx_miss += tx_first_lookup
+                return cache_default
         counter.hit += 1
         counter.tx_hit += tx_first_lookup
         return value
