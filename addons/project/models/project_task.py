@@ -202,8 +202,8 @@ class ProjectTask(models.Model):
     )
     # Tracking of this field is done in the write function
     user_ids = fields.Many2many('res.users', relation='project_task_user_rel', column1='task_id', column2='user_id',
-        string='Assignees', context={'active_test': False}, tracking=3, default=_default_user_ids,
-        ui_domain="['|', ('share', '=', False), ('id', 'in', project_sharing_portal_user_ids), ('active', '=', True), '|', ('company_id', '=?', company_id), ('company_ids', 'in', company_id)]", falsy_value_label=_lt("👤 Unassigned"))
+        string='Assignees', tracking=3, default=_default_user_ids,
+        ui_domain="['|', ('share', '=', False), ('id', 'in', project_sharing_portal_user_ids), ('active', '=', True), '|', ('company_id', '=?', company_id), ('company_ids', 'in', company_id)]", falsy_value_label=_lt("👤 Unassigned"), domain=[])
     # User names displayed in project sharing views
     portal_user_names = fields.Char(compute='_compute_portal_user_names', compute_sudo=True, search='_search_portal_user_names', export_string_translation=False)
     # Second Many2many containing the actual personal stage for the current user
@@ -245,7 +245,7 @@ class ProjectTask(models.Model):
     displayed_image_id = fields.Many2one('ir.attachment', ui_domain="[('res_model', '=', 'project.task'), ('res_id', '=', id), ('mimetype', 'ilike', 'image')]", string='Cover Image')
 
     parent_id = fields.Many2one('project.task', string='Parent Task', inverse="_inverse_parent_id", index=True, ui_domain="['!', ('id', 'child_of', id), '|', ('project_id', '!=', False), ('is_template', '=' , True)]", tracking=20)
-    child_ids = fields.One2many('project.task', 'parent_id', string="Sub-tasks", domain=[('recurring_task', '=', False), '|', ('parent_id.is_template', '=', True), ('is_template', '=', False)], export_string_translation=False)
+    child_ids = fields.One2many('project.task', 'parent_id', string="Sub-tasks", domain=[('recurring_task', '=', False), '|', ('parent_id.is_template', '=', True), ('is_template', '=', False), ('active', '=', True)], export_string_translation=False)
     subtask_count = fields.Integer("Sub-task Count", compute='_compute_subtask_count', export_string_translation=False)
     closed_subtask_count = fields.Integer("Closed Sub-tasks Count", compute='_compute_subtask_count', export_string_translation=False)
     project_privacy_visibility = fields.Selection(related='project_id.privacy_visibility', string="Project Visibility", tracking=False)
@@ -909,15 +909,12 @@ class ProjectTask(models.Model):
                 whitelisted_fields = self._get_template_default_context_whitelist() if self.env.context.get('copy_from_template') else []
                 default = {key: value for key, value in default.items() if key in whitelisted_fields}
                 default['parent_id'] = False
-                current_task = task
-                if copy_from_template:
-                    current_task = current_task.with_context(active_test=True)
-                child_ids = current_task.child_ids
+                child_ids = task.child_ids
                 default_without_project = {key: value for key, value in default.items() if key != 'project_id'}
                 vals['child_ids'] = [
                     Command.create(child.copy_data(
                         default_without_project
-                        if child.project_id and child.project_id != current_task.project_id
+                        if child.project_id and child.project_id != task.project_id
                         else default,
                     )[0])
                     for child in child_ids.filtered('active')
