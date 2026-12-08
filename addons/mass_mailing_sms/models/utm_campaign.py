@@ -9,7 +9,7 @@ class UtmCampaign(models.Model):
 
     mailing_sms_ids = fields.One2many(
         'mailing.mailing', 'campaign_id',
-        domain=[('mailing_type', '=', 'sms')],
+        domain=[('mailing_type', '=', 'sms'), ('active', '=', True)],
         string='Mass SMS',
         groups="mass_mailing.group_mass_mailing_user")
     mailing_sms_count = fields.Integer('Number of Mass SMS',

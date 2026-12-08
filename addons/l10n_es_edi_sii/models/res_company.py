@@ -16,7 +16,7 @@ class ResCompany(models.Model):
     l10n_es_sii_certificate_ids = fields.One2many(
         comodel_name='certificate.certificate',
         inverse_name='company_id',
-        domain=[('scope', '=', 'sii')],
+        domain=[('scope', '=', 'sii'), ('active', '=', True)],
     )
     l10n_es_sii_tax_agency = fields.Selection(
         string="Tax Agency for SII",

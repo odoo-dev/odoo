@@ -57,7 +57,7 @@ class ResCompany(models.Model):
     l10n_es_tbai_certificate_ids = fields.One2many(
         comodel_name='certificate.certificate',
         inverse_name='company_id',
-        domain=[('scope', '=', 'tbai')],
+        domain=[('scope', '=', 'tbai'), ('active', '=', True)],
     )
 
     # === TBAI config ===

@@ -14,7 +14,7 @@ class UtmCampaign(models.Model):
 
     mailing_mail_ids = fields.One2many(
         'mailing.mailing', 'campaign_id',
-        domain=[('mailing_type', '=', 'mail')],
+        domain=[('mailing_type', '=', 'mail'), ('active', '=', True)],
         string='Mass Mailings',
         groups="mass_mailing.group_mass_mailing_user")
     mailing_mail_count = fields.Integer('Number of Mass Mailing',

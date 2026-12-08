@@ -204,9 +204,9 @@ class EventEvent(models.Model):
     question_ids = fields.Many2many('event.question', 'event_event_event_question_rel',
         string='Questions', compute='_compute_question_ids', readonly=False, store=True, precompute=True)
     general_question_ids = fields.Many2many('event.question', 'event_event_event_question_rel',
-        string='General Questions', domain=[('once_per_order', '=', True)])
+        string='General Questions', domain=[('once_per_order', '=', True), ('active', '=', True)])
     specific_question_ids = fields.Many2many('event.question', 'event_event_event_question_rel',
-        string='Specific Questions', domain=[('once_per_order', '=', False)])
+        string='Specific Questions', domain=[('once_per_order', '=', False), ('active', '=', True)])
 
     def _compute_use_barcode(self):
         use_barcode = self.env['ir.config_parameter'].sudo().get_bool('event.use_event_barcode')
