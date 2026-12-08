@@ -177,6 +177,12 @@ class HrVersion(models.Model):
     country_code = fields.Char(related='company_country_id.code', depends=['company_country_id'], readonly=True)
     employee_type_id = fields.Many2one('hr.employee.type', "Employee Type", tracking=1, index=True,
                                        groups="hr.group_hr_manager")
+    certificate = fields.Selection(
+        selection="_get_certificate_selection",
+        string="Certificate Level",
+        groups="hr.group_hr_user",
+        tracking=True,
+    )
 
     hr_responsible_id = fields.Many2one(
         'res.users', 'HR Responsible', tracking=1,
@@ -362,6 +368,16 @@ class HrVersion(models.Model):
         if company.tz:
             values['tz'] = company.tz
         return values
+
+    @api.model
+    def _get_certificate_selection(self):
+        return [
+            ("graduate", self.env._("Graduate")),
+            ("bachelor", self.env._("Bachelor")),
+            ("master", self.env._("Master")),
+            ("doctor", self.env._("Doctor")),
+            ("other", self.env._("Other")),
+        ]
 
     def check_contract_finished(self):
         """Raise if the version has an open-ended contract (start date but no end date).
