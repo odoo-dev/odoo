@@ -5,6 +5,14 @@ import {
     changeImageShape,
     openPowerbox,
 } from "@website/js/tours/tour_utils";
+import {
+    closeMediaManager,
+    confirmMediaManager,
+    importImageLink,
+    imageCard,
+    MEDIA_MANAGER,
+    selectImage,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "website_media_dialog_undraw",
@@ -241,19 +249,11 @@ registerWebsitePreviewTour(
             trigger: "div.o-we-command-name:contains('Media')",
             run: "click",
         },
+        selectImage("landscape_md_1.jpg"),
+        confirmMediaManager(),
         {
-            content: "Click on the 'Icons' tab",
-            trigger: ".o_select_media_dialog button.nav-link:contains('Icons')",
-            run: "click",
-        },
-        {
-            content: "Click on the first icon",
-            trigger: ".o_select_media_dialog .font-icons-icon",
-            run: "click",
-        },
-        {
-            content: "Verify that the icon was inserted",
-            trigger: ":iframe .s_text_block p > span.oi",
+            content: "Verify that the image was inserted",
+            trigger: ":iframe .s_text_block p img[alt='landscape_md_1.jpg']",
         },
     ]
 );
@@ -332,41 +332,33 @@ registerWebsitePreviewTour(
             trigger: ":iframe .s_text_image img",
             run: "dblclick",
         },
-        {
-            content: "Click on the toolbar's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
-        {
-            content: "Edit input field value",
-            trigger: ".o_we_url_input",
-            run: "edit website/static/src/img/backgrounds/city.jpg",
-        },
-        {
-            content: "Click on the toolbar's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
+        ...importImageLink("/website/static/src/img/backgrounds/city.jpg"),
+        selectImage("city.jpg"),
         {
             content: "Open the media dialog from the snippet",
-            trigger: ":iframe .s_text_image img",
+            trigger: ":iframe .s_text_image img[alt='city.jpg']",
             run: "dblclick",
         },
         {
-            content: "Click on remove attachment",
-            trigger: ".o_we_attachment_selected [data-icon='delete'].oi-filled:not(:visible)",
+            content: "Open the menu of the attachment",
+            trigger: `${imageCard("city.jpg")} .o_dropdown_kanban button`,
+            run: "click",
+        },
+        {
+            content: "Remove the attachment",
+            trigger: ".o-dropdown--kanban-record-menu .dropdown-item:contains(Delete)",
             run: "click",
         },
         {
             content: "Confirm the removal of the attachment",
-            trigger: ".btn:contains('Delete')",
+            trigger: ".modal:not(.o_inactive_modal) .modal-footer .btn:contains(Delete)",
             run: "click",
         },
         {
-            content: "Click 'Discard' to close the media dialog",
-            trigger: ".modal:not(.o_inactive_modal) .o_select_media_dialog .btn:contains(Discard)",
-            run: "click",
+            content: "Wait for the attachment to be removed",
+            trigger: `${MEDIA_MANAGER} .o_kanban_renderer:not(:has(img[alt='city.jpg']))`,
         },
+        closeMediaManager(),
         ...clickOnSave(),
         {
             content: "Ensure the image is replaced with a placeholder thumbnail",

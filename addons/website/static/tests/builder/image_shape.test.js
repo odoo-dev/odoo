@@ -1,6 +1,10 @@
-import { click, describe, expect, queryOne, test } from "@odoo/hoot";
+import { describe, expect, queryOne, test } from "@odoo/hoot";
 import { queryFirst, advanceTime, animationFrame, setInputRange } from "@odoo/hoot-dom";
-import { contains, onRpc } from "@web/../tests/web_test_helpers";
+import { contains, MockServer, onRpc } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { Plugin } from "@html_editor/plugin";
 import {
     addPlugin,
@@ -8,10 +12,27 @@ import {
     setupWebsiteBuilder,
     setupWebsiteBuilderWithSnippet,
 } from "./website_helpers";
-import { onRpcImg, testImg, testSvgImg, testSvgImgSrc } from "./image_test_helpers";
+import { onRpcImg, testImg, testImgSrc, testSvgImg, testSvgImgSrc } from "./image_test_helpers";
 import { dummyCORSSrc, setupCORSProtectedImg } from "@html_builder/../tests/helpers";
 
 defineWebsiteModels();
+
+/**
+ * Add an image to the media library of the website.
+ *
+ * @param {string} name
+ * @param {{ mimetype: string, url: string }} values
+ */
+function addLibraryImage(name, { mimetype, url }) {
+    MockServer.env["ir.attachment"].create({
+        name,
+        mimetype,
+        type: "binary",
+        public: true,
+        local_url: url,
+        image_src: url,
+    });
+}
 
 const selectImageShape = async (shape) => {
     await contains("[data-label='Media'] ~ [data-label='Shape'] button.o_hb_btn").click();
@@ -718,20 +739,12 @@ test("Should not keep the aspect ratio when changing shape", async () => {
 
 test("Should set default aspect ratio when changing image", async () => {
     onRpcImg("/html_builder/static/image_shapes/geometric_round/geo_round_pill.svg");
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            name: "landscape_md_9.webp",
-            mimetype: "image/webp",
-            public: true,
-            access_token: false,
-            image_src: "/web/image/website.landscape_md_9",
-        },
-    ]);
     const { waitSidebarUpdated } = await setupWebsiteBuilder(`
         <div class="test-options-target">
             ${testImg}
         </div>
     `);
+    addLibraryImage("landscape_md_9.webp", { mimetype: "image/webp", url: testImgSrc });
 
     await contains(":iframe .test-options-target img").click();
     await waitSidebarUpdated();
@@ -741,9 +754,8 @@ test("Should set default aspect ratio when changing image", async () => {
     expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "1/2");
 
     await contains("button[data-action-id='replaceMedia']").click();
-    // We use "click" instead of contains.click because contains wait for the image to be visible.
-    // In this test we don't want to wait ~800ms for the image to be visible but we can still click on it
-    await click(".o_existing_attachment_cell .o_button_area");
+    await waitForMediaManager();
+    await contains(`${card("landscape_md_9.webp")} .o_kanban_image`).click();
     await waitSidebarUpdated();
     expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "1/2");
 });
@@ -985,21 +997,12 @@ test("Check that the stretch option does not appear when applying a shape on a s
 });
 
 test("Replacing a shaped image by an svg should also apply the shape on the svg", async () => {
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/svg+xml",
-            image_src: testSvgImgSrc,
-            access_token: false,
-            public: true,
-        },
-    ]);
     const { waitSidebarUpdated } = await setupWebsiteBuilder(
         `<div class="test-options-target">
             ${testImg}
         </div>`
     );
+    addLibraryImage("logo.svg", { mimetype: "image/svg+xml", url: testSvgImgSrc });
     await contains(":iframe .test-options-target img").click();
     await waitSidebarUpdated();
 
@@ -1007,7 +1010,8 @@ test("Replacing a shaped image by an svg should also apply the shape on the svg"
     await waitSidebarUpdated();
 
     await contains("[data-action-id=replaceMedia]").click();
-    await contains(".o_we_existing_attachments .o_button_area").click();
+    await waitForMediaManager();
+    await contains(`${card("logo.svg")} .o_kanban_image`).click();
     await waitSidebarUpdated();
     const imgEl = queryFirst(":iframe .test-options-target img");
     expect(imgEl.src.startsWith("data:image/svg+xml;base64,")).toBe(true);
@@ -1024,20 +1028,12 @@ test("Shape should not be applied on replaced CORS-protected image", async () =>
         </div>`
     );
     setupCORSProtectedImg();
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/jpeg",
-            image_src: dummyCORSSrc,
-            access_token: false,
-            public: true,
-        },
-    ]);
+    addLibraryImage("cors.jpg", { mimetype: "image/jpeg", url: dummyCORSSrc });
     await contains(":iframe img").click();
     await waitSidebarUpdated();
     await contains("[data-action-id=replaceMedia]").click();
-    await contains(".o_we_existing_attachments .o_button_area").click();
+    await waitForMediaManager();
+    await contains(`${card("cors.jpg")} .o_kanban_image`).click();
     await waitSidebarUpdated();
     const imgEl = queryFirst(":iframe .test-options-target img");
     expect(imgEl).toHaveAttribute("src", dummyCORSSrc);

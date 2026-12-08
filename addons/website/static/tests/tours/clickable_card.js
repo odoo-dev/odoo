@@ -7,6 +7,7 @@ import {
     openLinkPopup,
     registerWebsitePreviewTour,
 } from "@website/js/tours/tour_utils";
+import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "clickable_card",
@@ -75,21 +76,8 @@ registerWebsitePreviewTour(
             run: "click",
         },
         changeOption("Card", "button[data-action-id='toggleBgImage']"),
-        {
-            content: "Click on the media dialog's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
-        {
-            content: "Set the URL of the card background image",
-            trigger: ".o_we_url_input",
-            run: "edit website/static/src/img/backgrounds/city.jpg",
-        },
-        {
-            content: "Click on the media dialog's 'Add URL' button",
-            trigger: ".o_upload_media_url_button",
-            run: "click",
-        },
+        ...importImageLink("/website/static/src/img/backgrounds/city.jpg"),
+        selectImage("city.jpg"),
         {
             content: "Check that the background image is set on the card",
             trigger: ":iframe .s_title .s_card.oe_img_bg",

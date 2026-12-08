@@ -6,6 +6,7 @@ import {
     goToTheme,
     registerWebsitePreviewTour,
 } from "@website/js/tours/tour_utils";
+import { selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const TARGET_FONT_SIZE = 20; // The max to not be impacted by the responsive font size system
 const TARGET_BODY_BG_COLOR = "#00FF00";
@@ -149,11 +150,7 @@ registerWebsitePreviewTour(
                 "div[data-label='Page Layout'] button[data-action-id='toggleBodyBgImage']:not(.active)",
             run: "click",
         },
-        {
-            content: "Pick the test image",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='bg_test.png']",
-            run: "click",
-        },
+        selectImage("bg_test.png"),
         {
             content: "Wait for image options to be visible",
             trigger:

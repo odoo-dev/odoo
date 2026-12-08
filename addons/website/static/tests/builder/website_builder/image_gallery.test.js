@@ -6,7 +6,11 @@ import {
 } from "@html_builder/../tests/helpers";
 import { beforeEach, describe, expect, test } from "@odoo/hoot";
 import { animationFrame, click, press, queryAll, queryOne, waitFor } from "@odoo/hoot-dom";
-import { contains, dataURItoBlob, onRpc } from "@web/../tests/web_test_helpers";
+import { contains, dataURItoBlob, MockServer, onRpc } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { uniqueId } from "@web/core/utils/functions";
 import { patch } from "@web/core/utils/patch";
 import {
@@ -24,27 +28,33 @@ async function setupWbsiteBuilderWithImageWall() {
     return builder;
 }
 
+/**
+ * Add images to the gallery: choose an image of the media library in the media
+ * manager opened by the given button.
+ *
+ * @param {string} buttonSelector
+ */
+async function addLibraryImage(buttonSelector) {
+    MockServer.env["ir.attachment"].create({
+        name: "hoot.png",
+        mimetype: "image/png",
+        type: "binary",
+        public: true,
+        local_url: "/web/image/hoot.png",
+        image_src: "/web/image/hoot.png",
+    });
+    await contains(buttonSelector).click();
+    await waitForMediaManager();
+    await contains(`${card("hoot.png")} .o_kanban_image`).click();
+    await contains(".modal .o_select_button:enabled").click();
+}
+
 async function addImage() {
-    await contains("[data-action-id='addImage']:not([data-action-param])").click();
-    // We use "click" instead of contains.click because contains wait for
-    // the image to be visible. In this test we don't want to wait ~800ms
-    // for the image to be visible but we can still click on it
-    await click(".o_existing_attachment_cell .o_button_area");
-    await contains(".modal-footer button:not([disabled]):contains(Add)").click();
+    await addLibraryImage("[data-action-id='addImage']:not([data-action-param])");
 }
 
 describe("Add image", () => {
     beforeEach(() => {
-        onRpc("ir.attachment", "search_read", () => [
-            {
-                id: 1,
-                name: "logo",
-                mimetype: "image/png",
-                image_src: "/web/image/hoot.png",
-                access_token: false,
-                public: true,
-            },
-        ]);
         onRpc("/web/image/hoot.png", () => {
             const base64Image =
                 "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYII=";
@@ -137,10 +147,7 @@ describe("Add image", () => {
             await contains(":iframe .s_image_gallery").click();
             await builder.waitSidebarUpdated();
             await unfoldAllOptionsGroups();
-            await contains("[data-action-id='addImage'][data-action-param*='replaceAll']").click();
-            expect(imageSelector).toHaveCount(originalImageEls.length);
-            await click(".o_existing_attachment_cell .o_button_area");
-            await contains(".modal-footer button:not([disabled]):contains(Add)").click();
+            await addLibraryImage("[data-action-id='addImage'][data-action-param*='replaceAll']");
             await waitFor(`${imageSelector}[src^='data:image/webp;base64']`);
             expect(imageSelector).toHaveCount(1);
             expect(originalImageEls.every((imgEl) => !imgEl.isConnected)).toBe(true);
@@ -155,9 +162,9 @@ test("Cancel replacing all images in gallery", async () => {
     await unfoldAllOptionsGroups();
     const imageEls = queryAll(":iframe .s_image_gallery img");
     await contains("[data-action-id='addImage'][data-action-param*='replaceAll']").click();
-    expect(".o_select_media_dialog").toHaveCount(1);
+    await waitForMediaManager();
     expect(":iframe .s_image_gallery img").toHaveCount(imageEls.length);
-    await contains(".modal-footer button:contains(Discard)").click();
+    await contains(".modal-footer .o_form_button_cancel").click();
     expect(queryAll(":iframe .s_image_gallery img")).toEqual(imageEls);
 });
 

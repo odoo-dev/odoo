@@ -1,14 +1,18 @@
 import { getInnerContent } from "@html_builder/../tests/helpers";
 import { Builder } from "@html_builder/builder";
 import { expect, test } from "@odoo/hoot";
-import { click } from "@odoo/hoot-dom";
 import {
     contains,
     dataURItoBlob,
     defineModels,
+    MockServer,
     models,
     onRpc,
 } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { patch } from "@web/core/utils/patch";
 import {
     defineWebsiteModels,
@@ -41,17 +45,6 @@ test("Add image as cover", async () => {
         },
     });
 
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            id: 1,
-            name: "logo",
-            mimetype: "image/png",
-            image_src: "/web/image/hoot.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
-
     onRpc("/html_editor/get_image_info", () => ({
         attachment: { id: 1 },
         original: { id: 1, image_src: "/web/image/hoot.png", mimetype: "image/png" },
@@ -75,10 +68,17 @@ test("Add image as cover", async () => {
 
     await contains(":iframe h1").click();
     expect("[data-action-id='setCoverBackground'][data-action-param]").toHaveCount(1);
+    MockServer.env["ir.attachment"].create({
+        name: "hoot.png",
+        mimetype: "image/png",
+        type: "binary",
+        public: true,
+        local_url: "/web/image/hoot.png",
+        image_src: "/web/image/hoot.png",
+    });
     await contains("[data-action-id='setCoverBackground'][data-action-param]").click();
-    // We use "click" instead of contains.click because contains wait for the image to be visible.
-    // In this test we don't want to wait ~800ms for the image to be visible but we can still click on it
-    await click(".o_existing_attachment_cell .o_button_area");
+    await waitForMediaManager();
+    await contains(`${card("hoot.png")} .o_kanban_image`).click();
     await waitSidebarUpdated();
     expect(":iframe .o_record_cover_image").toHaveStyle({
         "background-image": /url\("data:image\/webp;base64,(.*)"\)/,

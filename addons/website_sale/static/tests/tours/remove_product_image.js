@@ -3,6 +3,7 @@ import {
     clickOnSave,
     registerWebsitePreviewTour,
 } from "@website/js/tours/tour_utils";
+import { selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const clickOnImgAndWaitForLoad = [
     {
@@ -35,11 +36,7 @@ registerWebsitePreviewTour("website_sale.add_and_remove_main_product_image_no_va
         trigger: ":iframe #o-carousel-product img[alt='Test Remove Image']",
         run: "dblclick",
     },
-    {
-        content: "Click on the new image",
-        trigger: ".o_select_media_dialog .o_existing_attachment_cell .o_button_area",
-        run: "click",
-    },
+    selectImage("green.jpg"),
     {
         content: "Check that the snippet editor of the clicked image has been loaded",
         trigger: ".o_customize_tab [data-container-title='Image']",

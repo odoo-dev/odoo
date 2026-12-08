@@ -8,17 +8,27 @@ import {
 import { Builder } from "@html_builder/builder";
 import { SetupEditorPlugin } from "@html_builder/core/setup_editor_plugin";
 import { Plugin } from "@html_editor/plugin";
-import { defineMailModels, startServer } from "@mail/../tests/mail_test_helpers";
+import { mailModels, startServer } from "@mail/../tests/mail_test_helpers";
+import {
+    defineMediaManagerViews,
+    getAttachmentRecords,
+    getMediaManagerViews,
+    MediaTag as HtmlEditorMediaTag,
+    PNG_DATA_URL,
+    TAGS,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { describe } from "@odoo/hoot";
 import { advanceTime, animationFrame, click, queryOne, tick, waitFor } from "@odoo/hoot-dom";
 import {
     contains,
     defineModels,
+    defineParams,
     getService,
     mockService,
     models,
     mountWithCleanup,
     onRpc,
+    serverState,
     waitUntilIdle,
 } from "@web/../tests/web_test_helpers";
 import { loadBundle } from "@web/core/assets";
@@ -54,13 +64,110 @@ class IrUiView extends models.Model {
 
 export const setupWebsiteBuilderOeId = 539;
 
+// -----------------------------------------------------------------------------
+// Media manager
+// -----------------------------------------------------------------------------
+
+export const BACKGROUND_VIDEOS_TAG_ID = 3;
+export const VIMEO_URL = "https://vimeo.com/528686125";
+
+/**
+ * The views of the media manager, with the filter of the website (see
+ * media_manager_views.xml).
+ *
+ * @param {{ withExtensions?: boolean }} [params] see `getMediaManagerViews`
+ */
+export function getWebsiteMediaManagerViews(params) {
+    const views = getMediaManagerViews(params);
+    const searchKey = Object.keys(views).find((key) => key.startsWith("search,"));
+    // (fetched before the tests, see defineMediaManagerViews)
+    views[searchKey] = views[searchKey]?.replace(
+        "</search>",
+        `<filter name="background_videos" string="Background videos"
+            domain="[('media_tag_ids', 'in', [${BACKGROUND_VIDEOS_TAG_ID}])]" invisible="1"/>
+        </search>`
+    );
+    return views;
+}
+
+/**
+ * The attachments of the database: the website media library lists the public
+ * images of the html_editor tests ("banner.png", "logo.png", "link.png"), their
+ * videos and a suggested background video.
+ */
+export function getWebsiteAttachmentRecords() {
+    return [
+        // the images of the html_editor tests, without those of their partners
+        ...getAttachmentRecords().filter((record) => record.res_model !== "res.partner"),
+        // Not displayed: private images, images of the website itself
+        {
+            id: 20,
+            name: "private.png",
+            mimetype: "image/png",
+            type: "binary",
+            public: false,
+            local_url: PNG_DATA_URL,
+            create_uid: serverState.userId,
+        },
+        {
+            id: 21,
+            name: "theme.png",
+            mimetype: "image/png",
+            type: "binary",
+            public: true,
+            key: "theme_x.image_1",
+            local_url: PNG_DATA_URL,
+            create_uid: serverState.userId,
+        },
+        {
+            id: 22,
+            name: "website_logo.png",
+            mimetype: "image/png",
+            type: "binary",
+            public: true,
+            url: "/web/image/website.1/logo",
+            local_url: PNG_DATA_URL,
+            create_uid: serverState.userId,
+        },
+        // a suggested background video (see video_library.xml)
+        {
+            id: 23,
+            name: "Vimeo - 528686125",
+            mimetype: "video/x-vimeo",
+            type: "url",
+            public: true,
+            url: VIMEO_URL,
+            local_url: VIMEO_URL,
+            media_tag_ids: [BACKGROUND_VIDEOS_TAG_ID],
+            create_uid: serverState.odoobotUid,
+        },
+    ];
+}
+
+export class IrAttachment extends mailModels.IrAttachment {
+    _records = getWebsiteAttachmentRecords();
+    _views = getWebsiteMediaManagerViews();
+}
+
+export class MediaTag extends HtmlEditorMediaTag {
+    _records = [
+        { id: TAGS.banner, name: "Banner", color: 1 },
+        { id: TAGS.logo, name: "Logo", color: 2 },
+        { id: BACKGROUND_VIDEOS_TAG_ID, name: "Background videos", color: 3 },
+    ];
+}
+
 export const invisibleEl =
     '<div class="s_invisible_el o_snippet_invisible" data-name="Invisible Element" data-invisible="1"></div>';
 
 export function defineWebsiteModels({ includeMailModels = true } = {}) {
     describe.current.tags("desktop");
     if (includeMailModels) {
-        defineMailModels();
+        defineParams({ suite: "mail" }, "replace");
+        defineMediaManagerViews();
+        defineModels({ ...mailModels, IrAttachment, MediaTag });
+        // the thumbnail of the Vimeo video (see Vimeo.getThumbnailUrl)
+        onRpc("https://vimeo.com/api/oembed.json", () => ({ thumbnail_url: "" }));
     }
     defineModels([Website, IrUiView]);
     onRpc("/website/get_current_website_id", () => 1);

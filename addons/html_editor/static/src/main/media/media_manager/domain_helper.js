@@ -124,6 +124,40 @@ export function getRecordDomain(resModel, resId) {
 }
 
 /**
+ * Website designing of a record (page, blog post, course, ...): the website
+ * media library, the media attached to the edited record, as the media
+ * uploaded for a record other than a view are not public, and the images of
+ * the edited website: the copy of its logo, the one bound to its `logo` field
+ * being hidden (see `_ensure_logo_media_attachment`).
+ *
+ * Note: see `WEBSITE_DOMAIN`, only when the website module is installed.
+ *
+ * @param {string} resModel
+ * @param {number} [resId]
+ * @param {number} [websiteId] the edited website
+ */
+export function getWebsiteRecordDomain(resModel, resId, websiteId) {
+    const domains = [
+        WEBSITE_DOMAIN,
+        Domain.and([MEDIA_MANAGER_BASE_DOMAIN, getRecordAttachmentsDomain(resModel, resId)]),
+    ];
+    if (websiteId) {
+        domains.push(
+            Domain.and([
+                MEDIA_MANAGER_BASE_DOMAIN,
+                IMAGES_DOMAIN,
+                [
+                    ["res_model", "=", "website"],
+                    ["res_id", "=", websiteId],
+                    ["res_field", "=", false],
+                ],
+            ])
+        );
+    }
+    return Domain.or(domains).toList();
+}
+
+/**
  * Email writing: same as the record documentation, plus the images uploaded
  * by the current user in the mail composer (they are linked to the composer,
  * not to the record, until the email is sent).

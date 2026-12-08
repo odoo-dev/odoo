@@ -2,19 +2,14 @@ import { BackgroundOption } from "@html_builder/plugins/background_option/backgr
 import { addBuilderOption } from "@html_builder/../tests/helpers";
 import { Plugin } from "@html_editor/plugin";
 import { t } from "@odoo/owl";
-import {
-    advanceTime,
-    click,
-    edit,
-    expect,
-    mockFetch,
-    queryAttribute,
-    test,
-    waitForNone,
-} from "@odoo/hoot";
+import { expect, queryAttribute, test, waitForNone } from "@odoo/hoot";
 import { animationFrame, press, queryOne, scroll, waitFor } from "@odoo/hoot-dom";
-import { contains } from "@web/../tests/web_test_helpers";
-import { PLATFORMS } from "@html_editor/main/media/media_dialog/video_selector";
+import { contains, MockServer, onRpc, removeFacet } from "@web/../tests/web_test_helpers";
+import { matchPlatformUrl, PLATFORMS } from "@html_editor/main/media/video/video_providers";
+import {
+    videoCard,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import {
     addPlugin,
     defineWebsiteModels,
@@ -755,27 +750,50 @@ test("Change the background position when multiple background layer is applied",
     expect("[data-action-value='repeat-pattern']").toHaveClass("active");
 });
 
+/**
+ * Import the video of the url from the media manager of the background video
+ * of a cover, then choose it.
+ *
+ * @param {string} url
+ * @returns {Promise<string>} the source of the background video
+ */
+async function chooseBackgroundVideoFromUrl(url) {
+    onRpc("/html_editor/attachment/add_url", async (request) => {
+        const { params } = await request.json();
+        const id = MockServer.env["ir.attachment"].create({
+            name: params.name,
+            mimetype: params.mimetype,
+            type: "url",
+            url: params.url,
+            local_url: params.url,
+            public: true,
+        });
+        return MockServer.env["ir.attachment"].read([id], ["name", "mimetype"])[0];
+    });
+    await setupWebsiteBuilderWithSnippet("s_cover");
+    await contains(":iframe .s_cover").click();
+    await contains('[data-container-title="Cover"]').click();
+    await contains('[data-action-id="toggleBgVideo"]').click();
+    await waitForMediaManager();
+    // the imported video is not a suggested background video
+    await removeFacet("Background videos");
+
+    await contains(".modal .btn-import-video-url").click();
+    await contains(".modal input[name=url]").edit(url, { confirm: false });
+    await waitFor(".modal .o_we_url_success");
+    await contains(".modal .btn-import-video-url").click();
+    // the name given to the video by the import (see `uploadVideoUrl`)
+    const { provider, urlMatch } = matchPlatformUrl(url);
+    const name = `${provider.name} - ${provider.getVideoUrlData(urlMatch).videoId}`;
+    await contains(`${videoCard(name)} .o_kanban_image`).click();
+    await waitForNone(".modal");
+    return queryAttribute(":iframe .o_background_video", "data-bg-video-src");
+}
+
 for (const [platform, platformClass] of Object.entries(PLATFORMS)) {
     if ("hideControls" in platformClass.optionsConfig) {
         test(`background video applies hideControls & hideFullscreen options to video selector ${platform}`, async () => {
-            await setupWebsiteBuilderWithSnippet("s_cover");
-            const videoUrl = platformClass.exampleUrls.base;
-
-            mockFetch(() => '{"data": "mockFetch api result data"}');
-
-            await contains(":iframe .s_cover").click();
-            await contains('[data-container-title="Cover"]').click();
-            await contains('[data-action-id="toggleBgVideo"]').click();
-
-            await click("#o_video_text");
-            await edit(videoUrl);
-
-            await advanceTime(100);
-
-            await contains("div.modal .modal-footer button.btn-primary").click();
-            await waitForNone(`div.modal`);
-
-            const videoSrc = queryAttribute(":iframe .o_background_video", "data-bg-video-src");
+            const videoSrc = await chooseBackgroundVideoFromUrl(platformClass.exampleUrls.base);
             for (const paramName of platformClass.optionsConfig.hideControls.params) {
                 expect(videoSrc).toMatch(`${paramName}=0`);
             }
@@ -792,24 +810,8 @@ for (const [platform, platformClass] of Object.entries(PLATFORMS)) {
 for (const [platform, platformClass] of Object.entries(PLATFORMS)) {
     if ("loop" in platformClass.optionsConfig) {
         test(`background video applies the loop option to video selector ${platform}`, async () => {
-            await setupWebsiteBuilderWithSnippet("s_cover");
             const videoUrl = platformClass.exampleUrls.base;
-
-            mockFetch(() => '{"data": "mockFetch api result data"}');
-
-            await contains(":iframe .s_cover").click();
-            await contains('[data-container-title="Cover"]').click();
-            await contains('[data-action-id="toggleBgVideo"]').click();
-
-            await click("#o_video_text");
-            await edit(videoUrl);
-
-            await advanceTime(100);
-
-            await contains("div.modal .modal-footer button.btn-primary").click();
-            await waitForNone(`div.modal`);
-
-            const videoSrc = queryAttribute(":iframe .o_background_video", "data-bg-video-src");
+            const videoSrc = await chooseBackgroundVideoFromUrl(videoUrl);
             const loopConfig = platformClass.optionsConfig.loop;
             const enabledValue = loopConfig.type === Boolean ? "true" : "1";
             for (const paramName of loopConfig.params) {

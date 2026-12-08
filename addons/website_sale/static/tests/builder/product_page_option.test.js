@@ -5,9 +5,14 @@ import {
     dataURItoBlob,
     defineModels,
     fields,
+    MockServer,
     models,
     onRpc,
 } from "@web/../tests/web_test_helpers";
+import {
+    card,
+    waitForMediaManager,
+} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
@@ -97,14 +102,14 @@ test("Product page options", async () => {
     const base64Image =
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAABlBMVEX///+/v7+jQ3Y5" +
         "AAAADklEQVQI12P4AIX8EAgALgAD/aNpbtEAAAAASUVORK5CYIIA";
-    onRpc("ir.attachment", "search_read", () => [
-        {
-            mimetype: "image/png",
-            image_src: "/web/image/hoot.png",
-            access_token: false,
-            public: true,
-        },
-    ]);
+    MockServer.env["ir.attachment"].create({
+        name: "hoot.png",
+        mimetype: "image/png",
+        type: "binary",
+        public: true,
+        local_url: "/web/image/hoot.png",
+        image_src: "/web/image/hoot.png",
+    });
     onRpc("/html_editor/get_image_info", () => {
         expect.step("get_image_info");
         return {
@@ -124,9 +129,10 @@ test("Product page options", async () => {
 
     await contains(":iframe .product_detail_img", { visible: false }).click();
     await contains("[data-action-id=replaceMedia]").click();
-    await contains(".o_select_media_dialog .o_existing_attachment_cell button").click();
+    await waitForMediaManager();
+    await contains(`${card("hoot.png")} .o_kanban_image`).click();
     await expect.waitForSteps(["get_image_info"]);
-    await waitForNone(".o_select_media_dialog");
+    await waitForNone(".modal");
 
     expect(":iframe #product_detail_main img[src^='data:image/webp;base64,']").toHaveCount(1);
     expect(":iframe img").toHaveCount(2);

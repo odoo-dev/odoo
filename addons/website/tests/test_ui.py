@@ -10,6 +10,7 @@ from odoo import http
 from odoo.addons.base.tests.common import HttpCaseWithUserDemo
 from odoo.addons.html_editor.controllers.main import HTML_Editor
 from odoo.addons.website.tests.common import HttpCaseWithWebsiteUser, set_url_code
+from odoo.addons.website.tools import create_image_attachment
 from odoo.fields import Command
 from odoo.tools import mute_logger
 
@@ -642,6 +643,7 @@ class TestUi(HttpCaseWithWebsiteUser):
         self.start_tour(self.env['website'].get_client_action_url("/", True), 'website_media_dialog_image_shape', login='admin')
 
     def test_website_media_dialog_insert_media(self):
+        create_image_attachment(self.env, '/web/image/website.landscape_md_1', 'landscape_md_1.jpg')
         self.start_tour(self.env['website'].get_client_action_url("/", True), "website_media_dialog_insert_media", login="admin")
 
     def test_website_media_dialog_insert_file(self):

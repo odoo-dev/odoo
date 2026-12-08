@@ -1,4 +1,9 @@
 import { insertSnippet, registerWebsitePreviewTour } from "@website/js/tours/tour_utils";
+import {
+    closeMediaManager,
+    selectImage,
+    waitForMediaManager,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "snippet_image",
@@ -7,15 +12,8 @@ registerWebsitePreviewTour(
     },
     () => [
         ...insertSnippet({ id: "s_image", name: "Image" }, { ignoreLoading: true }),
-        {
-            content: "Verify if the media dialog opens",
-            trigger: ".o_select_media_dialog",
-        },
-        {
-            content: "Close the media dialog",
-            trigger: ".o_select_media_dialog .btn-close",
-            run: "click",
-        },
+        waitForMediaManager(),
+        closeMediaManager(),
         {
             content: "Verify if the image placeholder has been removed",
             trigger: ":iframe footer:not(:has(.s_image > svg))",
@@ -25,11 +23,7 @@ registerWebsitePreviewTour(
             content: "Verify that the image placeholder is within the page",
             trigger: ":iframe footer .s_image > svg",
         },
-        {
-            content: "Click on the image",
-            trigger: ".o_select_media_dialog .o_existing_attachment_cell .o_button_area",
-            run: "click",
-        },
+        selectImage("s_default_image.jpg"),
         {
             content:
                 "Verify if the image has been added in the footer and if the image placeholder has been removed",

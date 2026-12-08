@@ -1,5 +1,4 @@
 import {
-    addMedia,
     changeOption,
     changeImageShape,
     clickOnSave,
@@ -11,6 +10,10 @@ import {
     assertCssVariable,
     unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
+import {
+    confirmMediaManager,
+    selectImage,
+} from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "snippet_image_gallery",
@@ -52,17 +55,9 @@ registerWebsitePreviewTour(
             trigger: "button[data-action-id='addImage'][data-action-param*='replaceAll']",
             run: "click",
         },
-        {
-            content: "Click on the first new image",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='s_default_image.jpg']",
-            run: "click",
-        },
-        {
-            content: "Click on the second new image",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='s_default_image2.webp']",
-            run: "click",
-        },
-        addMedia(),
+        selectImage("s_default_image.jpg"),
+        selectImage("s_default_image2.webp"),
+        confirmMediaManager(),
         {
             content: "Click on the image of the Image Gallery snippet",
             trigger: ":iframe .s_image_gallery .carousel-item.active  img",
@@ -71,7 +66,8 @@ registerWebsitePreviewTour(
         {
             content:
                 "Check that the Snippet Editor of the clicked image has been loaded with its size",
-            trigger: ".o_hb_tab_content [data-container-title='Image']:has([title='Size']:text(.+ kB)",
+            trigger:
+                ".o_hb_tab_content [data-container-title='Image']:has([title='Size']:text(.+ kB)",
         },
         {
             content: "Click on Remove Block",
@@ -185,12 +181,8 @@ registerWebsitePreviewTour(
         }),
         ...changeOptionInPopover("Image Gallery", "Indicators", "Squared Miniatures"),
         changeOption("Image Gallery", "[data-action-id='addImage']:not([data-action-param])"),
-        {
-            content: "Click on the default image",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='s_default_image.jpg']",
-            run: "click",
-        },
-        addMedia(),
+        selectImage("s_default_image.jpg"),
+        confirmMediaManager(),
         {
             content: "Check that the new image has been added",
             trigger: ":iframe .s_image_gallery_indicators_squared:has(img[data-index='3'])",
@@ -217,11 +209,7 @@ registerWebsitePreviewTour(
             trigger: "[data-action-id='replaceMedia']",
             run: "click",
         },
-        {
-            content: "Pick another image to replace the first one",
-            trigger: ".o_select_media_dialog .o_button_area[aria-label='s_default_image_2.jpg']",
-            run: "click",
-        },
+        selectImage("s_default_image_2.jpg"),
         ...clickOnSave(),
         ...clickOnEditAndWaitEditMode(),
         {
