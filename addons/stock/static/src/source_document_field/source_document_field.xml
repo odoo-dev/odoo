@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="stock.SourceDocumentField">
+        <div class="o_stock_source_document_field d-flex flex-wrap align-items-center gap-1 w-100">
+            <t t-foreach="this.documents()" t-as="document" t-key="document.fieldName">
+                <a class="o_stock_source_document" href="#" title="Open the source document" t-on-click.prevent="() => this.openDocument(document)" t-out="document.displayName"/>
+                <button t-if="!this.props.readonly" class="o_stock_source_document_remove btn btn-link p-0 text-muted" title="Remove the source document" aria-label="Remove the source document" t-on-click="() => this.setDocument(document.fieldName, false)">
+                    <i class="oi" data-icon="close_small" role="img" aria-hidden="true"/>
+                </button>
+            </t>
+            <t t-if="this.props.readonly">
+                <span t-out="this.visibleDescription()"/>
+            </t>
+            <div t-else="" class="flex-grow-1">
+                <AutoComplete
+                    value="this.visibleDescription()"
+                    sources="this.sources()"
+                    input="this.inputRef"
+                    placeholder="this.documents().length ? '' : this.props.placeholder"
+                    onChange.bind="this.onDescriptionChange"/>
+            </div>
+        </div>
+    </t>
+
+</templates>

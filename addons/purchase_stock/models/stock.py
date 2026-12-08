@@ -11,8 +11,8 @@ class StockPicking(models.Model):
     _inherit = 'stock.picking'
 
     purchase_id = fields.Many2one(
-        'purchase.order', related='move_ids.purchase_line_id.order_id',
-        string="Purchase Orders", readonly=True)
+        'purchase.order', string="Purchase Order", index='btree_not_null',
+        compute='_compute_purchase_id', inverse='_set_purchase_id', store=True)
 
     days_to_arrive = fields.Datetime(compute='_compute_effective_date', search="_search_days_to_arrive", copy=False)
     delay_pass = fields.Datetime(compute='_compute_date_order', search="_search_delay_pass", copy=False)
@@ -24,6 +24,64 @@ class StockPicking(models.Model):
                 picking.days_to_arrive = picking.date_done
             else:
                 picking.days_to_arrive = False
+
+    @api.depends('move_ids.purchase_line_id.order_id')
+    def _compute_purchase_id(self):
+        for picking in self:
+            # Keep the order set by the user on a transfer whose moves are not linked to it yet:
+            # its moves get order lines on validation.
+            picking.purchase_id = picking.move_ids.purchase_line_id.order_id[:1] or picking.purchase_id
+
+    def _set_purchase_id(self):
+        for picking in self:
+            purchase_order = picking.purchase_id
+            if not purchase_order:
+                picking.move_ids.purchase_line_id = False
+            elif picking.state not in ('done', 'cancel'):
+                picking._link_purchase_order(purchase_order)
+            references = purchase_order.reference_ids
+            # Destination moves still link this picking to its original supply chain.
+            chain_references = picking.move_ids.move_dest_ids.reference_ids
+            picking._remove_reference(picking.reference_ids.filtered('purchase_ids') - references - chain_references)
+            if purchase_order:
+                if not references:
+                    references = self.env['stock.reference'].create(purchase_order._prepare_reference_vals())
+                    purchase_order.reference_ids = references
+                picking._add_reference(references)
+
+    def _link_purchase_order(self, purchase_order):
+        """ Tie the transfer to the purchase order: a receipt receives it, any other transfer
+        is a return to the vendor.
+
+        A transfer with moves only gets them linked to the order lines. An empty one gets the
+        lines of the order: what is still to receive for a receipt, every line without
+        quantity for a return.
+        """
+        self.ensure_one()
+        is_return = self.picking_type_code != 'incoming'
+        order_lines = purchase_order.order_line.filtered(
+            lambda line: not line.display_type and line.product_id.type == 'consu'
+        )
+        vendor_location = purchase_order.partner_id.property_stock_supplier
+        if is_return and vendor_location:
+            self.location_dest_id = vendor_location
+
+        if self.move_ids:
+            self._link_moves_to_document_lines(order_lines, 'purchase_line_id')
+            return
+        if self.backorder_id or self.return_id:
+            # created empty by their transfer, which gives them their moves right after
+            return
+
+        move_vals_list = []
+        for line in order_lines:
+            if is_return:
+                move_vals = self._prepare_document_move_values(line.product_id, 0, line.uom_id)
+                move_vals['purchase_line_id'] = line.id
+                move_vals_list.append(move_vals)
+            else:
+                move_vals_list += line._prepare_stock_moves(self)
+        self.move_ids = [Command.create(move_vals) for move_vals in move_vals_list]
 
     def _compute_date_order(self):
         for picking in self:

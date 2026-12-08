@@ -41,6 +41,100 @@ class TestCreatePicking(ProductVariantsCommon):
                 })],
         }
 
+    def test_set_purchase_order_on_picking(self):
+        """ Setting a purchase order on a receipt makes it receive the order, on a delivery a
+        return to the vendor. An empty transfer gets the lines of the order, a transfer with
+        lines only links them. """
+        purchase_order = self.env['purchase.order'].create({
+            'partner_id': self.partner_id.id,
+            'order_line': [
+                Command.create({'product_id': self.product_id_1.id, 'product_qty': 5.0}),
+                Command.create({'product_id': self.product_id_2.id, 'product_qty': 3.0}),
+            ],
+        })
+        purchase_order.button_confirm()
+        line_1, line_2 = purchase_order.order_line
+        # The first receipt keeps the 5 units of product 1; the units of product 2 are still to receive.
+        purchase_order.picking_ids.move_ids.filtered(lambda move: move.purchase_line_id == line_2)._action_cancel()
+        warehouse = purchase_order.picking_type_id.warehouse_id
+        vendor_location = self.partner_id.property_stock_supplier
+
+        def create_picking(picking_type, products_quantities):
+            return self.env['stock.picking'].create({
+                'picking_type_id': picking_type.id,
+                'partner_id': self.partner_id.id,
+                'move_ids': [
+                    Command.create({'product_id': product.id, 'product_uom_qty': quantity})
+                    for product, quantity in products_quantities
+                ],
+            })
+
+        with self.subTest("empty receipt: the lines still to receive"):
+            receipt = create_picking(warehouse.in_type_id, [])
+            receipt.purchase_id = purchase_order
+            self.assertRecordValues(receipt.move_ids, [
+                {'product_id': self.product_id_2.id, 'product_uom_qty': 3.0, 'purchase_line_id': line_2.id},
+            ])
+            self.assertEqual(receipt.move_ids.reference_ids, purchase_order.reference_ids)
+            self.assertEqual(receipt.purchase_id, purchase_order)
+            self.assertIn(receipt, self.env['stock.picking'].search([('purchase_id', '=', purchase_order.id)]))
+
+        with self.subTest("receipt with lines: linked, none added"):
+            receipt = create_picking(warehouse.in_type_id, [(self.product_id_1, 2.0)])
+            receipt.purchase_id = purchase_order
+            self.assertRecordValues(receipt.move_ids, [
+                {'product_id': self.product_id_1.id, 'product_uom_qty': 2.0, 'purchase_line_id': line_1.id},
+            ])
+
+        with self.subTest("empty delivery: a return of every line, without quantity"):
+            delivery = create_picking(warehouse.out_type_id, [])
+            delivery.purchase_id = purchase_order
+            self.assertEqual(delivery.location_dest_id, vendor_location)
+            self.assertRecordValues(delivery.move_ids, [
+                {'product_id': self.product_id_1.id, 'product_uom_qty': 0.0, 'purchase_line_id': line_1.id, 'to_refund': True, 'location_dest_id': vendor_location.id},
+                {'product_id': self.product_id_2.id, 'product_uom_qty': 0.0, 'purchase_line_id': line_2.id, 'to_refund': True, 'location_dest_id': vendor_location.id},
+            ])
+
+        with self.subTest("delivery with lines: linked as returns, none added"):
+            delivery = create_picking(warehouse.out_type_id, [(self.product_id_1, 1.0)])
+            delivery.purchase_id = purchase_order
+            self.assertEqual(delivery.location_dest_id, vendor_location)
+            self.assertRecordValues(delivery.move_ids, [
+                {'product_id': self.product_id_1.id, 'purchase_line_id': line_1.id, 'to_refund': True, 'location_dest_id': vendor_location.id},
+            ])
+
+        with self.subTest("removed: the lines are unlinked"):
+            delivery.purchase_id = False
+            self.assertFalse(delivery.move_ids.purchase_line_id)
+            self.assertFalse(delivery.reference_ids)
+
+    def test_validate_picking_with_purchase_order_adds_order_lines(self):
+        """ A receipt keeps the purchase order set on it while none of its moves is linked to
+        the order, and its validation adds the moves to the order as new lines. """
+        purchase_order = self.env['purchase.order'].create({
+            'partner_id': self.partner_id.id,
+            'order_line': [Command.create({'product_id': self.product_id_1.id, 'product_qty': 5.0})],
+        })
+        purchase_order.button_confirm()
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': purchase_order.picking_type_id.id,
+            'partner_id': self.partner_id.id,
+            'move_ids': [Command.create({'product_id': self.product_id_2.id, 'product_uom_qty': 3.0})],
+        })
+        receipt.purchase_id = purchase_order
+        self.assertFalse(receipt.move_ids.purchase_line_id)
+        self.assertEqual(receipt.purchase_id, purchase_order)
+
+        receipt.action_confirm()
+        receipt.move_ids.quantity = 3.0
+        receipt.move_ids.picked = True
+        receipt._action_done()
+        self.assertRecordValues(purchase_order.order_line, [
+            {'product_id': self.product_id_1.id, 'product_qty': 5.0, 'qty_received': 0.0},
+            {'product_id': self.product_id_2.id, 'product_qty': 0.0, 'qty_received': 3.0},
+        ])
+        self.assertEqual(receipt.move_ids.purchase_line_id, purchase_order.order_line[1])
+
     def test_00_create_picking(self):
         """
         Check that purchase orders and receipts are properly synchronized.

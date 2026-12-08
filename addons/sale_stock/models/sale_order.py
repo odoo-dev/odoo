@@ -313,6 +313,7 @@ class SaleOrder(models.Model):
         action['context'] = dict(
             default_partner_id=self.partner_id.id,
             default_picking_type_id=picking_id.picking_type_id.id,
+            default_sale_id=self.id,
         )
         return action
 

@@ -277,8 +277,9 @@ class StockPicking(models.Model):
         for picking in self:
             # picking and move should have a link to the SO to see the picking on the stat button.
             # This will filter the move chain to the delivery moves only.
-            sales_order = picking.move_ids.sale_line_id.order_id
-            picking.sale_id = sales_order[0] if sales_order else False
+            # Keep the order set by the user on a transfer whose moves are not linked to it yet:
+            # its moves get order lines on validation.
+            picking.sale_id = picking.move_ids.sale_line_id.order_id[:1] or picking.sale_id
 
     @api.depends('move_ids.sale_line_id')
     def _compute_move_type(self):
@@ -294,6 +295,10 @@ class StockPicking(models.Model):
     def _set_sale_id(self):
         for picking in self:
             sale_order = picking.sale_id
+            if sale_order and picking.state not in ('done', 'cancel'):
+                picking._link_sale_order(sale_order)
+            else:
+                picking.move_ids._reassign_sale_lines(sale_order)
             references = sale_order.stock_reference_ids
             # Destination moves still link this picking to its original supply chain.
             chain_references = picking.move_ids.move_dest_ids.reference_ids
@@ -305,14 +310,67 @@ class StockPicking(models.Model):
                         'name': sale_order.sudo().name,
                     })
                 picking._add_reference(references)
-            picking.move_ids._reassign_sale_lines(sale_order)
+
+    def _link_sale_order(self, sale_order):
+        """ Tie the transfer to the sales order: a receipt is a return of the customer, any
+        other transfer a delivery.
+
+        A transfer with moves only gets them linked to the order lines. An empty one gets the
+        lines of the order: what is still to deliver for a delivery, every line without
+        quantity for a return.
+        """
+        self.ensure_one()
+        is_return = self.picking_type_code == 'incoming'
+        order_lines = sale_order.order_line.filtered(
+            lambda line: not line.display_type and line.product_id.type == 'consu'
+        )
+        customer_location = sale_order.partner_shipping_id.property_stock_customer
+        if is_return and customer_location:
+            self.location_id = customer_location
+
+        if self.move_ids:
+            self._link_moves_to_document_lines(order_lines, 'sale_line_id')
+            return
+        if self.backorder_id or self.return_id:
+            # created empty by their transfer, which gives them their moves right after
+            return
+
+        move_vals_list = []
+        for line in order_lines:
+            if is_return:
+                quantity = 0
+            else:
+                quantity = line.product_uom_qty - self._get_sale_line_quantity_in_operation_type(line)
+                if line.product_uom_id.compare(quantity, 0) <= 0:
+                    continue
+            move_vals = self._prepare_document_move_values(line.product_id, quantity, line.product_uom_id)
+            move_vals['sale_line_id'] = line.id
+            move_vals_list.append(move_vals)
+        self.move_ids = [Command.create(move_vals) for move_vals in move_vals_list]
+
+    def _get_sale_line_quantity_in_operation_type(self, sale_line):
+        """ Quantity of the sales order line in the transfers of the operation type of self,
+        in the unit of the line. """
+        quantity = 0
+        moves = sale_line.move_ids.filtered(
+            lambda move: move.picking_type_id == self.picking_type_id and move.state != 'cancel'
+        )
+        for move in moves:
+            move_quantity = move.quantity if move.state == 'done' else move.product_uom_qty
+            quantity += move.uom_id._compute_quantity(
+                move_quantity, sale_line.product_uom_id, rounding_method='HALF-UP',
+            )
+        return quantity
 
     def _action_done(self):
         res = super()._action_done()
         sale_order_lines_vals = []
         for move in self.move_ids:
-            ref_sale = move.picking_id.reference_ids.sale_ids
-            sale_order = ref_sale and ref_sale[0] or move.sale_line_id.order_id
+            sale_order = (
+                move.picking_id.sale_id
+                or move.picking_id.reference_ids.sale_ids[:1]
+                or move.sale_line_id.order_id
+            )
             # Creates new SO line only when pickings linked to a sale order and
             # for moves with qty. done and not already linked to a SO line.
             if not sale_order or move.sale_line_id or not move.picked or not (
@@ -419,12 +477,6 @@ class StockPicking(models.Model):
         vals = super()._prepare_return_move_default_values(move_id)
         if move_id.sale_line_id:
             vals['sale_line_id'] = move_id.sale_line_id.id
-        return vals
-
-    def _prepare_return_picking_default_values(self):
-        vals = super()._prepare_return_picking_default_values()
-        if self.sale_id:
-            vals['sale_id'] = self.sale_id.id
         return vals
 
     def _get_related_account_moves(self):

@@ -2546,6 +2546,176 @@ class TestSaleStock(TestSaleStockCommon, ValuationReconciliationTestCommon):
             {'product_id': self.new_product.id, 'product_uom_qty': 0, 'qty_delivered': 3},
         ])
 
+    def test_set_sale_order_on_picking(self):
+        """ Setting a sales order on a delivery makes it deliver the order, on a receipt a
+        return of the customer. An empty transfer gets the lines of the order, a transfer with
+        lines only links them. """
+        self.new_product.is_storable = False
+        sale_order = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [
+                Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1}),
+                Command.create({'product_id': self.new_product.id, 'product_uom_qty': 4}),
+            ],
+        })
+        sale_order.action_confirm()
+        line_a, line_new = sale_order.order_line
+        sale_reference = sale_order.stock_reference_ids
+        self.assertEqual(len(sale_reference), 1)
+        # The first delivery keeps product A; the units of the new product are still to deliver.
+        sale_order.picking_ids.move_ids.filtered(lambda move: move.sale_line_id == line_new)._action_cancel()
+        warehouse = self.company_data['default_warehouse']
+        customer_location = self.partner_a.property_stock_customer
+
+        def create_picking(picking_type, products_quantities):
+            return self.env['stock.picking'].create({
+                'picking_type_id': picking_type.id,
+                'partner_id': self.partner_a.id,
+                'move_ids': [
+                    Command.create({'product_id': product.id, 'product_uom_qty': quantity})
+                    for product, quantity in products_quantities
+                ],
+            })
+
+        with self.subTest("empty delivery: the lines still to deliver"):
+            delivery = create_picking(warehouse.out_type_id, [])
+            delivery.sale_id = sale_order
+            self.assertRecordValues(delivery.move_ids, [
+                {'product_id': self.new_product.id, 'product_uom_qty': 4, 'sale_line_id': line_new.id},
+            ])
+            self.assertEqual(delivery.move_ids.reference_ids, sale_reference)
+            self.assertEqual(delivery.sale_id, sale_order)
+
+        with self.subTest("delivery with lines: linked, none added"):
+            delivery = create_picking(warehouse.out_type_id, [(self.product_a, 2)])
+            delivery.sale_id = sale_order
+            self.assertRecordValues(delivery.move_ids, [
+                {'product_id': self.product_a.id, 'product_uom_qty': 2, 'sale_line_id': line_a.id},
+            ])
+
+        with self.subTest("empty receipt: a return of every line, without quantity"):
+            receipt = create_picking(warehouse.in_type_id, [])
+            receipt.sale_id = sale_order
+            self.assertEqual(receipt.location_id, customer_location)
+            self.assertRecordValues(receipt.move_ids, [
+                {'product_id': self.product_a.id, 'product_uom_qty': 0, 'sale_line_id': line_a.id, 'to_refund': True, 'location_id': customer_location.id},
+                {'product_id': self.new_product.id, 'product_uom_qty': 0, 'sale_line_id': line_new.id, 'to_refund': True, 'location_id': customer_location.id},
+            ])
+
+        with self.subTest("receipt with lines: linked as returns, none added"):
+            receipt = create_picking(warehouse.in_type_id, [(self.product_a, 1)])
+            receipt.sale_id = sale_order
+            self.assertEqual(receipt.location_id, customer_location)
+            self.assertRecordValues(receipt.move_ids, [
+                {'product_id': self.product_a.id, 'product_uom_qty': 1, 'sale_line_id': line_a.id, 'to_refund': True, 'location_id': customer_location.id},
+            ])
+
+    def test_set_sale_order_on_picking_pairs_moves_by_sequence(self):
+        """ When several lines of the order sell the product of the moves, the moves and the
+        lines are paired in the order of their sequence. """
+        sale_order = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [
+                Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1, 'sequence': 10}),
+                Command.create({'product_id': self.product_a.id, 'product_uom_qty': 2, 'sequence': 20}),
+            ],
+        })
+        sale_order.action_confirm()
+        first_line, second_line = sale_order.order_line
+        delivery = self.env['stock.picking'].create({
+            'picking_type_id': self.company_data['default_warehouse'].out_type_id.id,
+            'partner_id': self.partner_a.id,
+            'move_ids': [
+                Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1, 'sequence': 1}),
+                Command.create({'product_id': self.product_a.id, 'product_uom_qty': 2, 'sequence': 2}),
+            ],
+        })
+        delivery.sale_id = sale_order
+        self.assertRecordValues(delivery.move_ids, [
+            {'product_uom_qty': 1, 'sale_line_id': first_line.id},
+            {'product_uom_qty': 2, 'sale_line_id': second_line.id},
+        ])
+
+    def test_new_picking_from_sale_order_defaults_to_the_order(self):
+        """ A transfer created from the transfers of a sales order takes the order, and so the
+        lines still to deliver. """
+        sale_order = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [Command.create({'product_id': self.product_a.id, 'product_uom_qty': 3})],
+        })
+        sale_order.action_confirm()
+        sale_order.picking_ids.action_cancel()
+
+        action = sale_order.action_view_delivery()
+        picking = Form(self.env['stock.picking'].with_context(action['context'])).save()
+        self.assertEqual(picking.sale_id, sale_order)
+        self.assertRecordValues(picking.move_ids, [
+            {'product_id': self.product_a.id, 'product_uom_qty': 3, 'sale_line_id': sale_order.order_line.id},
+        ])
+
+        # The backorder is created empty under the same context: it only gets the moves left.
+        picking.move_ids.quantity = 1
+        picking.move_ids.picked = True
+        picking.with_context(action['context'], cancel_backorder=False)._action_done()
+        backorder = picking.backorder_ids
+        self.assertRecordValues(backorder.move_ids, [
+            {'product_id': self.product_a.id, 'product_uom_qty': 2, 'sale_line_id': sale_order.order_line.id},
+        ])
+
+    def test_validate_picking_with_sale_order_adds_order_lines(self):
+        """ A delivery keeps the sales order set on it while none of its moves is linked to the
+        order, and its validation adds the moves to the order as new lines. """
+        sale_order = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'order_line': [Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1})],
+        })
+        sale_order.action_confirm()
+        delivery = self.env['stock.picking'].create({
+            'picking_type_id': self.company_data['default_warehouse'].out_type_id.id,
+            'partner_id': self.partner_a.id,
+            'move_ids': [Command.create({'product_id': self.product_b.id, 'product_uom_qty': 2})],
+        })
+        delivery.sale_id = sale_order
+        self.assertFalse(delivery.move_ids.sale_line_id)
+        self.assertEqual(delivery.sale_id, sale_order)
+
+        delivery.action_confirm()
+        delivery.move_ids.quantity = 2
+        delivery.move_ids.picked = True
+        delivery._action_done()
+        self.assertRecordValues(sale_order.order_line, [
+            {'product_id': self.product_a.id, 'product_uom_qty': 1, 'qty_delivered': 0},
+            {'product_id': self.product_b.id, 'product_uom_qty': 0, 'qty_delivered': 2},
+        ])
+        self.assertEqual(delivery.move_ids.sale_line_id, sale_order.order_line[1])
+
+    def test_change_sale_order_on_picking(self):
+        """ Changing the sales order of a delivery links its moves to the lines of the new
+        order, and unlinks those of products the new order does not sell. Removing it unlinks
+        them all. """
+        sale_orders = self.env['sale.order'].create([{
+            'partner_id': self.partner_a.id,
+            'order_line': [Command.create({'product_id': self.product_a.id, 'product_uom_qty': 1})],
+        }, {
+            'partner_id': self.partner_a.id,
+            'order_line': [Command.create({'product_id': self.product_b.id, 'product_uom_qty': 1})],
+        }])
+        sale_orders.action_confirm()
+        delivery = sale_orders[0].picking_ids
+        delivery.move_ids = [Command.create({'product_id': self.product_b.id, 'product_uom_qty': 1})]
+
+        delivery.sale_id = sale_orders[1]
+        self.assertRecordValues(delivery.move_ids, [
+            {'product_id': self.product_a.id, 'sale_line_id': False},
+            {'product_id': self.product_b.id, 'sale_line_id': sale_orders[1].order_line.id},
+        ])
+        self.assertEqual(delivery.reference_ids, sale_orders[1].stock_reference_ids)
+        self.assertEqual(delivery.sale_id, sale_orders[1])
+
+        delivery.sale_id = False
+        self.assertFalse(delivery.move_ids.sale_line_id)
+        self.assertFalse(delivery.reference_ids)
+
     def test_sale_line_route_overrides_product_routes(self):
         """
         Test that a route defined on the sale order line takes precedence over

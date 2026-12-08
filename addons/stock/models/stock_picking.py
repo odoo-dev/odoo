@@ -231,6 +231,42 @@ class StockPicking(models.Model):
         for picking in self:
             picking.has_tracking = any(m.product_id.tracking in ['lot', 'serial'] for m in picking.move_ids)
 
+    def _link_moves_to_document_lines(self, lines, line_field):
+        """ Link each move to a document line of its product, e.g. a sales order line, and
+        unlink the moves whose product is not on the document. When several lines have the
+        product, moves and lines are paired in the order of their sequence, and the last line
+        takes the moves left. A move already linked to one of the lines keeps it. """
+        self.ensure_one()
+        moves_to_link = self.move_ids.filtered(lambda move: move[line_field] not in lines)
+        lines_by_product = defaultdict(list)
+        for line in lines.sorted(lambda line: (line.sequence, line.id)):
+            lines_by_product[line.product_id].append(line)
+        for move in moves_to_link.sorted(lambda move: (move.sequence, move.id)):
+            product_lines = lines_by_product.get(move.product_id)
+            if not product_lines:
+                move[line_field] = False
+                continue
+            if len(product_lines) > 1:
+                line = product_lines.pop(0)
+            else:
+                line = product_lines[0]
+            move[line_field] = line
+
+    def _prepare_document_move_values(self, product, quantity, uom):
+        """ Values of a move of the transfer for a line of its source document. """
+        self.ensure_one()
+        return {
+            'product_id': product.id,
+            'product_uom_qty': quantity,
+            'uom_id': uom.id,
+            'picking_id': self.id,
+            'picking_type_id': self.picking_type_id.id,
+            'location_id': self.location_id.id,
+            'location_dest_id': self.location_dest_id.id,
+            'partner_id': self.partner_id.id,
+            'company_id': self.company_id.id,
+        }
+
     @api.depends('picking_type_id')
     def _compute_move_type(self):
         for record in self:
