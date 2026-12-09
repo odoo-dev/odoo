@@ -339,8 +339,8 @@ class TestEventNotifications(CalendarMailCommon):
                             "event_id": self.event.id,
                             "title": "Doom's day",
                             "message": Markup("<br/>%s - %s<br/>Online<br/>") % (
-                                format_time(self.env, self.event.start, time_format="short"),
-                                format_time(self.env, self.event.stop, time_format="short")
+                                format_time(self.env(user=self.user), self.event.start, time_format="short"),
+                                format_time(self.env(user=self.user), self.event.stop, time_format="short")
                             ),
                             "timer": 20 * 60,
                             "notify_at": fields.Datetime.to_string(now + relativedelta(minutes=20)),
@@ -394,8 +394,8 @@ class TestEventNotifications(CalendarMailCommon):
                             "event_id": event.id,
                             "title": "Admin Meeting",
                             "message": Markup("<br/>%s - %s<br/>Online<br/>") % (
-                                format_time(self.env, event.start, time_format="short"),
-                                format_time(self.env, event.stop, time_format="short")
+                                format_time(self.env(user=self.user_admin), event.start, time_format="short"),
+                                format_time(self.env(user=self.user_admin), event.stop, time_format="short")
                             ),
                             "timer": 20 * 60,
                             "notify_at": fields.Datetime.to_string(now + relativedelta(minutes=20)),
@@ -762,8 +762,8 @@ class TestEventNotifications(CalendarMailCommon):
                             "event_id": self.event.id,
                             "title": "Doom's day",
                             "message": Markup("<br/>%s - %s<br/>Online<br/>") % (
-                                format_time(self.env, self.event.start, time_format="short"),
-                                format_time(self.env, self.event.stop, time_format="short")
+                                format_time(self.env(user=self.user), self.event.start, time_format="short"),
+                                format_time(self.env(user=self.user), self.event.stop, time_format="short")
                             ),
                             "timer": 20 * 60,
                             "notify_at": fields.Datetime.to_string(now + relativedelta(minutes=20)),
