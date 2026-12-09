@@ -144,7 +144,8 @@ class ApplicantGetRefuseReason(models.TransientModel):
         return {'type': 'ir.actions.act_window_close'}
 
     def _get_related_original_applicants(self):
-        duplication_fields = ['id', 'email_normalized', 'partner_phone_sanitized', 'linkedin_profile']
+        # same fields as `_get_similar_applicants_domain`, else a duplicate has no original
+        duplication_fields = ['id', 'email_normalized', 'partner_phone_sanitized', 'linkedin_profile', 'pool_applicant_id']
         original_applicant_by_field_value = {field: {} for field in duplication_fields}
         related_original_applicants = dict()
         for original_applicant, field in product(self.applicant_ids, duplication_fields):

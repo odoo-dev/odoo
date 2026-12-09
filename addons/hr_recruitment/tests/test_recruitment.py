@@ -339,6 +339,23 @@ class TestRecruitment(TransactionCase):
             app_2
         )
 
+    def test_applicant_refuse_duplicates_linked_by_talent_only(self):
+        refuse_reason = self.env['hr.applicant.refuse.reason'].create([{'name': 'Fired'}])
+        pool = self.env['hr.talent.pool'].create({'name': 'Developers'})
+        applicant = self.env['hr.applicant'].create({'partner_name': 'No Contact Info'})
+        talent = self.env['talent.pool.add.applicants'].create({
+            'talent_pool_ids': [Command.set(pool.ids)],
+            'applicant_ids': [Command.set(applicant.ids)],
+        })._add_applicants_to_pool()
+        wizard = self.env['applicant.get.refuse.reason'].create({
+            'refuse_reason_id': refuse_reason.id,
+            'applicant_ids': [applicant.id],
+            'duplicates': True,
+        })
+        self.assertEqual(wizard.duplicate_applicant_ids, talent)
+        wizard.action_refuse_reason_apply()
+        self.assertFalse(applicant.active)
+
     def test_copy_attachments_while_creating_employee(self):
         """
         Test that attachments are copied when creating an employee from an applicant
