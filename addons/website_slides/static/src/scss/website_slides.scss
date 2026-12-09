@@ -284,6 +284,40 @@ $o-wslides-fs-side-width: 300px;
     }
 }
 
+.o_wslides_course_facts {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+}
+
+.o_wslides_course_facts dt {
+    display: flex;
+    align-items: baseline;
+    gap: .375rem;
+    font-size: .875em;
+    font-weight: normal;
+    color: var(--secondary-color);
+}
+
+.o_wslides_course_facts dd {
+    margin: 0;
+    font-weight: bold;
+}
+
+.o_wslides_course_facts_grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0;
+}
+
+.o_wslides_course_facts_grid > div:nth-child(odd) {
+    padding-inline-end: 1rem;
+}
+
+.o_wslides_course_facts_grid > div:nth-child(even) {
+    padding-inline-start: 1rem;
+    border-inline-start: 1px solid var(--border-color);
+}
+
 .o_wslides_course_main {
     /* Goal of min-height: push the footer out of the screen (in most use-case) to avoid seeing it moving when switching
     from course to review tab */
@@ -415,22 +449,50 @@ $o-wslides-fs-side-width: 300px;
         }
     }
 
-    .o_wslides_promoted_slide {
-        .o_wslides_background_image {
-            background-size: cover;
-            background-position: center;
-            padding-bottom: 35%;
-        }
+    .o_wslides_promoted_slide_image {
+        aspect-ratio: 16 / 9;
 
-    }
-    .o_wslides_lesson_card {
-        .o_wslides_background_image img {
-            height: 100%;
+        img {
             width: 100%;
+            height: 100%;
             object-fit: cover;
         }
-
     }
+}
+
+@media (min-width: 992px) {
+    .o_wslides_promoted_slide_image {
+        width: 40%;
+    }
+}
+
+.o_wslides_doc_types .btn, .o_wslides_doc_toolbar .dropdown-toggle {
+    --btn-border-color: var(--border-color);
+    --btn-hover-border-color: var(--body-color);
+    --btn-active-border-color: var(--body-color);
+}
+
+.o_wslides_doc_types .btn.active {
+    font-weight: bold;
+}
+
+.o_wslides_doc_search {
+    flex: 1 1 10rem;
+}
+
+@media (min-width: 576px) {
+    .o_wslides_doc_search {
+        max-width: 18rem;
+    }
+}
+
+.o_wslides_slide_tag {
+    --badge-bg: transparent;
+    --badge-color: var(--body-color);
+    --badge-color-hover: var(--body-color);
+    --badge-border-color: var(--border-color);
+    --badge-font-size: 1em;
+    font-weight: normal;
 }
 
 
