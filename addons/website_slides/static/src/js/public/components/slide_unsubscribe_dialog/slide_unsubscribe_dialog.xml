@@ -12,11 +12,15 @@
                     </CheckBox>
                 </div>
             </form>
+            <p t-if="this.props.canLeave === false and this.props.leaveMessage" class="alert alert-info mt-3 mb-0" t-out="this.props.leaveMessage"/>
         </t>
         <t t-if="this.state.mode === 'leave'">
             <p>Do you really want to leave the course?</p>
             <p>All progress will be lost until you rejoin this course.</p>
-            <p t-if="this.props.leaveWarning" class="alert alert-warning" t-out="this.props.leaveWarning"/>
+            <p t-if="this.props.leaveMessage" class="d-flex align-items-center gap-3 alert alert-warning mb-0">
+                <i class="oi oi-3x" data-icon="warning" role="img" aria-label="Warning"/>
+                <span t-out="this.props.leaveMessage"/>
+            </p>
         </t>
       </div>
 

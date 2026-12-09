@@ -13,7 +13,7 @@ export class SlideUnsubscribeDialog extends Component {
         visibility: t.string(),
         enroll: t.string().optional(),
         canLeave: t.boolean().optional(),
-        leaveWarning: t.string().optional(),
+        leaveMessage: t.string().optional(),
         close: t.function(),
     });
 

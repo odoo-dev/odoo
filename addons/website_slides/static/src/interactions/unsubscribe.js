@@ -14,7 +14,7 @@ export class Unsubscribe extends Interaction {
                     enroll: data.enroll,
                     visibility: data.visibility,
                     canLeave: data.canLeave !== "False",
-                    leaveWarning: data.leaveWarning,
+                    leaveMessage: data.leaveMessage,
                 });
             },
         },
