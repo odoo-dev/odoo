@@ -23,7 +23,11 @@ export class SettingsPage extends Component {
         });
 
         if (this.props.modules) {
-            let selectedTab = this.props.initialTab || this.props.modules[0].key;
+            let selectedTab = this.props.initialTab;
+            if (!this.props.modules.some((m) => m.key === selectedTab)) {
+                // the requested app may not be in the view, e.g. hidden by its groups
+                selectedTab = this.props.modules[0].key;
+            }
 
             if (location.hash) {
                 const hash = location.hash.substring(1);

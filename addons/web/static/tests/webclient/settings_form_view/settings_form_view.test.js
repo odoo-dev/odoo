@@ -2390,6 +2390,28 @@ test("Open settings from url, with setting id anchor - mobile", async () => {
     expect(".o_setting_highlight").toHaveCount(0);
 });
 
+test.tags("desktop");
+test("Open settings on an app which is not in the view", async () => {
+    await mountView({
+        type: "form",
+        resModel: "res.config.settings",
+        arch: /* xml */ `
+            <form string="Settings" js_class="base_settings">
+                <app string="CRM" name="crm">
+                    <block>
+                        <setting help="this is bar">
+                            <field name="bar"/>
+                        </setting>
+                    </block>
+                </app>
+            </form>
+        `,
+        context: { module: "stock" },
+    });
+    expect(".selected").toHaveAttribute("data-key", "crm", { message: "crm setting selected" });
+    expect(queryAllTexts(".settings .o_settings_container .o_form_label")).toEqual(["Bar"]);
+});
+
 test("Don't cache settings data", async () => {
     const cache = new RPCCache(
         "mockRpc",
