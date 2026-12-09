@@ -72,6 +72,7 @@ class AccountMove extends models.Model {
 }
 class AccountMoveLine extends models.Model {
     name = fields.Char();
+    translated_product_name = fields.Char();
     product_id = fields.Many2one({
         string:"Product",
         relation:"product",
@@ -123,4 +124,90 @@ test("Update description on product line", async() => {
     const line = pyEnv["account.move.line"].browse([1])[0];
     expect(line.name).toBe("testProduct\ntestDescription");
 
+});
+
+test("Update description on product line with a translated product name", async () => {
+    // The partner's language differs from the user's: the description starts with the
+    // translated product name, not with the product's display name ("testProduct").
+    const pyEnv = await startServer();
+    const productId = pyEnv["product"].browse([1]);
+    const accountMove = pyEnv["account.move"].browse([1]);
+    pyEnv["account.move"].write([accountMove[0].id], {
+        invoice_line_ids: [[0, 0, {
+            name: "testProdukt\ntestBeschreibung",
+            product_id: productId[0].id,
+            translated_product_name: "testProdukt",
+        }]],
+    });
+    await start();
+    onRpc("account.move", "web_save", () => { asyncStep("save")});
+    await openFormView("account.move", accountMove[0].id, {
+        arch: `<form js_class="account_move_form">
+            <sheet>
+                <notebook>
+                    <page id="invoice_tab" name="invoice_tab" string="Invoice Lines">
+                        <field name="invoice_line_ids" mode="list" widget="product_label_section_and_note_field_o2m">
+                            <list name="journal_items" editable="bottom" string="Journal Items">
+                                <field name="product_id" widget="product_label_section_and_note_field" readonly="0"/>
+                                <field name="name" widget="section_and_note_text" optional="show"/>
+                                <field name="translated_product_name" column_invisible="1"/>
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+            </sheet>
+        </form>`,
+    });
+
+    await click(".o_many2one");
+    expect("textarea[placeholder='Enter a description']").toHaveValue("testBeschreibung");
+    await contains("textarea[placeholder='Enter a description']").edit("newBeschreibung");
+    await click(".o_form_button_save");
+    await waitForSteps(["save"]);
+
+    const line = pyEnv["account.move.line"].browse([1])[0];
+    expect(line.name).toBe("testProdukt\nnewBeschreibung");
+});
+
+test("Update a description that does not start with the product name", async () => {
+    // The product name was removed from the description (e.g. edited while the product column
+    // was hidden): the whole description is shown and saved as typed.
+    const pyEnv = await startServer();
+    const productId = pyEnv["product"].browse([1]);
+    const accountMove = pyEnv["account.move"].browse([1]);
+    pyEnv["account.move"].write([accountMove[0].id], {
+        invoice_line_ids: [[0, 0, {
+            name: "manualDescription",
+            product_id: productId[0].id,
+            translated_product_name: "testProduct",
+        }]],
+    });
+    await start();
+    onRpc("account.move", "web_save", () => { asyncStep("save")});
+    await openFormView("account.move", accountMove[0].id, {
+        arch: `<form js_class="account_move_form">
+            <sheet>
+                <notebook>
+                    <page id="invoice_tab" name="invoice_tab" string="Invoice Lines">
+                        <field name="invoice_line_ids" mode="list" widget="product_label_section_and_note_field_o2m">
+                            <list name="journal_items" editable="bottom" string="Journal Items">
+                                <field name="product_id" widget="product_label_section_and_note_field" readonly="0"/>
+                                <field name="name" widget="section_and_note_text" optional="show"/>
+                                <field name="translated_product_name" column_invisible="1"/>
+                            </list>
+                        </field>
+                    </page>
+                </notebook>
+            </sheet>
+        </form>`,
+    });
+
+    await click(".o_many2one");
+    expect("textarea[placeholder='Enter a description']").toHaveValue("manualDescription");
+    await contains("textarea[placeholder='Enter a description']").edit("newDescription");
+    await click(".o_form_button_save");
+    await waitForSteps(["save"]);
+
+    const line = pyEnv["account.move.line"].browse([1])[0];
+    expect(line.name).toBe("newDescription");
 });

@@ -50,10 +50,40 @@ export class ProductLabelSectionAndNoteField extends ProductNameAndDescriptionFi
         return record.data.display_type === "line_note";
     }
 
+    /**
+     * Product name in the partner's language (and with the vendor's product name on purchase
+     * lines), as the description starts with. Only available when the view loads
+     * `translated_product_name`, otherwise fall back on the product's display name.
+     */
+    get translatedProductName() {
+        return this.props.record.data.translated_product_name || this.productName;
+    }
+
+    /**
+     * Product name the description starts with, hidden from the label input and added back
+     * when the label is edited.
+     */
+    get descriptionProductName() {
+        const description = this.props.record.data[this.descriptionColumn] || "";
+        return [this.translatedProductName, this.productName].find(
+            (name) => name && description.startsWith(name)
+        );
+    }
+
+    get label() {
+        const description = this.props.record.data[this.descriptionColumn] || "";
+        const productName = this.descriptionProductName;
+        return (productName ? description.slice(productName.length) : description).trim();
+    }
+
     parseLabel(value) {
-        return (this.productName && value && this.productName.concat("\n", value))
-            || (this.productName && !value && this.productName)
-            || (value || "");
+        const description = this.props.record.data[this.descriptionColumn] || "";
+        if (!value) {
+            return this.descriptionProductName || this.translatedProductName || "";
+        }
+        // Keep the description as typed when it was fully shown in the label input
+        const productName = description ? this.descriptionProductName : this.translatedProductName;
+        return productName ? productName.concat("\n", value) : value;
     }
 
     shouldShowWarning() {

@@ -491,11 +491,14 @@ class PurchaseOrderLine(models.Model):
             'technical_price_unit': price_unit,
         })
 
-    @api.depends('product_id')
+    @api.depends('product_id', 'partner_id', 'selected_seller_id')
     def _compute_translated_product_name(self):
         for line in self:
+            # Same name as the one used in `_compute_price_unit_and_date_planned_and_name`
             line.translated_product_name = line.product_id.with_context(
-                lang=line.partner_id.lang,
+                seller_id=line.selected_seller_id.id,
+                partner_id=None,
+                lang=get_lang(line.env, line.partner_id.lang).code,
             ).display_name
 
     @api.depends('product_uom_id', 'product_qty', 'product_id.uom_id')

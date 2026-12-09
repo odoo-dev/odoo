@@ -161,6 +161,25 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
         self.assertEqual(invoices.with_context(lang='fr_FR').mapped('taxes_legal_notes'), ['<p>Note en français</p>'] * 2)
         self.assertEqual(invoices[1].with_context(lang='en_US').taxes_legal_notes, '<p>English note</p>')
 
+    def test_invoice_line_translated_product_name(self):
+        """ The description widget strips (then re-adds) `translated_product_name` from the line's
+        description: it must match the product name the description starts with, i.e. the one in
+        the language of the invoice's partner, even when it differs from its commercial partner's.
+        """
+        self.env['res.lang']._activate_lang('fr_FR')
+        self.product_a.update_field_translations('name', {'fr_FR': 'produit A'})
+        self.partner_a.lang = 'en_US'
+        contact = self.env['res.partner'].create({
+            'name': 'French contact',
+            'parent_id': self.partner_a.id,
+            'lang': 'fr_FR',
+        })
+        invoice = self.init_invoice('out_invoice', partner=contact, products=self.product_a)
+        line = invoice.invoice_line_ids
+        self.assertEqual(line.partner_id, self.partner_a)
+        self.assertTrue(line.name.startswith('produit A'))
+        self.assertEqual(line.translated_product_name, line.product_id.with_context(lang='fr_FR').display_name)
+
     def test_invoice_default_sale_person(self):
         """ Test public user won't be assigned as invoice salesman
         """

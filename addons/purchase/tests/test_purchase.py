@@ -693,6 +693,8 @@ class TestPurchase(AccountTestInvoicingCommon):
             line.product_qty = 1
         po = po_form.save()
         self.assertEqual(po.order_line.name, '[Code 1] Name 1')
+        # The description widget strips (then re-adds) this name when editing the description
+        self.assertEqual(po.order_line.translated_product_name, '[Code 1] Name 1')
 
         with po_form.order_line.edit(0) as line:
             line.product_id = self.product_b

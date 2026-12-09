@@ -598,11 +598,12 @@ class AccountMoveLine(models.Model):
             if not line.name or line._origin.name == get_name(line._origin) or line.product_id != line._origin.product_id:
                 line.name = get_name(line)
 
-    @api.depends('product_id')
+    @api.depends('product_id', 'partner_id', 'move_id.partner_id')
     def _compute_translated_product_name(self):
         for line in self:
+            # Same language as the one used for the product name in `_compute_name`
             line.translated_product_name = line.product_id.with_context(
-                lang=line.partner_id.lang,
+                lang=line.move_id.partner_id.lang or line.partner_id.lang,
             ).display_name
 
     def _compute_account_id(self):
