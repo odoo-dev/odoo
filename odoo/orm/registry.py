@@ -81,7 +81,7 @@ def registry_cache_size(name: str) -> int:
     """ The size of the LRU of the cache ``name`` in a registry: small when the
     option ``--shared-memory`` gives a size to the cache. """
     shm = get_shared_memory()
-    return SHARED_LRU_SIZE if shm is not None and name in shm else _REGISTRY_CACHES[name]
+    return _REGISTRY_CACHES[name]  # BENCH: the shared values are not in the LRU
 
 
 def _unaccent(x: SQL | str | psycopg2.sql.Composable) -> SQL | str | psycopg2.sql.Composed:

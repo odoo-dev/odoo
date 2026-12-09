@@ -128,10 +128,12 @@ class ormcache:
             counter.cache_name = self.cache_name
             tx_lookups.add(tx_key)
 
+        shm_key = self.shared_key(model, key)
+        if shm_key:
+            d = model.env.cr.cache.setdefault('_shared_values', {})
         try:
             value = d[key]
         except KeyError:
-            shm_key = self.shared_key(model, key)
             try:
                 if not shm_key:
                     raise KeyError(key)
@@ -176,13 +178,16 @@ class ormcache:
             counter.cache_name = self.cache_name
             tx_lookups.add(tx_key)
 
+        shm_key = self.shared_key(model, key)
+        if shm_key:
+            # no LRU in front of the shared memory: a transaction dict only
+            d = model.env.cr.cache.setdefault('_shared_values', {})
         try:
             r = d[key]
             counter.hit += 1
             counter.tx_hit += tx_first_lookup
             return r
         except KeyError:
-            shm_key = self.shared_key(model, key)
             if shm_key:
                 try:
                     r = d[key] = get_shared_memory()[self.cache_name].get(shm_key)
