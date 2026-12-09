@@ -97,8 +97,9 @@ class StockMoveLine(models.Model):
         return res
 
     def _post_put_in_pack_hook(self, packages):
-        if weight := self.env.context.get('weight'):
-            packages.shipping_weight = weight
+        if weights := self.env.context.get('weights'):
+            for package, weight in zip(packages, weights):
+                package.shipping_weight = weight
         elif self.carrier_id:
             picking = self.picking_id[:1]
             relevant_packages = picking.move_line_ids.result_package_id.outermost_package_id
