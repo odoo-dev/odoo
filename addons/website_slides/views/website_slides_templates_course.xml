@@ -269,7 +269,6 @@
                 </span>
                 <small t-if="channel.completed" class="d-block text-muted">You've completed this course. Revisit any lesson below.</small>
                 <t t-elif="not channel.completed and channel.completion > 0">
-                    <t t-set="time_left" t-value="channel.total_time * (1 - channel.completion / 100.0) if channel.total_time else 0"/>
                     <div class="o_wslides_channel_completion_progressbar d-flex flex-column gap-2">
                         <div class="flex-grow-1">
                             <t t-call="website_slides.course_progress_bar"/>
@@ -440,7 +439,6 @@
             </t>
             <!-- State 6: In progress -->
             <t t-elif="channel.completion > 0">
-                <t t-set="time_left" t-value="channel.total_time * (1 - channel.completion / 100.0) if channel.total_time else 0"/>
                 <div class="d-flex flex-column gap-1 flex-grow-1 min-w-0">
                     <t t-call="website_slides.course_progress_bar"/>
                     <t t-call="website_slides.course_progress_stats_label"/>
