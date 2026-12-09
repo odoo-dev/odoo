@@ -1172,20 +1172,6 @@ class Callbacks:
         return len(self._funcs)
 
 
-class ReversedIterable[T](Reversible[T]):
-    """ An iterable implementing the reversal of another iterable. """
-    __slots__ = ['iterable']
-
-    def __init__(self, iterable: Reversible[T]):
-        self.iterable = iterable
-
-    def __iter__(self):
-        return reversed(self.iterable)
-
-    def __reversed__(self):
-        return iter(self.iterable)
-
-
 def groupby[K, T](iterable: Iterable[T], key: Callable[[T], K] = lambda arg: arg) -> Iterable[tuple[K, list[T]]]:
     """ Return a collection of pairs ``(key, elements)`` from ``iterable``. The
         ``key`` is a function computing a key value for each element. This
