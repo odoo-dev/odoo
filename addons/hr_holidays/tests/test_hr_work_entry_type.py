@@ -491,3 +491,20 @@ class TestHrWorkEntryType(TestHrHolidaysCommon):
         })
 
         self.assertEqual(leave._get_durations()[leave.id], (0.125, 3.0))
+
+    def test_search_virtual_remaining_leaves(self):
+        employee = self.env['hr.employee'].create({'name': 'Employee'})
+        work_entry_type = self.env['hr.work.entry.type'].create([{
+            'name': 'Work entry name',
+            'code': 'Work entry code',
+            'unit_of_measure': 'day',
+        }])
+        self.env['hr.leave.allocation'].create({
+            'employee_id': employee.id,
+            'work_entry_type_id': work_entry_type.id,
+            'number_of_days': 5,
+        })
+
+        WorkEntryType = self.env['hr.work.entry.type'].with_context(employee_id=employee.id)
+        self.assertIn(work_entry_type, WorkEntryType.search([('virtual_remaining_leaves', '>', 3)]))
+        self.assertNotIn(work_entry_type, WorkEntryType.search([('virtual_remaining_leaves', '>', 10)]))
