@@ -205,12 +205,12 @@ class kioskAttendanceApp extends Component {
         if (this.lockScanner || this.state.active_display !== "main") {
             return;
         }
-        const checkInImage = await this.cameraCapture?.();
         this.lockScanner = true;
         this.ui.block();
 
         let result;
         try {
+            const checkInImage = await this.cameraCapture?.();
             result = await this.makeRpcWithGeolocation('attendance_barcode_scanned',
             {
                 barcode: barcode,
