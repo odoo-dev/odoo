@@ -49,6 +49,19 @@ test("Preparation ticket: order note behavior and change detection", async () =>
     }
 });
 
+test("Preparation ticket: order note only prints on printers concerned by the order", async () => {
+    const store = await setupPosEnv();
+    // Products of categories 1 and 2
+    const order = await getFilledOrder(store);
+    order.updateLastOrderChange();
+    order.internal_note = "No Dressing";
+    const generator = store.ticketPrinter.getGenerator({ models: store.models, order });
+
+    expect(generator.generatePreparationData(new Set([1]), {})).toHaveLength(1);
+    expect(generator.generatePreparationData(new Set([3]), {})).toHaveLength(0);
+    expect(generator.generatePreparationData(new Set([3]), { forcePrint: true })).toHaveLength(1);
+});
+
 const setupSinglePrinter = async () => {
     const store = await setupPosEnv();
     const printer = store.models["pos.printer"].get(3);
