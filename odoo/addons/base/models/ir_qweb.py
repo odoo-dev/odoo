@@ -1156,21 +1156,26 @@ class IrQweb(models.AbstractModel):
             version=self._get_template_cache_version_sql(), version_shortcut=self._get_cache_version_shortcut(),
         ))
 
-    @tools.conditional(
-        'xml' not in tools.config['dev_mode'],
-        # a few entries per worker: the others are reloaded from ir.cache
-        # (see `_lookup_code_multi__`)
-        api.ormcache('ref', 'context_key', cache='templates.code'),
-    )
+    def _code_cache__(self) -> dict:
+        """ BENCH: no LRU in front of ir.cache, the compiled code is kept for
+        the transaction only (dropped when the views change, like the
+        preloaded views). """
+        self.env['ir.ui.view']._clear_preload_views_cache_if_needed()
+        return self.env.cr.cache.setdefault('_qweb_code_', {})
+
     def _generate_code_cached__(self, ref: int, context_key: str):
         """ The compiled code of the template, ``context_key`` being
         `_get_cache_context_key` of this environment (see `_compile__`). """
         if 'xml' in tools.config['dev_mode']:
             return self._generate_code_uncached(ref)
+        cache = self._code_cache__()
+        if (result := cache.get((ref, context_key))) is not None:
+            return result
         if data := self._lookup_code_multi__([ref], context_key)[0]:
             result = self.__load_code(*marshal.loads(data))
         else:
             result = self._generate_code_uncached(ref, store=True)
+        cache[ref, context_key] = result
         self._preload_code_cached__(result[2].get('calls', ()), context_key)
         return result
 
@@ -1183,14 +1188,14 @@ class IrQweb(models.AbstractModel):
         `_generate_code_cached__`. The missing ones are compiled, with their
         trees loaded in batch, even if they are not rendered (e.g. a `t-call`
         in a `t-if`): they are then in `ir.cache` for the next workers. """
-        ormcache = IrQweb._generate_code_cached__.__cache__
+        cache = self._code_cache__()
         IrUiView = self.env['ir.ui.view']
         context = self.env.context
         editing = context.get('inherit_branding') or context.get('edit_translations')
         while calls:
             # `calls`: (xmlid or id, id) of the templates, stored with the
             # compiled code: the code is read without resolving the t-calls
-            refs = [ref for _call, ref in calls if ormcache.get_value(self, ref, context_key) is None]
+            refs = [ref for _call, ref in calls if (ref, context_key) not in cache]
             # the t-calls are resolved when rendering, from the template map
             # (see `ir.ui.view._get_template_map`); the editor needs their
             # views (see `_can_user_modify` in `_render_iterall`)
@@ -1213,7 +1218,7 @@ class IrQweb(models.AbstractModel):
                     result = self._generate_code_uncached(ref, store=True)
                 else:
                     result = self.__load_code(*marshal.loads(value))
-                ormcache.add_value(self, ref, context_key, cache_value=result)
+                cache[ref, context_key] = result
                 calls.update(result[2].get('calls', ()))
 
     def _generate_code_uncached(self, template: int | str | etree._Element, store=False):
