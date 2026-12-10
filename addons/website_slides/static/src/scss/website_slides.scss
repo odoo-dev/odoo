@@ -504,13 +504,20 @@ $o-wslides-fs-side-width: 300px;
     }
 }
 
-.o_wslides_slide_tag {
-    --badge-bg: transparent;
-    --badge-color: var(--body-color);
-    --badge-color-hover: var(--body-color);
-    --badge-border-color: var(--border-color);
-    --badge-font-size: 1em;
-    font-weight: normal;
+.o_wslides_lesson_card_done_icon {
+    position: absolute;
+    top: var(--card-spacer-y);
+    inset-inline-end: var(--card-spacer-x);
+}
+
+.o_wslides_lesson_card_done :is(.o_wslides_lesson_card_tags, .card-title) {
+    padding-inline-end: 1.5rem;
+}
+
+.o_wslides_lesson_card_tags > * + *::before,
+.o_wslides_lesson_card_meta > :not(.badge) + :not(.badge)::before {
+    content: "·";
+    margin-inline-end: .5rem;
 }
 
 
