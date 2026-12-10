@@ -168,6 +168,13 @@ describe("videos of the html field", () => {
         expectNoVideo();
     });
 
+    test("no video in a field sanitized without sanitizing its tags", async () => {
+        // e.g. `sanitize='email_outgoing'`: the iframes are removed anyway
+        ResPartner._fields.comment = fields.Html({ sanitize: true, sanitize_tags: false });
+        await openMediaManagerWithOptions("{'embedded_components': False}");
+        expectNoVideo();
+    });
+
     test("videos in a sanitized field without the embedded components with 'allowVideo' = true", async () => {
         ResPartner._fields.comment = fields.Html({ sanitize_tags: true });
         await openMediaManagerWithOptions("{'embedded_components': False, 'allowVideo': True}");
