@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from collections import defaultdict
+
 from odoo import api, fields, models, _
 
 
@@ -14,8 +16,11 @@ class SaleOrder(models.Model):
 
     @api.depends('order_line.purchase_line_ids.order_id')
     def _compute_purchase_order_count(self):
+        reinvoiced_purchases_per_order = self._get_reinvoiced_purchase_orders_per_order()
         for order in self:
-            order.purchase_order_count = len(order._get_purchase_orders())
+            order.purchase_order_count = len(
+                order._get_purchase_orders() | reinvoiced_purchases_per_order[order._origin.id]
+            )
 
     def _action_confirm(self):
         result = super(SaleOrder, self)._action_confirm()
@@ -33,26 +38,33 @@ class SaleOrder(models.Model):
 
     def action_view_purchase_orders(self):
         self.ensure_one()
-        purchase_order_ids = self._get_purchase_orders().ids
-        action = {
-            'res_model': 'purchase.order',
-            'type': 'ir.actions.act_window',
-        }
-        if len(purchase_order_ids) == 1:
+        purchase_orders = self._get_purchase_orders() | self._get_reinvoiced_purchase_orders_per_order()[self._origin.id]
+        action = self.env['ir.actions.act_window']._for_xml_id('purchase.purchase_form_action')
+        action['context'] = {'create': False}
+        if len(purchase_orders) == 1:
             action.update({
-                'view_mode': 'form',
-                'res_id': purchase_order_ids[0],
+                'views': [(self.env.ref('purchase.purchase_order_form').id, 'form')],
+                'res_id': purchase_orders.id,
             })
         else:
             action.update({
                 'name': _("Purchase Order generated from %s", self.name),
-                'domain': [('id', 'in', purchase_order_ids)],
-                'view_mode': 'list,form',
+                'domain': [('id', 'in', purchase_orders.ids)],
             })
         return action
 
     def _get_purchase_orders(self):
         return self.order_line.purchase_line_ids.order_id
+
+    def _get_reinvoiced_purchase_orders_per_order(self):
+        """Return, per sales order id, the purchase orders whose vendor bills re-invoiced products
+        on the sales order."""
+        purchases_per_order = defaultdict(lambda: self.env['purchase.order'])
+        for order_id, origins in self._get_reinvoice_origins_per_order().items():
+            for origin in origins:
+                if origin._name == 'purchase.order':
+                    purchases_per_order[order_id] |= origin
+        return purchases_per_order
 
     def _activity_cancel_on_purchase(self):
         """ If some SO are cancelled, we need to put an activity on their generated purchase. If sale lines of

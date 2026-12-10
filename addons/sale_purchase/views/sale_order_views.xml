@@ -6,7 +6,7 @@
         <field name="model">sale.order</field>
         <field name="inherit_id" ref="sale.view_order_form"/>
         <field name="arch" type="xml">
-            <div name="button_box" position="inside">
+            <button name="action_view_reinvoiced_vendor_bills" position="before">
                 <button
                     name="action_view_purchase_orders"
                     type="object"
@@ -16,7 +16,7 @@
                     groups="purchase.group_purchase_user">
                     <field name="purchase_order_count" widget="statinfo" string="Purchase"/>
                 </button>
-            </div>
+            </button>
         </field>
     </record>
 
