@@ -301,7 +301,6 @@ $o-wslides-fs-side-width: 300px;
 
 .o_wslides_course_facts dd {
     margin: 0;
-    font-weight: bold;
 }
 
 .o_wslides_course_facts_grid {
@@ -477,12 +476,33 @@ $o-wslides-fs-side-width: 300px;
 }
 
 .o_wslides_doc_search {
-    flex: 1 1 10rem;
+    flex: 1 1 18rem;
 }
 
 @media (min-width: 576px) {
     .o_wslides_doc_search {
-        max-width: 18rem;
+        max-width: 22rem;
+    }
+}
+
+/* Phones: one scrolling row of types; the padding keeps focus rings unclipped */
+@media (max-width: 767.98px) {
+    .o_wslides_doc_types {
+        overflow-x: auto;
+        margin: -.25rem;
+        padding: .25rem;
+        scrollbar-width: none;
+    }
+
+    .o_wslides_doc_types .btn {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+}
+
+@media (min-width: 768px) {
+    .o_wslides_doc_types {
+        flex-wrap: wrap;
     }
 }
 

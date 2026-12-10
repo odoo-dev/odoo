@@ -300,7 +300,7 @@
 <!-- Mobile: course details metadata shown below lesson list -->
 <template id="course_metadata_mobile" name="Course Metadata - Mobile">
     <div class="d-lg-none mt-4 pt-4 border-top">
-        <h6 class="fw-semibold mb-3">Course details</h6>
+        <h6 class="mb-3">Course details</h6>
         <t t-call="website_slides.course_facts" facts_class="'o_wslides_course_facts_grid'"/>
     </div>
 </template>
@@ -878,8 +878,8 @@
             </div>
             <div class="d-flex flex-column gap-2 min-w-0">
                 <a t-if="can_access_promoted" t-attf-href="/slides/slide/#{slug(slide_promoted)}#{query_string}"
-                    class="h4 fw-bold mb-0" t-att-title="slide_promoted.name" t-field="slide_promoted.name"/>
-                <h4 t-else="" class="fw-bold mb-0 text-muted" t-field="slide_promoted.name"/>
+                    class="h4 mb-0" t-att-title="slide_promoted.name" t-field="slide_promoted.name"/>
+                <h4 t-else="" class="mb-0 text-muted" t-field="slide_promoted.name"/>
                 <div class="o_line_clamp o_line_clamp_3 text-muted" t-field="slide_promoted.description"/>
                 <div class="d-flex flex-wrap align-items-center gap-1 mt-auto pt-1 small text-muted">
                     <span t-field="slide_promoted.slide_category"/>
@@ -901,14 +901,18 @@
     <div t-if="not invite_preview" class="o_wslides_doc_toolbar d-flex flex-wrap align-items-center gap-2 mb-4">
         <t t-set="types_source" t-value="search_category or channel"/>
         <t t-set="types_url" t-value="'/slides/%s/category/%s' % (slug(channel), slug(search_category)) if search_category else '/slides/%s' % slug(channel)"/>
-        <nav class="o_wslides_doc_types d-flex flex-wrap gap-2 w-100 w-xl-auto me-xl-auto" aria-label="Content types">
-            <a t-att-href="types_url" t-attf-class="btn btn-sm #{'' if search_slide_category else 'active'}" t-att-aria-current="None if search_slide_category else 'page'">
+        <t t-if="search" t-set="search_count" t-value="sum(category['total_slides'] for category in category_data)"/>
+        <p t-if="search" class="mb-0 w-100 w-xl-auto me-xl-auto text-break">
+            Results for "<t t-out="search"/>" · <a t-att-href="types_url">Clear</a>
+        </p>
+        <nav t-else="" class="o_wslides_doc_types d-flex gap-2 w-100 w-xl-auto me-xl-auto" aria-label="Content types">
+            <a t-att-href="types_url" t-attf-class="btn #{'' if search_slide_category else 'active'}" t-att-aria-current="None if search_slide_category else 'page'">
                 <t>All</t> <span class="text-muted" t-out="types_source.total_slides"/>
             </a>
             <t t-foreach="slide_categories" t-as="slide_category_key">
                 <a t-if="types_source['nbr_%s' % slide_category_key]"
                     t-att-href="'%s?%s' % (types_url, keep_query(slide_category=slide_category_key))"
-                    t-attf-class="btn btn-sm #{'active' if search_slide_category == slide_category_key else ''}"
+                    t-attf-class="btn #{'active' if search_slide_category == slide_category_key else ''}"
                     t-att-aria-current="'page' if search_slide_category == slide_category_key else None">
                     <t t-out="slide_categories[slide_category_key]"/> <span class="text-muted" t-out="types_source['nbr_%s' % slide_category_key]"/>
                 </a>
@@ -916,40 +920,36 @@
         </nav>
         <div class="d-flex flex-grow-1 align-items-center justify-content-xl-end gap-2">
             <div class="dropdown">
-                <button class="btn btn-sm dropdown-toggle" type="button" id="slidesChannelDropdownSort" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="btn dropdown-toggle" type="button" id="slidesChannelDropdownSort" data-bs-toggle="dropdown" aria-expanded="false">
                     <t>Sort by</t><span class="d-none d-sm-inline">: <t t-if="sorting == 'most_voted'">Most Voted</t>
                         <t t-elif="sorting == 'most_viewed'">Most Viewed</t>
                         <t t-else="">Newest</t></span>
                 </button>
                 <div class="dropdown-menu" aria-labelledby="slidesChannelDropdownSort" role="menu">
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', sorting='latest'))"
+                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='latest'))"
                        t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'latest' else '')">Newest</a>
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', sorting='most_voted'))"
+                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_voted'))"
                        t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_voted' else '')">Most Voted</a>
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', sorting='most_viewed'))"
+                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_viewed'))"
                        t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_viewed' else '')">Most Viewed</a>
                 </div>
             </div>
-            <form t-attf-action="/slides/#{slug(channel)}" role="search" method="get" class="o_wslides_doc_search">
-                <div class="input-group input-group-sm border rounded">
-                    <button class="btn border-0 bg-transparent text-body-secondary" type="submit" aria-label="Search" title="Search">
-                        <i class="oi" data-icon="search" role="img" aria-hidden="true"/>
-                    </button>
-                    <input type="search" class="form-control border-0 bg-transparent ps-0" name="search" placeholder="Search in content" aria-label="Search in content" t-att-value="search"/>
-                </div>
-            </form>
-            <a t-if="search" t-att-href="'/slides/%s' % slug(channel)" class="btn btn-sm btn-link flex-shrink-0">Clear filters</a>
+            <!-- limit 0: the suggestions would list courses, not this course's content -->
+            <t t-call="website.website_search_box_input"
+                _form_classes.f="o_wslides_doc_search"
+                action="'/slides/%s' % slug(channel)"
+                limit="0"
+                placeholder.translate="Search in content"
+                search="search">
+                <input t-if="sorting" type="hidden" name="sorting" t-att-value="sorting"/>
+            </t>
         </div>
     </div>
 
     <t t-if="channel.promote_strategy != 'none'" t-call="website_slides.course_promoted_slide"/>
 
     <t t-if="search">
-        <t t-set="search_results_number" t-value="0"/>
-        <t t-foreach="category_data" t-as="category">
-            <t t-set="search_results_number" t-value="search_results_number + category['total_slides']"/>
-        </t>
-        <div t-if="search_results_number == 0" class="alert alert-info mt-4 mb-5 text-center">
+        <div t-if="not search_count" class="alert alert-info mt-4 mb-5 text-center">
             No content was found using your search <span class="fw-bold" t-out="search"/>.
         </div>
     </t>
@@ -958,11 +958,11 @@
         <div class="mb-4" t-if="(category['slides'] or channel.can_publish) and (search_category and search_category.id == category['id'] or not search_category)">
             <t t-set="is_empty_editable" t-value="not category['slides'] and channel.can_publish"/>
             <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3" t-if="category['id'] and query_string != '?search_uncategorized=1'">
-                <h5 t-attf-class="fw-bold m-0 #{'text-muted' if is_empty_editable else ''}"><t t-out="category['name']"/></h5>
+                <h5 t-attf-class="m-0 #{'text-muted' if is_empty_editable else ''}"><t t-out="category['name']"/></h5>
                 <a t-if="category['id'] and not is_empty_editable" class="small flex-shrink-0" t-attf-href="/slides/#{channel.id}/category/#{category['id']}?#{keep_query('invite_hash', 'invite_partner_id') if invite_preview else ''}">View all</a>
             </div>
             <div class="d-flex align-items-baseline justify-content-between gap-3 mb-3" t-if="not category['id'] and len(category['slides']) > 0">
-                <h5 t-if="len(category_data) > 1" t-attf-class="fw-bold m-0 #{'text-muted' if is_empty_editable else ''}"><t t-out="category['name']"/></h5>
+                <h5 t-if="len(category_data) > 1" t-attf-class="m-0 #{'text-muted' if is_empty_editable else ''}"><t t-out="category['name']"/></h5>
                 <a class="small flex-shrink-0 ms-auto" t-attf-href="/slides/#{channel.id}?uncategorized=1&amp;#{keep_query('invite_hash', 'invite_partner_id') if invite_preview else ''}">View all</a>
             </div>
             <div class="row g-3">
@@ -1002,8 +1002,8 @@
         <t t-if="not slide.is_published and channel.can_publish" t-call="website.unpublished_badge" badge_position="'static'" badge_classes="'align-self-start mt-3 ms-3'"/>
         <div class="card-body d-flex flex-column gap-2">
             <div class="d-flex align-items-start gap-2">
-                <a t-if="can_access" class="card-title h6 fw-bold o_line_clamp o_line_clamp_2 flex-grow-1 mb-0" t-attf-href="/slides/slide/#{slug(slide)}#{query_string}" t-out="slide.name"/>
-                <span t-else="" class="card-title h6 fw-bold o_line_clamp o_line_clamp_2 flex-grow-1 mb-0 text-muted" t-out="slide.name"/>
+                <a t-if="can_access" class="card-title h6 o_line_clamp o_line_clamp_2 flex-grow-1 mb-0" t-attf-href="/slides/slide/#{slug(slide)}#{query_string}" t-out="slide.name"/>
+                <span t-else="" class="card-title h6 o_line_clamp o_line_clamp_2 flex-grow-1 mb-0 text-muted" t-out="slide.name"/>
                 <i t-if="is_completed" class="oi oi-filled text-success flex-shrink-0" data-icon="check_circle" role="img" aria-label="Completed" title="Completed"/>
             </div>
             <div class="o_line_clamp o_line_clamp_2 small text-muted oe_no_empty" t-field="slide.description"/>
