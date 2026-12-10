@@ -5,6 +5,7 @@ comparisons, boolean logic, variables, and simple dict/list/tuple
 access are needed.
 """
 import ast
+import functools
 import operator
 from types import NoneType
 from typing import Any
@@ -212,4 +213,10 @@ def expr_eval(expr: str, context: dict[str, Any] | None = None) -> Any:
     assert type(expr) is str, "Expression must be a string"
     if not (expr := expr.strip()):
         raise SyntaxError("Expression cannot be empty")
-    return _ExprEval(context or {}).visit(ast.parse(expr, mode="eval"))
+    return _ExprEval(context or {}).visit(_parse_expr(expr))
+
+
+@functools.lru_cache(maxsize=512)
+def _parse_expr(expr: str) -> ast.Expression:
+    # The tree is only read by _ExprEval, so the same parsed tree can be evaluated many times.
+    return ast.parse(expr, mode="eval")
