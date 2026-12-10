@@ -23,7 +23,7 @@ class TestOrmLesson(models.Model):
 
     name = fields.Char('Name')
     course_id = fields.Many2one('test_orm.course')
-    attendee_ids = fields.Many2many('test_orm.person')
+    attendee_ids = fields.Many2many('test_orm.person', domain=[])
     teacher_id = fields.Many2one('test_orm.person')
     teacher_birthdate = fields.Date(related='teacher_id.birthday')
     date = fields.Date()

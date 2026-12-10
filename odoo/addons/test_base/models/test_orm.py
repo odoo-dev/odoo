@@ -95,7 +95,7 @@ class TestOrmDiscussion(models.Model):
     moderator = fields.Many2one('res.users')
     categories = fields.Many2many('test_orm.category',
         'test_orm_discussion_category', 'discussion', 'category')
-    participants = fields.Many2many('res.users')
+    participants = fields.Many2many('res.users', domain=[])
     messages = fields.One2many('test_orm.message', 'discussion', copy=True)
     active_messages = fields.One2many('test_orm.message', 'discussion')
     message_concat = fields.Text(string='Message concatenate')
