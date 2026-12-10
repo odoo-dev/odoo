@@ -1,4 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+from collections import defaultdict
+
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
@@ -55,8 +57,11 @@ class AccountMove(models.Model):
 
     @api.depends("line_ids.sale_line_ids")
     def _compute_origin_so_count(self):
+        reinvoiced_orders_per_move = self._get_reinvoiced_sale_orders_per_move()
         for move in self:
-            move.sale_order_count = len(move.line_ids.sale_line_ids.order_id)
+            move.sale_order_count = len(
+                move.line_ids.sale_line_ids.order_id | reinvoiced_orders_per_move[move._origin.id]
+            )
 
     def _domain_services_analytic_line(self):
         return Domain("reinvoice_move_id", "in", self.ids)
@@ -158,6 +163,7 @@ class AccountMove(models.Model):
         # It's useful when you have a "paid" sale order (using a payment transaction) and you
         # invoice it later.
         posted = super()._post(soft)
+        posted._log_reinvoiced_products()
 
         for invoice in posted.filtered(lambda move: move.is_invoice()):
             payments = invoice.mapped("transaction_ids.payment_id").filtered(
@@ -196,8 +202,12 @@ class AccountMove(models.Model):
 
     def action_view_source_sale_orders(self):
         self.ensure_one()
-        source_orders = self.line_ids.sale_line_ids.order_id
+        source_orders = (
+            self.line_ids.sale_line_ids.order_id
+            | self._get_reinvoiced_sale_orders_per_move()[self._origin.id]
+        )
         result = self.env["ir.actions.act_window"]._for_xml_id("sale.action_orders")
+        result["context"] = {"create": False}
         if len(source_orders) > 1:
             result["domain"] = [("id", "in", source_orders.ids)]
         elif len(source_orders) == 1:
@@ -266,6 +276,51 @@ class AccountMove(models.Model):
             )
             exclude_amount += order_amount_company
         return exclude_amount
+
+    def _get_vendor_bill_reinvoice_analytic_lines(self):
+        """Return the analytic lines through which the vendor bills in self re-invoice products
+        on sales orders."""
+        bills = self._origin.filtered(lambda move: move.move_type == "in_invoice")
+        if not bills:
+            return self.env["account.analytic.line"]
+        AnalyticLine = self.env["account.analytic.line"].sudo()
+        return AnalyticLine.search_fetch(
+            Domain("move_line_id.move_id", "in", bills.ids) & AnalyticLine._get_reinvoice_domain(),
+            ["move_line_id", "so_line"],
+        )
+
+    def _get_reinvoiced_sale_orders_per_move(self):
+        orders_per_move = defaultdict(lambda: self.env["sale.order"])
+        for analytic_line in self._get_vendor_bill_reinvoice_analytic_lines():
+            orders_per_move[analytic_line.move_line_id.move_id.id] |= analytic_line.so_line.order_id
+        return orders_per_move
+
+    def _log_reinvoiced_products(self):
+        """Log on the vendor bills, on the documents they come from and on the sales orders which
+        orders received the products of which documents for invoicing to the customer."""
+        orders_per_document = defaultdict(OrderedSet)
+        origins_per_order = defaultdict(OrderedSet)
+        for analytic_line in self._get_vendor_bill_reinvoice_analytic_lines():
+            move_line = analytic_line.move_line_id
+            order = analytic_line.so_line.order_id
+            origin = move_line._get_reinvoice_origin()
+            orders_per_document[move_line.move_id].add(order)
+            orders_per_document[origin].add(order)
+            origins_per_order[order].add(origin)
+        # The records come from analytic lines read as superuser: the user posting a vendor bill
+        # may not have write access to the sales orders or to the documents the bill comes from.
+        for document, orders in orders_per_document.items():
+            for order in orders:
+                document._message_log(body=self.env._(
+                    "Products added to %s for invoicing to the customer.",
+                    order._get_html_link(),
+                ))
+        for order, origins in origins_per_order.items():
+            for origin in origins:
+                order._message_log(body=self.env._(
+                    "Products added from %s for invoicing to the customer.",
+                    origin._get_html_link(),
+                ))
 
     def _link_analytic_lines_to_invoice(self):
         """Link analytic lines originating from a sale order to the corresponding invoice.

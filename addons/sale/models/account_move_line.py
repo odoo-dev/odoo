@@ -216,6 +216,12 @@ class AccountMoveLine(models.Model):
         """
         return {}
 
+    def _get_reinvoice_origin(self):
+        """Return the document named as the source of the products this vendor bill line
+        re-invoices on a sales order."""
+        self.ensure_one()
+        return self.move_id
+
     def _sale_prepare_sale_line_values(self, order, price):
         """Generate the sol creation value from the current move line."""
         self.ensure_one()
