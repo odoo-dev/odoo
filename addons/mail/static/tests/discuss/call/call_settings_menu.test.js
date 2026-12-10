@@ -14,10 +14,14 @@ import { parseRawValue, toRawValue } from "@mail/utils/common/local_storage";
 import { Settings } from "@mail/core/common/settings_model";
 import { makeRecordFieldLocalId } from "@mail/model/misc";
 import {
+    advanceTime,
     describe,
     expect,
+    freezeTime,
     keyDown,
+    keyUp,
     mockDate,
+    press,
     test,
     waitFor,
     waitForNone,
@@ -107,6 +111,8 @@ test("Renders the call settings", async () => {
     await waitFor(".o-discuss-CallSettings:count(1)");
     await waitFor("div[aria-label='Microphone']:count(1)");
     await waitFor("div[aria-label='Speakers']:count(1)");
+    await waitFor("button[aria-label='Test microphone']:text('Test'):count(1)");
+    await waitFor("button[aria-label='Test speakers']:text('Test'):count(1)");
     await waitFor(".o-mail-DeviceSelect-button:has(:text('Click to activate')):count(2)");
     rtc.microphonePermission = "granted";
     const browserDefaultLabel = isBrowserChrome() ? "Default" : "Browser Default";
@@ -115,9 +121,9 @@ test("Renders the call settings", async () => {
     ).click();
     await waitFor(".o-dropdown-item:text('mockAudioDeviceLabel'):count(1)");
     await waitFor(`.o-dropdown-item:text(${browserDefaultLabel}):count(1)`);
-    await waitFor("label[aria-label='Enable Push-to-talk']:count(1)");
+    await waitFor("button[aria-pressed='true']:text('Voice activation'):count(1)");
+    await waitFor("button[aria-pressed='false']:text('Push-to-talk'):count(1)");
     await waitFor("input[title='Voice detection sensitivity']:count(1)");
-    await waitFor(".o-discuss-CallSettings button:text('Test'):count(1)");
     await contains("button[title='Video']:count(1)").click();
     await waitFor("div[aria-label='Camera']:count(1)");
     await waitFor(".o-mail-DeviceSelect-button:has(:text('Click to activate')):count(1)");
@@ -142,13 +148,14 @@ test("activate push to talk", async () => {
     await contains("[title='Open Actions Menu']:count(1)").click();
     await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
     await waitFor("input[title='Voice detection sensitivity']:count(1)");
-    await contains("label[aria-label='Enable Push-to-talk']:count(1)").click();
+    await contains("button:text('Push-to-talk'):count(1)").click();
     await waitFor("input[title='Delay after releasing push-to-talk']:count(1)");
     await waitForNone("input[title='Voice detection sensitivity']");
     // ensure push to talk settings updates reflect in UI
-    await contains("button[aria-label='Register new shortcut']:count(1)").click();
+    await contains("button[aria-label='Register new shortcut']:text('Change'):count(1)").click();
+    await waitFor("button[aria-label='Register new shortcut']:text('Press a key…'):count(1)");
     await keyDown("Ctrl+m");
-    await waitFor("button[aria-label='Register new shortcut']:text('Ctrl+m'):count(1)");
+    await waitFor(".o-discuss-CallSettings-pttKey:text('Ctrl+m'):count(1)");
     await waitFor(".o-discuss-CallSettings-voiceActiveDuration:text('200ms'):count(1)");
     await editInput(document.body, ".o-discuss-CallSettings-delayInput", 560);
     await waitFor(".o-discuss-CallSettings-voiceActiveDuration:text('560ms'):count(1)");
@@ -164,14 +171,17 @@ test("closing call settings stops registering the push-to-talk key", async () =>
     await waitFor("[title='Open Actions Menu']:count(1)");
     await contains("[title='Open Actions Menu']:count(1)").click();
     await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
-    await contains("label[aria-label='Enable Push-to-talk']:count(1)").click();
+    await contains("button:text('Push-to-talk'):count(1)").click();
     await contains("button[aria-label='Register new shortcut']:count(1)").click();
-    await waitFor("span:text('Press any key to register it as your shortcut.'):count(1)");
+    await waitFor(
+        ".o-discuss-CallSettings-hint:text('Press any key to register it as your shortcut.'):count(1)"
+    );
     await contains("[title='Close panel']:count(1)").click();
     await contains("[title='Open Actions Menu']:count(1)").click();
     await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
-    await waitFor(
-        ".o-discuss-CallSettings span:text('Click the button below to register a new shortcut.'):count(1)"
+    await waitFor("button[aria-label='Register new shortcut']:text('Change'):count(1)");
+    await waitForNone(
+        ".o-discuss-CallSettings-hint:text('Press any key to register it as your shortcut.')"
     );
 });
 
@@ -372,4 +382,200 @@ test("Disables camera preview when camera capture fails", async () => {
     );
     await waitFor("input[title='Preview Camera']:not(:checked):count(1)");
     await waitForNone(".o-discuss-CallSettings video");
+});
+
+async function openCallSettings() {
+    // dropdown requires an extra delay before click (because handler is registered in useEffect)
+    await waitFor("[title='Open Actions Menu']:count(1)");
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Voice & Video Settings'):count(1)").click();
+    await waitFor(".o-discuss-CallSettings:count(1)");
+}
+
+async function startCallFromActions() {
+    await waitFor("[title='Open Actions Menu']:count(1)");
+    await contains("[title='Open Actions Menu']:count(1)").click();
+    await contains(".o-dropdown-item:text('Start Call'):count(1)").click();
+    const rtc = getService("discuss.rtc");
+    await waitUntil(() => rtc.selfSession);
+    return rtc;
+}
+
+test("Test the microphone with voice activation", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await openCallSettings();
+    await waitFor(
+        ".o-discuss-CallSettings-hint:text('Your mic opens when your voice is above the sensitivity level.'):count(1)"
+    );
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Stop'):count(1)");
+    await waitFor(".o-discuss-CallSettings-level:count(1)");
+    await waitFor(
+        ".o-discuss-CallSettings-hint:text('Speak normally – you hear yourself. Green means your voice gets through.'):count(1)"
+    );
+    await contains("button[aria-label='Test microphone']:text('Stop'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Test'):count(1)");
+    await waitFor(
+        ".o-discuss-CallSettings-hint:text('Your mic opens when your voice is above the sensitivity level.'):count(1)"
+    );
+    await waitForNone(".o-discuss-CallSettings-level");
+});
+
+test("Test the microphone with push-to-talk", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await openCallSettings();
+    await contains("button:text('Push-to-talk'):count(1)").click();
+    await contains("button[aria-label='Register new shortcut']:count(1)").click();
+    await press("Ctrl+m");
+    await waitFor(".o-discuss-CallSettings-pttKey:text('Ctrl+m'):count(1)");
+    await waitFor("button[aria-label='Register new shortcut']:text('Change'):count(1)");
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitFor(
+        ".o-discuss-CallSettings-hint:contains('you hear yourself while the mic is open.'):count(1)"
+    );
+    await waitFor(".o-discuss-CallSettings-pttKey:not(.text-bg-success):count(1)");
+    freezeTime();
+    await keyDown("Ctrl+m");
+    await waitFor(".o-discuss-CallSettings-pttKey.text-bg-success:count(1)");
+    await keyUp("Ctrl+m");
+    await advanceTime(100);
+    await waitFor(".o-discuss-CallSettings-pttKey.text-bg-success:count(1)");
+    // the mic stays open for the release delay
+    await advanceTime(100);
+    await waitFor(".o-discuss-CallSettings-pttKey:not(.text-bg-success):count(1)");
+});
+
+test("Test the speakers", async () => {
+    let testAudio;
+    patch(HTMLMediaElement.prototype, {
+        play() {
+            testAudio = this;
+            expect.step("play");
+            return Promise.resolve();
+        },
+        pause() {
+            expect.step("pause");
+        },
+    });
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await openCallSettings();
+    await contains("button[aria-label='Test speakers']:text('Test'):count(1)").click();
+    await waitFor("button[aria-label='Test speakers']:text('Stop'):count(1)");
+    await expect.waitForSteps(["play"]);
+    testAudio.dispatchEvent(new Event("ended"));
+    await waitFor("button[aria-label='Test speakers']:text('Test'):count(1)");
+    await expect.waitForSteps(["pause"]);
+    await contains("button[aria-label='Test speakers']:text('Test'):count(1)").click();
+    await waitFor("button[aria-label='Test speakers']:text('Stop'):count(1)");
+    await expect.waitForSteps(["play"]);
+    await contains("button[aria-label='Test speakers']:text('Stop'):count(1)").click();
+    await waitFor("button[aria-label='Test speakers']:text('Test'):count(1)");
+    await expect.waitForSteps(["pause"]);
+    await contains("button[aria-label='Test speakers']:text('Test'):count(1)").click();
+    await expect.waitForSteps(["play"]);
+    // closing the panel must not leave the sound playing
+    await contains("[title='Close panel']:count(1)").click();
+    await expect.waitForSteps(["pause"]);
+});
+
+test("Testing the microphone in a call mutes and deafens it until the test stops", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    const rtc = await startCallFromActions();
+    expect(rtc.selfSession.is_muted).toBe(false);
+    expect(rtc.selfSession.is_deaf).toBe(false);
+    await openCallSettings();
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Stop'):count(1)");
+    await waitUntil(() => rtc.selfSession.is_muted && rtc.selfSession.is_deaf);
+    await contains("button[aria-label='Test microphone']:text('Stop'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Test'):count(1)");
+    await waitUntil(() => !rtc.selfSession.is_muted && !rtc.selfSession.is_deaf);
+});
+
+test("Testing the microphone in a call only restores what the test changed", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    const rtc = await startCallFromActions();
+    await rtc.mute();
+    await openCallSettings();
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitUntil(() => rtc.selfSession.is_muted && rtc.selfSession.is_deaf);
+    await contains("button[aria-label='Test microphone']:text('Stop'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Test'):count(1)");
+    await waitUntil(() => !rtc.selfSession.is_deaf);
+    expect(rtc.selfSession.is_muted).toBe(true);
+});
+
+test("Changing the call state during a microphone test stops it without restoring", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    const rtc = await startCallFromActions();
+    await openCallSettings();
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitUntil(() => rtc.selfSession.is_muted && rtc.selfSession.is_deaf);
+    await rtc.undeafen();
+    await waitFor("button[aria-label='Test microphone']:text('Test'):count(1)");
+    expect(rtc.selfSession.is_deaf).toBe(false);
+    expect(rtc.selfSession.is_muted).toBe(true);
+});
+
+test("Closing the call settings during a microphone test restores the call", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    const rtc = await startCallFromActions();
+    await openCallSettings();
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitUntil(() => rtc.selfSession.is_muted && rtc.selfSession.is_deaf);
+    await contains("[title='Close panel']:count(1)").click();
+    await waitForNone(".o-discuss-CallSettings");
+    await waitUntil(() => !rtc.selfSession.is_muted && !rtc.selfSession.is_deaf);
+});
+
+test("Joining a call during a microphone test stops it", async () => {
+    mockGetMedia();
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    patchUiSize({ size: SIZES.SM });
+    await start();
+    await openDiscuss(channelId);
+    await openCallSettings();
+    await contains("button[aria-label='Test microphone']:text('Test'):count(1)").click();
+    await waitFor("button[aria-label='Test microphone']:text('Stop'):count(1)");
+    const rtc = await startCallFromActions();
+    await waitFor(
+        ".o-discuss-CallSettings button[aria-label='Test microphone']:text('Test'):count(1)"
+    );
+    expect(rtc.selfSession.is_muted).toBe(false);
+    expect(rtc.selfSession.is_deaf).toBe(false);
 });
