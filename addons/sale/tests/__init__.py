@@ -15,6 +15,7 @@ from . import (
     test_product_attribute_value,
     test_product_catalog,
     test_product_configurator_data,
+    test_reinvoice_links,
     test_sale_combo_multicurrency,
     test_sale_downpayment_fiscal_position,
     test_sale_early_payment_discount,

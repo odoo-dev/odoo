@@ -45,6 +45,16 @@ class AccountAnalyticLine(models.Model):
     def _compute_order_id(self):
         return
 
+    @api.model
+    def _get_reinvoice_domain(self):
+        """Domain of the analytic lines through which a vendor bill line re-invoices products on a
+        sales order."""
+        return Domain([
+            ("so_line", "!=", False),
+            ("move_line_id.move_id.move_type", "=", "in_invoice"),
+            ("move_line_id.sale_line_ids", "=", False),
+        ])
+
     @api.model_create_multi
     def create(self, vals_list):
         lines = super().create(vals_list)
