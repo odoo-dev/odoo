@@ -612,6 +612,7 @@ class TestOrmArchiveLine(models.Model):
     name = fields.Char()
     parent_id = fields.Many2one('test_orm.archive.parent')
     active = fields.Boolean(default=True)
+    sibling_ids = fields.One2many(related='parent_id.line_ids', string="Siblings")
 
 
 class TestOrmMulti_Compute_Inverse(models.Model):

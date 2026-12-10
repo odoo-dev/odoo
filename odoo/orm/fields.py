@@ -800,6 +800,11 @@ class Field[T, C]:
                     document_kind=description,
                     document_model=records._name,
                 ))
+        if self.type in ('one2many', 'many2many'):
+            # the cache of x2many fields contains inactive records, which are
+            # filtered out when reading the field
+            envs = {env: env(context=dict(env.context, active_test=False)) for env in {value.env for value in values}}
+            values = [value.with_env(envs[value.env]) for value in values]
         # assign final values to records
         for record, value in zip(records, values):
             record[self.name] = self._process_related(value[self.related_field.name], record.env)

@@ -5961,3 +5961,14 @@ class TestArchiveDependencies(TransactionCase):
         self.assertRecordValues(self.parent, [{'line_count': 1, 'line_names': 'b'}])
         self.lines[0].action_unarchive()
         self.assertRecordValues(self.parent, [{'line_count': 2, 'line_names': 'a,b'}])
+
+    def test_related_x2many_archive(self):
+        # like the cache of x2many fields, the cache of related x2many fields
+        # contains inactive records, which are filtered out when reading it
+        line_a, line_b = self.lines
+        self.assertEqual(line_b.sibling_ids, self.lines)
+        line_a.action_archive()
+        self.assertEqual(line_b.sibling_ids, line_b)
+        self.assertEqual(line_b.with_context(active_test=False).sibling_ids, self.lines)
+        line_b.with_context(active_test=False).sibling_ids.action_unarchive()
+        self.assertEqual(line_b.sibling_ids, self.lines)
