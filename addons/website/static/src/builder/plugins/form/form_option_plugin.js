@@ -184,6 +184,7 @@ export class FormOptionPlugin extends Plugin {
             ToggleRestrictFileTypesAction,
             DisplayCurrencyAction,
             SetCurrencyAction,
+            RefreshFormCustomFieldValueList,
         },
         content_not_editable_selectors: ".s_website_form form",
         content_editable_selectors: [
@@ -1823,6 +1824,71 @@ export class SetFormCustomFieldValueListAction extends BuilderAction {
         const fields = [];
         const field = getActiveField(fieldEl, { fields });
         return JSON.stringify(field.records);
+    }
+}
+export class RefreshFormCustomFieldValueList extends BuilderAction {
+    static id = "refreshFormCustomFieldValueList";
+    static dependencies = ["websiteFormOption"];
+    async load(context) {
+        const fields = await this.dependencies.websiteFormOption.prepareFields(context);
+        const fieldEl = context.editingElement;
+
+        const freshRecords = getActiveField(fieldEl, { fields, noRecords: true }).records || [];
+        const freshRecordsMap = new Map(freshRecords.map((r) => [r.id, r]));
+
+        const currentRecords = getActiveField(fieldEl, { fields }).records;
+
+        const keptRecords = [];
+        const lostRecords = [];
+        for (const record of currentRecords) {
+            const freshRecord = freshRecordsMap.get(record.id);
+            if (freshRecord) {
+                // Keep the default option if set
+                keptRecords.push({ ...freshRecord, selected: record.selected });
+            } else {
+                lostRecords.push(record);
+            }
+        }
+
+        if (!keptRecords.length) {
+            this.services.notification.add(
+                _t(
+                    "None of the listed options exist anymore. Add other options before you refresh the list."
+                ),
+                { type: "warning", sticky: true }
+            );
+            return { cancelled: true };
+        }
+
+        if (lostRecords.length) {
+            const confirmed = await new Promise((resolve) => {
+                this.services.dialog.add(ConfirmationDialog, {
+                    title: _t("Refresh options"),
+                    body: _t(
+                        "These options do not exist anymore and will be removed: %s",
+                        lostRecords.map((r) => r.display_name).join(", ")
+                    ),
+                    confirmLabel: _t("Refresh"),
+                    confirm: () => resolve(true),
+                    cancel: () => resolve(false),
+                });
+            });
+            if (!confirmed) {
+                return { cancelled: true };
+            }
+        }
+        return { fields, records: keptRecords };
+    }
+    apply({ editingElement: fieldEl, loadResult }) {
+        if (loadResult.cancelled) {
+            return;
+        }
+        const { fields, records } = loadResult;
+        const field = getActiveField(fieldEl, { fields, noRecords: true });
+        field.records = records;
+        // Add an empty option if no option is selected.
+        field.allowEmpty = !records.some((r) => r.selected);
+        this.dependencies.websiteFormOption.replaceField(fieldEl, field, fields);
     }
 }
 
