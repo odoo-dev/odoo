@@ -251,6 +251,11 @@ $o-wslides-fs-side-width: 300px;
     position: relative;
     justify-content: flex-end;
     isolation: isolate;
+    min-height: 12rem;
+
+    @media (min-width: 992px) {
+        min-height: 16rem;
+    }
 
     .o_wslides_course_cover_overlay {
         position: absolute;
@@ -286,13 +291,21 @@ $o-wslides-fs-side-width: 300px;
 
 .o_wslides_course_facts {
     display: grid;
-    gap: 1rem;
+    gap: .75rem;
     margin: 0;
+}
+
+.o_wslides_course_facts > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
 }
 
 .o_wslides_course_facts dt {
     display: flex;
     align-items: baseline;
+    flex-shrink: 0;
     gap: .375rem;
     font-size: .875em;
     font-weight: normal;
@@ -300,12 +313,22 @@ $o-wslides-fs-side-width: 300px;
 }
 
 .o_wslides_course_facts dd {
+    min-width: 0;
     margin: 0;
+    text-align: end;
 }
 
 .o_wslides_course_facts_grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 0;
+    gap: 1rem 0;
+}
+
+.o_wslides_course_facts_grid > div {
+    display: block;
+}
+
+.o_wslides_course_facts_grid dd {
+    text-align: start;
 }
 
 .o_wslides_course_facts_grid > div:nth-child(odd) {
@@ -337,114 +360,13 @@ $o-wslides-fs-side-width: 300px;
         }
     }
 
-    .o_wslides_category_count {
-        width: $spacer * 2;
-        aspect-ratio: 1;
-        place-content: center;
-    }
+    .o_wslides_slide_icon {
+        width: var(--o-wslides-slide-icon-size, #{$spacer * 2.5});
+        height: var(--o-wslides-slide-icon-size, #{$spacer * 2.5});
+        line-height: var(--o-wslides-slide-icon-size, #{$spacer * 2.5});
 
-    /* Slides list reordering widget */
-    .o_wslides_slides_list {
-        .o_wslides_slide_list_category_header {
-            z-index: 1;
-
-            & + ul {
-                z-index: 0;
-            }
-            .o_wslides_js_category_delete {
-                display: none;
-            }
-            &:is(:hover, :focus-within) .o_wslides_js_category_delete {
-                display: block;
-            }
-            @media (hover: none) {
-                .o_wslides_js_category_delete {
-                    display: block;
-                }
-            }
-        }
-
-        .o_wslides_slides_list_drag {
-            cursor: pointer;
-
-            i { opacity: 0.4; }
-            &:hover i { opacity: 1; }
-        }
-
-        /* Keeps a drop zone in a section without lessons */
-        .o_wslides_slide_list_category > .o_wslides_slides_list_lessons:not(:has(.o_wslides_js_list_item)) {
-            min-height: 3rem;
-        }
-
-        /* Publisher tools move under the lesson when the row is too narrow for both */
-        .o_wslides_slides_list_slide_link {
-            flex: 1 1 12rem;
-        }
-
-        .o_wslides_slide_icon {
-            width: var(--o-wslides-slide-icon-size, $spacer * 2.5);
-            height: var(--o-wslides-slide-icon-size, $spacer * 2.5);
-            line-height: var(--o-wslides-slide-icon-size, $spacer * 2.5);
-
-            &_sm {
-                --o-wslides-slide-icon-size: #{$spacer * 1.5};
-            }
-        }
-
-        .o_text_link {
-            text-decoration: none!important;
-
-            > * {
-                text-decoration: none!important;
-                color: var(--gray-600);
-            }
-
-            &:hover > * {
-                color: inherit;
-            }
-        }
-
-        .o_wslides_slides_list_slide {
-
-            a {
-                text-decoration: none;
-            }
-
-            .badge-hide {
-                display: none;
-            }
-
-            &:is(:hover, :focus-within) .badge-hide {
-                display: block;
-            }
-            @media (hover: none) {
-                .badge-hide {
-                    display: block;
-                }
-            }
-        }
-
-        .o_wslides_slides_list_slide_hilight {
-            background-color: #1252F3;
-            height: 1px;
-            z-index: 3;
-
-            &:before, &:after {
-                content: "";
-                width: 6px;
-                height: 6px;
-                display: block;
-                border-radius: 100%;
-                background-color: inherit;
-                position: absolute;
-                top: -2px;
-                inset-inline-end: -2px;
-            }
-
-            &:after {
-                right: auto;
-                left: -2px;
-            }
+        &_sm {
+            --o-wslides-slide-icon-size: #{$spacer * 1.5};
         }
     }
 
@@ -520,6 +442,214 @@ $o-wslides-fs-side-width: 300px;
     margin-inline-end: .5rem;
 }
 
+
+/* Training course lesson list */
+.o_wslides_slide_list_category:not(:first-child) {
+    margin-top: 1.5rem;
+}
+
+.o_wslides_slide_list_category_header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem 1rem;
+    padding: 0 .5rem .5rem;
+}
+
+.o_wslides_slide_list_category_title {
+    display: flex;
+    flex: 1 1 14em;
+    align-items: baseline;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.o_wslides_slide_list_category_name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.o_wslides_slide_list_category_meta,
+.o_wslides_slides_list_duration {
+    flex: none;
+    font-size: .875em;
+    color: var(--secondary-color);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.o_wslides_slide_list_category_tools,
+.o_wslides_slides_list_slide_controls {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.o_wslides_slides_list .o_text_link {
+    text-decoration: none;
+}
+
+.o_wslides_slides_list_lessons {
+    margin: 0;
+}
+
+/* Keeps a drop zone in a section without lessons */
+.o_wslides_slide_list_category > .o_wslides_slides_list_lessons:not(:has(.o_wslides_js_list_item)) {
+    min-height: 3rem;
+}
+
+.o_wslides_slides_list_slide {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem;
+    border-radius: var(--border-radius);
+}
+
+.o_wslides_slides_list_slide:empty {
+    padding: 0;
+}
+
+.o_wslides_slides_list_slide:has(.o_wslides_slides_list_slide_link):hover {
+    background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.o_wslides_slides_list_slide_current,
+.o_wslides_slides_list_slide_current:hover {
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.o_wslides_slides_list_slide_hilight {
+    height: 2px;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--primary);
+}
+
+.o_wslides_slides_list_drag {
+    cursor: grab;
+    color: var(--secondary-color);
+}
+
+.o_wslides_slides_list_state {
+    flex: none;
+    width: 1.5rem;
+    display: grid;
+    place-items: center;
+    color: var(--secondary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.o_wslides_slides_list_state .o_wslides_button_complete {
+    padding: 0;
+    border: 0;
+    color: inherit;
+}
+
+.o_wslides_slides_list_body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    overflow-wrap: anywhere;
+}
+
+.o_wslides_slides_list_slide_link {
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--border-radius);
+}
+
+/* The title link covers the row; only the row's controls stay above it */
+.o_wslides_slides_list_slide_link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+/* Static, not website's relative, so its focus ring (o_focus_ring_after) frames the whole row */
+.o_wslides_slides_list_slide .o_wslides_slides_list_slide_link:focus-visible {
+    position: static;
+}
+
+.o_wslides_slides_list_drag,
+.o_wslides_slides_list_state .o_wslides_sidebar_done_button,
+.o_wslides_slides_list_meta a,
+.o_wslides_slides_list_slide_controls {
+    position: relative;
+    z-index: 1;
+}
+
+.o_wslides_slides_list_body > span:first-child {
+    color: var(--secondary-color);
+}
+
+.o_wslides_slides_list_meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .125rem .5rem;
+    font-size: .875em;
+    color: var(--secondary-color);
+}
+
+.o_wslides_slides_list_info + .o_wslides_slides_list_info::before {
+    content: "·";
+    margin-inline-end: .5rem;
+}
+
+.o_wslides_slides_list_resume {
+    flex: none;
+    font-size: .875em;
+}
+
+/* Publisher tools show on hover; one reached by keyboard shows itself */
+.o_wslides_slides_list_slide .badge-hide {
+    display: none;
+}
+
+.o_wslides_slides_list_slide:hover .badge-hide,
+.o_wslides_slides_list_slide a:focus-visible > .badge-hide {
+    display: inline-block;
+}
+
+.o_wslides_slides_list_slide_controls a,
+.o_wslides_js_category_delete {
+    opacity: 0;
+}
+
+.o_wslides_slides_list_slide:hover .o_wslides_slides_list_slide_controls a,
+.o_wslides_slide_list_category_header:hover .o_wslides_js_category_delete,
+.o_wslides_slides_list_slide_controls a:focus-visible,
+.o_wslides_js_category_delete:focus-visible {
+    opacity: 1;
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .o_wslides_slides_list_slide .badge-hide {
+        display: inline-block;
+    }
+
+    .o_wslides_slides_list_slide_controls a,
+    .o_wslides_js_category_delete {
+        opacity: 1;
+    }
+}
+
+.o_wslides_content_actions {
+    margin-top: 1rem;
+}
+
+.o_wslides_slides_list_sample {
+    margin-top: 1rem;
+    opacity: .55;
+}
+
+.o_wslides_slides_list_sample > .badge {
+    margin-bottom: .75rem;
+}
 
 /* New lesson page (not fullscreens)
    ************************************************** */

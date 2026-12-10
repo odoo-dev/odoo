@@ -13,7 +13,7 @@ registry.category("web_tour.tours").add("course_review_modification", {
             expectUnloadPage: true,
         },
         {
-            trigger: ".o_wslides_course_sidebar .badge:contains(Enrolled)",
+            trigger: ".o_wslides_course_sidebar .dropdown-toggle:contains(Enrolled)",
         },
         {
             trigger: "a[id=review-tab]",
