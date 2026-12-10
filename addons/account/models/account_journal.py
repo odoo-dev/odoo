@@ -127,11 +127,11 @@ class AccountJournal(models.Model):
     non_deductible_account_id = fields.Many2one(
         comodel_name='account.account',
         check_company=True,
-        string='Private Share Account',
+        string='Private Use Account',
         readonly=False,
         store=True,
         index='btree_not_null',
-        help="Account used to register the private part of mixed expenses.",
+        help="Account used to record the private-use portion of mixed expenses.",
     )
     non_deductible_account_active = fields.Boolean(related='non_deductible_account_id.active', string="Private Share Account Active")
     restrict_mode_hash_table = fields.Boolean(string="Secure Posted Entries with Hash",

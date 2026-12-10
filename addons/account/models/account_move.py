@@ -3620,7 +3620,7 @@ class AccountMove(models.Model):
                         or move.journal_id.default_account_id
                     ).id,
                     'display_type': 'non_deductible_tax',
-                    'name': _('private part (taxes)'),
+                    'name': _('private use (taxes)'),
                     'balance': non_deductible_tax_values['tax_amount'],
                     'amount_currency': non_deductible_tax_values['tax_amount_currency'],
                     'sequence': max(move.line_ids.mapped('sequence')) + 1,
@@ -3744,7 +3744,7 @@ class AccountMove(models.Model):
                     or move.journal_id.default_account_id
                 ).id,
                 'display_type': 'non_deductible_product_total',
-                'name': _('private part'),
+                'name': _('private use'),
                 'balance': non_deductible_base_total,
                 'amount_currency': non_deductible_base_currency_total,
                 'tax_ids': [Command.clear()],
@@ -6579,9 +6579,9 @@ class AccountMove(models.Model):
         if non_deductible_lines := self.line_ids.filtered(lambda line: (line.display_type in ('non_deductible_product_total', 'non_deductible_tax'))):
             for line in non_deductible_lines:
                 line.name = (
-                    _('%s - private part', line.move_id.name)
+                    _('%s - private use', line.move_id.name)
                     if line.display_type == 'non_deductible_product_total'
-                    else _('%s - private part (taxes)', line.move_id.name)
+                    else _('%s - private use (taxes)', line.move_id.name)
                 )
 
         # Reconcile moves in self and reverse moves

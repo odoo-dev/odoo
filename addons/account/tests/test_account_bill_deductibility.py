@@ -29,8 +29,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -115.0, 'tax_ids': []},  # noqa: E241
             ],
@@ -43,10 +43,10 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 200.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -50.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 22.5,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -230.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -57,10 +57,10 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -115.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -85,8 +85,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',                        'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                                 'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                                 'balance': -115.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -101,8 +101,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',                        'balance': -1.0,   'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                                 'balance': 14.85,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                                 'balance': -115.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private part (taxes)', 'balance': 0.15,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private part',         'balance': 1.0,    'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private use (taxes)', 'balance': 0.15,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private use',         'balance': 1.0,    'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -136,8 +136,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 22.5,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -230.0, 'tax_ids': []},  # noqa: E241
             ],
@@ -181,8 +181,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'product',                      'name': 'Partial item 2',       'balance': 150.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item 1',       'balance': -75.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item 2',       'balance': -30.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 105.0,  'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 15.75,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 105.0,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 15.75,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 81.75,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -747.5, 'tax_ids': []},  # noqa: E241
             ],
@@ -215,8 +215,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id, tax_21.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id, tax_21.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 9.0,    'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 9.0,    'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '21%',                  'balance': 15.75,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -136.0, 'tax_ids': []},  # noqa: E241
@@ -261,8 +261,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'product',                      'name': 'Partial item 2',       'balance': 240.0,  'tax_ids': [tax_21.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item 1',       'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item 2',       'balance': -120.0, 'tax_ids': [tax_21.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 145.0,  'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 28.95,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 145.0,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 28.95,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '21%',                  'balance': 25.2,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -405.4, 'tax_ids': []},  # noqa: E241
@@ -291,8 +291,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 50.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -12.5, 'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 12.5,  'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 1.88,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 12.5,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 1.88,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 5.63,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -57.51, 'tax_ids': []},  # noqa: E241
             ],
@@ -327,8 +327,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'rounding',                     'name': 'Rounding 10',          'balance' : 5.0,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -120.0, 'tax_ids': []},  # noqa: E241
@@ -356,8 +356,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': -100.0, 'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': 25.0,   'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': -25.0,  'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': -3.75,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': -25.0,  'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': -3.75,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': -11.25, 'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': 115.0,  'tax_ids': []},  # noqa: E241
             ],
@@ -516,8 +516,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'RC Partial Item',       'balance': 100.0,   'tax_ids': [tax_reverse_charge.id]},
                 {'display_type': 'non_deductible_product',       'name': 'RC Partial Item',       'balance': -40.0,   'tax_ids': [tax_reverse_charge.id]},
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',          'balance': 40.0,    'tax_ids': []},
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)',  'balance': 8.0,     'tax_ids': []},
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',          'balance': 40.0,    'tax_ids': []},
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)',  'balance': 8.0,     'tax_ids': []},
                 {'display_type': 'tax',                          'name': 'Reverse Charge 20%',    'balance': -20.0,   'tax_ids': []},
                 {'display_type': 'tax',                          'name': 'Reverse Charge 20%',    'balance': 12.0,    'tax_ids': []},
                 {'display_type': 'payment_term',                 'name': False,                   'balance': -100.0,  'tax_ids': []},
@@ -546,8 +546,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -115.0, 'tax_ids': []},  # noqa: E241
             ],
@@ -560,10 +560,10 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 200.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -50.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 7.5,    'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 22.5,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -230.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 50.0,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -574,10 +574,10 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
             [
                 {'display_type': 'product',                      'name': 'Partial item',         'balance': 100.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',         'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': 'private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': 'private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                  'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                  'balance': -115.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': 'private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': 'private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
@@ -602,8 +602,8 @@ class TestAccountBillPartialDeductibility(AccountTestInvoicingCommon):
                 {'display_type': 'non_deductible_product',       'name': 'Partial item',                        'balance': -25.0,  'tax_ids': [self.tax_purchase_a.id]},  # noqa: E241
                 {'display_type': 'tax',                          'name': '15%',                                 'balance': 11.25,  'tax_ids': []},  # noqa: E241
                 {'display_type': 'payment_term',                 'name': False,                                 'balance': -115.0, 'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private part',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
-                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private part (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_product_total', 'name': bill.name + ' - private use',         'balance': 25.0,   'tax_ids': []},  # noqa: E241
+                {'display_type': 'non_deductible_tax',           'name': bill.name + ' - private use (taxes)', 'balance': 3.75,   'tax_ids': []},  # noqa: E241
             ],
             {}
         )
