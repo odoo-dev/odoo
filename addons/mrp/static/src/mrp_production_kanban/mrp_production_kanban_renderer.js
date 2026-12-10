@@ -8,4 +8,8 @@ export class MrpProductionKanbanRenderer extends KanbanRenderer {
         KanbanHeader: MrpProductionKanbanHeader,
         KanbanRecord: MrpProductionKanbanRecord,
     };
+
+    isMovableField(field) {
+        return field.name === "date_start" ? true : super.isMovableField(field);
+    }
 }

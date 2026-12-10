@@ -43,6 +43,18 @@ export class MrpLoadSamplesListRenderer extends ListRenderer {
         ...ListRenderer.components,
         ActionHelper: MrpLoadSamplesActionHelper,
     };
+
+    get canResequenceRows() {
+        return true;
+    }
+
+    onClickSortColumn(column) {
+
+    }
+
+    isSortable(column) {
+        return false;
+    }
 }
 
 registry.category("views").add("mrp_load_samples_list", {
