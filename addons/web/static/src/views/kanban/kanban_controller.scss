@@ -346,6 +346,16 @@
             scroll-snap-type: x mandatory;
         }
 
+        @include media-breakpoint-up(md) {
+            flex-direction: column;
+
+            > .o_kanban_columns {
+                flex-grow: 1;
+                display: flex;
+                gap: var(--Kanban-gap);
+            }
+        }
+
         @include media-breakpoint-up(lg) {
             --KanbanGroup-width: calc(var(--KanbanRecord-width) + (2 * var(--KanbanGroup-padding-h)));
         }
@@ -514,6 +524,10 @@
         /*rtl:ignore*/
         direction: ltr;
     }
+}
+
+.o_kanban_columns {
+    display: contents;
 }
 
 .o_kanban_mobile .o_kanban_renderer .o_kanban_record {
