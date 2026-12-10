@@ -1,4 +1,4 @@
-import { expect, test } from "@odoo/hoot";
+import { expect, mockFetch, test } from "@odoo/hoot";
 import { dblclick, queryOne, waitFor, waitForNone } from "@odoo/hoot-dom";
 import { contains, MockServer } from "@web/../tests/web_test_helpers";
 import {
@@ -6,6 +6,7 @@ import {
     VIDEO_CARD,
     videoCard,
     waitForMediaManager,
+    YOUTUBE_URL,
 } from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import { defineWebsiteModels, setupWebsiteBuilder } from "./website_helpers";
 
@@ -75,6 +76,61 @@ test("Description option sets the video description", async () => {
     expect(":iframe .media_iframe_video").toHaveAttribute(
         "data-video-description",
         "My video description"
+    );
+});
+
+for (const action of ["adding", "replacing"]) {
+    test(`${action} a video uses its title as the description`, async () => {
+        await setupWebsiteBuilder(
+            action === "replacing"
+                ? videoContent.replace(
+                      'class="media_iframe_video',
+                      'data-video-description="Previous video description" class="media_iframe_video'
+                  )
+                : '<div><div class="media_iframe_video"><iframe></iframe></div></div>'
+        );
+        await dblclick(":iframe iframe");
+        await waitForMediaManager();
+        await contains(`${videoCard("YouTube - dQw4w9WgXcQ")} .o_kanban_image`).click();
+        // the title of the video (oEmbed)
+        mockFetch(() => JSON.stringify({ title: "My video title" }));
+        await contains(`${OPTIONS_DIALOG} .modal-footer .btn-primary:contains(Insert)`).click();
+        await waitForNone(".modal");
+
+        expect(":iframe .media_iframe_video").toHaveAttribute(
+            "data-video-description",
+            "My video title"
+        );
+    });
+}
+
+test("choosing the same video again keeps its description", async () => {
+    await setupWebsiteBuilder(`
+        <div>
+            <div class="media_iframe_video o_snippet_drop_in_only" data-platform="youtube"
+                 data-video-id="dQw4w9WgXcQ" data-base-url="${YOUTUBE_URL}"
+                 data-embed-url="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&autoplay=0"
+                 data-video-description="My own description">
+                <div class="css_editable_mode_display"></div>
+                <div class="media_iframe_video_size"></div>
+                <iframe frameborder="0" allowfullscreen="allowfullscreen"></iframe>
+            </div>
+        </div>
+    `);
+    await dblclick(":iframe iframe");
+    await waitForMediaManager();
+    await contains(`${videoCard("YouTube - dQw4w9WgXcQ")} .o_kanban_image`).click();
+    // the title of the video (oEmbed)
+    mockFetch(() => JSON.stringify({ title: "My video title" }));
+    // only the options of the video change
+    await contains(`${OPTIONS_DIALOG} [data-option='loop'] input[type=checkbox]`).click();
+    await contains(`${OPTIONS_DIALOG} .modal-footer .btn-primary:contains(Insert)`).click();
+    await waitForNone(".modal");
+
+    expect(":iframe .media_iframe_video").toHaveAttribute("data-embed-url", /loop=1/);
+    expect(":iframe .media_iframe_video").toHaveAttribute(
+        "data-video-description",
+        "My own description"
     );
 });
 
