@@ -90,6 +90,11 @@
                                  t-field="channel.image_1920" t-options="{'widget': 'image', 'class': 'o_wslides_course_pict', 'preview_image': 'image_1024'}"/>
                             <div class="o_wslides_course_cover_overlay"/>
                             <div class="position-relative z-1">
+                                <t t-if="channel.is_member">
+                                    <span t-if="channel.completed" class="badge rounded mb-2 text-bg-success"><i class="oi me-1" data-icon="check" role="img" aria-hidden="true"/>Completed</span>
+                                    <span t-elif="channel.completion > 0" class="badge rounded mb-2 bg-info">In progress</span>
+                                    <span t-else="" class="badge rounded mb-2 bg-light"><i class="oi me-1" data-icon="check" role="img" aria-hidden="true"/>Enrolled</span>
+                                </t>
                                 <h1 t-field="channel.name"/>
                                 <div class="d-none d-lg-block" t-field="channel.description"/>
                                 <div t-if="channel.allow_comment and rating_count"
@@ -142,21 +147,6 @@
                                     </div>
                                     <!-- Mobile: context info blocks rendered in content flow (sidebar hidden on mobile) -->
                                     <t t-call="website_slides.course_join_mobile_info"/>
-                                    <div t-if="channel_frontend_tags or channel.can_upload"
-                                         class="d-flex flex-wrap align-items-center gap-1 mb-3">
-                                        <t t-foreach="channel_frontend_tags" t-as="channel_tag">
-                                            <span t-attf-class="badge o_wslides_channel_tag #{'o_color_'+str(channel_tag.color)}" t-out="channel_tag.name"/>
-                                        </t>
-                                        <a t-if="channel.can_upload"
-                                            class="o_wslides_js_channel_tag_add badge text-bg-primary fw-normal o_not_editable"
-                                            role="button"
-                                            aria-label="Add Tag"
-                                            href="#"
-                                            t-att-data-channel-id="channel.id"
-                                            t-att-data-channel-tag-ids="channel.tag_ids.ids">
-                                            <span>Add Tag</span>
-                                        </a>
-                                    </div>
                                     <t t-if="channel.channel_type == 'training'" t-call="website_slides.course_slides_list"/>
                                     <t t-else="" t-call="website_slides.course_slides_cards"/>
                                     <!-- Mobile: course metadata (below lesson list, hidden on desktop) -->
@@ -204,6 +194,7 @@
             <!-- CTA: join / enroll button (only for non-members) -->
             <t t-call="website_slides.course_join"/>
 
+            <t t-call="website_slides.course_tags"/>
             <t t-call="website_slides.course_facts"/>
             <hr/>
 
@@ -258,6 +249,23 @@
     </div>
 </template>
 
+<template id="course_tags" name="Course Tags">
+    <div t-if="channel_frontend_tags or channel.can_upload" class="d-flex flex-wrap align-items-center gap-1 mb-3">
+        <t t-foreach="channel_frontend_tags" t-as="channel_tag">
+            <span t-attf-class="badge o_wslides_channel_tag #{'o_color_'+str(channel_tag.color)}" t-out="channel_tag.name"/>
+        </t>
+        <a t-if="channel.can_upload"
+            class="o_wslides_js_channel_tag_add badge text-bg-primary fw-normal o_not_editable"
+            role="button"
+            aria-label="Add Tag"
+            href="#"
+            t-att-data-channel-id="channel.id"
+            t-att-data-channel-tag-ids="channel.tag_ids.ids">
+            <span>Add Tag</span>
+        </a>
+    </div>
+</template>
+
 <!-- Mobile: course details metadata shown below lesson list -->
 <template id="course_metadata_mobile" name="Course Metadata - Mobile">
     <div class="d-lg-none mt-4 pt-4 border-top">
@@ -265,6 +273,7 @@
             <t t-call="website_slides.course_enrolled_menu" menu_id="'mobile'"/>
         </div>
         <h6 class="mb-3">Course details</h6>
+        <t t-call="website_slides.course_tags"/>
         <t t-call="website_slides.course_facts" facts_class="'o_wslides_course_facts_grid'"/>
     </div>
 </template>
@@ -624,7 +633,6 @@
 
 <template id="course_slides_list" name="Training Course content: list">
     <div class="o_wslides_slides_list mb-5" t-att-data-channel-id="channel.id">
-        <t t-set="current_slide" t-value="channel.is_member and ([s for c in category_data for s in c['slides'] if not channel_progress[s.id].get('completed')] or [False])[0]"/>
         <ul class="o_wslides_js_slides_list_container list-unstyled">
             <t t-set="j" t-value="0"/>
             <t t-foreach="category_data" t-as="category">
@@ -772,7 +780,7 @@
     <t t-set="can_link" t-value="not invite_preview and (slide.is_preview or channel.is_member or channel.can_publish)"/>
     <t t-set="slide_completed" t-value="channel_progress[slide.id].get('completed')"/>
     <li t-att-index="j" t-att-data-slide-id="slide.id" t-att-data-category-id="category_id"
-        t-attf-class="o_wslides_slides_list_slide o_wslides_js_list_item #{'o_wslides_slides_list_slide_current' if current_slide and slide == current_slide else ''}">
+        class="o_wslides_slides_list_slide o_wslides_js_list_item">
         <div t-if="channel.can_publish" class="o_wslides_slides_list_drag o_not_editable">
             <i class="oi" data-icon="swap_vert" role="img" aria-hidden="true"/>
         </div>

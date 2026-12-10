@@ -515,11 +515,6 @@ $o-wslides-fs-side-width: 300px;
     background-color: color-mix(in srgb, currentColor 4%, transparent);
 }
 
-.o_wslides_slides_list_slide_current,
-.o_wslides_slides_list_slide_current:hover {
-    background-color: color-mix(in srgb, currentColor 6%, transparent);
-}
-
 .o_wslides_slides_list_slide_hilight {
     height: 2px;
     padding: 0;
