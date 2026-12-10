@@ -4,3 +4,4 @@
 from . import common
 from . import test_access_rights
 from . import test_sale_purchase
+from . import test_reinvoice_links

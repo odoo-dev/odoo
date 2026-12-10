@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from collections import defaultdict
+
 from odoo import api, fields, models, _
+from odoo.fields import Domain
 
 
 class PurchaseOrder(models.Model):
@@ -18,9 +21,11 @@ class PurchaseOrder(models.Model):
 
     @api.depends('order_line.sale_order_id')
     def _compute_sale_order_count(self):
+        reinvoiced_orders_per_purchase = self._get_reinvoiced_sale_orders_per_purchase()
         for purchase in self:
-            purchase.sale_order_count = len(purchase._get_sale_orders())
-            purchase.has_sale_order = bool(purchase.sale_order_count)
+            sale_orders = purchase._get_sale_orders()
+            purchase.sale_order_count = len(sale_orders | reinvoiced_orders_per_purchase[purchase._origin.id])
+            purchase.has_sale_order = bool(sale_orders)
 
     @api.depends('order_line.sale_order_id.partner_shipping_id')
     def _compute_dest_address_id(self):
@@ -34,21 +39,18 @@ class PurchaseOrder(models.Model):
 
     def action_view_sale_orders(self):
         self.ensure_one()
-        sale_order_ids = self._get_sale_orders().ids
-        action = {
-            'res_model': 'sale.order',
-            'type': 'ir.actions.act_window',
-        }
-        if len(sale_order_ids) == 1:
+        sale_orders = self._get_sale_orders() | self._get_reinvoiced_sale_orders_per_purchase()[self._origin.id]
+        action = self.env['ir.actions.act_window']._for_xml_id('sale.action_orders')
+        action['context'] = {'create': False}
+        if len(sale_orders) == 1:
             action.update({
-                'view_mode': 'form',
-                'res_id': sale_order_ids[0],
+                'views': [(self.env.ref('sale.view_order_form').id, 'form')],
+                'res_id': sale_orders.id,
             })
         else:
             action.update({
                 'name': _('Sources Sale Orders %s', self.name),
-                'domain': [('id', 'in', sale_order_ids)],
-                'view_mode': 'list,form',
+                'domain': [('id', 'in', sale_orders.ids)],
             })
         return action
 
@@ -59,6 +61,22 @@ class PurchaseOrder(models.Model):
 
     def _get_sale_orders(self):
         return self.order_line.sale_order_id
+
+    def _get_reinvoiced_sale_orders_per_purchase(self):
+        """Return, per purchase order id, the sales orders that the vendor bills of the purchase
+        order re-invoiced products on."""
+        orders_per_purchase = defaultdict(lambda: self.env['sale.order'])
+        if not self._origin:
+            return orders_per_purchase
+        AnalyticLine = self.env['account.analytic.line'].sudo()
+        analytic_lines = AnalyticLine.search_fetch(
+            Domain('move_line_id.purchase_line_id.order_id', 'in', self._origin.ids) & AnalyticLine._get_reinvoice_domain(),
+            ['move_line_id', 'so_line'],
+        )
+        for analytic_line in analytic_lines:
+            purchase = analytic_line.move_line_id.purchase_line_id.order_id
+            orders_per_purchase[purchase.id] |= analytic_line.so_line.order_id
+        return orders_per_purchase
 
     def _activity_cancel_on_sale(self):
         """ If some PO are cancelled, we need to put an activity on their origin SO (only the open ones). Since a PO can have
