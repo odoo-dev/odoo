@@ -55,6 +55,7 @@ class ResPartnerBank(models.Model):
 
     @api.depends('account_number')
     def _compute_duplicate_bank_partner_ids(self):
+        self.flush_model(['account_number', 'active', 'partner_id', 'company_id'])
         id2duplicates = dict(self.env.execute_query(SQL(
             """
                 SELECT this.id,

@@ -151,6 +151,9 @@ class HrJob(models.Model):
 
     @api.depends_context('uid')
     def _compute_activities(self):
+        self.env['mail.activity'].flush_model(['user_id', 'res_model', 'res_id', 'active'])
+        self.env['hr.applicant'].flush_model(['job_id', 'active', 'stage_id'])
+        self.env['hr.recruitment.stage'].flush_model(['hired_stage'])
         self.env.cr.execute("""
             SELECT
                 app.job_id,
@@ -280,6 +283,8 @@ class HrJob(models.Model):
             ('job_ids', '=', self.id)], order='sequence asc', limit=1)
 
     def _compute_new_application_count(self):
+        self.env['hr.recruitment.stage'].flush_model(['job_ids', 'sequence'])
+        self.env['hr.applicant'].flush_model(['job_id', 'stage_id', 'active', 'company_id'])
         self.env.cr.execute(
             """
                 WITH job_stage AS (

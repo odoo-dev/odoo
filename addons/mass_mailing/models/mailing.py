@@ -309,6 +309,8 @@ class MailingMailing(models.Model):
             mass_mailing.total = total
 
     def _compute_clicks_ratio(self):
+        self.env['mailing.trace'].flush_model(['mass_mailing_id', 'trace_status'])
+        self.env['link.tracker.click'].flush_model(['mailing_trace_id'])
         self.env.cr.execute("""
             SELECT COUNT(DISTINCT(stats.id)) AS nb_mails, COUNT(DISTINCT(clicks.mailing_trace_id)) AS nb_clicks, stats.mass_mailing_id AS id
             FROM mailing_trace AS stats

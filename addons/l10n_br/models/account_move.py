@@ -36,7 +36,7 @@ class AccountMove(models.Model):
         """ Override to give sequence names in the same journal their own, independent numbering. """
         condition = super()._get_last_sequence_domain(relaxed)
         if self.country_code == "BR" and self.l10n_latam_use_documents:
-            condition = SQL("%s AND l10n_latam_document_type_id = %s", condition, self.l10n_latam_document_type_id.id or 0)
+            condition = SQL("%s AND l10n_latam_document_type_id = %s", condition, self.l10n_latam_document_type_id.id or 0, to_flush=self._fields['l10n_latam_document_type_id'])
         return condition
 
     def _get_name_invoice_report(self):

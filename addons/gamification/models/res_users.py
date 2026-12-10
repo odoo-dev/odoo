@@ -54,6 +54,8 @@ class ResUsers(models.Model):
             user.silver_badge = 0
             user.bronze_badge = 0
 
+        self.env['gamification.badge.user'].flush_model(['badge_id', 'user_id'])
+        self.env['gamification.badge'].flush_model(['level'])
         self.env.cr.execute("""
             SELECT bu.user_id, b.level, count(1)
             FROM gamification_badge_user bu, gamification_badge b

@@ -110,6 +110,8 @@ class LoyaltyProgram(models.Model):
                 WHERE program.id = ANY(%s)
                     GROUP BY program.id
                 """
+        self.env['loyalty.reward'].flush_model(['program_id'])
+        self.env['pos.order.line'].flush_model(['order_id', 'reward_id'])
         self.env.cr.execute(query, (self.ids,))
         res = self.env.cr.dictfetchall()
         res = {k['id']: k['sum'] for k in res}

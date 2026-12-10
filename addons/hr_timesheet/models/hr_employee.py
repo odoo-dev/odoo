@@ -14,6 +14,7 @@ class HrEmployee(models.Model):
 
     def _compute_has_timesheet(self):
         if self.ids:
+            self.env['account.analytic.line'].flush_model(['project_id', 'employee_id'])
             result = dict(self.env.execute_query(SQL(
                 """ SELECT id, EXISTS(
                             SELECT 1 FROM account_analytic_line

@@ -42,7 +42,6 @@ class TestAccountJournalDashboardMailActivity(TestAccountJournalDashboardCommon)
         # Mark move activity as done and archive journal activity
         activity_move.action_done()
         activity_journal.action_archive()
-        self.env.flush_all()
 
         journal.invalidate_recordset(['json_activity_data'])
         journal_dashboard_activities = json.loads(journal.json_activity_data)['activities']

@@ -44,6 +44,7 @@ class AccountJournal(models.Model):
             journal.has_statement_lines, journal.current_statement_balance = query_result.get(journal.id)
 
     def _compute_last_bank_statement(self):
+        self.env['account.bank.statement'].flush_model(['journal_id', 'first_line_index', 'company_id'])
         self.env.cr.execute("""
             SELECT journal.id, statement.id
               FROM account_journal journal
@@ -282,6 +283,10 @@ class AccountJournal(models.Model):
     def _get_json_activity_data(self):
         today = fields.Date.context_today(self)
         activities = defaultdict(list)
+        self.flush_model(['company_id'])
+        self.env['account.move'].flush_model(['journal_id', 'company_id'])
+        self.env['mail.activity'].flush_model(['res_id', 'res_model', 'summary', 'date_deadline', 'activity_type_id', 'active'])
+        self.env['mail.activity.type'].flush_model(['name', 'category'])
         # search activity on move on the journal
         act_type_name = self.env['mail.activity.type']._field_to_sql('act_type', 'name')
         sql_query = SQL(
@@ -334,7 +339,7 @@ class AccountJournal(models.Model):
             journal.json_activity_data = json.dumps({'activities': activities[journal.id]})
 
     def _query_has_sequence_holes(self):
-        self.env['account.move'].flush_model(['journal_id', 'date', 'sequence_prefix', 'made_sequence_gap'])
+        self.env['account.move'].flush_model(['journal_id', 'company_id', 'date', 'sequence_prefix', 'made_sequence_gap'])
         # A branch company is locked when the parent is locked.
         # Parent companies of the journal company can not add moves to the journal.
         # Thus it is good enough to consider all moves in the journal after the journal company lockdate.
@@ -396,6 +401,7 @@ class AccountJournal(models.Model):
             self.has_posted_entries = False
             self.has_entries = False
             return
+        self.env['account.move'].flush_model(['journal_id', 'state'])
         sql_query = SQL(
             """
                        SELECT j.id,
@@ -1015,6 +1021,9 @@ class AccountJournal(models.Model):
     def _get_journal_dashboard_bank_running_balance(self):
         # In order to not recompute everything from the start, we take the last
         # bank statement and only sum starting from there.
+        self.env['account.bank.statement'].flush_model(['journal_id', 'company_id', 'first_line_index', 'date', 'balance_end_real'])
+        self.env['account.bank.statement.line'].flush_model(['statement_id', 'move_id', 'journal_id', 'company_id', 'internal_index', 'amount'])
+        self.env['account.move'].flush_model(['state'])
         self.env.cr.execute("""
             SELECT journal.id AS journal_id,
                    statement.id AS statement_id,

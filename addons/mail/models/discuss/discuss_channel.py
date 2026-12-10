@@ -292,6 +292,7 @@ class DiscussChannel(models.Model):
         (self - to_compute).channel_name_member_ids = False
         if not to_compute:
             return
+        self.env["discuss.channel.member"].flush_model(["channel_id"])
         self.env.cr.execute("""
             SELECT channel.id, member.id
               FROM discuss_channel channel

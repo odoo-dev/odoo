@@ -2397,7 +2397,7 @@ class AccountMove(models.Model):
         other_moves.abnormal_date_warning = False
         if not draft_invoices:
             return
-        draft_invoices.flush_recordset(['invoice_date', 'date', 'amount_total', 'partner_id', 'move_type', 'company_id'])
+        self.flush_model(['invoice_date', 'date', 'amount_total', 'partner_id', 'move_type', 'company_id', 'currency_id', 'state'])
         today = fields.Date.context_today(self)
         self.env.cr.execute("""
             WITH previous_invoices AS (
@@ -4469,7 +4469,7 @@ class AccountMove(models.Model):
         self.ensure_one()
         if not self.date or not self.journal_id:
             return SQL("FALSE")
-        condition = SQL("journal_id = %s AND name != '/'", self.journal_id.id)
+        condition = SQL("journal_id = %s AND name != '/'", self.journal_id.id, to_flush=self._fields['journal_id'])
         is_payment = self.origin_payment_id or self.env.context.get('is_payment')
 
         if not relaxed:
@@ -4490,7 +4490,7 @@ class AccountMove(models.Model):
                 reference_move_name = self.sudo().search(domain, order='date asc', limit=1).name
             sequence_number_reset = self._deduce_sequence_number_reset(reference_move_name)
             date_start, date_end, *_ = self._get_sequence_date_range(sequence_number_reset)
-            condition = SQL("%s AND date BETWEEN %s AND %s", condition, date_start, date_end)
+            condition = SQL("%s AND date BETWEEN %s AND %s", condition, date_start, date_end, to_flush=self._fields['date'])
 
             # Some regex are catching more sequence formats than we want, so we
             # need to exclude them:
@@ -4517,18 +4517,18 @@ class AccountMove(models.Model):
 
         if self.journal_id.refund_sequence:
             if self.is_refund():
-                condition = SQL("%s AND move_type IN ('out_refund', 'in_refund')", condition)
+                condition = SQL("%s AND move_type IN ('out_refund', 'in_refund')", condition, to_flush=self._fields['move_type'])
             else:
-                condition = SQL("%s AND move_type NOT IN ('out_refund', 'in_refund')", condition)
+                condition = SQL("%s AND move_type NOT IN ('out_refund', 'in_refund')", condition, to_flush=self._fields['move_type'])
         elif self.journal_id.payment_sequence:
             if is_payment:
-                condition = SQL("%s AND origin_payment_id IS NOT NULL", condition)
+                condition = SQL("%s AND origin_payment_id IS NOT NULL", condition, to_flush=self._fields['origin_payment_id'])
             else:
-                condition = SQL("%s AND origin_payment_id IS NULL", condition)
+                condition = SQL("%s AND origin_payment_id IS NULL", condition, to_flush=self._fields['origin_payment_id'])
 
         if self.journal_id.is_self_billing:
             if self.partner_id:
-                condition = SQL("%s AND commercial_partner_id = %s", condition, self.partner_id.commercial_partner_id.id)
+                condition = SQL("%s AND commercial_partner_id = %s", condition, self.partner_id.commercial_partner_id.id, to_flush=self._fields['commercial_partner_id'])
             else:
                 return SQL("FALSE")
         return condition

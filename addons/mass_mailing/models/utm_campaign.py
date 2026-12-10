@@ -76,6 +76,7 @@ class UtmCampaign(models.Model):
         if not self.ids:
             self.update(default_vals)
             return
+        self.env['mailing.trace'].flush_model(['campaign_id', 'sent_datetime', 'trace_status'])
         self.env.cr.execute("""
             SELECT
                 c.id as campaign_id,

@@ -265,6 +265,7 @@ class SurveySurvey(models.Model):
     def _compute_answer_duration_avg(self):
         result_per_survey_id = {}
         if self.ids:
+            self.env['survey.user_input'].flush_model(['end_datetime', 'start_datetime', 'state', 'survey_id'])
             self.env.cr.execute(
                 """SELECT survey_id,
                           avg((extract(epoch FROM end_datetime)) - (extract (epoch FROM start_datetime)))

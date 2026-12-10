@@ -556,6 +556,7 @@ class HrExpense(models.Model):
                GROUP BY he.employee_id, he.product_id, he.date, he.total_amount_currency, he.company_id, he.currency_id
               HAVING COUNT(he.id) > 1
             """
+            self.env['hr.expense'].flush_model(['employee_id', 'product_id', 'date', 'total_amount_currency', 'company_id', 'currency_id'])
             self.env.cr.execute(duplicates_query, {'expense_ids': tuple(expenses.ids)})
 
             for duplicates_ids in (x[0] for x in self.env.cr.fetchall()):

@@ -17,6 +17,8 @@ class Digest(models.Model):
         if len(websites) == 0:
             return dict()
         Website = self.env['website']
+        self.env['website.track'].flush_model(['visit_datetime', 'visitor_id'])
+        self.env['website.visitor'].flush_model(['website_id'])
         self.env.cr.execute("""
             SELECT v.website_id, count(DISTINCT t.visitor_id)
               FROM website_track t
@@ -32,6 +34,8 @@ class Digest(models.Model):
         if len(websites) == 0:
             return dict()
         Website = self.env['website']
+        self.env['website.track'].flush_model(['visit_datetime', 'visitor_id'])
+        self.env['website.visitor'].flush_model(['website_id'])
         self.env.cr.execute("""
             SELECT v.website_id, count(t.id)
               FROM website_track t

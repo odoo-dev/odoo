@@ -451,6 +451,7 @@ class PosConfig(models.Model):
 
         locale = get_lang(self.env).code
 
+        self.env['pos.order'].flush_model(['config_id', 'date_order', 'state', 'amount_total'])
         self.env.cr.execute("""
             SELECT o.config_id,
                    DATE(o.date_order AT TIME ZONE 'UTC') AS order_date,

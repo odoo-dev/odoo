@@ -53,7 +53,6 @@ class TestImLivechatReport(TestImLivechatCommon):
                 "/im_livechat/visitor_leave_session",
                 {"channel_id": channel_id}
             )
-        self.env['mail.message'].flush_model()
 
     def test_im_livechat_report_channel(self):
         report = self.env['im_livechat.report.channel'].search([('livechat_channel_id', '=', self.livechat_channel.id)])

@@ -377,7 +377,7 @@ class ResCurrency(models.CachedModel):
         return to_currency.round(to_amount) if round else to_amount
 
     def _select_companies_rates(self):
-        self.flush_model()
+        self.env['res.currency.rate'].flush_model(['currency_id', 'company_id', 'rate', 'name'])
         return SQL("""
             SELECT
                 r.currency_id,

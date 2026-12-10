@@ -113,6 +113,10 @@ class ProjectProject(models.Model):
 
             :param invoice_status: The invoice status.
         """
+        self.env['project.project'].flush_model(['active', 'sale_line_id'])
+        self.env['project.task'].flush_model(['sale_order_id', 'project_id', 'active'])
+        self.env['sale.order'].flush_model(['invoice_status'])
+        self.env['sale.order.line'].flush_model(['order_id'])
         result = self.env.execute_query(SQL("""
             SELECT id
               FROM project_project pp

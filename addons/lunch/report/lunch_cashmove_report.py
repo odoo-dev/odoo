@@ -9,6 +9,13 @@ class LunchCashmoveReport(models.Model):
     _description = 'Cashmoves report'
     _auto = False
     _order = "date desc"
+    _depends = {
+        'lunch.cashmove': ['amount', 'currency_id', 'date', 'description', 'user_id'],
+        'lunch.order': [
+            'active', 'currency_id', 'date', 'display_toppings', 'price', 'product_id', 'quantity', 'state', 'user_id',
+        ],
+        'lunch.product': ['name'],
+    }
 
     id = fields.Id(string='ID')
     amount = fields.Float('Amount')

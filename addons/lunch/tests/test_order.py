@@ -97,10 +97,8 @@ class TestOrder(TestsCommon):
         ordered_balance = Cashmove.get_wallet_balance(self.env.user, include_config=False)
         self.assertAlmostEqual(ordered_balance, balance - order.price)
         order.action_send()
-        self.env.flush_all()
         self.assertAlmostEqual(Cashmove.get_wallet_balance(self.env.user, include_config=False), ordered_balance)
         order.action_confirm()
-        self.env.flush_all()
         self.assertAlmostEqual(Cashmove.get_wallet_balance(self.env.user, include_config=False), ordered_balance)
 
     def test_cashmove_report_own_moves_only(self):

@@ -648,6 +648,7 @@ class AccountAccount(models.Model):
         opening_move = self.env.company.account_opening_move_id
         if not self.ids or not opening_move:
             return
+        self.env['account.move.line'].flush_model(['move_id', 'account_id', 'balance', 'debit', 'credit'])
         self.env.cr.execute(SQL(
             """
             SELECT line.account_id,

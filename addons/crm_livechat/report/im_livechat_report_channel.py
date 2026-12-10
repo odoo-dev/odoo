@@ -6,6 +6,7 @@ from odoo.tools import SQL
 
 class Im_LivechatReportChannel(models.Model):
     _inherit = "im_livechat.report.channel"
+    _depends = {"crm.lead": ["origin_channel_id"]}
 
     leads_created = fields.Integer("Leads created", aggregator="sum", readonly=True)
 

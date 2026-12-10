@@ -148,8 +148,8 @@ class ProductProduct(models.Model):
             company_id = self.env.context['force_company']
         else:
             company_id = self.env.company.id
-        self.env['account.move.line'].flush_model(['price_unit', 'quantity', 'balance', 'product_id', 'display_type'])
-        self.env['account.move'].flush_model(['state', 'payment_state', 'move_type', 'invoice_date', 'company_id'])
+        self.env['account.move.line'].flush_model(['move_id', 'price_subtotal', 'quantity', 'balance', 'product_id', 'display_type'])
+        self.env['account.move'].flush_model(['state', 'payment_state', 'move_type', 'invoice_date', 'company_id', 'currency_id'])
         self.env['product.template'].flush_model(['list_price'])
 
         def make_query(invoice_types):

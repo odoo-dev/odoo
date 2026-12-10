@@ -38,7 +38,7 @@ class AccountMove(models.Model):
     def _get_last_sequence_domain(self, relaxed=False):
         condition = super()._get_last_sequence_domain(relaxed)
         if self.journal_id.debit_sequence:
-            condition = SQL("%s AND debit_origin_id IS %s", condition, SQL("NOT NULL") if self.debit_origin_id else SQL("NULL"))
+            condition = SQL("%s AND debit_origin_id IS %s", condition, SQL("NOT NULL") if self.debit_origin_id else SQL("NULL"), to_flush=self._fields['debit_origin_id'])
         return condition
 
     def _get_starting_sequence(self):

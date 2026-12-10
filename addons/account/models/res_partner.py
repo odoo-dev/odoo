@@ -159,6 +159,10 @@ class ResPartner(models.Model):
                 [('id', 'child_of', self.ids)],
                 ['parent_id'],
             )
+            self.env['account.move'].flush_model(['partner_id', 'amount_total_signed', 'company_id', 'date', 'state', 'move_type'])
+            self.env['res.partner'].flush_model(['company_id'])
+            self.env['res.company'].flush_model(['currency_id'])
+            self.env['res.currency.rate'].flush_model(['rate', 'company_id', 'currency_id', 'name'])
             query_res = self.env.execute_query(SQL(
                 """SELECT move.partner_id, SUM(move.amount_total_signed * COALESCE(currency_rate.rate, 1))
                      FROM account_move move

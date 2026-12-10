@@ -20,6 +20,8 @@ class MailThread(models.AbstractModel):
     def _compute_message_has_sms_error(self):
         res = {}
         if self.ids:
+            self.env['mail.message'].flush_model(['model', 'res_id', 'message_type'])
+            self.env['mail.notification'].flush_model(['mail_message_id', 'notification_type', 'notification_status', 'author_id'])
             self.env.cr.execute("""
                     SELECT msg.res_id, COUNT(msg.res_id)
                       FROM mail_message msg

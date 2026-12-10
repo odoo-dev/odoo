@@ -312,6 +312,7 @@ class LunchSupplier(models.Model):
         return recurrency_domain & Domain(fieldname, operator, value)
 
     def _compute_buttons(self):
+        self.env['lunch.order'].flush_model(['active', 'date', 'state', 'supplier_id'])
         self.env.cr.execute("""
             SELECT supplier_id, state, COUNT(*)
               FROM lunch_order

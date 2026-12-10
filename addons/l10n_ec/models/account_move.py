@@ -185,7 +185,7 @@ class AccountMove(models.Model):
                 ('country_id.code', '=', 'EC'),
             ])
             if document_types:
-                condition = SQL("%s AND l10n_latam_document_type_id IN %s", condition, tuple(document_types.ids))
+                condition = SQL("%s AND l10n_latam_document_type_id IN %s", condition, tuple(document_types.ids), to_flush=self._fields['l10n_latam_document_type_id'])
         return condition
 
     def _skip_format_document_number(self):

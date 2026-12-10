@@ -106,6 +106,18 @@ class HrEmployeePublic(models.Model):
     sunday_location_id = fields.Many2one('hr.work.location', string='Sunday')
     today_location_name = fields.Char()
 
+    def _post_model_setup__(self):  # noqa: PLW3201
+        super()._post_model_setup__()
+        # the view columns are generated from the stored fields (see _get_fields),
+        # so are its _depends: they flush the source fields before any query on the view
+        version_fields = self.env['hr.version']._fields
+        depends = {'hr.employee': ['name', 'active', 'current_version_id'], 'hr.version': []}
+        for name, field in self._fields.items():
+            if field.store and field.column_type and name not in ('id', 'employee_id', 'name', 'active'):
+                model_name = 'hr.version' if name in version_fields and version_fields[name].store else 'hr.employee'
+                depends[model_name].append(name)
+        self.env.registry[self._name]._depends = depends
+
     def _get_selection_hr_icon_display(self):
         return self.env['hr.employee']._fields['hr_icon_display']._description_selection(self.env)
 

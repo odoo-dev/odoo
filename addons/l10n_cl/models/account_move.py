@@ -143,6 +143,7 @@ class AccountMove(models.Model):
                 self.company_id.id or False,
                 (('in_invoice', 'in_refund') if
                     self.l10n_latam_document_type_id._is_doc_type_vendor() else ('out_invoice', 'out_refund')),
+                to_flush=[self._fields[fname] for fname in ('l10n_latam_document_type_id', 'company_id', 'move_type')],
             )
         return condition
 

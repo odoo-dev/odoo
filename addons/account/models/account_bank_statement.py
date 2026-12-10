@@ -326,7 +326,10 @@ class AccountBankStatement(models.Model):
         """ Returns the statements that are invalid for _compute and _search methods."""
 
         self.env['account.bank.statement.line'].flush_model(['statement_id', 'internal_index'])
-        self.env['account.bank.statement'].flush_model(['balance_start', 'balance_end_real', 'first_line_index'])
+        self.env['account.bank.statement'].flush_model(['balance_start', 'balance_end_real', 'first_line_index', 'journal_id', 'company_id'])
+        self.env['account.journal'].flush_model(['currency_id'])
+        self.env['res.company'].flush_model(['currency_id'])
+        self.env['res.currency'].flush_model(['decimal_places'])
 
         self.env.cr.execute(f"""
              WITH statements AS (

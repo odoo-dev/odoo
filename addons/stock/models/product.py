@@ -430,6 +430,7 @@ class ProductProduct(models.Model):
                     )
                     """,
                     tuple(locations.ids),
+                    to_flush=self.env['stock.location']._fields['location_id'],
             )
             loc_domain = Domain('location_id', 'in', descendants_query)
             # The condition should be split for done and not-done moves as the final_dest_id only make sense

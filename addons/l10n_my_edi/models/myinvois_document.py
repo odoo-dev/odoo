@@ -256,7 +256,7 @@ class MyInvoisDocument(models.Model):
         self.ensure_one()
         if not self.myinvois_issuance_date:
             return SQL("FALSE")
-        condition = SQL("journal_id = %s AND name != '/'", self.journal_id.id)
+        condition = SQL("journal_id = %s AND name != '/'", self.journal_id.id, to_flush=self._fields['journal_id'])
 
         if not relaxed:
             domain = [('id', '!=', self.id or self._origin.id), ('name', 'not in', ('/', '', False)), ('journal_id', '=', self.journal_id.id), ('is_consolidated_invoice', '=', self.is_consolidated_invoice)]
@@ -272,7 +272,7 @@ class MyInvoisDocument(models.Model):
             date_start, date_end, *_ = self._get_sequence_date_range(sequence_number_reset)
             condition = SQL(
                 "%s AND myinvois_issuance_date BETWEEN %s AND %s",
-                condition, date_start, date_end)
+                condition, date_start, date_end, to_flush=self._fields['myinvois_issuance_date'])
             if sequence_number_reset in ('year', 'year_range'):
                 anti_regex = re.sub(r"\?P<\w+>", "?:", self._sequence_monthly_regex.split('(?P<seq>')[0]) + '$'
             elif sequence_number_reset == 'never':
@@ -285,15 +285,15 @@ class MyInvoisDocument(models.Model):
 
         if self.journal_id.refund_sequence:
             if self.move_type in ("out_refund", "in_refund"):
-                condition = SQL("%s AND move_type IN ('out_refund', 'in_refund')", condition)
+                condition = SQL("%s AND move_type IN ('out_refund', 'in_refund')", condition, to_flush=self._fields['move_type'])
             else:
-                condition = SQL("%s AND move_type NOT IN ('out_refund', 'in_refund')", condition)
+                condition = SQL("%s AND move_type NOT IN ('out_refund', 'in_refund')", condition, to_flush=self._fields['move_type'])
 
         if self._myinvois_is_debit_sequence_used():
-            condition = SQL("%s AND is_debit_note IS %s", condition, SQL("TRUE") if self.is_debit_note else SQL("NOT TRUE"))
+            condition = SQL("%s AND is_debit_note IS %s", condition, SQL("TRUE") if self.is_debit_note else SQL("NOT TRUE"), to_flush=self._fields['is_debit_note'])
 
         if self.is_consolidated_invoice:
-            condition = SQL("%s AND is_consolidated_invoice", condition)
+            condition = SQL("%s AND is_consolidated_invoice", condition, to_flush=self._fields['is_consolidated_invoice'])
 
         return condition
 

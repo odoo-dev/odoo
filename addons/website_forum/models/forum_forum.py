@@ -227,6 +227,7 @@ class ForumForum(models.Model):
 
     @api.depends('post_ids', 'post_ids.tag_ids', 'post_ids.tag_ids.posts_count', 'tag_ids')
     def _compute_tag_most_used_ids(self):
+        self.env['forum.tag'].flush_model(['forum_id', 'name', 'posts_count'])
         access_query = self.env['forum.tag']._search([])
         query = SQL("""
             SELECT top_tags.id

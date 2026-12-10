@@ -1096,6 +1096,7 @@ class AccountMoveLine(models.Model):
         recon_limit = self.env.context.get('recon_limit')
         assert recon_limit
         partial_summary_alias = table._make_alias('partial_summary')
+        Partial = self.env['account.partial.reconcile']
         table._query.add_join(
             kind='LEFT JOIN LATERAL',
             alias=partial_summary_alias,
@@ -1118,6 +1119,13 @@ class AccountMoveLine(models.Model):
                 )""",
                 recon_limit=recon_limit,
                 base_line_id=table.id,
+                to_flush=[
+                    *(Partial._fields[fname] for fname in (
+                        'amount', 'debit_amount_currency', 'credit_amount_currency', 'debit_move_id',
+                        'credit_move_id', 'debit_currency_id', 'credit_currency_id', 'max_date',
+                    )),
+                    self.env['res.currency']._fields['decimal_places'],
+                ],
             ),
             condition=SQL("TRUE"),
         )

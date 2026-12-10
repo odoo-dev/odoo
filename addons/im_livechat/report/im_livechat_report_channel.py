@@ -13,6 +13,19 @@ class Im_LivechatReportChannel(models.Model):
     _description = "Livechat Support Channel Report"
     _order = 'start_date, livechat_channel_id, channel_id'
     _auto = False
+    _depends = {
+        "chatbot.message": ["discuss_channel_id", "user_raw_script_answer_id"],
+        "chatbot.script.answer": ["name"],
+        "discuss.call.history": ["channel_id", "end_dt", "start_dt"],
+        "discuss.channel": [
+            "channel_type", "country_id", "create_date", "livechat_channel_id", "livechat_end_dt",
+            "livechat_failure", "livechat_is_escalated", "livechat_rating", "name", "uuid",
+        ],
+        "im_livechat.channel.member.history": [
+            "channel_id", "chatbot_script_id", "create_date", "guest_id", "livechat_member_type", "partner_id",
+        ],
+        "mail.message": ["author_guest_id", "author_id", "create_date", "model", "res_id"],
+    }
 
     uuid = fields.Char('UUID', readonly=True)
     channel_id = fields.Many2one('discuss.channel', 'Conversation', readonly=True)
@@ -105,7 +118,8 @@ class Im_LivechatReportChannel(models.Model):
 
     @property
     def _table_sql(self):
-        return SQL("(%s %s %s)", self._select(), self._from(), self._where())
+        to_flush = super()._table_sql._sql_tuple[2]
+        return SQL("(%s %s %s)", self._select(), self._from(), self._where(), to_flush=to_flush)
 
     def _select(self) -> SQL:
         start_date_tz = SQL("timezone(%s, timezone('UTC', C.create_date))", str(self.env.tz))

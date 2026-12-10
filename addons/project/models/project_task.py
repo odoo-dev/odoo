@@ -1841,6 +1841,7 @@ class ProjectTask(models.Model):
 
         res = {id_: [] for id_ in self._ids}
         if all(self._ids):
+            self.env['project.task'].flush_model(['parent_id', 'active'])
             self.env.cr.execute(
                 """
          WITH RECURSIVE task_tree

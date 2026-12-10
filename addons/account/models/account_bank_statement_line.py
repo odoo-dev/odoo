@@ -225,7 +225,7 @@ class AccountBankStatementLine(models.Model):
                 starting_index, current_running_balance = row
                 extra_clause = SQL("AND st_line.internal_index >= %s", starting_index)
 
-            self.flush_model(['amount', 'move_id', 'statement_id', 'journal_id', 'internal_index'])
+            self.flush_model(['amount', 'move_id', 'statement_id', 'journal_id', 'company_id', 'internal_index'])
             self.env['account.bank.statement'].flush_model(['first_line_index', 'balance_start'])
             self.env['account.move'].flush_model(['state'])
             self.env.cr.execute(SQL(

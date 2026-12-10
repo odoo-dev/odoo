@@ -276,6 +276,8 @@ class MailThread(models.AbstractModel):
         # public is never notified (and has no access on messages)
         if self.ids and not self.env.user._is_public():
             # search for unread messages, directly in SQL to improve performances
+            self.env['mail.message'].flush_model(['model', 'res_id', 'message_type'])
+            self.env['mail.notification'].flush_model(['mail_message_id', 'res_partner_id', 'read_date'])
             self.env.cr.execute(""" SELECT msg.res_id FROM mail_message msg
                                  RIGHT JOIN mail_notification rel
                                  ON rel.mail_message_id = msg.id AND rel.res_partner_id = %s AND rel.read_date IS NULL
@@ -300,6 +302,8 @@ class MailThread(models.AbstractModel):
     def _compute_message_has_error(self):
         res = {}
         if self.ids:
+            self.env['mail.message'].flush_model(['model', 'res_id', 'message_type'])
+            self.env['mail.notification'].flush_model(['mail_message_id', 'notification_status', 'author_id'])
             self.env.cr.execute("""
                     SELECT msg.res_id, COUNT(msg.res_id)
                       FROM mail_message msg

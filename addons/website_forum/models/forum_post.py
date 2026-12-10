@@ -336,6 +336,9 @@ class ForumPost(models.Model):
         if self.env.su or self.env.user._is_admin():
             return Domain.TRUE
 
+        self.flush_model(['active', 'create_uid', 'forum_id'])
+        self.env['forum.forum'].flush_model(['karma_close_all', 'karma_close_own'])
+        self.env['res.users'].flush_model(['karma'])
         sql = SQL("""
             SELECT p.id
             FROM forum_post p

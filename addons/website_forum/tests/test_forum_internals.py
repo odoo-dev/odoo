@@ -137,7 +137,6 @@ class TestTags(TestForumCommon):
             for __ in range(post_count)
         ]
         self.env['forum.post'].create(vals_list)
-        self.env['forum.tag'].flush_model()
 
         self.assertListEqual(
             self.base_forum.tag_most_used_ids.ids,
@@ -154,7 +153,6 @@ class TestTags(TestForumCommon):
                 for tag_id in (used_tag | self.base_forum.tag_ids)
             ]
         )
-        self.env['forum.tag'].flush_model()
 
         # trigger batch compute
         __ = (self.forum | self.base_forum).tag_most_used_ids

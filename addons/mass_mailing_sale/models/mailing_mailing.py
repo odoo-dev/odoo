@@ -37,6 +37,8 @@ class MailingMailing(models.Model):
     @api.depends('mailing_domain')
     def _compute_sale_invoiced_amount(self):
         if self.ids:
+            self.env['account.move'].flush_model(['amount_total_signed', 'company_id', 'date', 'move_type', 'state', 'utm_reference'])
+            self.env['res.currency.rate'].flush_model(['company_id', 'currency_id', 'name', 'rate'])
             query_res = self.env.execute_query(SQL(
                 """SELECT move.utm_reference, SUM(move.amount_total_signed * COALESCE(currency_rate.rate, 1))
                      FROM account_move move

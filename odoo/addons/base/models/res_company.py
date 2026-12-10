@@ -263,7 +263,7 @@ class ResCompany(models.CachedModel):
     def _compute_uninstalled_l10n_module_ids(self):
         # This will only compute uninstalled modules with auto-install without recursion,
         # the rest will eventually be handled by `button_install`
-        self.env['ir.module.module'].flush_model(['auto_install', 'country_ids', 'dependencies_id'])
+        self.env['ir.module.module'].flush_model(['name', 'state', 'auto_install', 'country_ids', 'dependencies_id'])
         self.env['ir.module.module.dependency'].flush_model()
         self.env.cr.execute("""
             SELECT country.id,

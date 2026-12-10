@@ -752,6 +752,7 @@ class AccountPayment(models.Model):
         self.env['account.move'].flush_model(fnames=['move_type', 'origin_payment_id', 'statement_line_id'])
         self.env['account.move.line'].flush_model(fnames=['move_id', 'account_id', 'statement_line_id'])
         self.env['account.partial.reconcile'].flush_model(fnames=['debit_move_id', 'credit_move_id'])
+        self.env['account.account'].flush_model(fnames=['account_type'])
 
         self.env.cr.execute('''
             SELECT

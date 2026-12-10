@@ -38,13 +38,11 @@ class TestResPartnerBank(AccountTestInvoicingCommon, MailCase):
         self.partner_bank_a.company_id = False
         self.partner_b.company_id = False
         self.partner_bank_b.company_id = False
-        self.env['res.partner.bank'].flush_model()
         self.assertTrue(self.partner_bank_a.duplicate_bank_partner_ids, self.partner_a)
 
     def test_duplicate_acc_number_b_company(self):
         self.partner_a.company_id = False
         self.partner_bank_a.company_id = False
-        self.env['res.partner.bank'].flush_model()
         self.assertTrue(self.partner_bank_b.duplicate_bank_partner_ids, self.partner_a)
 
     def test_remove_bank_account_from_partner(self):
