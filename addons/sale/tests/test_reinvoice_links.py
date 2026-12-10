@@ -92,6 +92,27 @@ class TestReinvoiceLinks(TestSaleCommon):
         self.assertEqual(len(self._get_reinvoice_messages(bill)), 1)
         self.assertEqual(len(self._get_reinvoice_messages(self.sale_order)), 1)
 
+    def test_sale_order_links_reinvoiced_vendor_bills(self):
+        self.assertEqual(self.sale_order.reinvoiced_vendor_bill_count, 0)
+        bill_1, bill_2 = self._create_bill(), self._create_bill()
+
+        self._post_reinvoiced(bill_1)
+
+        self.sale_order.invalidate_recordset(['reinvoiced_vendor_bill_count'])
+        self.assertEqual(self.sale_order.reinvoiced_vendor_bill_count, 1)
+        action = self.sale_order.action_view_reinvoiced_vendor_bills()
+        self.assertEqual(action['res_id'], bill_1.id)
+        self.assertFalse(action['context']['create'])
+
+        self._post_reinvoiced(bill_2)
+
+        self.sale_order.invalidate_recordset(['reinvoiced_vendor_bill_count'])
+        self.assertEqual(self.sale_order.reinvoiced_vendor_bill_count, 2)
+        action = self.sale_order.action_view_reinvoiced_vendor_bills()
+        self.assertEqual(action['name'], 'Vendor Bills')
+        self.assertCountEqual(action['domain'][0][2], (bill_1 | bill_2).ids)
+        self.assertIn('No vendor bills found.', action['help'])
+
     def test_customer_invoice_not_reinvoiced(self):
         invoice = self.sale_order._create_invoices()
         invoice.action_post()

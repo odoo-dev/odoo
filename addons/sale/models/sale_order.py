@@ -3,8 +3,11 @@
 
 import json
 import math
+from collections import defaultdict
 from datetime import timedelta
 from itertools import groupby
+
+from markupsafe import Markup
 
 from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -379,6 +382,11 @@ class SaleOrder(models.Model):
         string="Invoice Status",
         compute="_compute_invoice_status",
         store=True,
+    )
+    reinvoiced_vendor_bill_count = fields.Integer(
+        string="Re-invoiced Vendor Bill Count",
+        compute="_compute_reinvoiced_vendor_bill_count",
+        groups="account.group_account_readonly",
     )
 
     sale_warning_text = fields.Text(
@@ -819,6 +827,13 @@ class SaleOrder(models.Model):
             )
             order.invoice_ids = invoices
             order.invoice_count = len(invoices)
+
+    def _compute_reinvoiced_vendor_bill_count(self):
+        origins_per_order = self._get_reinvoice_origins_per_order()
+        for order in self:
+            order.reinvoiced_vendor_bill_count = sum(
+                origin._name == "account.move" for origin in origins_per_order[order._origin.id]
+            )
 
     @api.depends("transaction_ids")
     def _compute_transaction_count(self):
@@ -1985,6 +2000,27 @@ class SaleOrder(models.Model):
         action["context"] = context
         return action
 
+    def action_view_reinvoiced_vendor_bills(self):
+        self.ensure_one()
+        bills = self._get_reinvoiced_vendor_bills()
+        action = self.env["ir.actions.act_window"]._for_xml_id("account.action_move_in_invoice_type")
+        action.update({
+            "name": self.env._("Vendor Bills"),
+            "context": {"create": False},
+            "help": Markup('<p class="o_view_nocontent_smiling_face">%s</p><p>%s</p>') % (
+                self.env._("No vendor bills found."),
+                self.env._("Invoice your customers for products purchased from your vendors."),
+            ),
+        })
+        if len(bills) == 1:
+            action.update({
+                "views": [(self.env.ref("account.view_move_form").id, "form")],
+                "res_id": bills.id,
+            })
+        else:
+            action["domain"] = [("id", "in", bills.ids)]
+        return action
+
     def action_view_payment_transaction(self):
         action = self.env["ir.actions.act_window"]._for_xml_id("payment.action_payment_transaction")
         if len(self.transaction_ids) == 1:
@@ -1994,6 +2030,31 @@ class SaleOrder(models.Model):
         else:
             action["domain"] = [("id", "in", self.transaction_ids.ids)]
         return action
+
+    def _get_reinvoice_origins_per_order(self):
+        """Return, per sales order id, the documents named as the source of the products that
+        vendor bills re-invoiced on the order."""
+        origins_per_order = defaultdict(OrderedSet)
+        if not self._origin:
+            return origins_per_order
+        AnalyticLine = self.env["account.analytic.line"].sudo()
+        analytic_lines = AnalyticLine.search_fetch(
+            Domain("so_line.order_id", "in", self._origin.ids) & AnalyticLine._get_reinvoice_domain(),
+            ["move_line_id", "so_line"],
+        )
+        for analytic_line in analytic_lines:
+            origin = analytic_line.move_line_id._get_reinvoice_origin()
+            origins_per_order[analytic_line.so_line.order_id.id].add(origin.sudo(False))
+        return origins_per_order
+
+    def _get_reinvoiced_vendor_bills(self):
+        bill_ids = {
+            origin.id
+            for origins in self._get_reinvoice_origins_per_order().values()
+            for origin in origins
+            if origin._name == "account.move"
+        }
+        return self.env["account.move"].browse(bill_ids)
 
     def _get_invoice_grouping_keys(self):
         return [
