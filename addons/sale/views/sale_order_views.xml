@@ -444,6 +444,15 @@
                         groups="account.group_account_invoice,base.group_no_one">
                         <field name="transaction_count" widget="statinfo" string="Payments"/>
                     </button>
+                    <button
+                        name="action_view_reinvoiced_vendor_bills"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="edit_square"
+                        invisible="not reinvoiced_vendor_bill_count"
+                        groups="account.group_account_readonly">
+                        <field name="reinvoiced_vendor_bill_count" widget="statinfo" string="Vendor Bills"/>
+                    </button>
                 </div>
                 <div
                     class="badge rounded-pill text-bg-secondary float-end fs-6 border-0"
