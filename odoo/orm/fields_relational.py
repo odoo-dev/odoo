@@ -116,16 +116,11 @@ class _Relational[C](Field[BaseModel, C]):
 
     @property
     def _related_ui_domain(self) -> str | DomainType | Callable[[BaseModel], DomainType] | None:
-        def validated(domain):
-            if isinstance(domain, str) and not self.inherited:
-                # string domains are expressions that are not valid for self's model
-                return None
-            return domain
         domain = self.ui_domain
         if callable(domain):
-            return lambda recs: validated(domain(recs.env[self.model_name]))
+            return lambda recs: domain(recs.env[self.model_name])
         else:
-            return validated(domain)
+            return domain
 
     _related_comodel_name = property(attrgetter('comodel_name'))
     _related_context = property(attrgetter('context'))
