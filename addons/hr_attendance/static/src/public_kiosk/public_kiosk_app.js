@@ -6,12 +6,13 @@ import { KioskBarcodeScanner } from "@hr_attendance/components/kiosk_barcode/kio
 import { KioskManualSelection } from "@hr_attendance/components/manual_selection/manual_selection";
 import { NewEmployeeDialog } from "@hr_attendance/components/new_employee_dialog/new_employee_dialog";
 import { KioskPinCode } from "@hr_attendance/components/pin_code/pin_code";
+import { notifyConnectionLost } from "@hr_attendance/public_kiosk/notify_connection_lost";
 import { Component, proxy, t, usePlugin, useProps, whenReady } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { MainComponentsContainer } from "@web/core/main_components_container";
-import { rpc } from "@web/core/network/rpc";
+import { ConnectionLostError, rpc } from "@web/core/network/rpc";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { mountComponent } from "@web/env";
 import { BarcodePlugin } from "@barcodes/barcode_plugin";
@@ -180,12 +181,21 @@ class kioskAttendanceApp extends Component {
 
     async onManualSelection(employeeId, enteredPin) {
         const checkInImage = await this.cameraCapture?.();
-        const result = await this.makeRpcWithGeolocation("/hr_attendance/manual_selection", {
-            token: this.props.token,
-            employee_id: employeeId,
-            pin_code: enteredPin,
-            check_in_image: checkInImage,
-        });
+        let result;
+        try {
+            result = await this.makeRpcWithGeolocation("/hr_attendance/manual_selection", {
+                token: this.props.token,
+                employee_id: employeeId,
+                pin_code: enteredPin,
+                check_in_image: checkInImage,
+            });
+        } catch (error) {
+            if (!(error instanceof ConnectionLostError)) {
+                throw error;
+            }
+            notifyConnectionLost(this.notification);
+            return;
+        }
         if (result && result.attendance) {
             this.lastIdentification = {
                 employeeId,
@@ -231,7 +241,11 @@ class kioskAttendanceApp extends Component {
                 );
             }
         } catch (error) {
-            this.displayNotification(error.data.message);
+            if (error instanceof ConnectionLostError) {
+                notifyConnectionLost(this.notification);
+            } else {
+                this.displayNotification(error.data.message);
+            }
         } finally {
             this.lockScanner = false;
             this.ui.unblock();

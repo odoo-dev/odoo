@@ -4,10 +4,12 @@ import { Domain } from "@web/core/domain";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
-import { rpc } from "@web/core/network/rpc";
+import { ConnectionLostError, rpc } from "@web/core/network/rpc";
 import { Pager } from "@web/core/pager/pager";
 import { MEDIAS_BREAKPOINTS, SIZES } from "@web/core/ui/ui_utils";
 import { useService } from "@web/core/utils/hooks";
+
+import { notifyConnectionLost } from "@hr_attendance/public_kiosk/notify_connection_lost";
 
 export class KioskManualSelection extends Component {
     static template = "hr_attendance.public_kiosk_manual_selection";
@@ -26,6 +28,7 @@ export class KioskManualSelection extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.notification = useService("notification");
         this.uiService = useService("ui");
         const limit = this.calculateLimit();
         this.state = proxy({
@@ -41,7 +44,15 @@ export class KioskManualSelection extends Component {
         });
         this.departmentName = _t("All departments");
         onWillStart(async () => {
-            await this._fetchEmployeeData();
+            try {
+                await this._fetchEmployeeData();
+            } catch (error) {
+                if (!(error instanceof ConnectionLostError)) {
+                    throw error;
+                }
+                notifyConnectionLost(this.notification);
+                this.props.onClickBack();
+            }
         });
     }
 
