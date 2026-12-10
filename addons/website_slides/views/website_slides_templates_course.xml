@@ -898,58 +898,55 @@
 </template>
 
 <template id="course_slides_cards" name="Documentation Course content: cards / categories">
-    <div t-if="not invite_preview" class="o_wslides_doc_toolbar d-flex flex-wrap align-items-center gap-2 mb-4">
+    <div t-if="not invite_preview" class="o_wslides_doc_toolbar d-flex align-items-center gap-1 mb-4">
         <t t-set="types_source" t-value="search_category or channel"/>
         <t t-set="types_url" t-value="'/slides/%s/category/%s' % (slug(channel), slug(search_category)) if search_category else '/slides/%s' % slug(channel)"/>
-        <t t-if="search" t-set="search_count" t-value="sum(category['total_slides'] for category in category_data)"/>
-        <p t-if="search" class="mb-0 w-100 w-xl-auto me-xl-auto text-break">
+        <p t-if="search" class="flex-grow-1 mb-0 text-break">
             Results for "<t t-out="search"/>" · <a t-att-href="types_url">Clear</a>
         </p>
-        <nav t-else="" class="o_wslides_doc_types d-flex gap-2 w-100 w-xl-auto me-xl-auto" aria-label="Content types">
-            <a t-att-href="types_url" t-attf-class="btn #{'' if search_slide_category else 'active'}" t-att-aria-current="None if search_slide_category else 'page'">
-                <t>All</t> <span class="text-muted" t-out="types_source.total_slides"/>
-            </a>
+        <nav t-else="" class="o_wslides_doc_types nav nav-underline flex-grow-1" aria-label="Content types">
+            <a t-att-href="types_url" t-attf-class="nav-link #{'' if search_slide_category else 'active'}" t-att-aria-current="None if search_slide_category else 'page'">All</a>
             <t t-foreach="slide_categories" t-as="slide_category_key">
                 <a t-if="types_source['nbr_%s' % slide_category_key]"
                     t-att-href="'%s?%s' % (types_url, keep_query(slide_category=slide_category_key))"
-                    t-attf-class="btn #{'active' if search_slide_category == slide_category_key else ''}"
-                    t-att-aria-current="'page' if search_slide_category == slide_category_key else None">
-                    <t t-out="slide_categories[slide_category_key]"/> <span class="text-muted" t-out="types_source['nbr_%s' % slide_category_key]"/>
-                </a>
+                    t-attf-class="nav-link #{'active' if search_slide_category == slide_category_key else ''}"
+                    t-att-aria-current="'page' if search_slide_category == slide_category_key else None"
+                    t-out="slide_categories[slide_category_key]"/>
             </t>
         </nav>
-        <div class="d-flex flex-grow-1 align-items-center justify-content-xl-end gap-2">
-            <div class="dropdown">
-                <button class="btn dropdown-toggle" type="button" id="slidesChannelDropdownSort" data-bs-toggle="dropdown" aria-expanded="false">
-                    <t>Sort by</t><span class="d-none d-sm-inline">: <t t-if="sorting == 'most_voted'">Most Voted</t>
-                        <t t-elif="sorting == 'most_viewed'">Most Viewed</t>
-                        <t t-else="">Newest</t></span>
-                </button>
-                <div class="dropdown-menu" aria-labelledby="slidesChannelDropdownSort" role="menu">
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='latest'))"
-                       t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'latest' else '')">Newest</a>
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_voted'))"
-                       t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_voted' else '')">Most Voted</a>
-                    <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_viewed'))"
-                       t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_viewed' else '')">Most Viewed</a>
-                </div>
+        <div class="dropdown flex-shrink-0">
+            <button class="btn dropdown-toggle" type="button" id="slidesChannelDropdownSort" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="oi d-sm-none" data-icon="swap_vert" role="img" aria-hidden="true"/>
+                <span class="o_wslides_doc_sort_label"><t>Sort by</t>: <t t-if="sorting == 'most_voted'">Most Voted</t>
+                    <t t-elif="sorting == 'most_viewed'">Most Viewed</t>
+                    <t t-else="">Newest</t></span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end" aria-labelledby="slidesChannelDropdownSort" role="menu">
+                <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='latest'))"
+                   t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'latest' else '')">Newest</a>
+                <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_voted'))"
+                   t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_voted' else '')">Most Voted</a>
+                <a role="menuitem" t-att-href="'/slides/%s?%s' % (slug(channel), keep_query('slide_category', 'search', sorting='most_viewed'))"
+                   t-att-class="'dropdown-item %s' % ('active' if sorting and sorting == 'most_viewed' else '')">Most Viewed</a>
             </div>
-            <!-- limit 0: the suggestions would list courses, not this course's content -->
-            <t t-call="website.website_search_box_input"
-                _form_classes.f="o_wslides_doc_search"
-                action="'/slides/%s' % slug(channel)"
-                limit="0"
-                placeholder.translate="Search in content"
-                search="search">
-                <input t-if="sorting" type="hidden" name="sorting" t-att-value="sorting"/>
-            </t>
         </div>
+        <!-- limit 0: the suggestions would list courses, not this course's content -->
+        <t t-call="website.website_search_box_input"
+            _form_classes.f="flex-shrink-0"
+            _simple_button_layout="True"
+            _simple_button_classes.f="text-reset px-2"
+            action="'/slides/%s' % slug(channel)"
+            limit="0"
+            placeholder.translate="Search in content"
+            search="search">
+            <input t-if="sorting" type="hidden" name="sorting" t-att-value="sorting"/>
+        </t>
     </div>
 
     <t t-if="channel.promote_strategy != 'none'" t-call="website_slides.course_promoted_slide"/>
 
     <t t-if="search">
-        <div t-if="not search_count" class="alert alert-info mt-4 mb-5 text-center">
+        <div t-if="not sum(category['total_slides'] for category in category_data)" class="alert alert-info mt-4 mb-5 text-center">
             No content was found using your search <span class="fw-bold" t-out="search"/>.
         </div>
     </t>
