@@ -5972,3 +5972,120 @@ class TestArchiveDependencies(TransactionCase):
         self.assertEqual(line_b.with_context(active_test=False).sibling_ids, self.lines)
         line_b.with_context(active_test=False).sibling_ids.action_unarchive()
         self.assertEqual(line_b.sibling_ids, self.lines)
+
+
+class TestDependsModel(TransactionCase):
+    """ Non-stored computed fields declared with @api.depends_model. """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Item = cls.env['test_orm.depends_model.item']
+        cls.category = cls.env['test_orm.depends_model.category'].create({'name': 'foo'})
+        cls.other_category = cls.category.create({'name': 'bar'})
+        cls.items = cls.Item.create([
+            {'name': 'a', 'category_id': cls.category.id, 'color': 'red'},
+            {'name': 'b', 'category_id': cls.category.id, 'color': 'blue'},
+        ])
+
+    def assertCached(self, records, fnames, cached=True):
+        for fname in fnames:
+            missing = list(records._fields[fname]._cache_missing_ids(records))
+            self.assertEqual(not missing, cached, f"{fname} should{'' if cached else ' not'} be in cache")
+
+    def test_create(self):
+        categories = self.category | self.other_category
+        self.assertRecordValues(categories, [
+            {'red_count': 1, 'item_names': 'a,b', 'item_count': 2},
+            {'red_count': 0, 'item_names': '', 'item_count': 0},
+        ])
+        self.Item.create({'name': 'c', 'category_id': self.other_category.id, 'color': 'red'})
+        self.assertCached(categories, ['red_count', 'item_names', 'item_count'], cached=False)
+        self.assertRecordValues(categories, [
+            {'red_count': 1, 'item_names': 'a,b', 'item_count': 2},
+            {'red_count': 1, 'item_names': 'c', 'item_count': 1},
+        ])
+
+    def test_write(self):
+        self.assertRecordValues(self.category, [{'red_count': 1, 'item_names': 'a,b'}])
+
+        self.items[1].color = 'red'
+        self.assertCached(self.category, ['item_names'])
+        self.assertCached(self.category, ['red_count'], cached=False)
+        self.assertEqual(self.category.red_count, 2)
+
+        self.items[1].name = 'c'
+        self.assertCached(self.category, ['red_count'])
+        self.assertCached(self.category, ['item_names'], cached=False)
+        self.assertEqual(self.category.item_names, 'a,c')
+
+        self.items[1].category_id = self.other_category
+        self.assertRecordValues(self.category | self.other_category, [
+            {'red_count': 1, 'item_names': 'a'},
+            {'red_count': 1, 'item_names': 'c'},
+        ])
+
+    def test_write_other_field(self):
+        self.assertRecordValues(self.category, [{'red_count': 1, 'item_names': 'a,b', 'item_count': 2}])
+        self.items.note = 'note'
+        # only the field depending on all the fields of items is invalidated
+        self.assertCached(self.category, ['red_count', 'item_names'])
+        self.assertCached(self.category, ['item_count'], cached=False)
+        with self.assertQueryCount(0):
+            self.assertEqual(self.category.red_count, 1)
+            self.assertEqual(self.category.item_names, 'a,b')
+
+    def test_unlink(self):
+        self.assertRecordValues(self.category, [{'red_count': 1, 'item_names': 'a,b', 'item_count': 2}])
+        self.items[0].unlink()
+        self.assertRecordValues(self.category, [{'red_count': 0, 'item_names': 'b', 'item_count': 1}])
+
+    def test_dotted_and_transitive(self):
+        # important_count depends on the path category_id.name on items, while
+        # important_related_count depends on the stored related field
+        # category_name of items, which depends itself on category_id.name
+        fnames = ['important_count', 'important_related_count']
+        self.assertRecordValues(self.category, [{'important_count': 0, 'important_related_count': 0}])
+        self.category.name = 'important'
+        self.assertCached(self.category, fnames, cached=False)
+        self.assertRecordValues(self.category, [{'important_count': 2, 'important_related_count': 2}])
+
+    def test_new_records(self):
+        category = self.category.new({'name': 'baz'})
+        self.assertEqual(category.item_count, 0)
+        self.Item.create({'name': 'c', 'color': 'red'})
+        self.assertCached(category, ['item_count'], cached=False)
+        self.assertEqual(category.item_count, 0)
+
+    def test_registry(self):
+        registry = self.env.registry
+        Category = self.env['test_orm.depends_model.category']
+        self.assertEqual(registry.field_depends_model[Category._fields['red_count']], (
+            ('test_orm.depends_model.item', ('category_id', 'color')),
+        ))
+        self.assertEqual(registry.field_depends_model[Category._fields['item_names']], (
+            ('test_orm.depends_model.item', ('category_id', 'name')),
+        ))
+        dependents = set(registry.get_dependent_fields(self.Item._fields['note']))
+        self.assertIn(Category._fields['item_count'], dependents)
+        self.assertNotIn(Category._fields['red_count'], dependents)
+
+    def test_x2many_archive(self):
+        # archiving an item modifies the categories having it in item_ids
+        self.assertEqual(self.category.red_category_count, 1)
+        self.items[0].action_archive()
+        self.assertCached(self.category, ['red_category_count'], cached=False)
+        self.assertEqual(self.category.red_category_count, 0)
+        self.items[0].action_unarchive()
+        self.assertEqual(self.category.red_category_count, 1)
+
+    def test_registry_stored_dependent(self):
+        # item_count is invalidated on all records when an item is modified,
+        # but the stored field stored_item_count is not recomputed: the fields
+        # depending on the latter must not be invalidated either
+        registry = self.env.registry
+        fields = self.category._fields
+        dependents = registry.get_all_records_dependents(self.Item._fields['note'])
+        self.assertIn(fields['item_count'], dependents)
+        self.assertNotIn(fields['stored_item_count'], dependents)
+        self.assertNotIn(fields['stored_item_count_label'], dependents)

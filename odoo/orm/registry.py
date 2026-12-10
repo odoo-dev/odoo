@@ -35,7 +35,7 @@ from odoo.tools.lru import LRU
 from odoo.tools.misc import Collector
 from odoo.tools.version_tag_reset import reset_classes_tp_versions_used
 
-from .utils import SUPERUSER_ID, RegistrySetupError, setup_warning
+from .utils import ALL_RECORDS, SUPERUSER_ID, RegistrySetupError, setup_warning
 from . import model_classes
 
 if typing.TYPE_CHECKING:
@@ -331,6 +331,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
         # field dependencies
         self.field_depends: Collector[Field, str] = Collector()
         self.field_depends_context: Collector[Field, str] = Collector()
+        self.field_depends_model: Collector[Field, tuple[str, tuple[str, ...]]] = Collector()
 
         # field inverses
         self.many2many_relations: defaultdict[tuple[str, str, str], OrderedSet[tuple[str, str]]] = defaultdict(OrderedSet)
@@ -537,6 +538,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
 
             self.field_depends.clear()
             self.field_depends_context.clear()
+            self.field_depends_model.clear()
 
         else:
             # only mark impacted models for setup and invalidate related fields
@@ -589,9 +591,10 @@ class Registry(Mapping[str, type["BaseModel"]]):
                     models_field_depends_done.discard(model_cls)
                     todo.extend(model_cls._fields.values())
 
-                # partial invalidation of field_depends[_context]
+                # partial invalidation of field_depends[_context|_model]
                 self.field_depends.pop(field, None)
                 self.field_depends_context.pop(field, None)
+                self.field_depends_model.pop(field, None)
 
                 done.add(field)
                 todo.extend(self.field_setup_dependents.pop(field, ()))
@@ -600,7 +603,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
 
         model_classes.setup_model_classes(env)
 
-        # determine field_depends and field_depends_context
+        # determine field_depends, field_depends_context and field_depends_model
         for model_cls in self.models.values():
             if model_cls._abstract:
                 continue
@@ -618,6 +621,12 @@ class Registry(Mapping[str, type["BaseModel"]]):
                     for c in depends_context
                 ):
                     setup_warning(field, f'stored field should not depend on context {depends_context}')
+                depends_model = tuple(field.get_depends_model(model))
+                if depends_model and field.store:
+                    # there is no way to know which records to recompute
+                    setup_warning(field, f'stored field cannot depend on models {[m for m, _ in depends_model]}, ignored')
+                else:
+                    self.field_depends_model[field] = depends_model
 
         # clean the lazy_property again in case they are cached by another ongoing registry readonly request
         reset_cached_properties(self)
@@ -741,6 +750,25 @@ class Registry(Mapping[str, type["BaseModel"]]):
         ]
         return TriggerTree.merge(trees, select)
 
+    @functools.cached_property
+    def _field_all_records_dependents(self) -> dict[Field, frozenset[Field]]:
+        return {}
+
+    def get_all_records_dependents(self, field: Field) -> frozenset[Field]:
+        """ Return the non-stored fields to invalidate on all their records
+        when ``field`` is modified on any record, like the fields declared with
+        ``@api.depends_model``.
+        """
+        try:
+            return self._field_all_records_dependents[field]
+        except KeyError:
+            pass
+
+        subtree = self.get_field_trigger_tree(field).get(ALL_RECORDS)
+        result = frozenset(dep for dep in subtree.root if not dep.store) if subtree else frozenset()
+        self._field_all_records_dependents[field] = result
+        return result
+
     def get_dependent_fields(self, field: Field) -> Iterator[Field]:
         """ Return an iterable on the fields that depend on ``field``. """
         if field not in self._field_triggers:
@@ -757,6 +785,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
             # may be missing from these maps
             self.field_depends.pop(f, None)
             self.field_depends_context.pop(f, None)
+            self.field_depends_model.pop(f, None)
             self.not_null_fields.discard(f)
 
         # discard fields from all cached properties
@@ -788,9 +817,15 @@ class Registry(Mapping[str, type["BaseModel"]]):
                 full_path = concat(prefix, path)
                 yield full_path, targets
                 for target in targets:
+                    if target.store and full_path == (ALL_RECORDS,):
+                        # stored fields are not invalidated on all records,
+                        # so their own dependents are not modified
+                        continue
                     yield from transitive_triggers(target, full_path, seen + (field,))
 
         def concat(seq1, seq2):
+            if ALL_RECORDS in seq1 or ALL_RECORDS in seq2:
+                return (ALL_RECORDS,)
             if seq1 and seq2:
                 f1, f2 = seq1[-1], seq2[0]
                 if (
@@ -822,7 +857,9 @@ class Registry(Mapping[str, type["BaseModel"]]):
         """ Return the field triggers, i.e., the inverse of field dependencies,
         as a dictionary like ``{field: {path: fields}}``, where ``field`` is a
         dependency, ``path`` is a sequence of fields to inverse and ``fields``
-        is a collection of fields that depend on ``field``.
+        is a collection of fields that depend on ``field``.  The path of model
+        dependencies is ``(ALL_RECORDS,)``, as their dependent fields must be
+        invalidated on all records.
         """
         triggers: defaultdict[Field, defaultdict[tuple[str, ...], OrderedSet[Field]]] = defaultdict(lambda: defaultdict(OrderedSet))
 
@@ -832,6 +869,7 @@ class Registry(Mapping[str, type["BaseModel"]]):
             for field in Model._fields.values():
                 try:
                     dependencies = list(field.resolve_depends(self))
+                    model_dependencies = list(field.resolve_depends_model(self))
                 except Exception:
                     # dependencies of custom fields may not exist; ignore that case
                     if not field.base_field.manual:
@@ -840,6 +878,8 @@ class Registry(Mapping[str, type["BaseModel"]]):
                     for dependency in dependencies:
                         *path, dep_field = dependency
                         triggers[dep_field][tuple(reversed(path))].add(field)
+                    for dep_field in model_dependencies:
+                        triggers[dep_field][(ALL_RECORDS,)].add(field)
 
         return triggers
 
@@ -854,14 +894,23 @@ class Registry(Mapping[str, type["BaseModel"]]):
         try:
             return self._is_modifying_relations[field]
         except KeyError:
-            result = field in self._field_triggers and bool(
+            pass
+
+        result = False
+        if field in self._field_triggers:
+            # the dependents to invalidate on all records do not depend on
+            # relations: ignore them
+            tree = self.get_field_trigger_tree(field)
+            tree = TriggerTree(tree.root, {key: subtree for key, subtree in tree.items() if key is not ALL_RECORDS})
+            result = bool(tree) and bool(
                 field.relational or self.field_inverses[field] or any(
                     dep.relational or self.field_inverses[dep]
-                    for dep in self.get_dependent_fields(field)
+                    for node in tree.depth_first()
+                    for dep in node.root
                 )
             )
-            self._is_modifying_relations[field] = result
-            return result
+        self._is_modifying_relations[field] = result
+        return result
 
     def post_init(self, func: Callable, *args, **kwargs) -> None:
         """ Register a function to call at the end of :meth:`~.init_models`. """
@@ -1335,6 +1384,13 @@ class TriggerTree(dict['Field', 'TriggerTree']):
      - mark H to recompute on inverse(X, records),
      - mark I to recompute on inverse(W, inverse(X, records)),
      - mark J to recompute on inverse(Y, records).
+
+    The special label ``ALL_RECORDS`` leads to the fields to invalidate on all
+    their records, like the fields declared with ``@api.depends_model``.  It
+    only appears at the first level of the tree, since there is no need to
+    inverse any path to find out which records to invalidate.  Those fields are
+    not merged by :meth:`merge`: they are given by
+    :meth:`Registry.get_all_records_dependents`.
     """
     __slots__ = ['root']
     root: Collection[Field]
@@ -1374,7 +1430,8 @@ class TriggerTree(dict['Field', 'TriggerTree']):
         for tree in trees:
             root_fields.update(tree.root)
             for label, subtree in tree.items():
-                subtrees_to_merge[label].append(subtree)
+                if label is not ALL_RECORDS:
+                    subtrees_to_merge[label].append(subtree)
 
         # the root node contains the collected fields for which select is true
         result = cls([field for field in root_fields if select(field)])

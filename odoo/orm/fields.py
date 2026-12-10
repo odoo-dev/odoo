@@ -301,6 +301,7 @@ class Field[T, C]:
     copy: bool | Callable[[BaseModel], typing.Any] = True  # copied by BaseModel.copy()
     _depends: Collection[str] | None = None  # collection of field dependencies
     _depends_context: Collection[str] | None = None  # collection of context key dependencies
+    _depends_model: Collection[tuple[str, tuple[str, ...]]] | None = None  # collection of (model_name, field names) dependencies
     recursive: bool = False             # whether self depends on itself
     compute: str | Callable[[BaseModel], None] | None = None   # compute(recs) computes field on recs
     compute_sudo: bool = False          # whether field should be recomputed as superuser
@@ -521,12 +522,18 @@ class Field[T, C]:
             attrs['index'] = attrs.get('index', 'btree_not_null')
             attrs['prefetch'] = attrs.get('prefetch', 'company_dependent')
             attrs['_depends_context'] = ('company',)
-        # parameters 'depends' and 'depends_context' are stored in attributes
-        # '_depends' and '_depends_context', respectively
+        # parameters 'depends', 'depends_context' and 'depends_model' are
+        # stored in attributes '_depends', '_depends_context' and
+        # '_depends_model', respectively
         if 'depends' in attrs:
             attrs['_depends'] = tuple(attrs.pop('depends'))
         if 'depends_context' in attrs:
             attrs['_depends_context'] = tuple(attrs.pop('depends_context'))
+        if 'depends_model' in attrs:
+            attrs['_depends_model'] = tuple(
+                (model_name, tuple(fnames))
+                for model_name, fnames in attrs.pop('depends_model').items()
+            )
 
         return attrs
 
@@ -643,6 +650,25 @@ class Field[T, C]:
             depends_context.extend(getattr(func, '_depends_context', ()))
 
         return depends, depends_context
+
+    def get_depends_model(self, model: BaseModel) -> Iterable[tuple[str, tuple[str, ...]]]:
+        """ Return the field's dependencies on other models, as pairs
+        ``(model_name, field_names)``, where an empty ``field_names`` stands for
+        all the fields of the model.
+        """
+        if self._depends_model is not None:
+            # the parameter 'depends_model' has priority over 'depends_model' on compute
+            return self._depends_model
+
+        if self.related or not self.compute:
+            return ()
+
+        if isinstance(self.compute, str):
+            funcs = resolve_mro(model, self.compute, callable)
+        else:
+            funcs = [self.compute]
+
+        return [dep for func in funcs for dep in func.__dict__.get('_depends_model', ())]
 
     def _setup(self, model: BaseModel) -> None:
         """Implementation of the setup of the field."""
@@ -1043,6 +1069,45 @@ class Field[T, C]:
         record modifies the value of ``self``.
         """
         return None
+
+    def resolve_depends_model(self, registry: Registry) -> Iterator[Field]:
+        """ Return the fields of other models on which ``self`` depends, as
+        given by ``registry.field_depends_model``.  Modifying any of those
+        fields invalidates ``self`` on all records.
+        """
+        Model0 = registry[self.model_name]
+
+        for model_name, fnames in registry.field_depends_model[self]:
+            Model = registry[model_name]
+            if Model0._transient and not Model._transient:
+                # modifying fields on regular models should not trigger
+                # recomputations of fields on transient models
+                continue
+
+            if not fnames:
+                yield from Model._fields.values()
+                continue
+
+            for dotnames in fnames:
+                Model = registry[model_name]
+                for fname in dotnames.split('.'):
+                    if Model is None:
+                        raise RegistrySetupError(
+                            f"Field {fname} in {self}'s model dependencies is not reachable."
+                        )
+                    try:
+                        field = Model._fields[fname]
+                    except KeyError:
+                        raise RegistrySetupError(
+                            f"Wrong @depends_model on '{self.compute}' (compute method of field {self}). "
+                            f"Dependency field '{fname}' not found in model {Model._name}."
+                        ) from None
+                    yield field
+                    if field.type == 'one2many':
+                        yield from registry.field_inverses[field]
+                    if active_field := field.resolve_active(registry):
+                        yield active_field
+                    Model = registry[field.comodel_name] if field.relational else None
 
     ############################################################################
     #

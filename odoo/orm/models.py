@@ -6685,10 +6685,27 @@ class BaseModel(metaclass=MetaModel):
             return (field.compute and field.store) or bool(field._get_all_cache_ids(self.env))
 
         tree = self.pool.get_trigger_tree(fields, select=select)
-        if not tree:
-            return ()
 
-        return self.sudo().with_context(active_test=False)._modified_triggers(tree, create)
+        # the fields depending on any record of self's model (see
+        # @api.depends_model) are invalidated on all their records in cache;
+        # intersecting them with the fields in cache is much faster than
+        # checking them one by one, as there can be hundreds of them
+        cached_fields = self.env.transaction.field_data.keys()
+        dependents = set()
+        for field in fields:
+            if all_records_dependents := self.pool.get_all_records_dependents(field):
+                dependents.update(cached_fields & all_records_dependents)
+        invalidations = [
+            (dependent, self.env[dependent.model_name].browse(ids), False)
+            for dependent in dependents
+            if (ids := dependent._get_all_cache_ids(self.env))
+        ]
+
+        if not tree:
+            return invalidations
+
+        triggers = self.sudo().with_context(active_test=False)._modified_triggers(tree, create)
+        return itertools.chain(invalidations, triggers) if invalidations else triggers
 
     @typing.final
     def _modified_triggers(self, tree: TriggerTree, create: bool = False) -> Iterable[tuple[Field, BaseModel, bool]]:

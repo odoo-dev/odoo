@@ -26,6 +26,7 @@ _logger = logging.getLogger('odoo.api')
 # The following attributes are used, and reflected on wrapping methods:
 #  - method._constrains: set by @constrains, specifies constraint dependencies
 #  - method._depends: set by @depends, specifies compute dependencies
+#  - method._depends_model: set by @depends_model, specifies compute dependencies on other models
 #  - method._onchange: set by @onchange, specifies onchange fields
 #  - method._ondelete: set by @ondelete, used to raise errors for unlink operations
 #
@@ -266,6 +267,39 @@ def depends_context(*args: str) -> Decorator:
     * `active_test` (value in env.context or value in field.context).
     """
     return attrsetter('_depends_context', args)
+
+
+def depends_model(model_name: str, *fnames: str) -> Decorator:
+    """ Return a decorator that specifies dependencies of a non-stored
+    "compute" method on another model, typically when it searches or reads
+    groups on that model::
+
+        appointment_count = fields.Integer(compute='_compute_appointment_count')
+
+        @api.depends_model('calendar.event', 'partner_id', 'start')
+        def _compute_appointment_count(self):
+            counts = dict(self.env['calendar.event']._read_group(
+                [('partner_id', 'in', self.ids), ('start', '>', fields.Datetime.now())],
+                ['partner_id'], ['__count'],
+            ))
+            for partner in self:
+                partner.appointment_count = counts.get(partner, 0)
+
+    Each field name may be a dot-separated sequence of field names starting
+    from model ``model_name``.  Without field names, the method depends on all
+    the fields of the model.  Creating or deleting records of the model, or
+    modifying one of those fields on any of its records, invalidates the
+    computed field on all records.  The decorator may be applied several times
+    to depend on several models.
+    """
+    if any('id' in fname.split('.') for fname in fnames):
+        raise RegistrySetupError("Compute method cannot depend on field 'id'.")
+
+    def decorator(method):
+        method._depends_model = method.__dict__.get('_depends_model', ()) + ((model_name, fnames),)
+        return method
+
+    return decorator
 
 
 def autovacuum[C: Callable](method: C) -> C:

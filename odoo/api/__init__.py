@@ -8,6 +8,7 @@ from odoo.orm.decorators import (
     constrains,
     depends,
     depends_context,
+    depends_model,
     model,
     model_create_multi,
     onchange,

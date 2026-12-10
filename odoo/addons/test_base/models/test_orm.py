@@ -615,6 +615,86 @@ class TestOrmArchiveLine(models.Model):
     sibling_ids = fields.One2many(related='parent_id.line_ids', string="Siblings")
 
 
+class TestOrmDependsModelCategory(models.Model):
+    """ Model with non-stored computed fields querying another model. """
+    _name = 'test_orm.depends_model.category'
+    _description = 'Test ORM Model Dependencies Category'
+
+    name = fields.Char()
+    red_count = fields.Integer(compute='_compute_red_count')
+    item_names = fields.Char(compute='_compute_item_names', depends_model={
+        'test_orm.depends_model.item': ['category_id', 'name'],
+    })
+    item_count = fields.Integer(compute='_compute_item_count')
+    important_count = fields.Integer(compute='_compute_important_count')
+    important_related_count = fields.Integer(compute='_compute_important_related_count')
+    item_ids = fields.One2many('test_orm.depends_model.item', 'category_id')
+    red_category_count = fields.Integer(compute='_compute_red_category_count')
+    stored_item_count = fields.Integer(compute='_compute_stored_item_count', store=True)
+    stored_item_count_label = fields.Char(compute='_compute_stored_item_count_label')
+
+    def _count_items(self, domain):
+        return dict(self.env['test_orm.depends_model.item']._read_group(
+            Domain('category_id', 'in', self.ids) & Domain(domain),
+            ['category_id'], ['__count'],
+        ))
+
+    @api.depends_model('test_orm.depends_model.item', 'category_id', 'color')
+    def _compute_red_count(self):
+        counts = self._count_items([('color', '=', 'red')])
+        for category in self:
+            category.red_count = counts.get(category, 0)
+
+    def _compute_item_names(self):
+        items = self.env['test_orm.depends_model.item'].search([('category_id', 'in', self.ids)], order='name')
+        for category in self:
+            category.item_names = ",".join(items.filtered(lambda item: item.category_id == category).mapped('name'))
+
+    @api.depends_model('test_orm.depends_model.item')
+    def _compute_item_count(self):
+        counts = self._count_items([])
+        for category in self:
+            category.item_count = counts.get(category, 0)
+
+    @api.depends_model('test_orm.depends_model.item', 'category_id.name')
+    def _compute_important_count(self):
+        counts = self._count_items([('category_id.name', '=like', 'important%')])
+        for category in self:
+            category.important_count = counts.get(category, 0)
+
+    @api.depends_model('test_orm.depends_model.item', 'category_id', 'category_name')
+    def _compute_important_related_count(self):
+        counts = self._count_items([('category_name', '=like', 'important%')])
+        for category in self:
+            category.important_related_count = counts.get(category, 0)
+
+    @api.depends_model('test_orm.depends_model.category', 'item_ids.color')
+    def _compute_red_category_count(self):
+        self.red_category_count = self.search_count([('item_ids.color', '=', 'red')])
+
+    @api.depends('item_count')
+    def _compute_stored_item_count(self):
+        for category in self:
+            category.stored_item_count = category.item_count
+
+    @api.depends('stored_item_count')
+    def _compute_stored_item_count_label(self):
+        for category in self:
+            category.stored_item_count_label = f"{category.stored_item_count} items"
+
+
+class TestOrmDependsModelItem(models.Model):
+    _name = 'test_orm.depends_model.item'
+    _description = 'Test ORM Model Dependencies Item'
+
+    name = fields.Char()
+    category_id = fields.Many2one('test_orm.depends_model.category')
+    category_name = fields.Char(related='category_id.name', store=True, string="Category Name")
+    color = fields.Char()
+    note = fields.Char()
+    active = fields.Boolean(default=True)
+
+
 class TestOrmMulti_Compute_Inverse(models.Model):
     """ Model with the same inverse method for several fields. """
     _name = 'test_orm.multi_compute_inverse'

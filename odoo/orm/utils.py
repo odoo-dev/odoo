@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import enum
 import functools
 import re
 import warnings
@@ -22,6 +23,17 @@ regex_private = re.compile(r'^(_.*|init)$')
 COLLECTION_TYPES = (list, tuple, AbstractSet)
 # The hard-coded super-user id (a.k.a. root user, or OdooBot).
 SUPERUSER_ID = 1
+
+
+class TriggerLabel(enum.Enum):
+    """ Special label in field trigger paths. """
+    ALL_RECORDS = 'all_records'
+    """The dependent fields must be invalidated on all their records. This
+    label replaces any path that contains it, as all the records are concerned
+    whatever the records found by inversing the path."""
+
+
+ALL_RECORDS = TriggerLabel.ALL_RECORDS
 
 # _read_group stuff
 READ_GROUP_TIME_GRANULARITY = {
