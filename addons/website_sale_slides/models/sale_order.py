@@ -18,13 +18,15 @@ class SaleOrder(models.Model):
 
     def _get_course_channels_per_order(self):
         """ Return the courses sold on payment by each order: {sale.order: slide.channel}. """
-        channels = self.env['slide.channel'].search([
+        paid_channels = self.env['slide.channel'].search([
             ('product_id', 'in', self.order_line.product_id.ids), ('enroll', '=', 'payment'),
         ])
-        return {
-            order: channels.filtered(lambda channel, order=order: channel.product_id in order.order_line.product_id)
-            for order in self
-        }
+
+        channels_per_order = {}
+        for order in self:
+            order_products = order.order_line.product_id
+            channels_per_order[order] = paid_channels.filtered(lambda channel: channel.product_id in order_products)
+        return channels_per_order
 
     def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
         """Forbid quantity updates on courses lines."""
