@@ -26,15 +26,15 @@ one test now lives in `test_warehouse_routing.py` instead.
 
 | Bucket file | Status |
 |---|---|
-| `test_move.py` | **In progress** — 95 tests across 3 classes (`TestStockMove` 77 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
+| `test_move.py` | **In progress** — 96 tests across 3 classes (`TestStockMove` 78 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
 | `test_warehouse_routing.py` | **In progress** — 22 tests across 3 classes (`TestWarehouseRouting` 8 + `TestWarehouseRoutingMultiCompany` 1 + `TestPutaway` 13), see §2 |
-| `test_transfer_flow.py` | **In progress** — 41 tests across 2 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4), see §2 |
+| `test_transfer_flow.py` | **In progress** — 42 tests across 3 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4 + `TestTransferFlowTour` 1), see §2 |
 | `test_scrap.py` | **In progress** — 10 tests (`TestScrap`), see §2 |
 | `test_packing.py` | **In progress** — 7 tests (`TestPacking`), see §2 |
 | `test_reporting.py` | **In progress** — 6 tests (`TestDeliverySlipReport`), see §2 |
-| `test_lot_serial.py` | **In progress** — 8 tests (`TestLotSerial`), see §2 |
+| `test_lot_serial.py` | **In progress** — 10 tests across 2 classes (`TestLotSerial` 8 + `TestLotSerialTour` 2), see §2 |
 | `test_batch_wave.py` | **In progress** - 30 tests across 2 classes (`TestBatchWave` 20 + `TestBatchWaveAuto` 10), see §2 |
-| `test_inventory_adjustment.py` | **In progress** — 58 tests (`TestInventoryAdjustment`), see §2 |
+| `test_inventory_adjustment.py` | **In progress** — 59 tests across 2 classes (`TestInventoryAdjustment` 58 + `TestInventoryAdjustmentTour` 1), see §2 |
 | ~~`test_multicompany.py`~~ | **Deleted** - its one test moved to `test_warehouse_routing.py` |
 
 **Archived files fully triaged**: `archive/test_move.py` (171 test methods -
@@ -47,8 +47,10 @@ methods across 6 classes, the second-largest),
 tests across both - see `test_inventory.md`), and, together as one batch,
 `archive/test_batch_picking.py` + `archive/test_wave_picking.py` +
 `archive/test_auto_waving.py` (45 tests, files deleted - see
-`test_batch_wave.md`), and `archive/test_quant.py`
-(68 tests, now **deleted** - see `test_quant.md`). The other 22 archived
+`test_batch_wave.md`), `archive/test_quant.py`
+(68 tests, now **deleted** - see `test_quant.md`), and, together as one
+batch, `archive/test_immediate.py` + `archive/test_picking_tours.py` (6
+tests, files deleted - see `test_immediate.md`). The other 20 archived
 files haven't been looked at yet since the initial coverage pass (see §4
 for what that pass found, kept for when their turn comes).
 
@@ -96,6 +98,16 @@ isn't:
   FIFO-on-serial scenario proving the same point (history 40-41). Final:
   **247/247, 0 errors**. See `test_quant.md` for the full test-by-test
   detail.
+- `test_immediate.py` + `test_picking_tours.py` (→ `test_move.py`,
+  `test_lot_serial.py`, `test_inventory_adjustment.py`, and
+  `test_transfer_flow.py` - split by model, not kept together) — **not yet
+  reviewed**. Done as a solo pass at the owner's own request ("start the
+  full cluster"). 1 merge, 5 kept (one rewritten after a real-DB failure
+  caught a dropped setup step), 0 dropped - the 4 tour tests are this
+  refactor's first (own `HttpCase` class per file, see decision
+  `tour-tests-get-their-own-httpcase-class`; verified only as far as this
+  sandbox's missing browser allows - see `test_immediate.md`). Full `/stock`
+  tag: **284/284, 0 errors**.
 
 **`test_move.py` triage: COMPLETE.** Every one of its 170 original test
 methods has now been examined and decided — kept/ported, dropped, merged,
@@ -1900,3 +1912,5 @@ structure anyway, so it's directional, not a checklist):
 - `test_quant.md` — same, for `archive/test_quant.py` (clusters A/B
   cluster-by-cluster with the owner, clusters C-J as a solo pass, then an
   extended owner review pass across several rounds - see §1).
+- `test_immediate.md` — same, for `archive/test_immediate.py` +
+  `archive/test_picking_tours.py` (solo full-file pass, see §1).

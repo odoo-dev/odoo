@@ -132,7 +132,9 @@ class TestStockMove(TestStockCommon):
     def test_show_quant_and_lot_fields_depend_on_picking_type_lot_settings(self):
         """ `show_quant`/`show_lots_text`/`show_lots_m2o` depend on the
         picking direction, the product's tracking, and whether the picking
-        type allows creating and/or picking existing lots. """
+        type allows creating and/or picking existing lots - `show_quant`
+        specifically also needs the product to be storable at all, outgoing
+        or not. """
         self.picking_type_in.with_user(self.user_stock_manager).write(
             {'use_create_lots': True, 'use_existing_lots': True})
         incoming_lot_move = self._create_move(self.product_lot, self.supplier_location, self.stock_location, product_uom_qty=5)
@@ -141,6 +143,8 @@ class TestStockMove(TestStockCommon):
             {'use_create_lots': True, 'use_existing_lots': False})
         outgoing_untracked_move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=1)
         outgoing_lot_move = self._create_move(self.product_lot, self.stock_location, self.customer_location, product_uom_qty=1)
+        consumable = self._create_product(name='Consumable', is_storable=False)
+        outgoing_consumable_move = self._create_move(consumable, self.stock_location, self.customer_location, product_uom_qty=1)
 
         self.assertRecordValues(incoming_lot_move, [
             {'show_quant': False, 'show_lots_text': False, 'show_lots_m2o': True},
@@ -151,8 +155,30 @@ class TestStockMove(TestStockCommon):
         self.assertRecordValues(outgoing_lot_move, [
             {'show_quant': False, 'show_lots_text': True, 'show_lots_m2o': False},
         ])
+        self.assertRecordValues(outgoing_consumable_move, [
+            {'show_quant': False, 'show_lots_text': False, 'show_lots_m2o': False},
+        ])
 
     # ---- Availability / reservation ----
+
+    def test_adding_a_move_line_to_a_draft_move_marks_it_assigned(self):
+        """ A move line created by hand on a still-draft move (the "detailed
+        operations"/immediate-transfer UI flow, before the move is ever
+        confirmed or assigned) brings the move's own `state` straight to
+        `assigned` - `picked` stays `False` until someone actually picks
+        it. """
+        move = self._create_move(self.product, self.stock_location, self.customer_location, product_uom_qty=1)
+        self.assertEqual(move.state, 'draft')
+
+        self.env['stock.move.line'].with_user(self.user_stock_manager).create({
+            'move_id': move.id,
+            'product_id': self.product.id,
+            'quantity': 1,
+        })
+
+        self.assertEqual(move.quantity, 1)
+        self.assertEqual(move.state, 'assigned')
+        self.assertFalse(move.picked)
 
     def test_availability_enough_stock(self):
         """ A move's `availability` reports the full demand when there's
