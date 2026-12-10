@@ -52,7 +52,10 @@
                                 <strong>Retrieve your verification token</strong><br/>
                                 After validation, the portal will generate a unique verification token.
                                 <ul>
-                                    <li invisible="edi_mode != 'prod'">This token will be sent to your email.</li>
+                                    <li invisible="edi_mode != 'prod'">
+                                        This token is not sent by email:
+                                        it will be available in your personal message inbox on the Financial Administration portal (financnasprava.sk).
+                                    </li>
                                     <li invisible="edi_mode != 'test'">
                                         This token will be shown below the form when you click on <code>Detaily požiadavky</code>.<br/>
                                         Once the token is generated, copy the entire verification token to your clipboard and paste it in the next step.
