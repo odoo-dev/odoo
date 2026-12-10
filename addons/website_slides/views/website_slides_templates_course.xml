@@ -868,28 +868,30 @@
 <!-- ======= Documentation Course content: cards / categories=======  -->
 <template id="course_promoted_slide" name="Documentation Course content: promoted slide">
     <div class="o_wslides_promoted_slide">
-        <div t-if="not search and not search_slide_category and slide_promoted" class="card flex-column flex-lg-row gap-3 gap-lg-4 p-3 mb-4">
+        <div t-if="not search and not search_slide_category and slide_promoted" class="mb-4">
+            <h5 class="mb-3">
+                <t t-if="channel.promote_strategy == 'specific'">Featured Content</t>
+                <t t-elif="channel.promote_strategy == 'most_voted'">Most Voted</t>
+                <t t-elif="channel.promote_strategy == 'most_viewed'">Most Viewed</t>
+                <t t-else="">Newest</t>
+            </h5>
             <t t-set="can_access_promoted" t-value="not invite_preview and (slide_promoted.is_preview or channel.is_member or is_slides_publisher)"/>
-            <a t-if="can_access_promoted" t-attf-href="/slides/slide/#{slug(slide_promoted)}#{query_string}" class="o_wslides_promoted_slide_image flex-shrink-0 rounded overflow-hidden" tabindex="-1" aria-hidden="true">
-                <div t-field="slide_promoted.image_1920" t-options="{'widget': 'image', 'preview_image': 'image_512'}" class="h-100"/>
-            </a>
-            <div t-else="" class="o_wslides_promoted_slide_image flex-shrink-0 rounded overflow-hidden">
-                <div t-field="slide_promoted.channel_id.image_1920" t-options="{'widget': 'image', 'preview_image': 'image_512'}" class="h-100"/>
-            </div>
-            <div class="d-flex flex-column gap-2 min-w-0">
-                <div t-if="slide_promoted.tag_ids" class="o_wslides_lesson_card_tags small text-muted">
-                    <t t-foreach="slide_promoted.tag_ids" t-as="tag">
-                        <span t-if="invite_preview" t-out="tag.name"/>
-                        <a t-else="" t-attf-href="/slides/#{slug(slide_promoted.channel_id)}/tag/#{slug(tag)}" class="text-reset" t-out="tag.name"/>
-                    </t>
+            <t t-set="is_completed_promoted" t-value="channel_progress.get(slide_promoted.id, {}).get('completed')"/>
+            <div t-attf-class="card flex-column flex-lg-row gap-3 gap-lg-4 p-3 #{'o_wslides_lesson_card_done' if is_completed_promoted else ''}">
+                <a t-if="can_access_promoted" t-attf-href="/slides/slide/#{slug(slide_promoted)}#{query_string}" class="o_wslides_promoted_slide_image flex-shrink-0 rounded overflow-hidden" tabindex="-1" aria-hidden="true">
+                    <div t-field="slide_promoted.image_1920" t-options="{'widget': 'image', 'preview_image': 'image_512'}" class="h-100"/>
+                </a>
+                <div t-else="" class="o_wslides_promoted_slide_image flex-shrink-0 rounded overflow-hidden">
+                    <div t-field="slide_promoted.channel_id.image_1920" t-options="{'widget': 'image', 'preview_image': 'image_512'}" class="h-100"/>
                 </div>
-                <a t-if="can_access_promoted" t-attf-href="/slides/slide/#{slug(slide_promoted)}#{query_string}"
-                    class="h4 mb-0" t-att-title="slide_promoted.name" t-field="slide_promoted.name"/>
-                <h4 t-else="" class="mb-0 text-muted" t-field="slide_promoted.name"/>
-                <div class="o_line_clamp o_line_clamp_3 text-muted" t-field="slide_promoted.description"/>
-                <div class="o_wslides_lesson_card_meta d-flex flex-wrap align-items-center column-gap-2 row-gap-1 mt-auto pt-1 small text-muted">
-                    <span t-field="slide_promoted.slide_category"/>
-                    <span t-if="slide_promoted.completion_time" t-field="slide_promoted.completion_time" t-options="{'widget': 'duration', 'unit': 'hour', 'round': 'minute', 'format': 'narrow'}"/>
+                <div class="d-flex flex-column gap-2 min-w-0 flex-grow-1 position-relative">
+                    <i t-if="is_completed_promoted" class="o_wslides_lesson_card_done_icon top-0 end-0 oi oi-filled text-success" data-icon="check_circle" role="img" aria-label="Completed" title="Completed"/>
+                    <t t-call="website_slides.lesson_card_tags" slide="slide_promoted"/>
+                    <a t-if="can_access_promoted" t-attf-href="/slides/slide/#{slug(slide_promoted)}#{query_string}"
+                        class="card-title h4 mb-0" t-att-title="slide_promoted.name" t-field="slide_promoted.name"/>
+                    <h4 t-else="" class="card-title mb-0 text-muted" t-field="slide_promoted.name"/>
+                    <div class="o_line_clamp o_line_clamp_3 text-muted" t-field="slide_promoted.description"/>
+                    <t t-call="website_slides.lesson_card_meta" slide="slide_promoted" is_completed="is_completed_promoted"/>
                 </div>
             </div>
         </div>
@@ -998,26 +1000,34 @@
         <i t-if="is_completed" class="o_wslides_lesson_card_done_icon oi oi-filled text-success" data-icon="check_circle" role="img" aria-label="Completed" title="Completed"/>
         <t t-if="not slide.is_published and channel.can_publish" t-call="website.unpublished_badge" badge_position="'static'" badge_classes="'align-self-start mt-3 ms-3'"/>
         <div class="card-body d-flex flex-column gap-2">
-            <div t-if="slide.tag_ids" class="o_wslides_lesson_card_tags small text-muted">
-                <t t-foreach="slide.tag_ids" t-as="tag">
-                    <span t-if="invite_preview" t-out="tag.name"/>
-                    <a t-else="" t-attf-href="/slides/#{slug(slide.channel_id)}/tag/#{slug(tag)}" class="text-reset" t-out="tag.name"/>
-                </t>
-            </div>
+            <t t-call="website_slides.lesson_card_tags"/>
             <a t-if="can_access" class="card-title h6 o_line_clamp o_line_clamp_2 mb-0" t-attf-href="/slides/slide/#{slug(slide)}#{query_string}" t-out="slide.name"/>
             <span t-else="" class="card-title h6 o_line_clamp o_line_clamp_2 mb-0 text-muted" t-out="slide.name"/>
             <div class="o_line_clamp o_line_clamp_2 small text-muted oe_no_empty" t-field="slide.description"/>
-            <div class="o_wslides_lesson_card_meta d-flex flex-wrap align-items-center column-gap-2 row-gap-1 mt-auto pt-1 small text-muted">
-                <span t-if="not search_slide_category" t-field="slide.slide_category"/>
-                <span t-if="slide.completion_time" t-field="slide.completion_time" t-options="{'widget': 'duration', 'unit': 'hour', 'round': 'minute', 'format': 'narrow'}"/>
-                <span t-if="slide.likes" class="d-inline-flex align-items-center gap-1">
-                    <i class="oi" data-icon="thumb_up" role="img" aria-label="Likes" title="Likes"/>
-                    <span t-field="slide.likes" t-options="{'format_decimalized_number': True}"/>
-                </span>
-                <span t-if="slide.is_preview and (not channel.is_member or channel.can_publish)">Preview</span>
-                <span t-if="slide.is_new_slide and not is_completed and is_view_active and is_view_active('website_slides.course_card_information_badge')" class="badge text-bg-info fw-normal">New</span>
-            </div>
+            <t t-call="website_slides.lesson_card_meta"/>
         </div>
+    </div>
+</template>
+
+<template id="lesson_card_tags" name="Lesson Card: tags">
+    <div t-if="slide.tag_ids" class="o_wslides_lesson_card_tags small text-muted">
+        <t t-foreach="slide.tag_ids" t-as="tag">
+            <span t-if="invite_preview" t-out="tag.name"/>
+            <a t-else="" t-attf-href="/slides/#{slug(slide.channel_id)}/tag/#{slug(tag)}" class="text-reset" t-out="tag.name"/>
+        </t>
+    </div>
+</template>
+
+<template id="lesson_card_meta" name="Lesson Card: details">
+    <div class="o_wslides_lesson_card_meta d-flex flex-wrap align-items-center column-gap-2 row-gap-1 mt-auto pt-1 small text-muted">
+        <span t-if="not search_slide_category" t-field="slide.slide_category"/>
+        <span t-if="slide.completion_time" t-field="slide.completion_time" t-options="{'widget': 'duration', 'unit': 'hour', 'round': 'minute', 'format': 'narrow'}"/>
+        <span t-if="slide.likes" class="d-inline-flex align-items-center gap-1">
+            <i class="oi" data-icon="thumb_up" role="img" aria-label="Likes" title="Likes"/>
+            <span t-field="slide.likes" t-options="{'format_decimalized_number': True}"/>
+        </span>
+        <span t-if="slide.is_preview and (not channel.is_member or channel.can_publish)">Preview</span>
+        <span t-if="slide.is_new_slide and not is_completed and is_view_active and is_view_active('website_slides.course_card_information_badge')" class="badge text-bg-info fw-normal">New</span>
     </div>
 </template>
 
