@@ -802,10 +802,6 @@
                 </a>
             </div>
         </div>
-        <span t-if="current_slide and slide == current_slide" class="o_wslides_slides_list_resume o_not_editable">
-            <t t-if="any(progress.get('completed') for progress in channel_progress.values())">Continue</t>
-            <t t-else="">Start</t>
-        </span>
         <span t-if="slide.completion_time" class="o_wslides_slides_list_duration o_not_editable" t-out="slide.completion_time" t-options="{'widget': 'duration', 'unit': 'hour', 'round': 'minute', 'format': 'narrow'}"/>
         <div t-if="channel.can_publish" class="o_wslides_slides_list_slide_controls d-none d-md-flex o_not_editable">
             <a t-if="slide.slide_category == 'article'" class="o_text_link" target="_blank" t-attf-href="/slides/slide/#{slug(slide)}?enable_editor=1" title="Edit" aria-label="Edit"><span class="oi oi-filled" data-icon="edit" role="img" aria-hidden="true"/></a>
