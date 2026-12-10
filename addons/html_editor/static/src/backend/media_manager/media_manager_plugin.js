@@ -133,7 +133,7 @@ export class MediaManagerPlugin extends MediaPlugin {
         }
         const coloredUrl = new URL(url, window.location.origin);
         const htmlStyle = getHtmlStyle(this.document);
-        for (const key of [...coloredUrl.searchParams.keys()]) {
+        for (const key of coloredUrl.searchParams.keys()) {
             const match = key.match(/^c([1-5])$/);
             if (match) {
                 coloredUrl.searchParams.set(
