@@ -5200,7 +5200,6 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
                 'invoice_line_ids': [Command.create({'product_id': self.product_a.id})],
             })
             self.assertEqual(move.invoice_currency_rate, 3.0)
-            move.invalidate_recordset(fnames=['expected_currency_rate'])
         with freeze_time('2026-01-02'):
             move.action_post()
             self.assertEqual(move.invoice_currency_rate, 2.0)

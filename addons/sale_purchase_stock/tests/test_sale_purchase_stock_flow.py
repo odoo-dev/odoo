@@ -733,7 +733,6 @@ class TestSalePurchaseStockValuation(TestStockValuationCommon):
             bill.action_post()
 
             # Since we're during a lock period, should have created compensation lines instead of updating the existing cogs
-            out_move.invalidate_recordset(['cogs_aml_ids'])
             cogs_lines = sale_order.picking_ids.move_ids.cogs_aml_ids
             self.assertRecordValues(cogs_lines.sorted(), [
                 {'account_id': self.account_stock_valuation.id, 'debit': 0, 'credit': 15},
@@ -744,7 +743,6 @@ class TestSalePurchaseStockValuation(TestStockValuationCommon):
 
             # Setting the bill to draft should create another compensation layer that will negate the first compensation layer
             bill.button_draft()
-            out_move.invalidate_recordset(['cogs_aml_ids'])
             cogs_lines = sale_order.picking_ids.move_ids.cogs_aml_ids
             self.assertRecordValues(cogs_lines.sorted(), [
                 {'account_id': self.account_stock_valuation.id, 'debit': 15, 'credit': 0},

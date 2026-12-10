@@ -417,20 +417,17 @@ class TestMarketingCardRouting(HttpCase, MarketingCardCommon):
         )
         # better status in another language => pick the highest status
         visited_cards_nl[:5].share_status = 'shared'
-        self.campaign.invalidate_recordset()
         self.assertEqual(self.campaign.card_count, 20)
         self.assertEqual(self.campaign.card_click_count, 18, 'Shared cards are considered implicitly visited')
         self.assertEqual(self.campaign.card_share_count, 15)
         no_status_cards_nl[0].share_status = 'visited'
         no_status_cards_nl[1].share_status = 'shared'
-        self.campaign.invalidate_recordset()
         self.assertEqual(self.campaign.card_count, 20)
         self.assertEqual(self.campaign.card_click_count, 20, 'Shared cards are considered implicitly visited')
         self.assertEqual(self.campaign.card_share_count, 16)
         # worse status in another language => still pick the highest status
         shared_cards_nl[0].share_status = 'visited'
         shared_cards_nl[1].share_status = False
-        self.campaign.invalidate_recordset()
         self.assertEqual(self.campaign.card_count, 20)
         self.assertEqual(self.campaign.card_click_count, 20, 'Shared cards are considered implicitly visited')
         self.assertEqual(self.campaign.card_share_count, 16)

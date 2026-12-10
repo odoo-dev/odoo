@@ -351,6 +351,7 @@ class MrpBom(models.Model):
         for bom in self:
             bom.operation_count = len(bom.operation_ids)
 
+    @api.depends_model('mrp.routing.workcenter', 'active')
     def _compute_show_copy_operations_button(self):
         exist_operation = bool(self.env['mrp.routing.workcenter'].search_count([], limit=1))
         self.show_copy_operations_button = exist_operation

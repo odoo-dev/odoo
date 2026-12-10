@@ -43,6 +43,5 @@ class TestAccountJournalDashboardMailActivity(TestAccountJournalDashboardCommon)
         activity_move.action_done()
         activity_journal.action_archive()
 
-        journal.invalidate_recordset(['json_activity_data'])
         journal_dashboard_activities = json.loads(journal.json_activity_data)['activities']
         self.assertEqual(len(journal_dashboard_activities), 0)

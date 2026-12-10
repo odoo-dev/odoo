@@ -47,6 +47,7 @@ class LoyaltyRule(models.Model):
                 'promo_barcode']
 
     @api.depends('product_ids', 'product_category_id', 'product_tag_id', 'product_domain')  # TODO later: product tags
+    @api.depends_model('product.product')
     def _compute_valid_product_ids(self):
         domain_by_rules = {}
         for key, rules in self.grouped(lambda rule: (

@@ -38,6 +38,9 @@ class ResPartner(models.Model):
     ], string='Week Day', required=True, default='default')
 
     @api.depends('purchase_line_ids')
+    @api.depends_model('purchase.order.line', 'date_order', 'date_promised', 'order_id.state', 'partner_id', 'product_id', 'product_uom_qty', 'qty_received')
+    @api.depends_model('product.product', 'active', 'type')
+    @api.depends_model('stock.move', 'date', 'purchase_line_id.date_promised', 'quantity', 'state')
     def _compute_on_time_rate(self):
         date_order_days_delta = self.env['ir.config_parameter'].sudo().get_int('purchase_stock.on_time_delivery_days') or 365
         # prefetching for future filtering and calculation logic

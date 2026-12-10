@@ -1016,7 +1016,6 @@ class AccountTestInvoicingCommon(ProductCommon):
         :param invoice:             An invoice.
         :param expected_amounts:    A map <move_id> -> <amount>
         """
-        invoice.invalidate_recordset(['invoice_outstanding_credits_debits_widget'])
         widget_vals = invoice.invoice_outstanding_credits_debits_widget
 
         if widget_vals:
@@ -1033,7 +1032,6 @@ class AccountTestInvoicingCommon(ProductCommon):
             line_ids            List of Reconciled exchange IDs (integers)
             exchange_amount     Total exchange amount
         """
-        invoice.invalidate_recordset(['invoice_payments_widget'])
         widget_vals = invoice.invoice_payments_widget
 
         if widget_vals:

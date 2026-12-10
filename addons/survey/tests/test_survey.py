@@ -352,7 +352,6 @@ class TestSurveyInternals(common.TestSurveyCommon, MailCase):
         self.assertFalse(user_input_2.certification_number)
         # If the survey is a certification, only the succeeded inputs have a certification number.
         test_survey.certification = True
-        (user_input_1 + user_input_2).invalidate_recordset(['certification_number'])
         self.assertFalse(user_input_1.certification_number)
         self.assertEqual(user_input_2.certification_number, str(user_input_2.id).rjust(10, '0'))
         # Searching on the certification number should work.

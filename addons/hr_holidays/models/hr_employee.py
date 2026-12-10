@@ -66,6 +66,7 @@ class HrEmployee(models.Model):
         employees = self.filtered(lambda employee: employee.hr_presence_state != 'present' and employee.is_absent)
         employees.update({'hr_presence_state': 'absent'})
 
+    @api.depends_model('hr.leave.allocation', 'employee_id', 'work_entry_type_id.active', 'work_entry_type_id.requires_allocation', 'state', 'date_from', 'date_to', 'number_of_days')
     def _compute_allocation_count(self):
         # Don't get allocations that are expired
         current_date = date.today()
@@ -85,6 +86,9 @@ class HrEmployee(models.Model):
             employee.allocation_count = float_round(days, precision_digits=2)
             employee.allocations_count = count
 
+    @api.depends_model('hr.leave.allocation')
+    @api.depends_model('hr.leave')
+    @api.depends_model('hr.work.entry.type', 'active', 'requires_allocation', 'hide_on_dashboard', 'unit_of_measure')
     def _compute_allocation_remaining_display(self):
         current_date = date.today()
         allocations = self.env['hr.leave.allocation'].search([('employee_id', 'in', self.ids)])
@@ -210,6 +214,8 @@ class HrEmployee(models.Model):
                 return result
         return result
 
+    @api.depends_model('hr.leave', 'employee_id', 'date_from', 'date_to', 'state', 'work_entry_type_id.count_as')
+    @api.depends_model('resource.calendar.leaves', 'resource_id', 'count_as', 'company_id', 'date_from', 'date_to', 'calendar_id')
     def _compute_leave_status(self):
         """Compute the time off status of the employees now.
 

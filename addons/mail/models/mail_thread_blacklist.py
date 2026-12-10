@@ -80,6 +80,7 @@ class MailThreadBlacklist(models.AbstractModel):
         return [('id', 'in', SQL("(%s)", sql))]
 
     @api.depends('email_normalized')
+    @api.depends_model('mail.blacklist', 'active', 'email')
     def _compute_is_blacklisted(self):
         # TODO : Should remove the sudo as compute_sudo defined on methods.
         # But if user doesn't have access to mail.blacklist, doen't work without sudo().

@@ -189,7 +189,6 @@ class TestPortalWizard(MailCommon):
         with self.mock_mail_gateway(mail_unlink_sent=True):
             for _ in range(2):
                 portal_user.action_grant_access()
-                portal_user.invalidate_recordset()
                 self.assertTrue(portal_user.user_id.active)
                 self.assertTrue(portal_user.user_id._is_portal())
                 self.assertTrue(portal_user.is_portal)

@@ -692,8 +692,6 @@ class TestPurchaseToInvoice(TestPurchaseToInvoiceCommon):
             'invoicing_switch_threshold': fields.Date.add(invoice.invoice_date, days=30),
         }).execute()
 
-        invoice.invalidate_model(fnames=['payment_state'])
-
         self.assertEqual(line.qty_invoiced, 10)
         line.qty_received = 15
         self.assertEqual(line.qty_invoiced, 10)
@@ -896,7 +894,6 @@ class TestPurchaseToInvoice(TestPurchaseToInvoiceCommon):
 
         self.assertEqual(analytic_account.purchase_order_count, 1)
         analytic_account.plan_id = analytic_plan_2.id
-        analytic_account.invalidate_recordset(['purchase_order_count'])
         self.assertEqual(analytic_account.purchase_order_count, 1)
         self.assertEqual(analytic_account.action_view_purchase_orders()['domain'], [['id', 'in', purchase_order.ids]])
 

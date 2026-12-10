@@ -188,6 +188,7 @@ class DiscussChannelMember(models.Model):
         return Domain.custom(to_sql=custom_pinned)
 
     @api.depends("channel_id.message_ids", "new_message_separator")
+    @api.depends_model("mail.message", "message_type", "model", "res_id", "subtype_id")
     def _compute_message_unread(self):
         if self.ids:
             self.env['mail.message'].flush_model()

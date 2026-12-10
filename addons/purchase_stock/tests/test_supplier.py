@@ -43,7 +43,6 @@ class TestSupplier(TestStockCommon):
         self.productA.write({
             'route_ids': [(4, route.id)],
         })
-        self.env.invalidate_all()
         # The route is set, but there is no supplier -> no effective vendor
         self.assertFalse(orderpoint.effective_vendor_id)
 

@@ -142,6 +142,5 @@ class TestSurveyFlowWithConditions(common.TestSurveyCommon, HttpCase):
         self._answer_page(page_0, answers, answer_token, csrf_token)
         self.assertEqual(len(user_inputs.predefined_question_ids), 6, "q04 should have been removed as not triggered.")
 
-        user_inputs.invalidate_recordset()
         self.assertEqual(round(user_inputs.scoring_percentage), 67, "Four right answers out of six questions asked.")
         self.assertFalse(user_inputs.scoring_success)

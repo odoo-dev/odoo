@@ -627,8 +627,6 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.main_pos_config.open_ui()
         self.start_pos_tour("GiftCardProgramTwoCardsTour")
 
-        card_1.invalidate_recordset()
-        card_2.invalidate_recordset()
         self.assertEqual(card_1.points, 0, "The first card should be fully spent")
         self.assertEqual(card_2.points, 0, "The second card should be fully spent")
         self.assertEqual(sum(card_1.history_ids.mapped('used')), 20)

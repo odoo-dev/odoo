@@ -183,12 +183,10 @@ class TestPricelist(ProductVariantsCommon):
         ProductPricelist.search([]).active = False
 
         pl_first = ProductPricelist.create({'name': 'First Pricelist'})
-        res_partner.invalidate_recordset(['property_product_pricelist'])
 
         self.assertEqual(res_partner.property_product_pricelist, pl_first)
 
         ProductPricelist.create({'name': 'Second Pricelist'})
-        res_partner.invalidate_recordset(['property_product_pricelist'])
 
         self.assertEqual(res_partner.property_product_pricelist, pl_first)
 

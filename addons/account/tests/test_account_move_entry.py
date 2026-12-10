@@ -827,7 +827,6 @@ class TestAccountMove(AccountTestInvoicingCommon):
         return len(field._get_cache(self.env))
 
     def test_cache_invalidation(self):
-        self.env.invalidate_all()
         lines = self.test_move.line_ids
         # prefetch
         lines.mapped('move_id.name')

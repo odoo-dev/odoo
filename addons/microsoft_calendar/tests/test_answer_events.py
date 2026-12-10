@@ -44,7 +44,6 @@ class TestAnswerEvents(TestCommon):
         mock_get_single_event.return_value = (True, {'value': [{'id': attendee.event_id.microsoft_id}]})
         attendee.with_user(self.attendee_user).do_accept()
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         mock_answer.assert_called_once_with(
             self.simple_event.microsoft_id,
@@ -64,7 +63,6 @@ class TestAnswerEvents(TestCommon):
         mock_get_single_event.return_value = (True, {'value': [{'id': attendee.event_id.microsoft_id}]})
         attendee.with_user(self.attendee_user).do_decline()
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
         mock_answer.assert_called_once_with(
             self.simple_event.microsoft_id,
             'decline',

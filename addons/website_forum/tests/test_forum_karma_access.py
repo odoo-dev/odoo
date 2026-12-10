@@ -498,21 +498,18 @@ class TestForumKarma(TestForumCommon):
         res = post_as_portal.vote(upvote=True)
         self.assertEqual(res['vote_count'], initial_vote_count + 1)
         self.assertEqual(res['user_vote'], '1')
-        self.post.invalidate_recordset()
         self.assertEqual(post_as_portal.user_vote, 1)
 
         # On reverting vote, vote cancels
         res = post_as_portal.vote(upvote=False)
         self.assertEqual(res['vote_count'], initial_vote_count)
         self.assertEqual(res['user_vote'], '0')
-        self.post.invalidate_recordset()
         self.assertEqual(post_as_portal.user_vote, 0)
 
         # Everything works from "0" too
         res = post_as_portal.vote(upvote=False)
         self.assertEqual(res['vote_count'], initial_vote_count - 1)
         self.assertEqual(res['user_vote'], '-1')
-        self.post.invalidate_recordset()
         self.assertEqual(post_as_portal.user_vote, -1)
 
         check_vote_records_count_and_integrity(ORIGIN_COUNT + 1)

@@ -79,7 +79,6 @@ class TestLotSerial(TestStockCommon):
 
         # testing having the lot back in a single location
         self.lot_p_a.quant_ids.filtered(lambda q: q.location_id == self.locationA).move_quants(location_dest_id=self.locationC)
-        self.StockQuantObj.invalidate_model()
         self.StockQuantObj._unlink_zero_quants()
         self.assertEqual(self.lot_p_a.location_id, self.locationC)
 

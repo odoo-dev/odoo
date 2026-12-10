@@ -27,7 +27,6 @@ class TestIrMailServerPersonal(MailCommon):
             'owner_user_id': cls.user_employee,
             'smtp_user': cls.user_employee.email,
         })
-        cls.user_employee.invalidate_recordset(['outgoing_mail_server_id'])
 
     @contextmanager
     def mock_mail_connect(self):

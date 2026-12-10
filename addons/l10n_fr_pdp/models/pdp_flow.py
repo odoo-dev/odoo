@@ -107,6 +107,7 @@ class PdpFlow(models.Model):
             flow.move_ids = flow._get_moves()
             flow.error_moves_count = sum(flow.move_ids.mapped('l10n_fr_pdp_has_error'))
 
+    @api.depends_model('ir.attachment', 'mimetype', 'name', 'res_field', 'res_id', 'res_model')
     def _compute_payload_attachment(self):
         """Compute the payload attachment record linked to this flow."""
         attachments = self.env['ir.attachment'].search([

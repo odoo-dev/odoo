@@ -61,7 +61,6 @@ class TestMailMessage(MailMessageCommon):
         self.assertFalse(inexisting_message.has_access('read'))
 
     def test_access_read_mc(self):
-        self.env['res.company'].invalidate_model(['name'])
         message_c1 = self._add_messages(self.env.company, "Company Note 1", author=self.user_employee.partner_id)
         message_c2 = self._add_messages(self.company_2, "Company Note 2", author=self.user_employee_c2.partner_id)
         message_not_author_but_in_to = self._add_messages(

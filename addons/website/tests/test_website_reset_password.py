@@ -44,12 +44,9 @@ class TestWebsiteResetPassword(HttpCase):
             website_2.domain = "https://domain-not-used.fr"
 
             user.partner_id.website_id = website_2.id
-            self.env.invalidate_all()  # invalidate get_base_url
 
             user.action_reset_password()
             self.assertIn(website_2.domain, user.partner_id._get_signup_url())
-
-            self.env.invalidate_all()
 
             user.partner_id.website_id = website_1.id
             user.partner_id.signup_prepare(signup_type="reset")
@@ -58,7 +55,6 @@ class TestWebsiteResetPassword(HttpCase):
             (website_1 + website_2).domain = False
 
             user.partner_id.signup_prepare(signup_type="reset")
-            self.env.invalidate_all()
 
             self.start_tour(user.partner_id._get_signup_url(), 'website_reset_password', login=None)
 

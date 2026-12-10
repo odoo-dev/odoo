@@ -457,7 +457,6 @@ class TestItAccountMoveSend(TestItEdi, TestAccountMoveSendCommon):
             ('res_id', 'in', bill.ids),
         ])
         bill.with_company(self.company).button_draft()
-        attachments.invalidate_recordset(fnames=['name'])
 
         self.assertFalse(bill.l10n_it_edi_attachment_name)
         self.assertTrue('detached' in attachments.name.lower())

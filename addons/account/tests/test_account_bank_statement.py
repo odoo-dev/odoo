@@ -575,7 +575,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         # create a new line in the statement to make it complete again. Starting value does not match the last line
         # but it is still valid because it is the first statement
         line3 = self.create_bank_transaction(1, '2020-01-12', statement=statement1)
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_complete': True,
             'is_valid': True,
@@ -586,7 +585,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
             'line_ids': [Command.set(line1.ids)],
             'balance_end_real': 1,
         })
-        (statement1 + statement2).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement2, [{
             'is_complete': True,
             'is_valid': False,
@@ -596,7 +594,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         }])
         # Fix the statement balance start, the balance_end_real is computed, making it complete
         statement1.balance_start = 1
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_complete': True,
             'is_valid': True,
@@ -604,21 +601,18 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         # change the prev statement so the end balance does not match the start balance of statement 1
         statement2.balance_end_real = 10
         statement2.flush_recordset(['balance_end_real'])
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_complete': True,
             'is_valid': False,
         }])
         # make the statement valid again, but keep it incomplete
         statement1.write({'balance_start': 10, 'balance_end_real': 3})
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_complete': False,
             'is_valid': True,
         }])
         # and complete again by adding a new transaction to it
         line4 = self.create_bank_transaction(-10, '2020-01-13', statement=statement1)
-        (statement1 + statement2).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement2, [{
             'is_complete': True,
             'is_valid': True,
@@ -640,14 +634,12 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         # but making statement 1 the first statement should make it valid again
         statement2.balance_end_real = 100
         statement2.flush_recordset(['balance_end_real'])
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_valid': False,
         }])
         line1.statement_id = False
         line1.flush_model()
         statement2.flush_model()
-        statement1.invalidate_model(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_valid': True,
         }])
@@ -674,7 +666,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         # changing statement1 end_balance should change the validity of statement3
         statement1.balance_end_real = -5
         statement1.flush_recordset(['balance_end_real'])
-        (statement1 + statement3).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement3, [{
             'is_valid': True,
         }, {
@@ -699,7 +690,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
             'line_ids': [Command.set(line5.ids)],
             'balance_start': -15,
         })
-        (statement1 + statement4).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement4, [
             {'is_valid': True},
             {'is_valid': True},
@@ -708,14 +698,12 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         # adding a statement to the first line should make statement1 invalid
         line1.statement_id = statement2
         statement2.flush_model()
-        (statement1 + statement2).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement2, [{'is_valid': False}, {'is_valid': True}])
 
         # moving statement2 the line between statement1 and statement3 should make statement1 valid again
         # and statement3 invalid
         statement2.line_ids = line3
         statement2.flush_model()
-        (statement1 + statement2 + statement3).invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1 + statement2 + statement3, [
             {'is_valid': True}, {'is_valid': False}, {'is_valid': False},
         ])
@@ -748,7 +736,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         )
 
         # Same but with a subset of lines to ensure the balance is not only computed based on selected records.
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([
                 ('company_id', '=', self.env.company.id),
@@ -771,7 +758,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
             'is_complete': True,
         }])
 
-        statement1.invalidate_recordset(['is_valid'])
         statement1.balance_start = 26
         self.assertRecordValues(statement1, [{
             'is_complete': True,
@@ -780,20 +766,16 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
 
         # line3, line4 and line5 have the same date. Move line5 at the first place using the sequence.
         line5.sequence = -1
-        statement1.invalidate_recordset(['is_valid'])
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(statement1, [{
             'is_complete': True,
         }])
 
         statement1.balance_start = 21
-        statement1.invalidate_recordset(['is_valid'])
         self.assertRecordValues(statement1, [{
             'is_complete': True,
             'balance_end_real': 30,
         }])
 
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -811,7 +793,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
 
         line8.amount = 18
 
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -828,7 +809,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         )
         line5.amount = 15
 
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -846,7 +826,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
 
         line7.unlink()
 
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -863,7 +842,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
         line1.move_id.button_cancel()
         line6.move_id.button_cancel()
         line6.move_id.button_draft()
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -880,7 +858,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
 
         # remove the anchor point
         statement1.line_ids = False
-        self.env['account.bank.statement.line'].invalidate_model(fnames=['running_balance'])
         self.assertRecordValues(
             self.env['account.bank.statement.line'].search([('company_id', '=', self.env.company.id)]),
             [
@@ -1198,7 +1175,6 @@ class TestAccountBankStatementLine(AccountTestInvoicingCommon):
             ('line_ids', '!=', False),
             ('company_id', '=', self.env.company.id),
         ])
-        all_statements.invalidate_recordset(['is_valid'])
         self.assertRecordValues(all_statements, [{'is_valid': True, 'is_complete': True}] * len(all_statements))
 
     def test_statement_with_canceled_lines(self):

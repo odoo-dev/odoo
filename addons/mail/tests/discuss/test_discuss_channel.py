@@ -776,7 +776,6 @@ class TestChannelInternals(MailCommon, HttpCase):
 
         # Unsubscribe archived user from the private channels, but not from public channels and not from group
         self.user_employee.active = False
-        (private_group | self.test_channel).invalidate_recordset(['channel_partner_ids'])
         self.assertEqual(group_restricted_channel.channel_partner_ids, test_partner)
         self.assertEqual(self.test_channel.channel_partner_ids, self.user_employee.partner_id | test_partner)
         self.assertEqual(private_group.channel_partner_ids, self.user_employee.partner_id | test_partner)

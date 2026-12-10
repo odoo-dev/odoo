@@ -814,7 +814,6 @@ class TestCRMLead(TestCrmCommon):
         }])
 
         # Additional check to ensure proper team creation
-        user_team_leads.invalidate_recordset(fnames=['member_ids'])
         self.assertEqual(user_team_leads.member_ids.ids, [self.env.user.id])
 
         self.env['crm.lead'].create([{

@@ -93,7 +93,6 @@ class TestRoutes(TransactionCase):
         buy_route = wh.buy_pull_id.route_id
         wh.buy_to_resupply = False
         # Invalidate recordset to avoid cached `buy_to_resupply`
-        wh.invalidate_recordset(["buy_to_resupply"])
         # Creating a new warehouse because if buy_route.warehouse_ids is empty and warehouse_selectable = True, it applies to all warehouses
         self.env['stock.warehouse'].sudo().create({'name': 'WH 2', 'code': 'WH2'})
         self.assertFalse(wh.buy_to_resupply)

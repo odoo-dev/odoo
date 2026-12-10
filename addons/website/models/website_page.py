@@ -91,6 +91,8 @@ class WebsitePage(models.Model):
             page.is_visible = page.website_published
 
     @api.depends('menu_ids')
+    @api.depends_model('website', 'menu_id')
+    @api.depends_model('website.menu', 'parent_id')
     def _compute_website_menu(self):
         website_menus = self.env['website'].search([]).menu_id
         main_menus = self.env['website.menu'].search([('id', 'child_of', website_menus.ids)])

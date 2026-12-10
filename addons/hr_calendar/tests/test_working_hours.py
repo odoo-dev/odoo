@@ -623,5 +623,4 @@ class TestWorkingHoursWithVersion(TestHrContractCalendarCommon):
             "name": "Casual Leave",
         })
 
-        calendar_event.invalidate_recordset()
         self.assertEqual(calendar_event.unavailable_partner_ids, self.partnerD)

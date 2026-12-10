@@ -541,7 +541,6 @@ class TestItEdiImport(TestItEdi, TestAccountEdiProxyUser):
             'invoice_date_due': fields.Date.from_string('2015-02-28'),
         }])
 
-        banksy_partner.invalidate_recordset(['is_company'])
         self.assertTrue(invoice.partner_id.is_company)
 
     def test_receive_bill_bank_account_02(self):
@@ -585,7 +584,6 @@ class TestItEdiImport(TestItEdi, TestAccountEdiProxyUser):
         # Import but don't check yet
         self._assert_import_invoice('IT01234567889_FPR03.xml', [{}])
 
-        alpha_partner.invalidate_recordset(['is_company'])
         self.assertFalse(alpha_partner.is_company)
 
     def test_receive_bill_bank_account_riba(self):

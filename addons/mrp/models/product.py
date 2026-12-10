@@ -139,6 +139,7 @@ class ProductProduct(models.Model):
             ])
 
     @api.depends_context('company')
+    @api.depends_model('mrp.bom', 'active', 'company_id', 'product_id', 'product_tmpl_id', 'type')
     def _compute_is_kits(self):
         domain = ['&', '&', ('type', '=', 'phantom'),
                        '|', ('company_id', '=', False),

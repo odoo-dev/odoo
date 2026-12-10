@@ -54,6 +54,7 @@ class MailingMailing(models.Model):
                 mailing.card_lang = self.env.lang
 
     @api.depends('card_campaign_id', 'card_lang')
+    @api.depends_model('card.card', 'active', 'campaign_id', 'res_id', 'lang', 'requires_sync')
     def _compute_card_requires_sync_count(self):
         """Check if there's any missing or outdated card."""
         self.card_requires_sync_count = 0

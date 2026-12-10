@@ -220,6 +220,8 @@ class AccountBankStatement(models.Model):
             stmt.is_complete = len(stmt.line_ids) == 0 or (stmt.line_ids.filtered(lambda x: x.state in {'draft', 'posted'}) and stmt.currency_id and stmt.currency_id.compare_amounts(stmt.balance_end, stmt.balance_end_real) == 0)
 
     @api.depends('balance_end', 'balance_end_real')
+    @api.depends_model('account.bank.statement', 'journal_id', 'company_id', 'first_line_index', 'balance_start', 'balance_end_real')
+    @api.depends_model('account.journal', 'currency_id')
     def _compute_is_valid(self):
         # we extract the invalid statements, the statements with no lines and the first statement are not in the query
         # because they don't have a previous statement, so they are excluded from the join, and we consider them valid.

@@ -235,6 +235,7 @@ class SlideChannel(models.Model):
         ]
 
     @api.depends('channel_partner_all_ids', 'channel_partner_all_ids.member_status', 'channel_partner_all_ids.active')
+    @api.depends_model('slide.channel.partner', 'partner_id')
     def _compute_partners(self):
         data = {
             slide_channel: partner_ids

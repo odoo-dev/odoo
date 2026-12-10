@@ -259,6 +259,7 @@ class ForumForum(models.Model):
             forum.tag_unused_ids = tags_by_forum.get(forum, self.env['forum.tag'])
 
     @api.depends('post_ids')
+    @api.depends_model('forum.post', 'parent_id', 'state', 'active')
     def _compute_last_post_id(self):
         last_forums_posts = self.env['forum.post']._read_group(
             [('forum_id', 'in', self.ids), ('parent_id', '=', False), ('state', '=', 'active')],

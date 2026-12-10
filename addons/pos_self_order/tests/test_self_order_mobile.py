@@ -317,7 +317,6 @@ class TestSelfOrderMobile(SelfOrderCommonTest):
         self.assertIn(f"order_identifier={order.access_token}", self_route_order)
         self.start_tour(self_route_order, "self_order_mobile_join_via_qr")
 
-        order.invalidate_recordset()
         self.assertEqual(len(order.lines), 1)
         self.assertEqual(order.lines[0].qty, 2)
 

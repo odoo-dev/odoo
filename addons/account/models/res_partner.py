@@ -66,6 +66,7 @@ class ResPartner(models.Model):
         return '%s, %s' % (order_by_field, res) if res else order_by_field
 
     @api.depends_context('company')
+    @api.depends_model('account.move.line', 'parent_state', 'company_id', 'partner_id', 'account_id.account_type', 'reconciled', 'amount_residual')
     def _credit_debit_get(self):
         if not self.ids:
             self.debit = False
@@ -199,6 +200,7 @@ class ResPartner(models.Model):
                     partner = partner.parent_id
 
     @api.depends('credit')
+    @api.depends_model('account.move', 'state', 'move_type', 'company_id', 'commercial_partner_id', 'invoice_date', 'amount_total_signed')
     def _compute_days_sales_outstanding(self):
         commercial_partners = {
             commercial_partner: (invoice_date_min, amount_total_signed_sum)

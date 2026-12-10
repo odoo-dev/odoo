@@ -202,7 +202,6 @@ class TestHrAttendance(HttpCase, TransactionCase):
         })
         initial_hours = attendance.worked_hours
         with self.mock_datetime_and_now(datetime(2024, 1, 1, 18, 0, 0)):
-            self.test_employee.invalidate_recordset(['hours_today'])
             initial_hours_today = self.test_employee.hours_today
             attendance.break_duration = 1.0
             self.assertAlmostEqual(attendance.worked_hours, max(initial_hours - 1.0, 0.0))
@@ -227,7 +226,6 @@ class TestHrAttendance(HttpCase, TransactionCase):
         })
 
         with self.mock_datetime_and_now(datetime(2024, 1, 2, 3)):
-            employee.invalidate_recordset(['hours_today'])
             self.assertAlmostEqual(employee.hours_today, 1, places=6)
 
     def test_hours_today_keeps_full_break_before_midnight_checkout(self):
@@ -240,7 +238,6 @@ class TestHrAttendance(HttpCase, TransactionCase):
         })
 
         with self.mock_datetime_and_now(datetime(2024, 1, 1, 23)):
-            employee.invalidate_recordset(['hours_today'])
             self.assertAlmostEqual(employee.hours_today, 0, places=6)
 
     @freeze_time("2024-01-02 12:00:00")

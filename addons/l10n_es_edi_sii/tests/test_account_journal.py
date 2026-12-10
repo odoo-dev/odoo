@@ -70,24 +70,6 @@ class TestSiiJournalDashboard(TestEsEdiCommon):
         eu_late_bill_without_taxes = self._create_sii_move(purchase_journal, self.partner_a, '2019-01-01', no_tax, 'in_invoice')
         eu_very_late_bill_without_taxes = self._create_sii_move(purchase_journal, self.partner_a, '2018-10-01', no_tax, 'in_invoice')
 
-        moves = (
-            error_invoice
-            | sent_invoice
-            | latest_csv_invoice
-            | urgent_invoice
-            | outside_eu_bill_without_taxes
-            | outside_eu_bill_with_taxes
-            | eu_recent_bill_without_taxes
-            | eu_late_bill_without_taxes
-            | eu_very_late_bill_without_taxes
-        )
-        moves.invalidate_recordset([
-            'l10n_es_edi_is_required',
-            'l10n_es_edi_sii_state',
-            'l10n_es_edi_csv',
-            'l10n_es_edi_sii_error',
-        ])
-
         self.assertEqual(error_invoice.l10n_es_edi_sii_state, 'to_send')
         self.assertFalse(error_invoice.l10n_es_edi_csv)
         self.assertIn('Still failing', error_invoice.l10n_es_edi_sii_error)

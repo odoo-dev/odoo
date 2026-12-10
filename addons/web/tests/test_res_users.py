@@ -122,7 +122,6 @@ class TestUserRoleGroupSync(HttpCaseWithUserDemo):
         return f"/odoo/users/{self.test_user.id}?debug=1"
 
     def _assert_state(self, role, marker_expected, msg):
-        self.test_user.invalidate_recordset()
         self.assertEqual(self.test_user.role, role, msg)
         if marker_expected:
             self.assertIn(self.group_regular, self.test_user.all_group_ids, msg)

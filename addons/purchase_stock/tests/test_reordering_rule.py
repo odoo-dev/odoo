@@ -857,7 +857,6 @@ class TestReorderingRule(TransactionCase):
         orderpoint.product_max_qty = 20.0
         # run the scheduler to test the use case where the user is always the SUPERUSER
         # we invalidate the cache to force a recompute of the qty_to_order_computed in batch
-        (orderpoint | dummy).invalidate_recordset()
         self.env['stock.rule'].run_scheduler()
         self.assertRecordValues(
             po_line, [{"label": "[A] produit en français", "product_qty": 20.0}]

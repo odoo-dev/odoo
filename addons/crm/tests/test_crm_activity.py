@@ -168,7 +168,6 @@ class TestCrmMailActivity(TestCrmCommon):
         # mark as done, check lead and posted message
         activity.action_done()
         self.assertFalse(self.lead_1.activity_ids)
-        self.lead_1.invalidate_recordset(fnames=["activity_type_id"])  # archive does not trigger recompute
         self.assertFalse(self.lead_1.activity_type_id)
         activity_message = self.lead_1.message_ids[0]
         self.assertEqual(activity_message.notified_partner_ids, self.user_sales_manager.partner_id)
@@ -203,5 +202,4 @@ class TestCrmMailActivity(TestCrmCommon):
 
         # Check the next activity on the lead has been removed
         self.assertFalse(test_lead.activity_ids)
-        test_lead.invalidate_recordset(fnames=["activity_type_id"])  # archive does not trigger recompute
         self.assertFalse(test_lead.activity_type_id)

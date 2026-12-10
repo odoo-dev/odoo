@@ -126,7 +126,6 @@ class TestMenu(common.TransactionCase):
 
         # loading translation add missing specific translation
         IrModuleModule._load_module_terms(['website'], ['fr_FR'])
-        Menu.invalidate_model(['name'])
         self.assertEqual(specific1.name, 'Menu in french',
                          'Load translation without overwriting keep existing translation')
         self.assertEqual(specific2.name, 'Menu en français',
@@ -134,7 +133,6 @@ class TestMenu(common.TransactionCase):
 
         # loading translation with overwrite sync all translations from menu template
         IrModuleModule._load_module_terms(['website'], ['fr_FR'], overwrite=True)
-        Menu.invalidate_model(['name'])
         self.assertEqual(specific1.name, 'Menu en français',
                          'Load translation with overwriting update existing menu from template')
 
@@ -412,7 +410,6 @@ class TestMenu(common.TransactionCase):
         self.assertEqual(len(template_menus), Menu.search_count([('website_id', '=', new_website.id)]), "New website's bootstrapping should have a duplicate default menu tree")
 
         # Integrity checks
-        new_website.invalidate_recordset(['menu_id'])
         for website in all_websites + new_website:
             top = website.menu_id
             self.assertTrue(top and not top.parent_id, f"{website.name} root menu issue")
@@ -436,7 +433,6 @@ class TestMenu(common.TransactionCase):
             'parent_id': website.menu_id.id,
             'website_id': False,
         })
-        self.env.invalidate_all()
 
         self.assertNotIn(menu, website.menu_id.child_id)
 

@@ -178,7 +178,6 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour("test_loyalty_history_earn_and_spend")
 
-        loyalty_card.invalidate_recordset()
         order_history = loyalty_card.history_ids.filtered(lambda h: h.order_id)
         self.assertEqual(
             len(order_history), 2, "One issuing and one consuming entry should be created"

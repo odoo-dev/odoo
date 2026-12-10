@@ -1030,7 +1030,6 @@ class TestSaleMrpFlow(TestSaleMrpFlowCommon):
         # Check that not enough enough quantities are available in the warehouse set in the SO
         # but there are enough quantities in Warehouse 1 for 1 kit_parent
         self.assertEqual(kit_parent_wh_order.virtual_available, 0)
-        self.env.invalidate_all()
         kit_parent_wh1 = self.kit_parent.with_context(warehouse_id=warehouse_1.id)
         self.assertEqual(kit_parent_wh1.virtual_available, 1)
 

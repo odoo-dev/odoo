@@ -18,6 +18,7 @@ class SaleOrder(models.Model):
     is_linked_to_expense_with_attachment = fields.Boolean(compute='_compute_is_linked_to_expense_with_attachment', compute_sudo=True)
 
     @api.depends('expense_ids')
+    @api.depends_model('ir.attachment', 'checksum', 'res_id', 'res_model')
     def _compute_is_linked_to_expense_with_attachment(self):
         order_attachments_map = self._get_expense_attachments_not_linked_yet()
         for order in self:

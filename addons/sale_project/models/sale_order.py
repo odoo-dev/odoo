@@ -90,6 +90,7 @@ class SaleOrder(models.Model):
         return [('id', 'in', query.subselect(query.table.sale_order_id))]
 
     @api.depends('order_line.product_id.project_id')
+    @api.depends_model('project.task', 'active', 'has_template_ancestor', 'is_template', 'project_id', 'sale_line_id.order_id', 'sale_order_id', 'state')
     def _compute_tasks_ids(self):
         tasks_per_so = self.env['project.task']._read_group(
             domain=self._tasks_ids_domain(),

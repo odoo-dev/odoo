@@ -253,7 +253,6 @@ class TestPrintCheck(AccountTestInvoicingCommon):
         payment = self.env['account.payment'].create(vals)
         payment.action_post()
         self.assertTrue(payment.write({'check_number': '00001'}))
-        payment.invalidate_recordset(['check_number'])
 
         self.env.user.write({'company_id': branch.id, 'company_ids': [Command.set(branch.ids)]})
 

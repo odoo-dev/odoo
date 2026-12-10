@@ -105,6 +105,7 @@ class ProductProduct(models.Model):
         )
 
     @api.depends_context('suggest_based_on', 'warehouse_id')
+    @api.depends_model('stock.move', 'product_id', 'state', 'date', 'product_qty', 'location_dest_usage', 'forecasted_location_id.usage', 'move_dest_ids', 'location_id.warehouse_id', 'location_dest_id.warehouse_id', 'forecasted_location_id.warehouse_id', 'location_dest_id.usage')
     def _compute_monthly_demand(self):
         based_on = self.env.context.get("suggest_based_on", "30_days")
         start_date, limit_date = self._get_monthly_demand_range(based_on)

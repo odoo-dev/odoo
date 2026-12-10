@@ -67,6 +67,9 @@ class SlideChannelPartner(models.Model):
             invitation_hash = record._get_invitation_hash()
             record.invitation_link = f'{record.channel_id.get_base_url()}/slides/{record.channel_id.id}/invite?invite_partner_id={record.partner_id.id}&invite_hash={invitation_hash}'
 
+    @api.depends_model('slide.channel.partner', 'channel_id', 'partner_id')
+    @api.depends_model('slide.slide', 'channel_id', 'is_published', 'active', 'is_category', 'sequence')
+    @api.depends_model('slide.slide.partner', 'slide_id', 'partner_id', 'completed')
     def _compute_next_slide_id(self):
         if not self.ids:
             self.next_slide_id = False

@@ -149,8 +149,6 @@ class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
         }
 
         def load_rules_from_cache():
-            # non-stored compute: a new request would not have it cached
-            rule.invalidate_recordset(['valid_product_ids'])
             data = session.load_data({'models': ['loyalty.rule'], 'records': cache, 'only_records': True})
             return {r['id']: r for r in data['loyalty.rule']}
 

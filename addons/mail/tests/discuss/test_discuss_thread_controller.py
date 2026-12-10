@@ -98,5 +98,4 @@ class TestDiscussThreadController(MailControllerThreadCommon):
             self.assertNotIn(member, channel.channel_member_ids[member_field])
             self._authenticate_pseudo_user(pseudo_user)
             self._message_post(channel, {"body": "hello"}, {})
-            channel.invalidate_recordset(["channel_member_ids"])
             self.assertIn(member, channel.channel_member_ids[member_field])

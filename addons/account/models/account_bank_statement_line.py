@@ -184,6 +184,10 @@ class AccountBankStatementLine(models.Model):
         for st_line in self:
             st_line.currency_id = st_line.journal_id.currency_id or st_line.company_id.currency_id
 
+    @api.depends_model('account.bank.statement', 'first_line_index', 'journal_id', 'balance_start')
+    @api.depends_model('account.bank.statement.line', 'amount', 'move_id', 'statement_id', 'journal_id', 'internal_index', 'company_id')
+    @api.depends_model('account.move', 'state')
+    @api.depends_model('res.company', 'parent_id', 'active')
     def _compute_running_balance(self):
         # It looks back to find the latest statement and uses its balance_start as an anchor point for calculation, so
         # that the running balance is always relative to the latest statement. In this way we do not need to calculate

@@ -38,7 +38,6 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(len(debit_line), 1)
         self.assertEqual(debit_line.debit, 50.0)
         self.assertEqual(debit_line.credit, 0)
-        product.invalidate_model()
 
         # Set price to 6.0
         product.standard_price = 6.0
@@ -85,7 +84,6 @@ class TestStockValuation(TestStockValuationCommon):
         # out of step with its valued quantity, which sends the valuation into
         # its correction replay
         self._make_in_move(product, 10, 7.0)
-        out_move.invalidate_recordset(['value'])
 
         self.assertEqual(out_move.value, -70.0)
 
@@ -590,7 +588,6 @@ class TestStockValuation(TestStockValuationCommon):
 
         self.assertEqual(move2.value, 220.0)  # after correction, the move should be valued at 11@20
         self.assertEqual(move2.quantity, 11.0)
-        product2.invalidate_model()
         product2.standard_price = 20.0
 
         closing_move = self.env['account.move'].browse(move2.company_id.action_close_stock_valuation()['res_id'])
@@ -613,7 +610,6 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(move3.remaining_qty, 0.0)
         self.assertEqual(product2.standard_price, 20.0)
         self.assertEqual(product2.qty_available, 0)
-        product2.invalidate_model()
         product2.standard_price = 20.0
 
         closing_move = self.env['account.move'].browse(move2.company_id.action_close_stock_valuation()['res_id'])
@@ -1233,7 +1229,6 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertAlmostEqual(move1.value, 50)
         self.assertAlmostEqual(product.qty_available, 5)
         self.assertAlmostEqual(product.total_value, 50)
-        product.invalidate_model()
 
         move2 = self.env['stock.move'].create({
             'location_id': self.supplier_location.id,
@@ -1253,7 +1248,6 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertAlmostEqual(move2.value, 200)
         self.assertAlmostEqual(product.qty_available, 15)
         self.assertAlmostEqual(product.total_value, 250)
-        product.invalidate_model()
 
         self._set_quantity(move1, 15)
 
@@ -1474,7 +1468,6 @@ class TestStockValuation(TestStockValuationCommon):
 
         self.assertEqual(move2.value, -100.0)
         self.assertEqual(move2.remaining_qty, 0.0)  # unused in average move
-        product.invalidate_model()
 
         # send 10 products again
         move3 = self._make_out_move(product, 10)
@@ -4044,7 +4037,6 @@ class TestStockValuation(TestStockValuationCommon):
         )
 
         # Re-fetch category to clear cache after ir.default update
-        category.invalidate_recordset(['property_cost_method'])
 
         product = self.env['product.product'].create({
             'name': 'Test Default AVCO Product',
@@ -4267,7 +4259,6 @@ class TestStockValuation(TestStockValuationCommon):
             'avg_cost': 50,
         }])
         product_companies = product_avco.with_context(allowed_company_ids=[c1.id, c2.id])
-        product_companies.invalidate_recordset(fnames=['total_value'])
         self.assertRecordValues(product_companies, [{
             'total_value': 70,  # sum of both total_values
             'qty_available': 3,

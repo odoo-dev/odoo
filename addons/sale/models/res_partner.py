@@ -90,6 +90,8 @@ class ResPartner(models.Model):
             ("partner_id", "child_of", self.commercial_partner_id.id)
         ])
 
+    @api.depends_model("res.company", "account_use_credit_limit")
+    @api.depends_model("sale.order", "amount_to_invoice", "company_id", "currency_id", "invoicing_closed", "order_line.invoice_status", "order_line.untaxed_amount_to_invoice", "partner_invoice_id.commercial_partner_id", "state")
     def _compute_credit_to_invoice(self):
         # EXTENDS 'account'
         super()._compute_credit_to_invoice()

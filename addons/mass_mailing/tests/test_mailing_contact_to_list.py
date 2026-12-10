@@ -253,7 +253,6 @@ class TestMailingContactToList(MailingContactToListCommon):
 
                 all_partners.invalidate_recordset()
                 all_contacts.invalidate_recordset()
-                all_mailing_lists.invalidate_recordset()
                 self.env['mailing.subscription'].invalidate_model()
 
                 wizard = self.env['mailing.contact.to.list'].create(

@@ -586,6 +586,7 @@ class AccountAccount(models.Model):
         raise UserError(_('Cannot generate an unused account code.'))
 
     @api.depends_context('allowed_company_ids')
+    @api.depends_model('account.move.line', 'account_id', 'parent_state', 'company_id', 'consolidation_balance', 'balance', 'date', 'account_id.account_type')
     def _compute_current_balance(self):
         # Balance across all the selected companies, converted into the main company's currency
         balances = {

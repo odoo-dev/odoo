@@ -382,7 +382,6 @@ class TestChannelRTC(MailCommon, HttpCase):
             },
         )
         self.assertEqual(response.status_code, 404)
-        call.invalidate_recordset(["artifact_ids"])
         self.assertFalse(call.artifact_ids)
 
     def test_05_recording_routing_rejects_session_token(self):

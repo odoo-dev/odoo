@@ -237,7 +237,6 @@ class TestAttendee(common.SlidesCase):
         """ To check members of the channel after duplication of contact """
         # Adding member
         self.channel._action_add_members(self.customer)
-        self.channel.invalidate_recordset()
 
         # Member count before copy of contact
         member_before = self.env['slide.channel.partner'].search_count([])

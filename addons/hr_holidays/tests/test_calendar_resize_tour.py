@@ -92,7 +92,6 @@ class TestCalendarResizeTour(HttpCase, TestHrHolidaysCommon):
 
         self.start_tour("/odoo", "time_off_resize_month_tour", login="enguerran")
 
-        leave.invalidate_recordset()
         self.assertEqual(
             leave.request_date_to,
             target + timedelta(days=1),

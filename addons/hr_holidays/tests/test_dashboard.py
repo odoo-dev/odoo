@@ -328,7 +328,6 @@ class TestHrEmployeeAllocationDisplay(TestFutureLeavesCommon):
     """ The time off smart button has to subtracts the future leaves linked to an accrual plan. """
 
     def _get_smart_button_values(self):
-        self.employee.invalidate_recordset(['allocation_remaining_display', 'allocation_display'])
         return self.employee.allocation_remaining_display, self.employee.allocation_display
 
     @freeze_time('2026-09-29')

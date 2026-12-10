@@ -42,7 +42,6 @@ class TestMailTrackingDurationMixin(MailTrackingDurationMixinCase):
                     self.assertDictEqual(new.duration_tracking, expected_now, 'Invalidate should not interfere (stored field now anyway)')
 
                 with self.mock_datetime_and_now(now + timedelta(minutes=10)):
-                    new.invalidate_recordset(fnames=['duration_tracking'])
                     self.assertDictEqual(new.duration_tracking, expected_now, 'Since it is stored (19.3+) current time does not change anything on stored data')
 
                 with self.mock_datetime_and_now(now + timedelta(minutes=20)):
@@ -254,7 +253,6 @@ class TestMailThread(MailCommon, TestRecipients):
                 else:
                     bl_record = self.env['mail.blacklist']._add(email_from)
                     self.assertEqual(bl_record.email, exp_email_normalized)
-                    new_record.invalidate_recordset(fnames=['is_blacklisted'])
                     self.assertTrue(new_record.is_blacklisted)
 
                 bl_record.unlink()

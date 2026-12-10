@@ -219,7 +219,6 @@ class TestProductPictureController(HttpCase):
                 self.WebsiteSaleController.resequence_product_image(
                     images[2].id, "first", self.product.id
                 )
-            self.env["product.image"].invalidate_model()
             self.assertListEqual(self._get_product_image_data(), [i1, i2, i3, i4, i5, i6])
 
     def test_resequence_video_replace_first(self):
@@ -233,7 +232,6 @@ class TestProductPictureController(HttpCase):
                 self.WebsiteSaleController.resequence_product_image(
                     images[0].id, "right", self.product.id
                 )
-            self.env["product.image"].invalidate_model()
             self.assertListEqual(self._get_product_image_data(), [i1, i2, i3, i4, i5, i6])
 
     @mute_logger("odoo.addons.html_editor.models.ir_qweb_fields")

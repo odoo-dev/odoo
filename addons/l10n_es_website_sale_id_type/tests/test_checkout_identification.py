@@ -79,7 +79,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
         country_before = self.partner.country_id
         res = self._submit(country_id=self.us.id, state_id=self.california.id)
         self._assert_blocked(res)
-        self.partner.invalidate_recordset(['country_id'])
         self.assertEqual(self.partner.country_id, country_before)
 
     def test_non_eu_with_vat_is_allowed(self):
@@ -111,7 +110,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
             res = self._submit(country_id=self.us.id, state_id=self.california.id, vat='US-123456')
             self.assertNotIn('invalid_fields', res)
             self.assertIn('redirectUrl', res)
-            self.partner.invalidate_recordset(['additional_identifiers'])
             self.assertEqual(self.partner.additional_identifiers, {'ES_PASSPORT': 'PP-1'})
             res = self._submit(
                 country_id=self.us.id, state_id=self.california.id,
@@ -119,7 +117,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
             )
             self.assertNotIn('invalid_fields', res)
             self.assertIn('redirectUrl', res)
-            self.partner.invalidate_recordset(['additional_identifiers'])
             self.assertEqual(self.partner.additional_identifiers, {'ES_PASSPORT': 'PP-1'})
 
     def test_non_eu_new_billing_address_without_identification_is_blocked(self):
@@ -145,7 +142,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
         country_before = self.partner.country_id
         res = self._submit(country_id=self.es.id, state_id=self.canary_state.id)
         self._assert_blocked(res)
-        self.partner.invalidate_recordset(['country_id'])
         self.assertEqual(self.partner.country_id, country_before)
 
     def test_spain_mainland_does_not_require_identification(self):
@@ -170,7 +166,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
         with patch.object(ResPartner, '_l10n_es_ecommerce_is_eu_oss_installed', return_value=True):
             res = self._submit(country_id=self.be.id)
         self._assert_blocked(res)
-        self.partner.invalidate_recordset(['country_id'])
         self.assertEqual(self.partner.country_id, country_before)
 
     def test_eu_country_with_vat_is_allowed_with_oss(self):
@@ -190,7 +185,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
         res = self._submit(country_id=self.es.id, l10n_es_id_type='ES_FOREIGN_ID', ES_FOREIGN_ID='FID-1')
         self.assertNotIn('invalid_fields', res)
         self.assertIn('redirectUrl', res)
-        self.partner.invalidate_recordset(['additional_identifiers'])
         self.assertEqual(self.partner.additional_identifiers.get('ES_FOREIGN_ID'), 'FID-1')
         # The checkout step re-checks the billing address: it must not send the customer back.
         self.assertTrue(self.partner._check_billing_address(order_sudo=self._get_cart()))
@@ -209,7 +203,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
         self._add_to_cart()
         res = self._submit(country_id=self.es.id, l10n_es_id_type='ES_PASSPORT', ES_PASSPORT='PP-1')
         self.assertIn('redirectUrl', res)
-        self.partner.invalidate_recordset(['additional_identifiers'])
         self.assertEqual(
             self.partner.additional_identifiers,
             {'ES_RES_CERT': 'RC-1', 'ES_OTHER_ID': 'OID-1', 'ES_PASSPORT': 'PP-1'},
@@ -217,7 +210,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
 
         res = self._submit(country_id=self.es.id, l10n_es_id_type='ES_OTHER_ID', ES_OTHER_ID='')
         self.assertIn('redirectUrl', res)
-        self.partner.invalidate_recordset(['additional_identifiers'])
         self.assertEqual(
             self.partner.additional_identifiers,
             {'ES_RES_CERT': 'RC-1', 'ES_PASSPORT': 'PP-1'},
@@ -235,7 +227,6 @@ class TestCheckoutIdentification(BaseCommon, HttpCase):
 
         res = self._submit(country_id=self.es.id, l10n_es_id_type='ES_FOREIGN_ID', ES_FOREIGN_ID='FID-1')
         self.assertIn('redirectUrl', res)
-        self.partner.invalidate_recordset(['additional_identifiers'])
         self.assertEqual(
             self.partner.additional_identifiers,
             {'ES_PASSPORT': 'PP-1', 'ES_FOREIGN_ID': 'FID-1'},

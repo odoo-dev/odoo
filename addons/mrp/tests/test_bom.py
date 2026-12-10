@@ -485,7 +485,6 @@ class TestBoM(TestMrpCommon):
         # Use the float_repr to remove extra small decimal (and represent the front-end behavior)
         self.assertEqual(float_repr(float_round(kit_product_qty, precision_digits=precision.digits), precision_digits=precision.digits), '-384.00000')
 
-        self.product_2.invalidate_recordset(['qty_available'])
         kit_product_qty, _ = (self.product_2 + self.product_3).mapped("qty_available")  # With product_3 in the prefetch
         self.assertEqual(float_repr(float_round(kit_product_qty, precision_digits=precision.digits), precision_digits=precision.digits), '-384.00000')
 
@@ -921,7 +920,6 @@ class TestBoM(TestMrpCommon):
         # Add quantities on hand to increase the 'producible_qty'
         self.env['stock.quant']._update_available_quantity(stick, self.stock_location, 2.0)
         self.env['stock.quant']._update_available_quantity(iron, self.stock_location, 3.0)
-        (stick | iron).invalidate_recordset(['free_qty'])
         self.assertEqual(stick.free_qty, 2)
         self.assertEqual(iron.free_qty, 3)
 
@@ -2252,7 +2250,6 @@ class TestBoM(TestMrpCommon):
 
         # simulate resequence from UI (reverse C->D and C->E)
         # (see odoo/addons/web/controllers/main.py:1352)
-        boms.invalidate_recordset()
         # hack warning: the sequence check depends on the prefetching order!
         for i, record in enumerate(boms.browse(boms.ids[i] for i in [0, 1, 3, 2, 4, 5])):
             record.write({'sequence': i})
@@ -2937,7 +2934,6 @@ class TestBoM(TestMrpCommon):
 
         # Delete all existing operations, the copy operations buttons shouldn't be visible if there is none.
         self.env['mrp.routing.workcenter'].search([]).unlink()
-        self.env.invalidate_all()  # no depends on show_copy_operations_button
         self.assertFalse(self.bom_1.show_copy_operations_button, "The copy operations button should be visible even if the current BoM is empty.")
 
     def test_exploded_bom_lines_hierarchy_order(self):

@@ -86,8 +86,6 @@ class TestDigest(TestDigestCommon):
         self.env['res.users'].with_user(self.user_employee)._update_last_login()
         self.env['res.users'].with_user(self.user_admin)._update_last_login()
 
-        self.all_digests.invalidate_recordset()
-
         self.assertEqual(self.digest_1.kpi_res_users_connected_value, 2)
         self.assertEqual(self.digest_2.kpi_res_users_connected_value, 0,
             msg='This KPI is in an other company')

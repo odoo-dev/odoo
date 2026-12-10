@@ -52,14 +52,12 @@ class TestMailingABTesting(TestMailingABTestingCommon):
 
         self.ab_testing_mailing_1.mailing_trace_ids[:10].set_opened()
         self.ab_testing_mailing_2.mailing_trace_ids[:15].set_opened()
-        self.ab_testing_mailing_ids.invalidate_recordset()
 
         self.assertEqual(self.ab_testing_mailing_1.opened_ratio, 66.67)
         self.assertEqual(self.ab_testing_mailing_2.opened_ratio, 50)
 
         with self.mock_mail_gateway():
             self.ab_testing_mailing_2.action_send_winner_mailing()
-        self.ab_testing_mailing_ids.invalidate_recordset()
         winner_mailing = self.ab_testing_campaign.mailing_mail_ids.filtered(lambda mailing: mailing.ab_testing_pc == 100)
         self.assertEqual(winner_mailing.subject, 'A/B Testing V1')
 
@@ -84,14 +82,12 @@ class TestMailingABTesting(TestMailingABTestingCommon):
 
         self.ab_testing_mailing_1.mailing_trace_ids[:10].set_opened()
         self.ab_testing_mailing_2.mailing_trace_ids[:15].set_opened()
-        self.ab_testing_mailing_ids.invalidate_recordset()
 
         self.assertEqual(self.ab_testing_mailing_1.opened_ratio, 66.67)
         self.assertEqual(self.ab_testing_mailing_2.opened_ratio, 50)
 
         with self.mock_mail_gateway(), self.enter_registry_test_mode():
             self.env.ref('mass_mailing.ir_cron_mass_mailing_ab_testing').sudo().method_direct_trigger()
-        self.ab_testing_mailing_ids.invalidate_recordset()
         winner_mailing = self.ab_testing_campaign.mailing_mail_ids.filtered(lambda mailing: mailing.ab_testing_pc == 100)
         self.assertEqual(winner_mailing.subject, 'A/B Testing V1')
 
@@ -128,7 +124,6 @@ class TestMailingABTesting(TestMailingABTestingCommon):
             'subject': 'A/B Testing V2',
             'contact_list_ids': self.mailing_list.ids,
         })
-        ab_mailing_2.invalidate_recordset()
 
         ab_mailing_2.ab_testing_enabled = True
         # Check if the campaign is correctly created with default values
@@ -167,14 +162,12 @@ class TestMailingABTesting(TestMailingABTestingCommon):
 
         self.ab_testing_mailing_1.mailing_trace_ids[:10].set_opened()
         self.ab_testing_mailing_2.mailing_trace_ids[:15].set_opened()
-        self.ab_testing_mailing_ids.invalidate_recordset()
 
         self.assertEqual(self.ab_testing_mailing_1.opened_ratio, 66.67)
         self.assertEqual(self.ab_testing_mailing_2.opened_ratio, 50)
 
         with self.mock_mail_gateway():
             self.ab_testing_mailing_2.action_send_winner_mailing()
-        self.ab_testing_mailing_ids.invalidate_recordset()
         winner_mailing = self.ab_testing_campaign.mailing_mail_ids.filtered(lambda mailing: mailing.ab_testing_pc == 100)
         self.assertEqual(winner_mailing.subject, 'A/B Testing V2')
 

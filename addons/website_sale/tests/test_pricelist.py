@@ -130,7 +130,6 @@ class TestWebsitePriceList(WebsiteSaleCommon):
         )
 
     def get_pl(self, show_visible, current_pl_id, country_code):
-        self.website.invalidate_recordset(["pricelist_ids"])
         pl_ids = self.website._get_pl_partner_order(
             country_code,
             show_visible,

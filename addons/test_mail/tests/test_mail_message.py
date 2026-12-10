@@ -138,7 +138,6 @@ class TestMessageHelpersRobustness(MailCommon, HttpCase):
 
         # do not crash even if removed record
         self.test_records_simple.with_user(self.user_employee).notify_cancel_by_type('email')
-        self.env.invalidate_all()
 
         notifs_by_employee = notifs_by_employee.exists()
         self.assertEqual(len(notifs_by_employee), 3, 'Currently keep notifications for missing records')

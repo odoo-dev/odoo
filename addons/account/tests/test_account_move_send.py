@@ -1515,7 +1515,6 @@ class TestAccountMoveSend(TestAccountMoveSendCommon):
         self.assertIs(kwargs['mail_template'].env.cr, new_cr)
         self.assertTrue(kwargs['mail_template'].env.su, "The sudo flag must be kept on the new cursor")
 
-        self.env.invalidate_all()
         self.assertTrue(invoice.invoice_pdf_report_file)
         self.assertTrue(invoice.message_ids.filtered(lambda m: m.subject == "Sent after commit"))
         self.assertTrue(invoice.is_move_sent)
@@ -1538,7 +1537,6 @@ class TestAccountMoveSend(TestAccountMoveSendCommon):
         ):
             self.env['account.move.send']._generate_and_send_invoices_post_commit(invoice, sending_methods=['email'])
 
-        self.env.invalidate_all()
         self.assertFalse(invoice.ref)
         self.assertFalse(invoice.invoice_pdf_report_file)
         self.assertFalse(invoice.is_move_sent)
@@ -1555,7 +1553,6 @@ class TestAccountMoveSend(TestAccountMoveSendCommon):
         ):
             self.env['account.move.send']._generate_and_send_invoices_post_commit(invoice, sending_methods=['email'])
 
-        self.env.invalidate_all()
         self.assertFalse(invoice.invoice_pdf_report_file)
         self.assertFalse(invoice.is_move_sent)
         self.assertTrue(invoice.sending_data)

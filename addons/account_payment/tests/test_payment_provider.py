@@ -32,7 +32,6 @@ class TestPaymentProvider(AccountPaymentCommon):
                 'type': 'bank',
                 'company_id': child_company.id,
             })
-            provider_duplicated.invalidate_recordset(fnames=['journal_id'])
             self.assertEqual(provider_duplicated.journal_id, bank_journal)
 
     def test_provider_not_available_for_unavailable_pricelists(self):

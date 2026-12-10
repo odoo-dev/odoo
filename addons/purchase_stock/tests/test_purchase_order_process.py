@@ -66,7 +66,6 @@ class TestPurchaseOrderProcess(PurchaseTestCommon):
         purchase_order.picking_ids.button_validate()
         self.assertEqual(purchase_order.picking_ids.move_ids.filtered(lambda l: l.product_id == self.product_2).state, 'done')
         self.assertEqual(self.vendor.purchase_line_ids.mapped('qty_received'), [0.0, 3.0])
-        self.vendor.invalidate_recordset(fnames=['on_time_rate'])
         self.assertEqual(self.vendor.on_time_rate, 100.0)
         purchase_order.picking_ids.move_ids.flush_recordset()
         delay_reports = self.env['vendor.delay.report']._read_group([('partner_id', '=', self.vendor.id)], ['product_id'], ['on_time_rate:sum'])

@@ -700,7 +700,6 @@ class TestMailMessageAccess(MessageAccessCommon):
                     msg.with_user(self.user_public).fetch(['body'])
                 if msg_vals:
                     msg.write(original_vals)
-                    self.env.invalidate_all()
 
         # quick check on controller fetch shared messages of readable documents
         self.authenticate(None, None)

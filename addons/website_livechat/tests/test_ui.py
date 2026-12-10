@@ -70,7 +70,6 @@ class TestLivechatUI(TestLivechatCommon, HttpCase):
         )
 
         # Check that the chat request has been canceled.
-        chat_request.invalidate_recordset()
         self.assertTrue(
             chat_request.livechat_end_dt,
             "The livechat request must be inactive as the visitor started himself a livechat session.",

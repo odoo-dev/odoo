@@ -47,7 +47,6 @@ class TestCallRecording(MailCommon):
                     "raw": b"recording",
                 },
             )
-            artifact.invalidate_recordset(["media_id"])
         return artifact
 
     def test_display_name_distinguishes_calls(self):

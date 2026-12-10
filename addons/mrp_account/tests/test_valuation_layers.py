@@ -458,7 +458,6 @@ class TestMrpValuationStandard(TestBomPriceCommon):
             'company_id': company_2.id,
             'bom_line_ids': [Command.create({'product_id': component.id, 'product_qty': 1})],
         })
-        super_product.invalidate_recordset()
 
         super_product = super_product.with_context(allowed_company_ids=(company_1 + company_2).ids)
         self.assertEqual(super_product.total_value, 500)

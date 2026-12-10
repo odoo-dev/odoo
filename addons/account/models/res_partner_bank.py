@@ -140,6 +140,7 @@ class ResPartnerBank(models.Model):
             account.has_phishing_warnings = bool(account.phishing_warnings)
 
     @api.depends('partner_id')
+    @api.depends_model('res.company', 'partner_id', 'display_qr_code', 'active')
     def _compute_company_qr_code(self):
         # Whether the bank account is held by a company that has enabled the QR codes on its invoices.
         qr_code_by_partner = dict(self.env['res.company']._read_group(

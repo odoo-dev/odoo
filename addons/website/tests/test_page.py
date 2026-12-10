@@ -134,7 +134,6 @@ class TestPage(common.TransactionCase):
         view.with_context(
             lang=website.default_lang_id.code, delay_translations=True,
         ).arch = '<div>Edited</div>'
-        view.invalidate_recordset(['arch_db'])
         self.assertEqual(view.with_context(lang='fr_FR').arch, '<div>Original FR</div>',
                          "confirmed fr_FR translation should still be the stale one")
         self.assertEqual(view.with_context(lang='fr_FR', check_translations=True).arch, '<div>Edited</div>',
@@ -967,7 +966,6 @@ class TestPageInMenu(common.TransactionCase):
 
         properties.is_in_menu = True
         self.assertEqual(len(self._main_menu_entries()), 1, "Switching 'In Menu' on should add the page to the main menu")
-        self.page.invalidate_recordset(['menu_ids', 'is_in_menu'])
         self.assertTrue(self.page.is_in_menu)
 
         properties = self._page_properties()

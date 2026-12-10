@@ -48,8 +48,6 @@ class TestOutOfOffice(TestHrHolidaysCommon):
             'request_date_to': "2024-06-11",
         })
         second_leave.action_approve()
-        # missing dependencies on compute functions
-        self.employee_hruser.invalidate_recordset(["leave_date_to"])
 
         partner = self.employee_hruser.user_id.partner_id
         partner2 = self.user_employee.partner_id
@@ -97,7 +95,6 @@ class TestOutOfOffice(TestHrHolidaysCommon):
             'request_date_to': "2024-06-05",
         }])
         leaves.write({'state': 'validate'})
-        employees.invalidate_recordset(["leave_date_to"])
         self.assertEqual(employees.mapped("leave_date_to"), [date(2024, 6, 7), date(2024, 6, 6)])
 
     @freeze_time('2024-06-04')
@@ -133,10 +130,8 @@ class TestOutOfOffice(TestHrHolidaysCommon):
             "date_to": datetime(2024, 6, 5, 23, 59, 59),
         })
         employee = self.employee_hruser
-        employee.invalidate_recordset(["leave_date_to"])
         self.assertTrue(employee.leave_date_to, "correspondent should be back on office after the public holiday")
         user = employee.user_id
-        user.invalidate_recordset(["leave_date_to"])
         self.assertTrue(user.leave_date_to, "correspondent should be back on office after the public holiday")
 
 

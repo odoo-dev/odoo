@@ -151,7 +151,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         existing_leads[2].probability = 0  # not lost as active
         existing_leads.flush_recordset()
 
-        self.members.invalidate_model(['lead_month_count'])
         self.assertEqual(self.sales_team_1_m3.lead_month_count, 14)
         self.assertEqual(self.sales_team_convert_m1.lead_month_count, 0)
 
@@ -159,7 +158,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         existing_leads[-2:]._handle_salesmen_assignment(user_ids=self.user_sales_manager.ids)
         # commit probability and related fields
         leads.flush_recordset()
-        self.members.invalidate_model(['lead_month_count'])
         self.assertEqual(self.sales_team_1_m3.lead_month_count, 12)
 
         # assignment_max = 0 means opt-out -> no leads should be assigned
@@ -192,7 +190,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         )
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count'])
         self.assertEqual(self.sales_team_1_m1.lead_month_count, 0)  # archived do not get leads
         self.assertEqual(self.sales_team_1_m2.lead_month_count, 0)  # opt-out through assignment_max = 0
         self.assertEqual(self.sales_team_1_m3.lead_month_count, 14)  # ignore actual quota (round(45/30) => +2) + existing 12
@@ -201,7 +198,6 @@ class TestLeadAssign(TestLeadAssignCommon):
             self.env['crm.team'].browse(self.sales_team_1.ids)._action_assign_leads(force_quota=True)
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count'])
         self.assertEqual(self.sales_team_1_m1.lead_month_count, 0)  # archived do not get leads
         self.assertEqual(self.sales_team_1_m2.lead_month_count, 0)  # opt-out through assignment_max = 0
         self.assertEqual(self.sales_team_1_m3.lead_month_count, 16)  # ignore actual quota (round(45/30) => +2) + existing 14 and not capped anymore
@@ -247,7 +243,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         self.assertEqual(len(leads_st1) + len(leads_stc), len(leads))  # Make sure all lead are assigned
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily
@@ -304,7 +299,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         self.assertEqual(len(leads_st1) + len(leads_stc), len(leads))  # Make sure all lead are assigned
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily
@@ -510,7 +504,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         self.assertEqual(len(leads_st3), 314)
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily
@@ -651,7 +644,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         self.assertEqual(existing_leads.team_id, self.sales_team_1, "Team should have lower sequence")
         existing_leads.flush_recordset()
 
-        self.sales_team_1_m1.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertEqual(self.sales_team_1_m1.lead_month_count, 30)
         self.assertEqual(self.sales_team_1_m1.lead_day_count, 30)
 
@@ -783,9 +775,9 @@ class TestLeadAssign(TestLeadAssignCommon):
             'assignment_max': 30,
         })
 
+        leads.team_id = sales_team_4.id
         sales_team_4_m1.lead_month_count = 30
         sales_team_4_m1.lead_day_count = 2
-        leads.team_id = sales_team_4.id
 
         members_data = sales_team_4._assign_and_convert_leads()
         self.assertFalse(members_data,

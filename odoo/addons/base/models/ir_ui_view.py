@@ -410,6 +410,7 @@ actual arch.
                         pass
             view.invalid_locators = invalid_locators
 
+    @api.depends_model('ir.model.data', 'model', 'res_id', 'module', 'name')
     def _compute_xml_id(self):
         xml_ids = collections.defaultdict(list)
         domain = [('model', '=', 'ir.ui.view'), ('res_id', 'in', self.ids)]

@@ -1088,7 +1088,6 @@ class TestTimeRulePipeline(TransactionCase):
         self.assertFalse(outputs.exists())
         self.assertFalse(att.related_leave_ids)
         self.assertAlmostEqual(allocation.number_of_days, 0, places=5)
-        self.cal_emp.invalidate_recordset(['total_overtime'])
         self.assertAlmostEqual(self.cal_emp.total_overtime, 0, places=5)
         vals = self.cal_version.generate_work_entries(date(2022, 12, 12), date(2022, 12, 12))
         self.assertNotIn(self.overtime_type, [v['work_entry_type_id'] for v in vals])
@@ -1924,7 +1923,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 12, 8),
             'check_out': datetime(2022, 12, 12, 12),
         })
-        allocation.invalidate_recordset()
         self.assertAlmostEqual(
             allocation.number_of_days, 9.5, places=5,
             msg="10 initial - 0.5 deducted (4h * 100% / 8h/day) = 9.5 remaining days",
@@ -1957,7 +1955,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 12, 8),
             'check_out': datetime(2022, 12, 12, 12),
         })
-        allocation.invalidate_recordset()
         self.assertAlmostEqual(
             allocation.number_of_days, 9.5, places=5,
             msg="10 - 0.5 (4h deficit / 8h per day) = 9.5 days remaining",
@@ -2209,7 +2206,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 10, 11),   # Saturday
             'check_out': datetime(2022, 12, 10, 17),   # 6h, no schedule -> 6h OT
         })
-        self.cal_emp.invalidate_recordset(['total_overtime'])
         self.assertAlmostEqual(self.cal_emp.total_overtime, 6.0, places=5,
                                msg="6h on Saturday -> 6h OT output -> total_overtime=6")
 
@@ -2782,7 +2778,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 10, 12),
             'check_out': datetime(2022, 12, 10, 16),   # 4h
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.75, places=5,
                                msg="6h total / 8h per day = 0.75d; not 0.25d + 0.75d = 1.0d")
 
@@ -2837,7 +2832,6 @@ class TestTimeRulePipeline(TransactionCase):
         ])
         self.assertTrue(output_atts,
                         "Deficit always proceeds: output attendance created")
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.2, places=5,
                                msg="0.3 - 0.5 = -0.2 (pushed negative)")
 
@@ -2874,7 +2868,6 @@ class TestTimeRulePipeline(TransactionCase):
         self.assertAlmostEqual(self._leaves_hours(output_atts), 4.0, places=5,
                                msg="Output covers the full 4h unworked afternoon slot")
         self.assertEqual(output_atts.work_entry_type_id, gap_type)
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.5, places=5,
                                msg="1.0d - (4h * 100% / 8h_per_day) = 0.5d remaining")
 
@@ -3011,7 +3004,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 12, 8),
             'check_out': datetime(2022, 12, 12, 12),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.25, places=5,
                                 msg="day 1: 0.25 - 0.5 = -0.25")
 
@@ -3021,7 +3013,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 13, 6),
             'check_out': datetime(2022, 12, 13, 20),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.5, places=5,
                                 msg="day 2: -0.25 + 0.75 = 0.5")
 
@@ -3031,7 +3022,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 14, 8),
             'check_out': datetime(2022, 12, 14, 12),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.0, places=5,
                                 msg="day 3: 0.5 - 0.5 = 0.0")
 
@@ -3041,7 +3031,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 15, 8),
             'check_out': datetime(2022, 12, 15, 9),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.875, places=5,
                                 msg="day 4: 0 - 0.875 = -0.875")
 
@@ -3051,7 +3040,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 16, 8),
             'check_out': datetime(2022, 12, 16, 15),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -1.0, places=5,
                                 msg="day 5: -0.875 - 0.125 = -1.0")
 
@@ -3061,7 +3049,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 19, 8),
             'check_out': datetime(2022, 12, 19, 15),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -1.125, places=5,
                                 msg="day 6: -1.0 - 0.125 = -1.125")
 
@@ -3071,7 +3058,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 20, 7),
             'check_out': datetime(2022, 12, 20, 17),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.875, places=5,
                                 msg="day 7: -1.125 + 0.25 = -0.875")
 
@@ -3138,7 +3124,6 @@ class TestTimeRulePipeline(TransactionCase):
         self.assertTrue(alloc, "deficit must create an allocation when none exists")
         self.assertEqual(alloc.date_from, date(2022, 12, 12),
                          "allocation starts on the source attendance date")
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.875, places=5,
                                msg="7h deficit / 8h = -0.875d")
 
@@ -3148,7 +3133,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 13, 6),
             'check_out': datetime(2022, 12, 13, 19),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.25, places=5,
                                msg="5h excess / 8h = +0.625d, net = -0.875 + 0.625 = -0.25d")
 
@@ -3158,7 +3142,6 @@ class TestTimeRulePipeline(TransactionCase):
             'check_in': datetime(2022, 12, 14, 6),
             'check_out': datetime(2022, 12, 14, 19),
         })
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.375, places=5,
                                msg="5h excess / 8h = +0.625d, net = -0.25 + 0.625 = 0.375d")
 
@@ -3178,7 +3161,6 @@ class TestTimeRulePipeline(TransactionCase):
             'state': 'validate',
         })
         self.assertTrue(comp_leave.exists(), "3h leave from 0.375d surplus succeeds")
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.375, places=5,
                                msg="allocation days unchanged; leave consumes virtual balance")
         self.assertAlmostEqual(alloc.virtual_remaining_leaves, 0.0, places=5,
@@ -3225,7 +3207,6 @@ class TestTimeRulePipeline(TransactionCase):
         ])
         self.assertTrue(output_atts,
                         "Deficit always proceeds: output attendance created")
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.5, places=5,
                                msg="1.0 - 0.5 = 0.5 (leave consumed 1.0, deficit takes 0.5 from raw balance)")
 
@@ -3274,10 +3255,8 @@ class TestTimeRulePipeline(TransactionCase):
         ])
         self.assertTrue(output_atts,
                         "Current allocation has balance: deficit must proceed")
-        current_alloc.invalidate_recordset()
         self.assertAlmostEqual(current_alloc.number_of_days, 0.5, places=5,
                                msg="1.0 - 0.5 = 0.5 remaining on current allocation")
-        expired_alloc.invalidate_recordset()
         self.assertAlmostEqual(expired_alloc.number_of_days, 5.0, places=5,
                                msg="Expired allocation must be untouched")
 
@@ -4106,7 +4085,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
         })
         try:
             leave = self._make_leave(datetime(2022, 12, 13, 8), datetime(2022, 12, 13, 14))  # 6h
-            leave.invalidate_recordset()
             self.assertEqual(leave.work_entry_type_id, self.out_type, "Source WET changed to output type")
             self.assertEqual(leave.time_rule_id, rule, "Source time_rule_id set to the firing rule")
             self.assertFalse(leave.source_leave_id, "Source is still top-level (no source_leave_id)")
@@ -4131,7 +4109,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
             leave_b = self._make_leave(  # triggers joint evaluation; leave_b start == threshold point
                 datetime(2022, 12, 13, 10), datetime(2022, 12, 13, 12),
             )
-            leave_b.invalidate_recordset()
             self.assertFalse(self._outputs(leave_a), "leave_a exactly at threshold: no excess, no child")
             self.assertEqual(leave_b.work_entry_type_id, self.out_type,
                              "leave_b entirely excess: type-changed in-place")
@@ -4177,7 +4154,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
         })
         try:
             leave = self._make_leave(datetime(2022, 12, 14, 8), datetime(2022, 12, 14, 14))
-            leave.invalidate_recordset()
             self.assertEqual(leave.work_entry_type_id, self.out_type,
                              "Precondition: source type-changed in-place -> time_rule_id set")
 
@@ -4507,7 +4483,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
         try:
             # leave_a: 3h -> deficit 5h (8h threshold - 3h) -> deducts 5/8 = 0.625d
             self._make_leave(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 11))
-            allocation.invalidate_recordset()
             self.assertAlmostEqual(allocation.number_of_days, 9.375, places=5,
                                    msg="10d - 5h/8h = 9.375d after first leave")
 
@@ -4520,7 +4495,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
 
             # leave_b: 5h fills the deficit slot -> combined 8h -> deficit 0h -> deduction reversal
             self._make_leave(datetime(2022, 12, 12, 11), datetime(2022, 12, 12, 16))
-            allocation.invalidate_recordset()
             self.assertAlmostEqual(allocation.number_of_days, 10.0, places=5,
                                    msg="combined 8h meets threshold → no deficit → prior deduction reversed → 10.0d")
         finally:
@@ -4560,7 +4534,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
             leave = self._make_leave(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 14))  # 6h
             self.assertTrue(self._outputs(leave),
                             "Deficit always proceeds: output leave created")
-            alloc.invalidate_recordset()
             self.assertAlmostEqual(alloc.number_of_days, -0.15, places=5,
                                    msg="0.1 - 0.25 = -0.15 (pushed negative)")
         finally:
@@ -4613,7 +4586,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
         )
         with freeze_time('2022-12-13'):
             self.env['hr.leave']._cron_process_day_undertime_rules()
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, -0.25, places=5,
                                 msg="Undertime pushed allocation to -0.25d via allows_negative")
 
@@ -4622,7 +4594,6 @@ class TestTimeRulePipelineLeaves(TransactionCase):
             self._make_leave(
                 datetime(2022, 12, 13, 8), datetime(2022, 12, 13, 15),
             )
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.125, places=5,
                                 msg="Overtime credited 0.375d, net = -0.25 + 0.375 = 0.125d")
 

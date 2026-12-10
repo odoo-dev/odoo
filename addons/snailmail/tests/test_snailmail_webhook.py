@@ -35,7 +35,6 @@ class TestSnailmailWebhook(SnailmailWebhookCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'accepted', response.content)
 
-        self.test_letter.invalidate_recordset()
         self.assertEqual(self.test_letter.state, 'sent')
         self.assertFalse(self.test_letter.error_code)
 
@@ -53,7 +52,6 @@ class TestSnailmailWebhook(SnailmailWebhookCase):
 
         self.assertEqual(response.status_code, 200)
 
-        self.test_letter.invalidate_recordset()
         self.assertEqual(self.test_letter.state, 'error')
         self.assertEqual(self.test_letter.error_code, 'LETTER_UNDELIVERABLE')
         self.assertEqual(self.test_letter.info_msg.striptags(), 'Recipient moved to a new address')
@@ -110,7 +108,6 @@ class TestSnailmailWebhook(SnailmailWebhookCase):
     def test_partner_address_update_updates_letters(self):
         """Changing partner address updates pending/error letters but not sent ones."""
         def assertLetterAddress(street, zip_code, city):
-            self.test_letter.invalidate_recordset()
             self.assertEqual(self.test_letter.street, street)
             self.assertEqual(self.test_letter.zip, zip_code)
             self.assertEqual(self.test_letter.city, city)

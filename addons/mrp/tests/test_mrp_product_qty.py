@@ -59,7 +59,6 @@ class TestMrpProductQty(TestMrpCommon):
 
         self._create_and_complete_mo(self.product_4, self.bom_1, qty=5.0)
 
-        self.product_4.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             self.product_4.mrp_product_qty, 5.0,
             "After manufacturing 5 units, mrp_product_qty should be 5.0",
@@ -67,7 +66,6 @@ class TestMrpProductQty(TestMrpCommon):
 
         self._create_and_complete_mo(self.product_4, self.bom_1, qty=3.0)
 
-        self.product_4.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             self.product_4.mrp_product_qty, 8.0,
             "After manufacturing 5 + 3 = 8 units total, mrp_product_qty should be 8.0",
@@ -91,13 +89,11 @@ class TestMrpProductQty(TestMrpCommon):
         # This should also produce 4 * 2 = 8 units of byproduct
         self._create_and_complete_mo(self.product_4, self.bom_1, qty=4.0)
 
-        self.product_4.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             self.product_4.mrp_product_qty, 4.0,
             "Main product should show 4.0 manufactured",
         )
 
-        product_byproduct.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             product_byproduct.mrp_product_qty, 8.0,
             "By-product should show 8.0 manufactured (4 MO qty * 2 per unit)",
@@ -110,7 +106,6 @@ class TestMrpProductQty(TestMrpCommon):
         # Plan 10, but only produce 5 — backorder created for the remaining 5
         self._create_and_complete_mo(self.product_4, self.bom_1, qty=10.0, qty_producing=5.0)
 
-        self.product_4.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             self.product_4.mrp_product_qty, 5.0,
             "mrp_product_qty should reflect the 5 actually produced, not the 10 planned",
@@ -138,7 +133,6 @@ class TestMrpProductQty(TestMrpCommon):
         mo.button_mark_done()
         self.assertEqual(mo.state, 'done')
 
-        self.product_4.invalidate_recordset(['mrp_product_qty'])
         self.assertEqual(
             self.product_4.mrp_product_qty, 3.5,
             "mrp_product_qty should convert UoMs: 3 units + 6 units = 3.5 dozen",

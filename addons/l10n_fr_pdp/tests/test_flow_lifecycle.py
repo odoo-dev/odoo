@@ -34,10 +34,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'vat': 'FR23334175221',
         })
         cls.company.partner_id._set_additional_identifier('FR_SIRET', '34057796400026')
-        cls.company.invalidate_recordset([
-            'account_peppol_edi_user',
-            'l10n_fr_f10_enable_reporting',
-        ])
         cls.company._compute_account_peppol_edi_user()
         cls.company._compute_l10n_fr_f10_enable_reporting()
         cls.env.flush_all()
@@ -315,7 +311,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'state': 'sent',
         })
         self._import_flow_10_response(flow, '301')
-        flow.invalidate_recordset(['error_moves_count', 'move_ids', 'payload_id'])
         return invoice, flow, original_payload
 
     def _correct_rejected_invoice(self, invoice):
@@ -1025,12 +1020,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         )
 
         self._run_send_cron('2025-09-20', identifier='FLOW-PURCHASE-WITHOUT-EU-VAT')
-        flow.invalidate_recordset(['state', 'payload_id'])
-        valid_bill.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
-        (invalid_bill + second_invalid_bill).invalidate_recordset([
-            'l10n_fr_pdp_has_error',
-            'l10n_fr_pdp_sent_in_flow_ids',
-        ])
         reported_invoice_ids = [
             invoice_node.findtext('ID')
             for invoice_node in etree.fromstring(flow.payload_id.raw.content).findall(
@@ -1589,7 +1578,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         flow = invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-19')
-        flow.invalidate_recordset(['state', 'payload_id'])
 
         self.assertRecordValues(flow, [{
             'state': 'ready',
@@ -1604,8 +1592,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         flow = invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-20', identifier='FLOW-CRON-DUE-DATE')
-        flow.invalidate_recordset(['state', 'payload_id'])
-        invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
 
         self.assertRecordValues(flow, [{
             'state': 'sent',
@@ -1627,7 +1613,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.assertEqual(flow.error_moves_count, 1)
 
         self._run_send_cron('2025-09-19')
-        flow.invalidate_recordset(['state', 'payload_id'])
 
         self.assertRecordValues(flow, [{
             'state': 'ready',
@@ -1646,9 +1631,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         flow = valid_invoice.l10n_fr_pdp_last_flow_id
         self.assertEqual(flow.error_moves_count, 1)
         self._run_send_cron('2025-09-20', identifier='FLOW-CRON-DUE-DAY')
-        flow.invalidate_recordset(['state', 'payload_id'])
-        valid_invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
-        invalid_invoice.invalidate_recordset(['l10n_fr_pdp_status', 'l10n_fr_pdp_sent_in_flow_ids'])
 
         xml = etree.fromstring(flow.payload_id.raw.content)
         reported_invoice_ids = [
@@ -1700,7 +1682,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
                 }] if status_code == '301' else []
 
                 self._import_flow_10_response(flow, status_code, status_infos)
-                flow.invalidate_recordset(['payload_id'])
 
                 self.assertRecordValues(flow, [{
                     'state': expected_state,
@@ -1737,7 +1718,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.assertEqual(flow._get_moves(), invoice)
         self.assertEqual(flow.error_moves_count, 0)
         self._correct_rejected_invoice(invoice)
-        flow.invalidate_recordset(['rectificative_flow_ids', 'sent_move_ids'])
 
         self.assertEqual(invoice.l10n_fr_pdp_last_flow_id, flow)
         self.assertEqual(flow.sent_move_ids, invoice)
@@ -1770,7 +1750,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         ):
             flow.action_send_from_ui()
 
-        flow.invalidate_recordset(['payload_id'])
         resent_payload = flow.payload_id
         resent_xml = etree.fromstring(flow.payload_id.raw.content)
         self.assertRecordValues(flow, [{
@@ -1793,7 +1772,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         ):
             flow.action_send_from_ui()
 
-        flow.invalidate_recordset(['payload_id'])
         second_resent_xml = etree.fromstring(flow.payload_id.raw.content)
         second_resent_tracking_id = second_resent_xml.findtext('./ReportDocument/Id')
         self.assertIn('_2', second_resent_tracking_id)
@@ -1811,7 +1789,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow = first_invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-20', identifier='FLOW-INITIAL-SENT')
-        initial_flow.invalidate_recordset(['state'])
         self.assertRecordValues(initial_flow, [{'state': 'sent'}])
 
         second_invoice = self._create_reporting_invoice(
@@ -1872,7 +1849,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         self._run_send_cron('2025-09-20', identifier='TRANSACTION-BEFORE-PDP-SEND')
         self._run_send_cron('2025-10-10', identifier='PAYMENT-BEFORE-PDP-SEND')
-        (transaction_flow | payment_flow).invalidate_recordset(['state'])
         self.assertEqual(transaction_flow.state, 'sent')
         self.assertEqual(payment_flow.state, 'sent')
 
@@ -1922,7 +1898,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         # Rectificative flows have no deadline window: the cron must transmit both removals now.
         self._run_send_cron('2025-10-10', identifier='REMOVE-E-INVOICE-FROM-FLOW-10')
-        (transaction_rectificative | payment_rectificative).invalidate_recordset(['state', 'payload_id'])
         self.assertEqual(transaction_rectificative.state, 'sent')
         self.assertEqual(payment_rectificative.state, 'sent')
         self.assertEqual(
@@ -1942,7 +1917,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow = invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-20', identifier='FLOW-INITIAL-SENT')
-        initial_flow.invalidate_recordset(['state'])
         self.assertRecordValues(initial_flow, [{'state': 'sent'}])
         payment = self._register_payment(invoice, '2025-09-25')
         (invoice + payment.move_id)._compute_l10n_fr_pdp_last_flow_id()
@@ -1986,7 +1960,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         )
         initial_flow = invoices[0].l10n_fr_pdp_last_flow_id
         self._run_send_cron('2025-09-20', identifier='B2C-BEFORE-CUSTOMER-VAT')
-        initial_flow.invalidate_recordset(['state'])
         self.assertEqual(initial_flow.state, 'sent')
 
         # The customer gets a French VAT number after the B2C report was sent: the invoices are now
@@ -2004,7 +1977,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         invoices[0].button_draft()
         invoices[1].button_cancel()
 
-        initial_flow.invalidate_recordset(['rectificative_flow_ids'])
         rectificative_flow = initial_flow.rectificative_flow_ids
         # Out of scope, the invoices stay in the sent moves of the initial flow.
         self.assertRecordValues(invoices, [
@@ -2022,7 +1994,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         # The RE differs from the initial flow, so the removal is transmitted.
         self._run_send_cron('2025-09-21', identifier='RE-AFTER-RESET')
-        rectificative_flow.invalidate_recordset(['state'])
         self.assertEqual(rectificative_flow.state, 'sent')
 
     def test_error_moves_are_moved_to_rectificative_flow_when_initial_is_sent(self):
@@ -2039,13 +2010,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.assertEqual(initial_flow.error_moves_count, 1)
 
         self._run_send_cron('2025-09-20', identifier='FLOW-ERRORS-INITIAL-SENT')
-        initial_flow.invalidate_recordset(['state'])
-        valid_invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
-        invalid_invoice.invalidate_recordset([
-            'l10n_fr_pdp_last_flow_id',
-            'l10n_fr_pdp_sent_in_flow_ids',
-            'l10n_fr_pdp_status',
-        ])
         rectificative_flow = invalid_invoice.l10n_fr_pdp_last_flow_id
 
         self._correct_partner(invalid_invoice)
@@ -2077,7 +2041,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow = valid_invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-20', identifier='FLOW-ERRORS-BEFORE-RE')
-        invalid_invoice.invalidate_recordset(['l10n_fr_pdp_last_flow_id'])
         rectificative_flow = invalid_invoice.l10n_fr_pdp_last_flow_id
         self.assertNotEqual(initial_flow, rectificative_flow)
 
@@ -2088,8 +2051,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         self.assertEqual(rectificative_flow.error_moves_count, 0)
 
         self._run_send_cron('2025-09-21', identifier='FLOW-RE-ERROR-FIXED')
-        rectificative_flow.invalidate_recordset(['state'])
-        invalid_invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
 
         self.assertRecordValues(rectificative_flow, [{
             'state': 'sent',
@@ -2107,7 +2068,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow = initial_payment.move_id.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-10-10', identifier='FLOW-PAYMENT-INITIAL-SENT')
-        initial_flow.invalidate_recordset(['state'])
         self.assertRecordValues(initial_flow, [{'state': 'sent'}])
 
         invoice = self._create_reporting_invoice(
@@ -2143,7 +2103,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         invoice.action_post()
         invoice.is_move_sent = True
         self._refresh_pdp_fields(invoice)
-        initial_flow.invalidate_recordset(['rectificative_flow_ids'])
 
         self.assertEqual(invoice.l10n_fr_pdp_last_flow_id, initial_flow)
         self.assertEqual(initial_flow.transmission_type, 'initial')
@@ -2162,7 +2121,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         second_payment = self._register_payment(invoice, '2025-09-18', amount=80.0)
         second_payment_move = second_payment.move_id
-        initial_flow.invalidate_recordset(['rectificative_flow_ids'])
 
         self.assertEqual(second_payment_move.l10n_fr_pdp_last_flow_id, initial_flow)
         self.assertEqual(initial_flow.transmission_type, 'initial')
@@ -2335,7 +2293,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         flow = payment.move_id.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-10-09')
-        flow.invalidate_recordset(['state', 'payload_id'])
 
         self.assertRecordValues(flow, [{
             'report_type': 'payment',
@@ -2356,8 +2313,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         flow = payment_move.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-10-10', identifier='FLOW-PAYMENT-CRON-DUE')
-        flow.invalidate_recordset(['state', 'payload_id'])
-        payment_move.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
 
         self.assertRecordValues(flow, [{
             'report_type': 'payment',
@@ -2490,7 +2445,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow = invoice.l10n_fr_pdp_last_flow_id
 
         self._run_send_cron('2025-09-20', identifier='FLOW-CREDIT-ORIGIN-SENT')
-        invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
         refund = self._create_reporting_credit_note(
             invoice,
             invoice_date='2025-09-04',
@@ -2572,8 +2526,6 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
                 self.env['l10n.fr.pdp.reports.flow']._cron_process_company(self.company)
                 self.env['l10n.fr.pdp.reports.flow']._cron_process_company(self.company)
 
-        flow.invalidate_recordset(['state'])
-        invoice.invalidate_recordset(['l10n_fr_pdp_sent_in_flow_ids'])
         self.assertEqual(send_mock.call_count, 1)
         self.assertEqual(flow.state, 'sent')
         self.assertEqual(invoice.l10n_fr_pdp_sent_in_flow_ids, flow)

@@ -25,7 +25,6 @@ class CreatorCase(common.TransactionCase):
 
     def export(self, value, fields=('value',), context=None):
         record = self.make(value, context=context)
-        self.env.invalidate_all()
         return record._export_rows([f.split('/') for f in fields])
 
 
@@ -44,7 +43,6 @@ class test_xids(CreatorCase):
                 'res_id': record.id,
             }
         )
-        self.env.invalidate_all()
         self.assertEqual(record._export_rows([['id'], ['value']]), [['x', True]])
 
 
@@ -59,7 +57,6 @@ class test_translated_field(CreatorCase):
         self.env['res.lang']._activate_lang('fr_FR')
         record = self.make('english value')
         record.with_context(lang='fr_FR').value = 'valeur française'
-        self.env.invalidate_all()
         self.assertEqual(
             record._export_rows([['value'], ['value@fr_FR'], ['value@en_US']]),
             [['english value', 'valeur française', 'english value']],
@@ -88,7 +85,6 @@ class test_translated_field(CreatorCase):
     def test_export_uninstalled_lang(self):
         """ an unknown/uninstalled language code raises a UserError """
         record = self.make('english value')
-        self.env.invalidate_all()
         with self.assertRaises(UserError):
             record._export_rows([['value@nl_NL']])
 
@@ -329,7 +325,6 @@ class test_m2o(CreatorCase):
     def test_identical(self):
         m2o = self.env['export.integer'].create({'value': 42}).id
         records = self.make(m2o) | self.make(m2o) | self.make(m2o) | self.make(m2o)
-        self.env.invalidate_all()
         xp = [r[0] for r in records._export_rows([['value', 'id']])]
         self.assertEqual(len(xp), 4)
         self.assertRegex(xp[0], '__export__.export_integer_%d_[0-9a-f]{8}' % m2o)
@@ -634,7 +629,6 @@ class test_m2m(CreatorCase):
             .complete_name
             for sub in r.value
         ]
-        self.env.invalidate_all()
 
         self.assertEqual(r._export_rows([['value', 'id']]), [['__t__.record000,__t__.record001,__t__.record010,__t__.record011,__t__.record100']])
         self.assertEqual(r.with_context(import_compat=True)._export_rows([['value', 'id']]), [['__t__.record000,__t__.record001,__t__.record010,__t__.record011,__t__.record100']])

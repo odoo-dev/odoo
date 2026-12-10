@@ -324,6 +324,7 @@ class MailingMailing(models.Model):
         for mass_mailing in self:
             mass_mailing.clicks_ratio = mapped_data.get(mass_mailing.id, 0)
 
+    @api.depends_model('mailing.trace', 'mass_mailing_id', 'trace_status', 'links_click_datetime', 'sent_datetime')
     def _compute_statistics(self):
         """ Compute statistics of the mass mailing """
         for key in (

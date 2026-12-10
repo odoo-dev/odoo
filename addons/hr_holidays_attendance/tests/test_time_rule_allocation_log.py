@@ -87,7 +87,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         self._make_rule()
         # Saturday: 0h scheduled -> all 4h excess
         att = self._make_att(datetime(2022, 12, 10, 8), datetime(2022, 12, 10, 12))
-        att.invalidate_recordset()
 
         output = att.related_leave_ids
         self.assertEqual((output.date_from, output.date_to), (att.check_in, att.check_out),
@@ -108,7 +107,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         # 3h excess (lunch gap 12:00-13:00 + post-17:00 both counted as excess).
         # The output time off is 16:00-19:00, the attendance is unchanged.
         att = self._make_att(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 19))
-        att.invalidate_recordset()
 
         outputs = att.related_leave_ids
         self.assertEqual(len(outputs), 1, "Subsequent case must produce one output (prerequisite)")
@@ -126,7 +124,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         self._make_rule(work_entry_type_id=False)
         # Saturday: 0h scheduled -> 4h excess, all pp-only (no output)
         att = self._make_att(datetime(2022, 12, 10, 8), datetime(2022, 12, 10, 12))
-        att.invalidate_recordset()
         self.assertFalse(att.related_leave_ids, "PP-only must not create output time off")
 
         logs = self._logs()
@@ -170,7 +167,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         # Saturday 4h: R1 tags first, R2 displaces R1 -> R1 enters acc
         att = self._make_att(datetime(2022, 12, 10, 8), datetime(2022, 12, 10, 12))
-        att.invalidate_recordset()
 
         log_r1 = self.env['hr.time.rule.allocation.log'].sudo().search([
             ('allocation_id.work_entry_type_id', '=', alloc_r1.id),
@@ -196,7 +192,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         att.unlink()
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.0, places=5,
                                msg="Deleting in-place source must reverse its allocation credit")
 
@@ -205,7 +200,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         self._make_rule()
         # Monday 08:00-19:00 -> 3h excess (11h worked - 8h expected), output time off created
         att = self._make_att(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 19))
-        att.invalidate_recordset()
         child = att.related_leave_ids
         self.assertEqual(len(child), 1, "Prerequisite")
 
@@ -214,7 +208,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         att.unlink()
 
-        alloc.invalidate_recordset()
         self.assertFalse(child.exists(), "The output time off follows the attendance")
         self.assertAlmostEqual(
             alloc.number_of_days, 0.0, places=5,
@@ -234,7 +227,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         # shorten check_out: source credit reversed, then credited again for the 2h left
         att.write({'check_out': datetime(2022, 12, 10, 10)})
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(
             alloc.number_of_days, 0.25, places=5,
             msg="After write: 2h * 1.0 / 8h = 0.25d, the previous credit is reversed",
@@ -254,7 +246,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         att.with_user(self.emp.user_id).write({'break_duration': 1})
 
         self.assertEqual(att.state, 'draft')
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.0, places=5)
 
     def test_source_write_no_change_when_non_time_field(self):
@@ -267,7 +258,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         # write a non-time field
         att.write({'in_mode': 'kiosk'})
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(
             alloc.number_of_days, days_before, places=5,
             msg="Non-time-field write must not trigger reversal",
@@ -290,7 +280,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         att1.unlink()
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(
             alloc.number_of_days, 1.0, places=5,
             msg="Only att1's 0.5d must be reversed; att2's 1.0d stays",
@@ -336,7 +325,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         leave.action_refuse()
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(
             alloc.number_of_days, 0.0, places=5,
             msg="Refusing the source leave must reverse the allocation credit",
@@ -352,7 +340,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
                                msg="4h excess / 8h = 0.5d")
         self._make_att(datetime(2022, 12, 10, 13), datetime(2022, 12, 10, 15))
         alloc = self._alloc()
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, 0.75, places=5,
                                msg="(4h + 2h) excess / 8h = 0.75d, not 0.25d")
 
@@ -390,7 +377,6 @@ class TestTimeRuleAllocationLog(TransactionCase):
         # Monday 08:00-14:00 (6h worked, 8h expected) -> 2h deficit
         # output attendance created for the missing 2h slot; allocation deducted 2/8 = 0.25d
         att = self._make_att(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 14))
-        att.invalidate_recordset()
 
         output = att.related_leave_ids
         self.assertEqual(len(output), 1, "Deficit rule must create one output time off")
@@ -416,19 +402,16 @@ class TestTimeRuleAllocationLog(TransactionCase):
 
         # Monday 08:00-14:00 (6h worked, 8h expected) -> 2h deficit -> 0.25d deducted
         att = self._make_att(datetime(2022, 12, 12, 8), datetime(2022, 12, 12, 14))
-        att.invalidate_recordset()
 
         output = att.related_leave_ids
         self.assertEqual(len(output), 1, "Prerequisite: deficit output must be created")
 
-        alloc.invalidate_recordset()
         self.assertAlmostEqual(alloc.number_of_days, days_before - 2 / 8, places=5,
                                msg="Allocation must be reduced by 0.25d after deficit output creation")
 
         # delete the source attendance (it deletes the output) -> allocation must be restored
         att.unlink()
 
-        alloc.invalidate_recordset()
         self.assertFalse(output.exists())
         self.assertAlmostEqual(alloc.number_of_days, days_before, places=5,
                                msg="Deleting the source of the deficit output must restore the deducted days")

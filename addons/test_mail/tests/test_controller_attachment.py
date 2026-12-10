@@ -109,7 +109,6 @@ class TestAttachmentController(MailControllerAttachmentCommon):
                         "keep_on_messages": True,
                     },
                 )
-                self.env.invalidate_all()
                 self.assertEqual(attachment.res_model, "mail.message")
                 self.assertEqual(attachment.res_id, message.id)
                 self.assertIn(attachment, message.attachment_ids)

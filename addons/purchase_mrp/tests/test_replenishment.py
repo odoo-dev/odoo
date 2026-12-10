@@ -64,7 +64,6 @@ class TestReplenishment(TestStockCommon):
         self.productA.write({
             'route_ids': [(4, buy.id)],
         })
-        self.env.invalidate_all()
         # Manufacture and Buy routes are set, but Manufacture is first
         self.assertEqual(orderpoint.effective_route_id, manufacture)
         # Manufacture is still the effective route
@@ -72,7 +71,6 @@ class TestReplenishment(TestStockCommon):
         self.assertFalse(orderpoint.effective_vendor_id)
 
         orderpoint.route_id = buy
-        self.env.invalidate_all()
         # Manufacture is the default route, but Buy was set explicitly
         self.assertEqual(orderpoint.effective_route_id, buy)
         self.assertEqual(orderpoint.route_id, buy)
@@ -85,7 +83,6 @@ class TestReplenishment(TestStockCommon):
         self.productA.write({
             'route_ids': [(3, manufacture.id)],
         })
-        self.env.invalidate_all()
         # Manufacture was removed, only Buy remains
         self.assertEqual(orderpoint.effective_route_id, buy)
         self.assertFalse(orderpoint.route_id)

@@ -153,6 +153,7 @@ class AccountAnalyticAccount(models.Model):
         return super()._read_group_postprocess_aggregate(aggregate_spec, raw_values)
 
     @api.depends('line_ids.amount')
+    @api.depends_model('account.analytic.line')
     def _compute_debit_credit_balance(self):
         def convert(amount, from_currency):
             return from_currency._convert(

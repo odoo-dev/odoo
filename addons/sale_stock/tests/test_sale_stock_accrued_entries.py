@@ -752,7 +752,6 @@ class TestAccruedStockSaleOrders(TestSaleCommon):
         sale_order.action_confirm()
         sale_order._create_invoices()
 
-        sale_order.order_line.invalidate_recordset(['qty_invoiced'])
         wizard = self.env['account.accrued.orders.wizard'].with_context(
             active_model='sale.order',
             active_ids=sale_order.ids,

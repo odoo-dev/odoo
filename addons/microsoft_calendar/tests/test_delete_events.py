@@ -34,7 +34,6 @@ class TestDeleteEvents(TestCommon):
 
         self.simple_event.with_user(self.organizer_user).unlink()
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         self.assertFalse(self.simple_event.exists())
         mock_delete.assert_called_once_with(
@@ -49,7 +48,6 @@ class TestDeleteEvents(TestCommon):
 
         self.simple_event.with_user(self.attendee_user).unlink()
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         self.assertFalse(self.simple_event.exists())
         mock_delete.assert_called_once_with(
@@ -64,7 +62,6 @@ class TestDeleteEvents(TestCommon):
 
         self.simple_event.with_user(self.organizer_user).write({'active': False})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         self.assertTrue(self.simple_event.exists())
         self.assertFalse(self.simple_event.active)
@@ -80,7 +77,6 @@ class TestDeleteEvents(TestCommon):
 
         self.simple_event.with_user(self.attendee_user).write({'active': False})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         self.assertTrue(self.simple_event.exists())
         self.assertFalse(self.simple_event.active)
@@ -100,7 +96,6 @@ class TestDeleteEvents(TestCommon):
         # act
         several_simple_events.action_archive()
         self.call_post_commit_hooks()
-        several_simple_events.invalidate_recordset()
 
         # assert
         self.assertFalse(all(e.active for e in several_simple_events))
@@ -322,7 +317,6 @@ class TestDeleteEvents(TestCommon):
         # Try to delete a simple event in Odoo Calendar.
         self.simple_event.with_user(self.organizer_user).unlink()
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         # Ensure that synchronization is paused, delete wasn't called and record doesn't exist anymore.
         self.assertFalse(self.organizer_user.microsoft_synchronization_stopped)

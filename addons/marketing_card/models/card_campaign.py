@@ -94,6 +94,7 @@ class CardCampaign(models.Model):
     content_image2_path = fields.Char('Dynamic Image 2')
 
     @api.depends('card_ids')
+    @api.depends_model('card.card', 'active', 'campaign_id', 'res_id', 'share_status')
     def _compute_card_stats(self):
         self.update({
             'card_count': 0,

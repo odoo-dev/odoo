@@ -246,7 +246,6 @@ class TestPortalAttachment(AccountTestInvoicingHttpCommon):
             },
         )
         self.assertEqual(res.status_code, 200)
-        self.out_invoice.invalidate_recordset(['message_ids'])
         # not messages which are sent by `_post_add_create` in the previous steps
         message = self.out_invoice.message_ids.filtered(lambda m: m.author_id == self.partner_a)
         self.assertEqual(len(message), 1)
@@ -271,7 +270,6 @@ class TestPortalAttachment(AccountTestInvoicingHttpCommon):
             },
         )
         self.assertEqual(res.status_code, 200)
-        self.out_invoice.invalidate_recordset(['message_ids'])
         # not messages which are sent by `_post_add_create` in the previous steps
         messages = self.out_invoice.message_ids.filtered(lambda m: m.author_id == self.partner_a)
         self.assertEqual(len(messages), 2)
@@ -315,7 +313,6 @@ class TestPortalAttachment(AccountTestInvoicingHttpCommon):
             },
         )
         self.assertEqual(res.status_code, 200)
-        self.out_invoice.invalidate_recordset(['message_ids'])
         # not messages which are sent by `_post_add_create` in previous steps
         messages = self.out_invoice.message_ids.filtered(lambda m: m.author_id == self.partner_a)
         self.assertEqual(len(messages), 3)

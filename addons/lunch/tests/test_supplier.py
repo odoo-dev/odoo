@@ -263,7 +263,6 @@ env['lunch.supplier'].browse([{self.supplier_kothai.id}])._send_auto_email()""")
 
         # Test _compute_available_today flow (datetime.datetime object)
         with self.mock_datetime_and_now(self.monday_1pm):
-            self.supplier_pizza_inn.invalidate_recordset(['available_today'])
             self.assertTrue(self.supplier_pizza_inn.available_today)
 
         # Test _compute_available_on_date flow (datetime.date object)

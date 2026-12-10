@@ -164,6 +164,7 @@ class StockLot(models.Model):
         for prod_lot in self:
             prod_lot.display_complete = prod_lot.id or self.env.context.get('display_complete')
 
+    @api.depends_model('stock.move.line', 'location_dest_usage', 'lot_id', 'move_id.picking_code', 'picking_code', 'picking_id', 'produce_line_ids.lot_id', 'state')
     def _compute_delivery_ids(self):
         delivery_ids_by_lot = self._find_delivery_ids_by_lot()
         for lot in self:
@@ -226,6 +227,10 @@ class StockLot(models.Model):
 
     @api.depends('quant_ids', 'quant_ids.quantity')
     @api.depends_context('owner_id', 'package_id', 'to_date', 'location', 'warehouse_id', 'allowed_company_ids', 'owners')
+    @api.depends_model('stock.quant', 'location_id', 'owner_id', 'package_id')
+    @api.depends_model('stock.move.line', 'location_dest_id', 'location_id', 'lot_id', 'move_id.date', 'owner_id', 'quantity_product_uom', 'state')
+    @api.depends_model('stock.location', 'location_id')
+    @api.depends_model('stock.warehouse', 'active', 'company_id', 'view_location_id')
     def _product_qty(self):
         domain_quant_loc, _, _, domain_move_in_loc, domain_move_out_loc = self.env['product.product']._get_domain_locations()
         owner_id = self.env.context.get('owner_id')

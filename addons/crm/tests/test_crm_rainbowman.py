@@ -284,7 +284,6 @@ class TestCrmLeadRainbowmanMessages(TestCrmCommon):
                 )
 
         with self.mock_datetime_and_now(jan4):
-            all_leads.invalidate_recordset(['duration_tracking'])
             # test lead rainbowman messages (leads with expected revenues)
             last_30_days_cases = [
                 (self.user_sales_manager, 650, 'Boom! Team record for the past 30 days.'),
@@ -408,7 +407,6 @@ class TestCrmLeadRainbowmanMessages(TestCrmCommon):
             },
         )
         iter_leads = iter(leads)
-        leads.invalidate_recordset(['duration_tracking'])
         for deal_closing_time, expected_messages in cases:
             with self.mock_datetime_and_now(deal_closing_time):
                 for sales_user in sales_users:

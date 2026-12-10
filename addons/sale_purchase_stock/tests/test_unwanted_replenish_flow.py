@@ -131,7 +131,6 @@ class TestWarnUnwantedReplenish(common.TransactionCase):
         self.assertFalse(self.orderpoint_B.unwanted_replenish, 'Orderpoint B is set to unwanted_replenish')
         #Update Orderpoint A
         self.env.company.horizon_days = 20
-        self.orderpoint_A.invalidate_recordset(fnames=['lead_horizon_date'])
         self.orderpoint_A._compute_qty_to_order_computed()
         self.assertFalse(self.orderpoint_A.unwanted_replenish, 'Orderpoint A shall not be set to unwanted_replenish')
 

@@ -31,7 +31,6 @@ class TestCreateEvents(TestCommon):
         # act
         record = self.env["calendar.event"].with_user(self.organizer_user).create(self.simple_event_values)
         self.call_post_commit_hooks()
-        record.invalidate_recordset()
 
         # assert
         mock_insert.assert_not_called()
@@ -331,7 +330,6 @@ class TestCreateEvents(TestCommon):
         # Try to create a simple event in Odoo Calendar.
         record = self.env["calendar.event"].with_user(self.organizer_user).create(self.simple_event_values)
         self.call_post_commit_hooks()
-        record.invalidate_recordset()
 
         # Ensure that synchronization is paused, insert wasn't called and record is waiting to be synced.
         self.assertFalse(self.organizer_user.microsoft_synchronization_stopped)
@@ -373,7 +371,6 @@ class TestCreateEvents(TestCommon):
             # Sync microsoft calendar, considering that ten minutes were passed after the event creation.
             self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
             self.call_post_commit_hooks()
-            event.invalidate_recordset()
 
             # Assert that insert function was not called and check last_sync_date variable value.
             mock_insert.assert_not_called()
@@ -406,7 +403,6 @@ class TestCreateEvents(TestCommon):
         self.organizer_user.with_user(self.organizer_user).sudo().restart_microsoft_synchronization()
         self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
         self.call_post_commit_hooks()
-        event.invalidate_recordset()
 
         # Assert that the event got synchronized with Microsoft (through mock).
         self.assertEqual(event.microsoft_id, "123")
@@ -550,7 +546,6 @@ class TestCreateEvents(TestCommon):
         mock_get_events.return_value = (MicrosoftEvent([self.response_from_outlook_organizer]), None)
         self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
         self.call_post_commit_hooks()
-        record.invalidate_recordset()
 
         # Check that Microsoft insert was called exactly once
         mock_insert.assert_called_once()
@@ -628,7 +623,6 @@ class TestCreateEvents(TestCommon):
         # Sync calendar with Microsoft
         self.user_employee.with_user(self.user_employee).sudo()._sync_microsoft_calendar()
         self.call_post_commit_hooks()
-        record.invalidate_recordset()
         mock_insert.assert_called_once()
 
         self.assertEqual(record.microsoft_id, event_id, "The Microsoft ID should be assigned correctly.")
@@ -699,8 +693,6 @@ class TestCreateEvents(TestCommon):
         mock_get_events.return_value = (MicrosoftEvent([self.response_from_outlook_organizer, self.response_from_outlook_organizer_1]), None)
         self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
         self.call_post_commit_hooks()
-        record.invalidate_recordset()
-        record2.invalidate_recordset()
 
         # Check that Microsoft insert was called exactly once
         mock_insert.assert_called()
@@ -723,7 +715,7 @@ class TestCreateEvents(TestCommon):
             )
             self.assertFalse(any_calendar_synchronized)
             self.organizer_user.microsoft_synchronization_stopped = True
-            event = self.env['calendar.event'].with_user(self.organizer_user).create({
+            self.env['calendar.event'].with_user(self.organizer_user).create({
                 'name': "Odoo Local Event",
                 'start': datetime(2024, 1, 1, 11, 0),
                 'stop': datetime(2024, 1, 1, 13, 0),
@@ -750,7 +742,6 @@ class TestCreateEvents(TestCommon):
             # Synchronize the user's calendar and call post commit hooks for analyzing the API calls.
             self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
             self.call_post_commit_hooks()
-            event.invalidate_recordset()
             mock_insert.assert_not_called()
 
     @patch.object(MicrosoftCalendarService, 'get_events')
@@ -788,7 +779,6 @@ class TestCreateEvents(TestCommon):
             # Our event must be synchronized normally in the first synchronization of the user.
             self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
             self.call_post_commit_hooks()
-            event.invalidate_recordset()
             mock_insert.assert_called_once()
             self.assertEqual(mock_insert.call_args[0][0]['subject'], event.name)
 
@@ -850,7 +840,6 @@ class TestCreateEvents(TestCommon):
                 self.env.cr.postcommit.run()  # run the actual sync synchronously
                 self.assertEqual(mock_insert.call_count, expected_insert_count)
 
-        events.invalidate_recordset()  # postcommit used a different cursor, invalidate to force re-fetch the values from DB
         self.assertTrue(
             all(events.mapped('microsoft_id')),
             "This event should be synced. It was written to after the user's microsoft_last_sync_date."

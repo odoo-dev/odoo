@@ -246,7 +246,6 @@ class TestSurveyController(common.TestSurveyCommon, HttpCase):
         self.assertEqual(res.history[0].cookies.get(cookie_key), first_answer.access_token)
 
         res = self._access_start(survey)
-        survey.invalidate_recordset(['user_input_ids'])
         self.assertEqual(survey.user_input_ids, first_answer,
             "Attendee should resume their participation to the current run",
         )

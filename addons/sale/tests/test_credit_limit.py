@@ -61,7 +61,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
         self.assertEqual(self.partner_a.with_company(company2).credit_to_invoice, 0.0)
         sale_order.action_confirm()
 
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertEqual(self.partner_a.with_company(company2).credit_to_invoice, 1000.0)
         partner_a_multi_company = self.partner_a.with_context(
             allowed_company_ids=[self.env.company.id, company2.id]
@@ -94,7 +93,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         # Make sure partner_a's credit_to_invoice includes the newly confirmed SO.
         sale_order.action_confirm()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertEqual(self.partner_a.credit, 0.0)
         self.assertEqual(self.partner_a.credit_to_invoice, 1000.0)
 
@@ -178,12 +176,10 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
         # Make sure partner_a's credit_to_invoice includes the newly confirmed SO in the correct
         # currency
         order.action_confirm()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 0.0, "credit_to_invoice": 55.0}])
 
         # Make sure the invoice amount is converted correctly for the warning
         invoice = order._create_invoices(final=True)
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertEqual(
             invoice.partner_credit_warning,
             "partner_a has reached its credit limit of: $\xa050.00\n"
@@ -192,7 +188,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         # Make sure the invoice amount is converted correctly for the partner.credit computation
         invoice.action_post()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 55.0, "credit_to_invoice": 0.0}])
 
     def test_invoice_independent_of_credit_to_invoice(self):
@@ -216,7 +211,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         # Make sure partner_a's credit_to_invoice includes the newly confirmed SO.
         sale_order.action_confirm()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 0.0, "credit_to_invoice": 1000.0}])
 
         invoice = self.env["account.move"].create({
@@ -251,7 +245,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
         )
 
         invoice.action_post()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 2000.0, "credit_to_invoice": 1000.0}])
 
     def test_credit_limit_and_warning_overinvoiced_sales_order(self):
@@ -277,14 +270,12 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
             order.action_confirm()
 
         # Make sure partner_a's credit_to_invoice includes the newly confirmed SOs.
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 0.0, "credit_to_invoice": 2000.0}])
 
         # Invoice 1 of the SOs.
         sale_order = sale_orders[0]
         self.assertEqual(sale_order.with_context(credit_limit=True).amount_to_invoice, 1000.0)
         invoice = sale_order._create_invoices(final=True)
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertEqual(invoice.amount_total, 1000.0)
         # Modify the amount of the invoice to be greater than the amount of the (single) SO.
         invoice.invoice_line_ids[0].price_unit = 2000.0
@@ -300,7 +291,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         # Check that confirming the invoice changes the credit amounts as described above.
         invoice.action_post()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 2000.0, "credit_to_invoice": 1000.0}])
 
     def test_credit_limit_delivered_invoice_policy(self):
@@ -327,7 +317,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         # Confirming it hides the warning, but the customer is now committed to it.
         order.action_confirm()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         order.invalidate_recordset(["partner_credit_warning"])
         self.assertFalse(order.partner_credit_warning)
         self.assertRecordValues(
@@ -412,7 +401,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
 
         invoices = orders._create_invoices()
         invoices.action_post()
-        company_a.invalidate_recordset()
         self.assertFalse(company_a.credit_to_invoice)
         self.assertEqual(company_a.credit, 1200.0)
 
@@ -447,7 +435,6 @@ class TestSaleOrderCreditLimit(TestSaleCommon):
         )
 
         sale_orders[0].action_close_invoicing()
-        self.partner_a.invalidate_recordset(["credit", "credit_to_invoice"])
         self.assertRecordValues(self.partner_a, [{"credit": 0.0, "credit_to_invoice": 0.0}])
 
         sale_orders[1].invalidate_recordset(["partner_credit_warning"])

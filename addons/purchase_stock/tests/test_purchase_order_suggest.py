@@ -678,7 +678,6 @@ class TestPurchaseOrderSuggest(PurchaseTestCommon, HttpCase):
         self.assertEqual(product.monthly_demand, 0)
         self.assertEqual(product.with_context(warehouse_id=self.warehouse.id).monthly_demand, 0)
         self._create_and_process_delivery_at_date([(product, 4)])
-        product.invalidate_recordset(['monthly_demand'])
         self.assertEqual(product.monthly_demand, 4)
         self.assertEqual(product.with_context(warehouse_id=self.warehouse.id).monthly_demand, 4)
 

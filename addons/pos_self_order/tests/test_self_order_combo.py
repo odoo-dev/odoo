@@ -900,7 +900,6 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
             "Re-parenting a foreign combo child through relations_uuid_mapping must be refused")
         self.assertFalse(self.env['pos.order'].search([('uuid', '=', order_uuid)]),
             msg="The refused order must not be created")
-        external_child.invalidate_recordset()
         self.assertEqual(external_child.combo_parent_id, original_parent,
             msg="The rolled-back request must leave the external combo child untouched")
         self.assertEqual(external_child.order_id, first_order,
@@ -930,7 +929,6 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
             "Re-parenting a foreign combo child through raw combo_line_ids must be refused")
         self.assertFalse(self.env['pos.order'].search([('uuid', '=', order_uuid)]),
             msg="The refused order must not be created")
-        external_child.invalidate_recordset()
         self.assertEqual(external_child.combo_parent_id, original_parent,
             msg="The rolled-back request must leave the external combo child untouched")
         self.assertEqual(external_child.order_id, first_order,

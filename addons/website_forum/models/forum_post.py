@@ -235,6 +235,7 @@ class ForumPost(models.Model):
                 post.relevancy = 0
 
     @api.depends_context('uid')
+    @api.depends_model('forum.post.vote', 'post_id', 'user_id', 'vote')
     def _compute_user_vote(self):
         votes = self.env['forum.post.vote'].sudo().search_fetch([('post_id', 'in', self._ids), ('user_id', '=', self.env.uid)], ['vote', 'post_id'])
         mapped_vote = {v.post_id.id: v.vote for v in votes}

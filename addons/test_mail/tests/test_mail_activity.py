@@ -605,7 +605,6 @@ class TestActivitySystray(TestActivityCommon, HttpCase):
         with self.assertRaises(exceptions.AccessError):  # should not raise a MissingError
             self.test_activities_removed.with_user(self.user_admin).read(['summary'])
 
-        self.env.invalidate_all()
         test_with_removed = self.env['mail.activity'].search([
             ('id', 'in', self.test_activities.ids),
             ('res_model', '=', self.test_lead_records._name),

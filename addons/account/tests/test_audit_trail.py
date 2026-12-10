@@ -398,7 +398,6 @@ class TestAuditTrailAttachment(AccountTestInvoicingHttpCommon):
             first_attachment.unlink()
 
         # Print a second time the invoice, it generates a new attachment
-        invoice.invalidate_recordset()
         second_attachment = self._send_and_print(invoice)
         self.assertNotEqual(first_attachment, second_attachment)
 

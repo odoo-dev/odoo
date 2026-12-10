@@ -1684,7 +1684,6 @@ class TestNoThread(MailCommon, TestRecipients):
         self.assertEqual(formatted['record_name'], test_record.name)
 
         test_record.write({'name': 'Just Test'})
-        message.invalidate_recordset(['record_name'])
         formatted = Store().add(message, "_store_message_fields")._build_result()["mail.message"][0]
         self.assertEqual(formatted['default_subject'], 'Just Test')
         self.assertEqual(formatted['record_name'], 'Just Test')

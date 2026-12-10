@@ -147,6 +147,7 @@ class ProjectProject(models.Model):
                 ))
 
     @api.depends('timesheet_ids', 'timesheet_encode_uom_id')
+    @api.depends_model('account.analytic.line', 'product_uom_id', 'project_id', 'unit_amount')
     def _compute_total_timesheet_time(self):
         timesheets_read_group = self.env['account.analytic.line']._read_group(
             [('project_id', 'in', self.ids)],

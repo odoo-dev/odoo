@@ -73,5 +73,4 @@ class TestLiveChatResUsers(TransactionCase):
         self.assertEqual(user.livechat_expertise_ids, expertise_1)
 
         user.with_user(user).write({"livechat_expertise_ids": [Command.link(expertise_2.id)]})
-        self.env.invalidate_all()
         self.assertEqual(user.livechat_expertise_ids, expertise_1 + expertise_2)

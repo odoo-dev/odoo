@@ -181,6 +181,8 @@ class StockPackage(models.Model):
                     package.company_id = package.child_package_ids[0].company_id
 
     @api.depends('child_package_dest_ids')
+    @api.depends_model('stock.move.line', 'picking_id', 'result_package_id', 'state')
+    @api.depends_model('stock.package', 'package_dest_id')
     def _compute_picking_ids(self):
         children_by_dest_pack, all_pack_ids = self._get_all_children_package_dest_ids()
         groups = self.env['stock.move.line']._read_group(

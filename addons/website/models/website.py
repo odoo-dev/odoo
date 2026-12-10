@@ -229,6 +229,7 @@ class Website(models.CachedModel):
         for website in self:
             website.language_count = len(website.language_ids)
 
+    @api.depends_model('website.menu', 'website_id', 'parent_id', 'sequence')
     def _compute_menu(self):
         # prefetch all accessible menus at once
         all_menus = self.env['website.menu'].search_fetch(Domain('website_id', 'in', self.ids))

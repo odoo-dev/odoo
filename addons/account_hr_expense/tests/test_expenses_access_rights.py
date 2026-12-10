@@ -99,7 +99,6 @@ class TestAccountExpensesAccessRights(TestAccountExpenseCommon):
             expense_as_accountant.tax_ids = self.tax_purchase_b
 
         self.post_expenses(expense)
-        expense_as_accountant.invalidate_recordset()
         with self.assertRaises(UserError):
             expense_as_accountant.account_id = self.company_data['default_account_expense']
         with self.assertRaises(UserError):

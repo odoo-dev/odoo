@@ -137,7 +137,6 @@ class TestMassMailing(TestMassMailCommon):
 
         # simulate a click
         self.gateway_mail_trace_click(mailing, recipients[0], 'https://www.odoo.be')
-        mailing.invalidate_recordset()
         self.assertMailingStatistics(mailing, expected=5, delivered=5, sent=5, opened=1, clicked=1)
 
         # simulate a bounce

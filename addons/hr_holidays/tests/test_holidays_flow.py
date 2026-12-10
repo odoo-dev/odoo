@@ -198,7 +198,6 @@ class TestHolidaysFlow(TestHrHolidaysCommon):
                             'hr_holidays: refuse should lead to refuse state')
             # Check left days: 2 days left again
 
-            hol_status_2_employee_group.invalidate_model(['max_leaves'])
             _check_holidays_status(hol_status_2_employee_group, self.employee_emp, 2.0, 0.0, 2.0, 2.0)
 
             self.assertEqual(hol2.state, 'refuse',

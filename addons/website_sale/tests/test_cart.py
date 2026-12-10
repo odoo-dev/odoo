@@ -724,7 +724,6 @@ class TestWebsiteSaleCart(ProductVariantsCommon, WebsiteSaleCommon, HttpCase):
         })
         self.product.company_id = branch_a
         with self.mock_request(website=website):
-            branch_a.invalidate_recordset()
             data = (
                 WebsiteSaleComboConfiguratorController().website_sale_combo_configurator_get_data(
                     date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),

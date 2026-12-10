@@ -69,7 +69,6 @@ class TestLeadAssignPerf(TestLeadAssignCommon):
         self.assertEqual(len(leads_st1) + len(leads_stc), len(leads))  # Make sure all lead are assigned
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily
@@ -112,7 +111,6 @@ class TestLeadAssignPerf(TestLeadAssignCommon):
         self.assertEqual(len(leads_st1) + len(leads_stc), 100)
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily
@@ -194,7 +192,6 @@ class TestLeadAssignPerf(TestLeadAssignCommon):
         self.assertEqual(leads.user_id, sales_teams.member_ids)
 
         # salespersons assign
-        self.members.invalidate_model(['lead_month_count', 'lead_day_count'])
         self.assertMemberAssign(self.sales_team_1_m1, 2)  # 45 max on one month -> 2 daily
         self.assertMemberAssign(self.sales_team_1_m2, 1)  # 15 max on one month -> 1 daily
         self.assertMemberAssign(self.sales_team_1_m3, 1)  # 15 max on one month -> 1 daily

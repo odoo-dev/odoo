@@ -362,7 +362,6 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
             hol.with_user(self.user_hrmanager_id).action_approve()
 
-            work_entry_type.invalidate_model(['max_leaves'])
             self._check_holidays_status(work_entry_type, self.employee_emp, 2.0, 2.0, 0.0, 0.0)
 
     @mute_logger('odoo.models.unlink', 'odoo.addons.mail.models.mail_mail')
@@ -1563,7 +1562,6 @@ class TestLeaveRequests(TestHrHolidaysCommon):
                 self.assertFalse(employee.filtered_domain([('is_absent', '=', True)]))
                 current_leave.with_user(self.user_hrmanager_id).action_approve()
 
-            employee.invalidate_recordset(fnames=["is_absent", "current_work_entry_type_id"])
             self.assertTrue(employee.is_absent)
             self.assertEqual(employee.current_work_entry_type_id, current_leave.work_entry_type_id)
             self.assertFalse(employee.filtered_domain([('is_absent', '=', False)]))
@@ -2856,13 +2854,11 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
         # Assert the original time off was split correctly
         # It should now only cover Feb 23 (1 day) and Feb 27 (1 day)
-        leave1.invalidate_recordset(['number_of_days', 'request_date_to'])
         self.assertEqual(leave1.request_date_to, date(2026, 2, 23),
             "Leave 1 should have been shortened to end before the training.")
         self.assertEqual(leave1.number_of_days, 1.0,
             "Leave 1 duration should have been updated to 1 day.")
 
-        leave2.invalidate_recordset(['number_of_days', 'request_date_to'])
         self.assertEqual(leave2.request_date_from, date(2026, 2, 27),
             "Leave 2 should have been shortened to start after the training.")
         self.assertEqual(leave2.number_of_days, 1.0,
@@ -2936,7 +2932,6 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
         self.assertTrue(calendar_leave.exists(), "Calendar leaves should not be unlinked on error")
 
-        hourly_leave.invalidate_recordset()
         self.assertEqual(hourly_leave.state, 'validate')
 
     def test_flexible_schedule_hourly_leave_days(self):

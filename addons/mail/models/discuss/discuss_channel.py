@@ -437,6 +437,7 @@ class DiscussChannel(models.Model):
 
     @api.depends_context("uid", "guest")
     @api.depends("channel_member_ids")
+    @api.depends_model("discuss.channel.member", "guest_id", "partner_id")
     def _compute_self_member_id(self):
         member_by_channel = {
             channel: self.env["discuss.channel.member"].browse(member_id)

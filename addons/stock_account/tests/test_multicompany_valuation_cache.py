@@ -62,7 +62,6 @@ class TestMultiCompanyValuationCache(TransactionCase):
         # Each scope, computed on its own
         self.product.invalidate_recordset(['avg_cost'])
         self.assertEqual(self._avg_cost(self.company_a), 10.0)
-        self.product.invalidate_recordset(['avg_cost'])
         self.assertEqual(self._avg_cost(both), 25.0)
 
         # A single-company read must not be handed back to a multi-company one

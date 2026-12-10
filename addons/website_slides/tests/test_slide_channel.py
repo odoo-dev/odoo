@@ -101,8 +101,6 @@ class TestSlidesManagement(slides_common.SlidesCase, HttpCase):
         } for i in [3, 4]])
 
         self.assertEqual(channel.slide_content_ids, slide_1 | slide_2 | slide_3 | slide_4)
-        # force recompute next slide based on added slides
-        memberships.invalidate_recordset(fnames=['next_slide_id'])
 
         for membership in memberships:
             for slide in channel.slide_content_ids:
@@ -121,8 +119,6 @@ class TestSlidesManagement(slides_common.SlidesCase, HttpCase):
                     'partner_id': membership.partner_id.id,
                     'completed': True
                 })
-
-                membership.invalidate_recordset(fnames=['next_slide_id'])
 
             # we have gone through all the content, next slide should be False
             self.assertFalse(membership.next_slide_id)
@@ -165,11 +161,10 @@ class TestSlidesManagement(slides_common.SlidesCase, HttpCase):
     def test_merging_partners_with_course_memberships(self):
         """ Test merging partners with course memberships """
         course_1, course_2 = self.env['slide.channel'].create([{'name': 'Course 1'}, {'name': 'Course 2'}])
-        partner_1, partner_2, partner_3 = partners = self.env['res.partner'].create([
+        partner_1, partner_2, partner_3 = self.env['res.partner'].create([
             {'name': 'Partner 1', 'email': 'partner1@example.com'},
             {'name': 'Partner 2', 'email': 'partner2@example.com'},
             {'name': 'Partner 3', 'email': 'partner3@example.com'}])
-        partners.invalidate_recordset(fnames=['slide_channel_ids'])
         course_1.sudo()._action_add_members(partner_1 | partner_2)
         course_2.sudo()._action_add_members(partner_1 | partner_3)
         wizard = self.env['base.partner.merge.automatic.wizard'].create({})
@@ -435,7 +430,6 @@ class TestSequencing(slides_common.SlidesCase):
         self.slide_2.write({'sequence': 8})
         self.slide_3.write({'sequence': 3})
 
-        self.channel.invalidate_recordset()
         self.assertEqual([s.id for s in self.channel.slide_ids], [self.slide.id, self.slide_3.id, self.category.id, self.slide_2.id])
         self.assertEqual(self.slide.sequence, 1)
 

@@ -98,5 +98,4 @@ class TestUnexpectedAmount(AccountTestInvoicingCommon):
 
         # If we posted the one with the abnormal date, then the other one becomes abnormal
         move_october2._post(soft=False)
-        move_october.invalidate_recordset(['abnormal_date_warning'])
         self.assertTrue(move_october.abnormal_date_warning)

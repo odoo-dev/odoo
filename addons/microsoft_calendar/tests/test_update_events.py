@@ -50,7 +50,6 @@ class TestUpdateEvents(TestCommon):
         # act
         self.simple_event.write({"name": "my new simple event"})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         # assert
         mock_patch.assert_not_called()
@@ -68,7 +67,6 @@ class TestUpdateEvents(TestCommon):
         # act
         res = self.simple_event.with_user(self.organizer_user).write({"name": "my new simple event"})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         # assert
         self.assertTrue(res)
@@ -121,7 +119,6 @@ class TestUpdateEvents(TestCommon):
         # act
         res = self.simple_event.with_user(self.attendee_user).write({"name": "my new simple event"})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         # assert
         self.assertTrue(res)
@@ -1478,7 +1475,6 @@ class TestUpdateEvents(TestCommon):
         # Try to update a simple event in Odoo Calendar.
         self.simple_event.with_user(self.organizer_user).write({"name": "updated simple event"})
         self.call_post_commit_hooks()
-        self.simple_event.invalidate_recordset()
 
         # Ensure that synchronization is paused, delete wasn't called and record is waiting to be synced again.
         self.assertFalse(self.organizer_user.microsoft_synchronization_stopped)
@@ -1529,7 +1525,6 @@ class TestUpdateEvents(TestCommon):
         })
         new_event = self.env["calendar.event"].search([("id", ">", event.id)])
         self.call_post_commit_hooks()
-        new_event.invalidate_recordset()
 
         # Ensure that the event was deleted and recreated with the new organizer and the organizer listed as attendee.
         mock_delete.assert_any_call(
@@ -1681,7 +1676,6 @@ class TestUpdateEvents(TestCommon):
         # match the pattern — this must NOT trigger the destructive recreation path.
         self.organizer_user.with_user(self.organizer_user).sudo()._sync_microsoft_calendar()
 
-        recurrence.invalidate_recordset()
         all_events_after = recurrence.calendar_event_ids.sorted(key=lambda r: r.start)
 
         self.assertEqual(

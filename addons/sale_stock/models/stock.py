@@ -17,6 +17,7 @@ class StockMove(models.Model):
     sale_line_id = fields.Many2one('sale.order.line', 'Sale Line', index='btree_not_null')
 
     @api.depends('sale_line_id.invoice_lines.parent_state', 'is_valued')
+    @api.depends_model('account.move.line', 'cogs_origin_id.sale_line_ids')
     def _compute_cogs_aml_ids(self):
         super()._compute_cogs_aml_ids()
         amls = self.env['account.move.line'].search([

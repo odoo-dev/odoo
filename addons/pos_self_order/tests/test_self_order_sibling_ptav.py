@@ -136,7 +136,6 @@ class TestSelfOrderSiblingPtav(SelfOrderCommonTest):
             response = self._post_order_json([self.premium_ptav.id, self.free_ptav.id])
         self.assertIn("error", response)
 
-        sequence.invalidate_recordset(["number_next_actual"])
         self.assertEqual(sequence.number_next_actual, next_number)
 
     def test_archived_no_variant_value_kept_on_existing_line(self):

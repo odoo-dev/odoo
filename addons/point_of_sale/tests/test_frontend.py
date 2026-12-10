@@ -83,7 +83,6 @@ class TestPointOfSaleHttpCommon(AccountTestInvoicingHttpCommon):
         env.company.account_default_pos_receivable_account_id = cls.account_receivable
         env['ir.default'].set('res.partner', 'property_account_receivable_id', cls.account_receivable.id, company_id=main_company.id)
         # Pricelists are set below, do not take demo data into account
-        env['res.partner'].sudo().invalidate_model(['property_product_pricelist', 'specific_property_product_pricelist'])
         # remove the all specific values for all companies only for test
         env.cr.execute('UPDATE res_partner SET specific_property_product_pricelist = NULL')
 

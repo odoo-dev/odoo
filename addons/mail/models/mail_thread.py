@@ -234,6 +234,7 @@ class MailThread(models.AbstractModel):
         return [('id', 'in', followers.subselect(SQL('res_id')))]
 
     @api.depends('message_follower_ids')
+    @api.depends_model('mail.followers', 'partner_id', 'res_id', 'res_model')
     def _compute_message_is_follower(self):
         followers = self.env['mail.followers'].sudo().search_fetch(
             [('res_model', '=', self._name), ('res_id', 'in', self.ids), ('partner_id', '=', self.env.user.partner_id.id)],
@@ -254,6 +255,7 @@ class MailThread(models.AbstractModel):
         # use `in` query to avoid reading thousands of potentially followed objects
         return [('id', 'in', followers.subselect(SQL('res_id')))]
 
+    @api.depends_model('mail.message', 'model', 'res_id')
     def _compute_has_message(self):
         self.env['mail.message'].flush_model()
         self.env.cr.execute("""

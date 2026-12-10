@@ -362,6 +362,7 @@ class ResUsers(models.Model):
 
     @api.depends('employee_ids')
     @api.depends_context('company', 'uid')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'user_id')
     def _compute_company_employee(self):
         """Compute ``employee_id``: the user's employee in the current company (``env.company``).
 

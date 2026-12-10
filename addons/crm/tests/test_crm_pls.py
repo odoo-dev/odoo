@@ -504,7 +504,6 @@ class TestCrmPls(CrmPlsCommon):
         # remove all pls fields
         self.env['ir.config_parameter'].sudo().set_str("crm.pls_fields", None)
         Lead._cron_update_automated_probabilities()
-        self.env.invalidate_all()
 
         self.assertEqual(tools.float_compare(leads[3].automated_probability, 34.38, 2), 0)
         self.assertEqual(tools.float_compare(leads[8].automated_probability, 50.0, 2), 0)
@@ -512,7 +511,6 @@ class TestCrmPls(CrmPlsCommon):
         # check if the probabilities are the same with the old param
         self.env['ir.config_parameter'].sudo().set_str("crm.pls_fields", "country_id,state_id,email_state,phone_state,source_id")
         Lead._cron_update_automated_probabilities()
-        self.env.invalidate_all()
 
         self.assertEqual(tools.float_compare(leads[3].automated_probability, 4.21, 2), 0)
         self.assertEqual(tools.float_compare(leads[8].automated_probability, 0.23, 2), 0)

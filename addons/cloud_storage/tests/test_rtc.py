@@ -127,7 +127,6 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
             with self.assertBus([]):
                 response = self._recording_request(mimetype="audio/ogg")
             self.assertEqual(response.status_code, 200)
-            self.call_history.invalidate_recordset(["artifact_ids"])
             artifact = self.call_history.artifact_ids
             self.assertEqual(len(artifact), 1)
             self.assertEqual(artifact.recording_started_by_id, self.user_employee)
@@ -169,7 +168,6 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
             ):
                 completed = self._recording_request("complete")
             self.assertEqual(completed.status_code, 204)
-            artifact.invalidate_recordset(["recording_upload_pending"])
             self.assertFalse(artifact.recording_upload_pending)
             mail = self.assertMailMailWRecord(
                 artifact,
@@ -187,7 +185,6 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
         with self.mock_mail_gateway(), self.assertBus([]):
             response = self._recording_request(mimetype="text/plain")
             self.assertEqual(response.status_code, 400)
-            self.call_history.invalidate_recordset(["artifact_ids"])
             self.assertFalse(self.call_history.artifact_ids)
             self.assertFalse(self._new_mails)
 
@@ -195,7 +192,6 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
         with self.mock_mail_gateway(), self.assertBus([]):
             response = self._recording_request(method="GET", mimetype="audio/ogg")
             self.assertEqual(response.status_code, 405)
-            self.call_history.invalidate_recordset(["artifact_ids"])
             self.assertFalse(self.call_history.artifact_ids)
             self.assertFalse(self._new_mails)
 
@@ -203,7 +199,6 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
         with self.mock_mail_gateway(), self.assertBus([]):
             response = self._recording_request("complete")
             self.assertEqual(response.status_code, 404)
-            self.call_history.invalidate_recordset(["artifact_ids"])
             self.assertFalse(self.call_history.artifact_ids)
             self.assertFalse(self._new_mails)
 
@@ -219,6 +214,5 @@ class TestCloudStorageRtc(MailCommon, HttpCase):
                     with self.subTest(endpoint=endpoint, token=token):
                         response = self._recording_request(endpoint, token=token)
                         self.assertEqual(response.status_code, 404)
-            self.call_history.invalidate_recordset(["artifact_ids"])
             self.assertFalse(self.call_history.artifact_ids)
             self.assertFalse(self._new_mails)

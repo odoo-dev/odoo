@@ -97,7 +97,6 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         order_with_code = self._create_order(
             [self._line(self.whiteboard_pen_product, 1, 100)], applied_codes=['PROMO10'],
         )
-        card.invalidate_recordset()
         history = card.history_ids.filtered(lambda h: h.order_id == order_with_code.id)
         self.assertEqual(sum(history.mapped('issued')), 10.0, "The with_code rule should earn its points once the code is applied")
         self.assertEqual(card.points, 10.0)
@@ -116,11 +115,9 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         })
 
         self._create_order([self._line(self.whiteboard_pen_product, 1, 100)], pricelist_id=other_pricelist.id)
-        card.invalidate_recordset()
         self.assertEqual(card.points, 0.0, "No points should be issued with a pricelist the program doesn't allow")
 
         self._create_order([self._line(self.whiteboard_pen_product, 1, 100)], pricelist_id=program_pricelist.id)
-        card.invalidate_recordset()
         self.assertEqual(card.points, 100.0)
 
     def test_points_cost_recomputed_not_trusted(self):
@@ -285,7 +282,6 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         origin_order = self._create_order([
             self._line(gift_card_product, 1, 50, card_id=card.id),
         ])
-        card.invalidate_recordset()
         self.assertEqual(card.points, 50.0)
 
         refund_order = self._create_order(
@@ -296,7 +292,6 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
             is_refund=True,
         )
 
-        card.invalidate_recordset()
         history = card.history_ids.filtered(lambda h: h.order_id == refund_order.id)
         self.assertEqual(sum(history.mapped('used')), 50.0, "Refunding the gift card sale should debit the card")
         self.assertEqual(card.points, 0.0)
@@ -387,7 +382,6 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
             is_refund=True,
         )
 
-        card.invalidate_recordset()
         refund_history = card.history_ids.filtered(lambda h: h.order_id == refund_order.id)
         # Half the order refunded: reverse half of both earned (70) and spent (150).
         self.assertEqual(sum(refund_history.mapped('used')), 35.0)

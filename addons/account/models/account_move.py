@@ -1480,6 +1480,7 @@ class AccountMove(models.Model):
             move.reversal_move_count = len(move.reversal_move_ids)
 
     @api.depends('commercial_partner_id')
+    @api.depends_model('account.move.line', 'account_id', 'parent_state', 'company_id', 'partner_id', 'reconciled', 'balance', 'amount_residual', 'amount_residual_currency', 'currency_id', 'date', 'move_id.name', 'payment_id', 'ref')
     def _compute_payments_widget_to_reconcile_info(self):
 
         for move in self:
@@ -2375,6 +2376,7 @@ class AccountMove(models.Model):
             move.invoice_incoterm_placeholder = move.company_id.incoterm_id.display_name if move.company_id.incoterm_id else _('Define a default in the settings')
 
     @api.depends('partner_id', 'invoice_date', 'amount_total')
+    @api.depends_model('account.move', 'partner_id', 'move_type', 'company_id', 'currency_id', 'state', 'invoice_date', 'amount_total', 'date')
     def _compute_abnormal_warnings(self):
         """Assign warning fields based on historical data.
 

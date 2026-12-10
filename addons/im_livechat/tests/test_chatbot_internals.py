@@ -46,7 +46,6 @@ class ChatbotCase(MailCommon, chatbot_common.ChatbotCase):
                          "should be flagged as forward operator child.")
 
         self.step_no_operator_dispatch.write({'triggering_answer_ids': [(6, 0, [self.step_dispatch_pricing.id])]})
-        self.chatbot_script.script_step_ids.invalidate_recordset(['is_forward_operator_child'])
 
         self.assertEqual([step.is_forward_operator_child for step in self.chatbot_script.script_step_ids],
                          [False, False, False, False, False, False, False, False, False, True, False, False, False, False, False, False, False],
@@ -444,7 +443,6 @@ class ChatbotCase(MailCommon, chatbot_common.ChatbotCase):
         )
         self.env["mail.presence"]._update_presence(bob_user)
         # Force the recomputation of `available_operator_ids` after bob becomes online
-        self.livechat_channel.invalidate_recordset(["available_operator_ids"])
         self.assertTrue(self.livechat_channel.available_operator_ids)
         self.assertEqual(
             self.env["im_livechat.channel.rule"]

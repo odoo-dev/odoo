@@ -294,7 +294,6 @@ class TestDiscussChannelInvite(HttpCase, MailCommon):
                 email_to_all=["alfred@test.com"],
                 author=bob.partner_id,
             )
-        pending_member.invalidate_recordset(["invitation_sent_dt"])
         self.assertGreater(pending_member.invitation_sent_dt, first_sent_dt)
         # Members who already joined have no invitation left to resend.
         with self.assertRaises(JsonRpcException), self.mock_mail_gateway():
@@ -330,7 +329,6 @@ class TestDiscussChannelInvite(HttpCase, MailCommon):
                 email_to_all=["joel@test.com"],
                 author=bob.partner_id,
             )
-        group_chat.invalidate_recordset(["channel_member_ids"])
         self.assertEqual(
             group_chat.channel_member_ids.partner_id, bob.partner_id + joel.partner_id
         )
@@ -344,14 +342,12 @@ class TestDiscussChannelInvite(HttpCase, MailCommon):
         self.url_open(
             f"{group_chat.invitation_url}?email_token={hash_sign(self.env, 'mail.invite_email', 'joel@test.com')}"
         )
-        joel_member.invalidate_recordset(["invitation_sent_dt"])
         self.assertTrue(joel_member.invitation_sent_dt, "the link was opened by bob, not joel")
         self.authenticate("joel", "joel")
         self.make_jsonrpc_request(
             "/discuss/channel/mark_as_read",
             {"channel_id": group_chat.id, "last_message_id": group_chat.message_ids[:1].id},
         )
-        joel_member.invalidate_recordset(["invitation_sent_dt"])
         self.assertFalse(joel_member.invitation_sent_dt)
 
     def test_11_only_members_can_send_the_invitation_link_again(self):

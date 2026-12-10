@@ -359,7 +359,6 @@ class TestLoyalty(TransactionCase):
         product = reward.discount_line_product_id
         translations = {"en_US": "Test Discount EN", "fr_FR": "Test Discount FR"}
         reward._update_field_translations("description", translations)
-        product.invalidate_recordset(["name"])
         self.assertEqual(product.with_context(lang="en_US").name, "Test Discount EN")
         self.assertEqual(product.with_context(lang="fr_FR").name, "Test Discount FR")
 
@@ -385,7 +384,6 @@ class TestLoyalty(TransactionCase):
         between the written balance and the current one in the card's history.
         """
         card = self.env["loyalty.card"].create({"program_id": self.program.id, "points": 100})
-        self.env.invalidate_all()
         self.assertEqual(card.points, 100, "The balance should be stored in the history")
         self.assertRecordValues(card.history_ids, [{"issued": 100, "used": 0}])
 

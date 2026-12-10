@@ -470,7 +470,6 @@ class TestAccessFeatures(common.SlidesCase):
             'is_published': True,
             'enroll_group_ids': [(4, self.ref('base.group_user'))]
         })
-        channel.invalidate_model(['partner_ids'])
         self.assertEqual(channel.partner_ids, user_employees.mapped('partner_id'))
 
         new_user = self.env['res.users'].create({
@@ -478,7 +477,6 @@ class TestAccessFeatures(common.SlidesCase):
             'login': 'NewUser',
             'group_ids': [(6, 0, [self.ref('base.group_user')])]
         })
-        channel.invalidate_model()
         self.assertEqual(channel.partner_ids, user_employees.mapped('partner_id') | new_user.partner_id)
 
         new_user_2 = self.env['res.users'].create({
@@ -486,10 +484,8 @@ class TestAccessFeatures(common.SlidesCase):
             'login': 'NewUser2',
             'group_ids': [(5, 0)]
         })
-        channel.invalidate_model()
         self.assertEqual(channel.partner_ids, user_employees.mapped('partner_id') | new_user.partner_id)
         new_user_2.write({'group_ids': [(4, self.ref('base.group_user'))]})
-        channel.invalidate_model()
         self.assertEqual(channel.partner_ids, user_employees.mapped('partner_id') | new_user.partner_id | new_user_2.partner_id)
 
         new_user_3 = self.env['res.users'].create({
@@ -497,7 +493,6 @@ class TestAccessFeatures(common.SlidesCase):
             'login': 'NewUser3',
             'group_ids': [(5, 0)]
         })
-        channel.invalidate_model()
         self.assertEqual(channel.partner_ids, user_employees.mapped('partner_id') | new_user.partner_id | new_user_2.partner_id)
         self.env.ref('base.group_user').write({'user_ids': [(4, new_user_3.id)]})
         channel.invalidate_model()

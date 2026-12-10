@@ -1310,7 +1310,6 @@ class TestCowViewSaving(TestViewSavingCommon, HttpCase):
 
         self.env['ir.module.module']._load_module_terms(['website'], ['en_US', 'fr_BE', 'es_ES'], overwrite=True)
 
-        specific_view.invalidate_model(['arch_db', 'arch'])
         self.assertEqual(specific_view.with_context(lang='fr_BE').arch, '<div>bonjour</div>',
                          "loading module translation copy translation from base to specific view")
         self.assertEqual(specific_view.with_context(lang='fr_BE', check_translations=True).arch, '<div>salut</div>',
@@ -1324,7 +1323,6 @@ class TestCowViewSaving(TestViewSavingCommon, HttpCase):
 
         self.env['ir.module.module']._load_module_terms(['website'], ['nl_NL'], overwrite=True)
 
-        specific_view.invalidate_model(['arch_db', 'arch'])
         self.assertEqual(specific_view.with_context(lang='fr_BE').arch, '<div>bonjour</div>',
                          "loading module translation for a specific language should not remove existing translations for other languages")
         self.assertEqual(specific_view.with_context(lang='fr_BE', check_translations=True).arch, '<div>salut</div>',
@@ -1343,7 +1341,6 @@ class TestCowViewSaving(TestViewSavingCommon, HttpCase):
         specific_view = self.base_view._get_specific_views() - self.base_view
 
         # generic view without website_id but with website for request
-        self.base_view.invalidate_recordset()
         self.assertIn('to_translate', self.base_view.with_context(lang='en_US', edit_translations=True, website_id=website.id).arch)
         self.assertIn('translated', self.base_view.with_context(lang='fr_BE', edit_translations=True, website_id=website.id).arch)
         self.base_view.invalidate_recordset()

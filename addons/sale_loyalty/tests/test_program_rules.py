@@ -428,7 +428,7 @@ class TestProgramRules(TestSaleCouponCommon, PaymentCommon):
             ]
         })
         # Invalidate total_order_count
-        self.immediate_promotion_program.invalidate_recordset(["order_count", "total_order_count"])
+        self.immediate_promotion_program.invalidate_recordset(["total_order_count"])
         self._auto_rewards(order, self.immediate_promotion_program)
         msg = "The promo offer shouldn't have been applied as the number of uses is exceeded"
         self.assertEqual(len(order.order_line.ids), 1, msg)

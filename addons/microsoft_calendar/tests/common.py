@@ -491,7 +491,6 @@ class TestCommon(HttpCase):
                     "microsoft_recurrence_master_id": "REC123",
                 })
             self.recurrence.invalidate_recordset()
-            self.recurrence.calendar_event_ids.invalidate_recordset()
 
             self.recurrent_events = self.recurrence.calendar_event_ids.sorted(key=lambda r: r.start)
             self.recurrent_events_count = len(self.recurrent_events)

@@ -177,6 +177,5 @@ class TestProjectPortalAccess(TestProjectSharingCommon, HttpCase):
                     self.assertEqual(new_task.partner_phone, '6789')
                 else:
                     self.assertIn('phone : 6789', str(new_task.description))
-                    new_task.invalidate_recordset(['partner_phone'])
                     self.assertEqual(new_task.partner_phone, '12345')
             users.unlink()

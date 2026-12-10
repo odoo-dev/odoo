@@ -35,7 +35,6 @@ class TestMultiCalendar(TestCommon, MailCase):
             )
         )
         self.call_post_commit_hooks()
-        event.invalidate_recordset()
 
         mock_get_events.return_value = (
             MicrosoftEvent([dict(
@@ -65,13 +64,11 @@ class TestMultiCalendar(TestCommon, MailCase):
         mock_insert.return_value = (event_id, event_iCalUId)
         event = self.env["calendar.event"].create(self.simple_event_values)
         self.call_post_commit_hooks()
-        event.invalidate_recordset()
         mock_insert.assert_called_once()
 
         # act - Move the event to the secondary calendar
         event.write({"calendar_id": self.secondary_calendar.id})
         self.call_post_commit_hooks()
-        event.invalidate_recordset()
 
         # assert - Ensure that the event was deleted from Outlook
         mock_delete.assert_called_once_with(

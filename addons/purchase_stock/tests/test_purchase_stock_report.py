@@ -360,7 +360,6 @@ class TestPurchaseStockReports(TestReportsCommon):
         receipt02.move_ids.picked = True
         receipt02.button_validate()
 
-        (receipt01 | receipt02).move_ids.invalidate_recordset()
         data = self.env['vendor.delay.report'].formatted_read_group(
             [('partner_id', '=', self.partner.id)],
             ['product_id'],

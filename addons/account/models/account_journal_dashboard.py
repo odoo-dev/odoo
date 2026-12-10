@@ -280,6 +280,10 @@ class AccountJournal(models.Model):
             'date': odoo_format_date(self.env, activity_data['date_deadline']),
         }
 
+    @api.depends_model('account.journal', 'company_id')
+    @api.depends_model('account.move', 'journal_id', 'company_id')
+    @api.depends_model('mail.activity', 'res_id', 'res_model', 'summary', 'date_deadline', 'activity_type_id', 'active')
+    @api.depends_model('mail.activity.type', 'name', 'category')
     def _get_json_activity_data(self):
         today = fields.Date.context_today(self)
         activities = defaultdict(list)

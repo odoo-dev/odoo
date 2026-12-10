@@ -87,7 +87,6 @@ class TestActivityMixin(TestActivityCommon):
             self.test_record.invalidate_recordset(['activity_ids'])
             self.assertEqual(self.test_record.activity_user_id, self.user_employee)
 
-            self.test_record.invalidate_recordset()
             self.assertEqual(self.test_record.activity_ids, act1 | act2 | act3)
 
             # Perform todo activities for admin

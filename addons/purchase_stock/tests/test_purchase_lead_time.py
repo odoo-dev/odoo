@@ -431,7 +431,6 @@ class TestPurchaseLeadTime(PurchaseTestCommon):
         self.assertEqual(len(po_line.order_id), 1)
 
         self.mock_date.today.return_value = fields.Date.today() + timedelta(days=2)
-        self.env.invalidate_all()
         self.env['stock.rule'].run_scheduler()
         po_line02 = self.env['purchase.order.line'].search([('product_id', '=', product.id)])
         self.assertEqual(po_line02, po_line, 'The orderpoint execution should not create a new POL')

@@ -416,7 +416,6 @@ class TestMailSchedule(EventMailCommon):
 
         # execute event reminder scheduler explicitly after its schedule date
         new_end = self.event_date_end + relativedelta(hours=2)
-        (attendees + new_attendee).invalidate_recordset(['event_date_range'])
         self.execute_event_cron(freeze_date=new_end)
 
         # check that scheduler is finished

@@ -42,7 +42,6 @@ class TestWebsiteSaleCheckoutSteps(WebsiteSaleCommon):
 
         # Load translations without overwrite
         IrModuleModule._load_module_terms(["website_sale"], ["fr_FR"])
-        CheckoutStep.invalidate_model(["name"])
         self.assertEqual(
             website_1_step_FR.name,
             "Pay in French",
@@ -56,7 +55,6 @@ class TestWebsiteSaleCheckoutSteps(WebsiteSaleCommon):
 
         # Load translations with overwrite
         IrModuleModule._load_module_terms(["website_sale"], ["fr_FR"], overwrite=True)
-        CheckoutStep.invalidate_model(["name"])
         self.assertEqual(
             website_1_step_FR.name,
             "Payment (FR)",

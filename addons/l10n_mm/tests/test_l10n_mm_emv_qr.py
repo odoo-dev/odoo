@@ -74,7 +74,6 @@ class TestL10nMMEmvQrCode(AccountTestInvoicingCommon):
 
         # QR codes disabled on the company: its bank account hides the QR settings.
         company.display_qr_code = False
-        company_bank.invalidate_recordset(['company_qr_code'])
         self.assertFalse(company_bank.company_qr_code)
 
     def test_emv_qr_vals(self):
@@ -175,11 +174,9 @@ class TestL10nMMEmvQrCode(AccountTestInvoicingCommon):
 
         with self.assertRaises(ValidationError, msg="The Merchant ID of an MMQR code must be 16 digits long."):
             self.acc_emv_mm.proxy_value = '123456789012345'
-        self.acc_emv_mm.invalidate_recordset()
 
         with self.assertRaises(ValidationError, msg="The Merchant ID of an MMQR code must only contain digits."):
             self.acc_emv_mm.proxy_value = '12345678901234AB'
-        self.acc_emv_mm.invalidate_recordset()
 
         with self.assertRaises(ValidationError, msg="The Terminal ID of an MMQR code must be at most 25 digits long."):
             self.acc_emv_mm.l10n_mm_terminal_id = '0' * 26

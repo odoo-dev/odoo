@@ -268,7 +268,6 @@ class TestMrpAccount(TestBomPriceCommon, TestMrpCommon):
         delivery.action_confirm()
         self.bom_1.sudo().bom_line_ids = self.bom_1.bom_line_ids[1]  # setup master-data
         self.bom_1.sudo().type = 'phantom'  # setup master-data
-        self.dining_table.invalidate_recordset()
         delivery.button_validate()
         self.assertEqual(delivery.move_ids.product_id, self.bom_1.bom_line_ids.product_id)
         self.assertEqual(delivery.state, 'assigned')

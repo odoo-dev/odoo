@@ -2821,7 +2821,6 @@ class TestStockFlowPostInstall(TestStockCommon):
         delivery.move_ids.picked = True
         delivery.button_validate()
 
-        sn.invalidate_recordset(fnames=['partner_ids'])
         self.assertEqual(sn.partner_ids[0], partner)
 
     def test_several_sm_with_same_product_and_backorders(self):

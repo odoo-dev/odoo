@@ -191,6 +191,5 @@ class TestHrAttendanceKiosk(HttpCase):
             'token': self.company_B.attendance_kiosk_key,
             'mode': 'manual',
         })
-        self.env.invalidate_all()
         self.assertEqual(self.company_B.attendance_kiosk_mode, 'manual')
         self.assertEqual(main_company.attendance_kiosk_mode, 'barcode_manual')

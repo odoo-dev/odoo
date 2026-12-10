@@ -536,7 +536,6 @@ class TestPurchase(AccountTestInvoicingCommon):
 
         # Switch to the company A and check that the vendor list is still the same
         product = product.with_context(allowed_company_ids=[company_a.id])
-        self.env.invalidate_all()
         self.assertEqual(product.seller_ids.partner_id, self.partner_a)
         self.assertEqual(product.seller_ids.company_id, company_a)
 
