@@ -1018,10 +1018,26 @@ class Field[T, C]:
                     for inv_field in Model.pool.field_inverses[field]:
                         yield tuple(field_seq) + (inv_field,)
 
+                # archiving a record modifies the x2many fields filtering it
+                # out, except for self, as its cache contains inactive records
+                if (
+                    not (field is self and not index)
+                    and (active_field := field.resolve_active(registry))
+                    and not (Model0._transient and not registry[field.comodel_name]._transient)
+                ):
+                    yield tuple(field_seq) + (active_field,)
+
                 if check_precompute and field.type == 'many2one':
                     check_precompute = False
 
                 model_name = field.comodel_name if field.relational else None
+
+    def resolve_active(self, registry: Registry) -> Field | None:
+        """ Return the field ``active`` of the comodel when ``self`` is stored
+        and reading it filters out inactive records, i.e., when archiving a
+        record modifies the value of ``self``.
+        """
+        return None
 
     ############################################################################
     #

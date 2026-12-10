@@ -143,9 +143,6 @@ class ProductTemplateAttributeLine(models.Model):
         if not values.get('active', True):
             values['value_ids'] = [Command.clear()]
         res = super().write(values)
-        if 'active' in values:
-            self.env.flush_all()
-            self.env['product.template'].invalidate_model(['attribute_line_ids'])
         # If coming from `create`, no need to update the values and the variants
         # before all lines are created.
         if self.env.context.get('update_product_template_attribute_values', True):

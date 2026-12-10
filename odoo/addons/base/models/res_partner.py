@@ -991,15 +991,6 @@ class ResPartner(models.Model):
     def write(self, vals):
         self._clean_additional_identifiers(vals)
         if vals.get('active') is False:
-            # DLE: It should not be necessary to modify this to make work the ORM. The problem was just the recompute
-            # of partner.user_ids when you create a new user for this partner, see test test_70_archive_internal_partners
-            # You modified it in a previous commit, see original commit of this:
-            # https://github.com/odoo/odoo/commit/9d7226371730e73c296bcc68eb1f856f82b0b4ed
-            #
-            # RCO: when creating a user for partner, the user is automatically added in partner.user_ids.
-            # This is wrong if the user is not active, as partner.user_ids only returns active users.
-            # Hence this temporary hack until the ORM updates inverse fields correctly.
-            self.invalidate_recordset(['user_ids'])
             users = self.env['res.users'].sudo().search([('partner_id', 'in', self.ids), ('active', '=', True)])
             if users:
                 if users.sudo(False).has_access('write'):

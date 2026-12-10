@@ -584,6 +584,36 @@ class TestOrmComputeSudo(models.Model):
             record.name_for_uid = self.env.user.name
 
 
+class TestOrmArchiveParent(models.Model):
+    """ Model with fields depending on an x2many field with inactive records. """
+    _name = 'test_orm.archive.parent'
+    _description = 'Test ORM Archive Parent'
+
+    name = fields.Char()
+    line_ids = fields.One2many('test_orm.archive.line', 'parent_id')
+    line_count = fields.Integer(compute='_compute_line_count', store=True)
+    line_names = fields.Char(compute='_compute_line_names')
+
+    @api.depends('line_ids')
+    def _compute_line_count(self):
+        for parent in self:
+            parent.line_count = len(parent.line_ids)
+
+    @api.depends('line_ids.name')
+    def _compute_line_names(self):
+        for parent in self:
+            parent.line_names = ",".join(parent.line_ids.sorted('name').mapped('name'))
+
+
+class TestOrmArchiveLine(models.Model):
+    _name = 'test_orm.archive.line'
+    _description = 'Test ORM Archive Line'
+
+    name = fields.Char()
+    parent_id = fields.Many2one('test_orm.archive.parent')
+    active = fields.Boolean(default=True)
+
+
 class TestOrmMulti_Compute_Inverse(models.Model):
     """ Model with the same inverse method for several fields. """
     _name = 'test_orm.multi_compute_inverse'

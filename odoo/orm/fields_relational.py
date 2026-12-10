@@ -647,6 +647,13 @@ class _RelationalMulti(_Relational[tuple['IdType', ...]]):
         if self.required:
             setup_warning(self, "required not enforced, use @api.constrains that locks comodel records")
 
+    def resolve_active(self, registry):
+        # computed and related fields are recomputed by their own dependencies
+        comodel = registry[self.comodel_name]
+        if self.store and comodel._active_name and self.context.get('active_test', True):
+            return comodel._fields[comodel._active_name]
+        return None
+
     def _update_inverse(self, records, value):
         new_id = value.id
         assert not new_id, "Field._update_inverse can only be called with a new id"

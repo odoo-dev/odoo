@@ -5939,3 +5939,25 @@ class TestCompanyDependent(TransactionCase):
                              f'Please override the unlink method of {comodel_field.comodel_name} and do the ORM on '
                              f'delete cascade logic and remove/override the ondelete="cascade" of {comodel_field}'),
                         )
+
+
+class TestArchiveDependencies(TransactionCase):
+    """ Fields depending on x2many fields with inactive records. """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.parent = cls.env['test_orm.archive.parent'].create({'name': 'parent'})
+        cls.lines = cls.env['test_orm.archive.line'].create([
+            {'name': 'a', 'parent_id': cls.parent.id},
+            {'name': 'b', 'parent_id': cls.parent.id},
+        ])
+
+    def test_x2many_archive(self):
+        # reading an x2many field filters out inactive records, so archiving a
+        # record modifies the fields depending on an x2many containing it
+        self.assertRecordValues(self.parent, [{'line_count': 2, 'line_names': 'a,b'}])
+        self.lines[0].action_archive()
+        self.assertRecordValues(self.parent, [{'line_count': 1, 'line_names': 'b'}])
+        self.lines[0].action_unarchive()
+        self.assertRecordValues(self.parent, [{'line_count': 2, 'line_names': 'a,b'}])
