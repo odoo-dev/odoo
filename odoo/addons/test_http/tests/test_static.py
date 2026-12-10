@@ -31,7 +31,7 @@ class TestHttpStaticCommon(TestHttpBase):
             cls.placeholder_data = file.read()
 
     def assertDownload(
-        self, url, headers, assert_status_code, assert_headers, assert_content=None
+        self, url, headers, assert_status_code, assert_headers, assert_content=None,
     ):
         assert_headers = {header.lower(): value for header, value in assert_headers.items()}
         res = self.db_url_open(url, headers=headers)
@@ -48,7 +48,7 @@ class TestHttpStaticCommon(TestHttpBase):
         headers = {
             'Content-Length': '814',
             'Content-Type': 'image/png',
-            'Content-Disposition': f'inline; filename={assert_filename}'
+            'Content-Disposition': f'inline; filename={assert_filename}',
         }
 
         if x_sendfile:
@@ -63,7 +63,7 @@ class TestHttpStaticCommon(TestHttpBase):
         headers = {
             'Content-Length': '6078',
             'Content-Type': 'image/png',
-            'Content-Disposition': 'inline; filename=placeholder.png'
+            'Content-Disposition': 'inline; filename=placeholder.png',
         }
         return self.assertDownload(url, {}, 200, headers, self.placeholder_data)
 
@@ -75,24 +75,27 @@ class TestHttpStatic(TestHttpStaticCommon):
         self.authenticate('demo', 'demo')
 
     def test_static00_static(self):
-        with self.subTest(x_sendfile=False):
+        with self.subTest(x_sendfile=False), self.assertQueries([]):
             res = self.assertDownloadGizeh('/test_http/static/src/img/gizeh.png')
             self.assertCacheControl(res, 'public, max-age=604800')
 
         with self.subTest(x_sendfile=True), \
-             patch.object(config, 'options', {**config.options, 'x_sendfile': True}):
+             patch.object(config, 'options', {**config.options, 'x_sendfile': True}), \
+             self.assertQueries([]):
             # The file is outside of the filestore, X-Sendfile disabled
             res = self.assertDownloadGizeh('/test_http/static/src/img/gizeh.png', x_sendfile=False)
             self.assertCacheControl(res, 'public, max-age=604800')
 
     def test_static01_debug_assets(self):
         self.authenticate(None, None, session_extra={'debug': 'assets'})
-        res = self.assertDownloadGizeh('/test_http/static/src/img/gizeh.png')
+        with self.assertQueries([]):
+            res = self.assertDownloadGizeh('/test_http/static/src/img/gizeh.png')
         self.assertCacheControl(res, 'no-cache, max-age=0')
 
     def test_static02_not_found(self):
         self.authenticate(None, None, session_extra={'db': None})
-        res = self.nodb_url_open("/test_http/static/i-dont-exist")
+        with self.assertQueries([]):
+            res = self.nodb_url_open("/test_http/static/i-dont-exist")
         self.assertEqual(res.status_code, 404)
 
     def test_static03_attachment_fallback(self):
@@ -111,11 +114,12 @@ class TestHttpStatic(TestHttpStaticCommon):
     def test_static04_web_content(self):
         attachment = self.env.ref('test_http.gizeh_png')
 
-        with self.subTest(x_sendfile=False):
+        with self.subTest(x_sendfile=False), self.assertQueryCount(1):
             self.assertDownloadGizeh('/web/content/test_http.gizeh_png')
 
         with self.subTest(x_sendfile=True), \
-             patch.object(config, 'options', {**config.options, 'x_sendfile': True}):
+             patch.object(config, 'options', {**config.options, 'x_sendfile': True}), \
+             self.assertQueryCount(1):
             self.assertDownloadGizeh(
                 '/web/content/test_http.gizeh_png',
                 x_sendfile=opj(config.filestore(self.env.cr.dbname), attachment.store_fname),

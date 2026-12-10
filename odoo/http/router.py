@@ -344,6 +344,7 @@ def serve_static(request: Request) -> Response:
             content_security_policy=None,
         )
         root.set_csp(res)
+        __import__('logging').getLogger('juc').debug("%s", ('ok'))
         return res
     except OSError:  # cover both missing file and invalid permissions
         raise NotFound(f'File "{path}" not found in module {module}.\n')

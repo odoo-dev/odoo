@@ -68,7 +68,7 @@ def reset_thread_info():
     t0 = real_time()
     current_thread = threading.current_thread()
     current_thread.query_count = 0
-    current_thread.query_time = 0
+    current_thread.query_time = 0.0
     current_thread.perf_t0 = t0
     current_thread.cursor_mode = None
     current_thread.rpc_model_method = None
@@ -116,7 +116,7 @@ def http_log(
         query_count=current_thread.query_count,
         query_time=current_thread.query_time,
         remaining_time=real_now - current_thread.perf_t0 - current_thread.query_time,
-        date=format_date_time(now),
+        date=time.strftime('%d/%b/%Y %H:%M:%S', time.gmtime(now)),
     )
     if th_cursor_mode := current_thread.cursor_mode:
         extra['cursor_mode'] = th_cursor_mode
@@ -249,8 +249,6 @@ def _colorize_body_length(body_length: int | typing.Literal['-', 'stream']) -> s
     largest form we accept (10 MiB). Otherwise the length is returned
     with no color.
     """
-    if body_length == '-':
-        return body_length
     if body_length == 'stream':
         return COLOR_PATTERN % (30 + YELLOW, 40 + DEFAULT, body_length)
     return _colorize_range(int(body_length), '%s', low=MAX_FORM_SIZE, high=DEFAULT_MAX_CONTENT_LENGTH)
