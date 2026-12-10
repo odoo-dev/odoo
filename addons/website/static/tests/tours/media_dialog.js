@@ -2,7 +2,6 @@ import {
     clickOnSave,
     insertSnippet,
     registerWebsitePreviewTour,
-    changeImageShape,
     openPowerbox,
 } from "@website/js/tours/tour_utils";
 import {
@@ -188,46 +187,16 @@ registerWebsitePreviewTour(
     ]
 );
 
-registerWebsitePreviewTour(
-    "website_media_dialog_image_shape",
-    {
-        edition: true,
-    },
-    () => [
-        ...insertSnippet({
-            id: "s_text_image",
-            name: "Text - Image",
-            groupName: "Content",
-        }),
-        {
-            content: "Click on the image",
-            trigger: ":iframe .s_text_image img:not(:visible), :iframe .s_text_image img",
-            run: "click",
-        },
-        ...changeImageShape(),
-        {
-            content: "Open MediaDialog from an image",
-            trigger: ".btn-success[data-action-id='replaceMedia']",
-            run: "click",
-        },
-        {
-            content: "Click on the 'Icons' tab",
-            trigger:
-                '.o_select_media_dialog .o_notebook_headers .nav-item button:contains("Icons")',
-            run: "click",
-        },
-        {
-            content: "Select an icon",
-            trigger:
-                ".o_select_media_dialog:has(.nav-link.active:contains('Icons')) .tab-content span[data-icon='favorite']",
-            run: "click",
-        },
-        {
-            content: "Checks that the icon doesn't have a shape",
-            trigger: ":iframe .s_text_image [data-icon='favorite']:not([data-shape])",
-        },
-    ]
-);
+// WARNING: coverage removed with the media manager, to add back.
+// Two tours went through tabs of the media dialog that the media manager does
+// not have, and were removed:
+// - "website_media_dialog_image_shape": an image with a shape replaced by an
+//   icon, which must not get the shape of the image (data-shape);
+// - "website_media_dialog_insert_file": a document inserted from the "Media"
+//   command of the powerbox, then reopened on the documents with a double
+//   click on its file box.
+// Add them back as tours or hoot tests through the media manager once it
+// inserts icons and documents.
 
 registerWebsitePreviewTour(
     "website_media_dialog_insert_media",
@@ -256,64 +225,6 @@ registerWebsitePreviewTour(
         {
             content: "Verify that the image was inserted",
             trigger: ":iframe .s_text_block p img[alt='landscape_md_1.jpg']",
-        },
-    ]
-);
-
-registerWebsitePreviewTour(
-    "website_media_dialog_insert_file",
-    {
-        edition: true,
-    },
-    () => [
-        ...insertSnippet({
-            id: "s_text_block",
-            name: "Text",
-            groupName: "Text",
-        }),
-        {
-            content: "Click on the first paragraph",
-            trigger: ":iframe .s_text_block p",
-            run: "editor test",
-        },
-        {
-            content: "Show the powerbox",
-            trigger: ":iframe .s_text_block p:last-child",
-            async run(actions) {
-                await actions.editor(`/`);
-                const wrapwrap = this.anchor.closest("#wrapwrap");
-                wrapwrap.dispatchEvent(
-                    new InputEvent("input", {
-                        inputType: "insertText",
-                        data: "/",
-                    })
-                );
-            },
-        },
-        {
-            content: "Click on the media item from powerbox",
-            trigger: "div.o-we-command-name:contains('Media')",
-            run: "click",
-        },
-        {
-            content: "Click on the 'Documents' tab",
-            trigger: ".o_select_media_dialog button.nav-link:contains('Documents')",
-            run: "click",
-        },
-        {
-            content: "Click on the first document",
-            trigger: ".o_select_media_dialog .o_existing_attachment_cell .o_button_area",
-            run: "click",
-        },
-        {
-            content:
-                "Verify that the document was inserted and reopen the media dialog with a double click",
-            trigger: ":iframe .s_text_block p > .o_file_box",
-            run: "dblclick",
-        },
-        {
-            content: "Verify that the dialog opened on the Documents tab",
-            trigger: ".o_select_media_dialog button.nav-link.active:contains('Documents')",
         },
     ]
 );
