@@ -35,7 +35,7 @@
                                t-att-disabled="this.state.isUrlInputDisabled"
                                t-ref="this.urlInputRef"/>
                         <div class="d-flex align-items-center">
-                            <span t-if="this.state.urlInput and this.state.isValidatingUrl" class="o_we_url_loading mx-2 oi oi-lg oi-spin" data-icon="autorenew" title="Loading..."/>
+                            <span t-if="this.state.urlInput and (this.state.isValidatingUrl or this.state.isUploadingUrl)" class="o_we_url_loading mx-2 oi oi-lg oi-spin" data-icon="autorenew" title="Loading..."/>
                             <span t-elif="this.state.urlInput and this.state.isValidUrl and this.state.isValidMedia" class="o_we_url_success text-success mx-2 oi oi-lg" data-icon="check" title="The URL seems valid."/>
                             <span t-elif="this.state.urlInput and !this.state.isValidUrl" class="o_we_url_error text-danger mx-2 oi oi-lg" data-icon="close_small" title="The URL does not seem to work."/>
                             <span t-elif="this.state.urlInput and this.state.isValidUrl and !this.state.isValidMedia" class="o_we_url_warning text-warning mx-2 oi oi-lg" data-icon="warning" t-att-title="this.urlWarningTitle"/>
@@ -44,12 +44,14 @@
                     <button t-if="this.canImport(this.IMAGE_TYPE)" type="button"
                             class="btn btn-import-url text-nowrap w-100 mb-2 order-2"
                             t-att-class="this.isImportingUrl(this.IMAGE_TYPE) ? 'btn-primary' : 'btn-secondary'"
+                            t-att-disabled="this.state.isUploadingUrl"
                             t-on-click="() => this.importLinkClicked(this.IMAGE_TYPE)">
                         Import image link
                     </button>
                     <button t-if="this.canImport(this.VIDEO_TYPE)" type="button"
                             class="btn btn-import-video-url text-nowrap w-100 mb-2 order-4"
                             t-att-class="this.isImportingUrl(this.VIDEO_TYPE) ? 'btn-primary' : 'btn-secondary'"
+                            t-att-disabled="this.state.isUploadingUrl"
                             t-on-click="() => this.importLinkClicked(this.VIDEO_TYPE)">
                         Import video link
                     </button>

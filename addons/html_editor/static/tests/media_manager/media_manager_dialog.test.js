@@ -12,6 +12,7 @@ import {
     setInputFiles,
     test,
     waitFor,
+    waitForNone,
 } from "@odoo/hoot";
 import { mockDate } from "@odoo/hoot-mock";
 import {
@@ -513,6 +514,33 @@ describe("upload", () => {
         expect(`${SIDE_PANEL} input[name=url]`).toHaveValue("");
         expect(`${SIDE_PANEL} input[name=url]`).toBeEnabled();
         expect(`${SIDE_PANEL} .o_we_url_success`).toHaveCount(0);
+    });
+
+    test("a loader is displayed and the button disabled while a link is imported", async () => {
+        const uploadDone = Promise.withResolvers();
+        onRpc("/html_editor/attachment/add_url", async () => {
+            expect.step("add_url");
+            await uploadDone.promise;
+            return {};
+        });
+        await openMediaManager();
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await contains(`${SIDE_PANEL} input[name=url]`).edit(YOUTUBE_URL, { confirm: false });
+        await waitFor(`${SIDE_PANEL} .o_we_url_success`);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toBeEnabled();
+
+        await contains(`${SIDE_PANEL} .btn-import-video-url`).click();
+        await expect.waitForSteps(["add_url"]);
+        await animationFrame();
+        expect(`${SIDE_PANEL} .o_we_url_loading`).toHaveCount(1);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).not.toBeEnabled();
+        expect(`${SIDE_PANEL} .btn-import-url`).not.toBeEnabled();
+
+        uploadDone.resolve();
+        await waitForNone(`${SIDE_PANEL} .o_we_url_loading`);
+        expect(`${SIDE_PANEL} .btn-import-video-url`).toBeEnabled();
+        expect(`${SIDE_PANEL} .btn-import-url`).toBeEnabled();
+        expect(`${SIDE_PANEL} input[name=url]`).not.toBeVisible();
     });
 
     test("switch the url input from an image link to a video link", async () => {

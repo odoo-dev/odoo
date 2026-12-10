@@ -72,6 +72,8 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         this.debouncedValidateUrl = useDebounced(this.validateUrl, 500);
         // the kind of link imported by the url input: IMAGE_TYPE or VIDEO_TYPE
         this.state.urlImportType = this.canImport(IMAGE_TYPE) ? IMAGE_TYPE : VIDEO_TYPE;
+        // a link is being imported: the import buttons are disabled
+        this.state.isUploadingUrl = false;
         // the url input is hidden until the next render, it can only be
         // focused once displayed
         this.focusUrlInput = false;
@@ -411,26 +413,39 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     async importLinkClicked(type = IMAGE_TYPE) {
         if (this.isImportingUrl(type)) {
             this.state.isUrlInputDisabled = true;
-            const url = this.state.urlInput ?? "";
-            const { isValidUrl, isValidImageFormat, videoMatch } = await this.validateUrl(url);
-            if (videoMatch) {
-                await this.uploadVideoUrl(url, videoMatch);
-                this.closeUrlInput();
-            } else if (isValidImageFormat && isValidUrl) {
-                await this.uploadFileFromUrl(url);
-                this.closeUrlInput();
-            } else {
-                this.notification.add(_t("The provided URL is not valid."), {
-                    type: "danger",
-                    sticky: true,
-                });
-                this.state.isUrlInputDisabled = false;
+            this.state.isUploadingUrl = true;
+            try {
+                await this.importUrl(this.state.urlInput ?? "");
+            } finally {
+                this.state.isUploadingUrl = false;
             }
         } else {
             this.state.showUrlInput = true;
             this.state.urlImportType = type;
             this.state.isUrlInputDisabled = false;
             this.focusUrlInput = true;
+        }
+    }
+
+    /**
+     * Import the link of the url input: an image or a video.
+     *
+     * @param {string} url
+     */
+    async importUrl(url) {
+        const { isValidUrl, isValidImageFormat, videoMatch } = await this.validateUrl(url);
+        if (videoMatch) {
+            await this.uploadVideoUrl(url, videoMatch);
+            this.closeUrlInput();
+        } else if (isValidImageFormat && isValidUrl) {
+            await this.uploadFileFromUrl(url);
+            this.closeUrlInput();
+        } else {
+            this.notification.add(_t("The provided URL is not valid."), {
+                type: "danger",
+                sticky: true,
+            });
+            this.state.isUrlInputDisabled = false;
         }
     }
 
