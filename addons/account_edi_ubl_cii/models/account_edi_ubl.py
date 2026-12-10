@@ -2532,7 +2532,9 @@ class AccountEdiUBL(models.AbstractModel):
     def _ubl_add_values_document_type(self, vals):
         invoice = vals['invoice']
 
-        if invoice.move_type == 'out_invoice':
+        if 'debit_origin_id' in invoice._fields and invoice.debit_origin_id:
+            document_type = 'debit_note'
+        elif invoice.move_type == 'out_invoice':
             document_type = 'invoice'
         elif invoice.move_type == 'out_refund':
             document_type = 'credit_note'
@@ -2540,6 +2542,7 @@ class AccountEdiUBL(models.AbstractModel):
             document_type = 'self_invoice'
         elif invoice.move_type == 'in_refund':
             document_type = 'self_credit_note'
+        #TODO : else raise Error ?
 
         self._define_document_type(vals, document_type)
 
@@ -2549,7 +2552,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_values_document_type(vals)
         self._ubl_add_values_company(vals, invoice.company_id)
         self._ubl_add_values_currency(vals, invoice.currency_id)
-        if self._is_document(vals, 'invoice', 'credit_note'):
+        if self._is_document(vals, 'invoice', 'credit_note', 'debit_note'):
             customer = invoice.partner_id
             supplier = invoice.company_id.partner_id
             delivery = invoice.partner_shipping_id or customer
@@ -2557,6 +2560,7 @@ class AccountEdiUBL(models.AbstractModel):
             customer = invoice.company_id.partner_id
             supplier = invoice.partner_id
             delivery = customer.child_ids.filtered(lambda p: p.type == 'delivery')[:1] or customer
+        # Todo : else raise error ?
 
         self._ubl_add_values_supplier(vals, supplier)
         self._ubl_add_values_customer(vals, customer)

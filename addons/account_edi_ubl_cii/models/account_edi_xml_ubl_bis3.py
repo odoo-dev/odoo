@@ -789,6 +789,11 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
         invoice = vals['invoice']
         vals.update(self._init_invoice_export_values(invoice))
 
+    def _ubl_add_values_document_type(self, vals):
+        super()._ubl_add_values_document_type(vals)
+        if self._is_document(vals, 'debit_note'):
+            self._define_document_type(vals, 'invoice')
+
     def _setup_base_lines(self, vals):
         # OVERRIDE
         pass
