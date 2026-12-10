@@ -16,7 +16,7 @@ class EventMailRegistration(models.Model):
     mail_count_done = fields.Integer('# Sent', copy=False, readonly=True)
     mail_done = fields.Boolean("Sent", copy=False, readonly=True)
 
-    @api.depends('event_slot_id.start_datetime', 'event_slot_id.end_datetime', 'scheduler_id.interval_unit', 'scheduler_id.interval_type')
+    @api.depends('event_slot_id.start_datetime', 'event_slot_id.end_datetime', 'scheduler_id.interval_nbr', 'scheduler_id.interval_unit', 'scheduler_id.interval_type')
     def _compute_scheduled_date(self):
         for mail_slot in self:
             scheduler = mail_slot.scheduler_id

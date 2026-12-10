@@ -661,6 +661,8 @@ class EventEvent(models.Model):
         res = super().write(vals)
         if events_to_sync:
             events_to_sync._sync_event_ticket_translations_from_type()
+        if any(fname in vals for fname in ('date_begin', 'date_end', 'date_tz')):
+            self.event_mail_ids._reset_rescheduled_communications()
         return res
 
     def _sync_event_ticket_translations_from_type(self):

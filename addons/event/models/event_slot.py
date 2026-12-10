@@ -136,6 +136,12 @@ class EventSlot(models.Model):
                 slot.seats_available = slot.event_id.seats_max - (slot.seats_reserved + slot.seats_used)
             slot.seats_taken = slot.seats_reserved + slot.seats_used
 
+    def write(self, vals):
+        res = super().write(vals)
+        if any(fname in vals for fname in ('date', 'start_hour', 'end_hour')):
+            self.event_id.event_mail_ids._reset_rescheduled_communications()
+        return res
+
     @api.ondelete(at_uninstall=False)
     def _unlink_except_if_registrations(self):
         if self.registration_ids:

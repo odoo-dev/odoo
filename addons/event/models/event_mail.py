@@ -107,6 +107,37 @@ class EventMail(models.Model):
         """Assigns the type of template in use, if any is set."""
         self.notification_type = 'mail'
 
+    def write(self, vals):
+        res = super().write(vals)
+        if any(fname in vals for fname in ('interval_nbr', 'interval_unit', 'interval_type')):
+            self._reset_rescheduled_communications()
+        return res
+
+    def _reset_rescheduled_communications(self):
+        """ A communication cannot be sent before its scheduled date. Hence an
+        event-based communication (or slot communication) that is done while
+        scheduled in the future was rescheduled after being processed (event
+        or slot dates, interval, ...). Reset it so that it is sent again, to
+        all attendees, at its new date. """
+        now = fields.Datetime.now()
+        reset_values = {'mail_done': False, 'mail_count_done': 0, 'last_registration_id': False}
+        event_schedulers = self.filtered(lambda scheduler: scheduler.interval_type != 'after_sub')
+
+        to_reset = event_schedulers.filtered(
+            lambda scheduler: scheduler.mail_done and scheduler.scheduled_date and scheduler.scheduled_date > now
+        )
+        if to_reset:
+            to_reset.write(reset_values)
+
+        mail_slots_to_reset = event_schedulers.mail_slot_ids.filtered(
+            lambda mail_slot: mail_slot.mail_done and mail_slot.scheduled_date and mail_slot.scheduled_date > now
+        )
+        if mail_slots_to_reset:
+            # sudo: technical sending state, slot communications being writable by managers only
+            mail_slots_to_reset.sudo().write(reset_values)
+            # cron only fetches schedulers that are not done
+            mail_slots_to_reset.scheduler_id.filtered('mail_done').mail_done = False
+
     def execute(self):
         now = fields.Datetime.now()
         for scheduler in self._filter_template_ref():
