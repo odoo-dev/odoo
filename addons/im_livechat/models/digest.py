@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -14,6 +14,7 @@ class DigestDigest(models.Model):
     kpi_livechat_response = fields.Boolean('Time to answer (sec)')
     kpi_livechat_response_value = fields.Float(digits=(16, 2), compute='_compute_kpi_livechat_response_value')
 
+    @api.depends_model('discuss.channel', 'channel_type', 'livechat_rating', 'active')
     def _compute_kpi_livechat_rating_value(self):
         self._raise_if_not_member_of('im_livechat.im_livechat_group_manager')
         start, end, __ = self._get_kpi_compute_parameters()
@@ -40,6 +41,7 @@ class DigestDigest(models.Model):
         )
         self.kpi_livechat_rating_value = total_sum / total_count
 
+    @api.depends_model('discuss.channel', 'channel_type', 'active')
     def _compute_kpi_livechat_conversations_value(self):
         self._raise_if_not_member_of('im_livechat.im_livechat_group_manager')
         start, end, __ = self._get_kpi_compute_parameters()
@@ -48,6 +50,9 @@ class DigestDigest(models.Model):
             ('create_date', '>=', start), ('create_date', '<', end),
         ])
 
+    @api.depends_model('discuss.channel', 'channel_type', 'livechat_end_dt')
+    @api.depends_model('im_livechat.channel.member.history', 'channel_id', 'livechat_member_type', 'partner_id', 'guest_id')
+    @api.depends_model('mail.message', 'model', 'res_id', 'author_id', 'author_guest_id')
     def _compute_kpi_livechat_response_value(self):
         self._raise_if_not_member_of('im_livechat.im_livechat_group_manager')
         start, end, __ = self._get_kpi_compute_parameters()

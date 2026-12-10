@@ -184,6 +184,7 @@ class PosPaymentMethod(models.Model):
                 payment_method.payment_method_type = 'cash_machine'
 
     @api.depends('config_ids')
+    @api.depends_model('pos.session', 'config_id', 'state')
     def _compute_open_session_ids(self):
         for payment_method in self:
             payment_method.open_session_ids = self.env['pos.session'].search([('config_id', 'in', payment_method.config_ids.ids), ('state', '!=', 'closed')])

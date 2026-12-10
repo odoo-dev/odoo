@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -10,6 +10,7 @@ class ResPartner(models.Model):
         compute='_compute_repair_order_count',
     )
 
+    @api.depends_model('repair.order', 'partner_id.parent_id')
     def _compute_repair_order_count(self):
         self.repair_order_count = 0
         if not self.env.user.has_group('stock.group_stock_user'):

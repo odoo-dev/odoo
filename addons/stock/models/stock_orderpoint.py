@@ -133,6 +133,8 @@ class StockWarehouseOrderpoint(models.Model):
     )
 
     @api.depends('warehouse_id')
+    @api.depends_model('stock.warehouse', 'active', 'view_location_id')
+    @api.depends_model('stock.location', 'active', 'company_id', 'location_id', 'usage')
     def _compute_allowed_location_ids(self):
         # We want to keep only the locations
         #  - strictly belonging to our warehouse
@@ -223,6 +225,8 @@ class StockWarehouseOrderpoint(models.Model):
         (self - orderpoints_to_compute).lead_days = 0
 
     @api.depends('route_id', 'product_id', 'location_id', 'company_id', 'warehouse_id', 'product_id.route_ids')
+    @api.depends_model('stock.rule', 'action', 'active', 'location_dest_id', 'location_src_id', 'procure_method', 'route_id', 'route_sequence', 'sequence', 'warehouse_id')
+    @api.depends_model('stock.route', 'active', 'company_id', 'rule_ids.action', 'warehouse_ids', 'warehouse_selectable')
     def _compute_rules(self):
         orderpoints_to_compute = self.filtered(lambda orderpoint: orderpoint.product_id and orderpoint.location_id)
         # Small cache mapping (location_id, route_id, {all product routes}) -> stock.rule.

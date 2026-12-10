@@ -28,6 +28,7 @@ class IrModuleModule(models.Model):
     account_templates = fields.Json(compute='_compute_account_templates', exportable=False)
 
     @api.depends('state')
+    @api.depends_model('res.country', 'code', 'name')
     def _compute_account_templates(self):
         code2country = self.env['res.country'].search([]).grouped('code')
         for module in self:

@@ -1199,6 +1199,7 @@ class SaleOrderLine(models.Model):
 
     @api.depends("qty_delivered")
     @api.depends_context("accrual_entry_date")
+    @api.depends_model('account.analytic.line', 'amount', 'move_line_id')
     def _compute_qty_delivered_at_date(self):
         if not self._date_in_the_past():
             # Avoid useless compute if we don't look in the past.

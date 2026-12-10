@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class Digest(models.Model):
@@ -9,6 +9,7 @@ class Digest(models.Model):
     kpi_nbr_of_registrations = fields.Boolean('Registrations')
     kpi_nbr_of_registrations_value = fields.Integer(compute='_compute_kpi_nbr_of_registrations_value')
 
+    @api.depends_model('event.registration', 'active', 'company_id', 'create_date')
     def _compute_kpi_nbr_of_registrations_value(self):
         self._raise_if_not_member_of('event.group_event_manager')
         self._calculate_kpi(

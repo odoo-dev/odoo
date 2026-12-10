@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from random import randint
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class HrTalentPool(models.Model):
@@ -44,6 +44,7 @@ class HrTalentPool(models.Model):
         readonly=False,
     )
 
+    @api.depends_model('hr.applicant', 'active', 'talent_pool_ids')
     def _compute_talent_count(self):
         talents = self.env["hr.applicant"]._read_group(
             domain=[("talent_pool_ids", "in", self.ids)], groupby=["talent_pool_ids"], aggregates=["__count"]

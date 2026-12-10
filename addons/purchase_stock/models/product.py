@@ -261,6 +261,7 @@ class ProductSupplierinfo(models.Model):
     show_set_supplier_button = fields.Boolean(
         'Show Set Supplier Button', compute='_compute_show_set_supplier_button')
 
+    @api.depends_model('purchase.order', 'state', 'order_line.product_id', 'partner_id', 'date_order')
     def _compute_last_purchase_date(self):
         self.last_purchase_date = False
         purchases = self.env['purchase.order'].search([

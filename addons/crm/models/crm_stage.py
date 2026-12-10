@@ -51,6 +51,7 @@ class CrmStage(models.Model):
         return res
 
     @api.depends('team_ids')
+    @api.depends_model('crm.team', 'active')
     def _compute_team_count(self):
         self.team_count = self.env['crm.team'].search_count([])
 

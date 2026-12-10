@@ -439,6 +439,7 @@ class StockLot(models.Model):
     sale_order_count = fields.Integer('Sale order count', compute='_compute_sale_order_ids')
 
     @api.depends('name')
+    @api.depends_model('stock.move.line', 'lot_id', 'move_id.picking_id.location_dest_id.usage', 'move_id.sale_line_id.order_id', 'state')
     def _compute_sale_order_ids(self):
         sale_orders = defaultdict(set)
         move_lines = self.env['stock.move.line'].search([

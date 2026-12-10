@@ -248,6 +248,7 @@ class HrApplicant(models.Model):
         return self.partner_phone_sanitized and len(self.partner_phone_sanitized) > 5
 
     @api.depends("partner_id", "email_normalized", "partner_phone_sanitized", "linkedin_profile_name", "pool_applicant_id.talent_pool_ids")
+    @api.depends_model('hr.applicant', 'email_normalized', 'linkedin_profile_name', 'partner_id', 'partner_phone_sanitized', 'pool_applicant_id.talent_pool_ids', 'talent_pool_ids')
     def _compute_talent_pool_count(self):
         """
         This method will find the amount of talent pools the current application is associated with.
@@ -377,6 +378,7 @@ class HrApplicant(models.Model):
         return self.partner_id
 
     @api.depends("email_normalized", "partner_phone_sanitized", "linkedin_profile")
+    @api.depends_model('hr.applicant', 'email_normalized', 'job_id', 'linkedin_profile_name', 'partner_id', 'partner_phone_sanitized', 'pool_applicant_id')
     def _compute_application_count(self):
         """
         This method will calculate the number of applications that are either
@@ -491,6 +493,7 @@ class HrApplicant(models.Model):
     @api.depends(
         "talent_pool_ids", "pool_applicant_id", "partner_id", "email_normalized", "partner_phone_sanitized", "linkedin_profile_name"
     )
+    @api.depends_model('hr.applicant', 'email_normalized', 'linkedin_profile_name', 'partner_id', 'partner_phone_sanitized', 'pool_applicant_id', 'talent_pool_ids')
     def _compute_is_applicant_in_pool(self):
         """
         Computes if an application is linked to a talent pool or not.
@@ -691,6 +694,7 @@ class HrApplicant(models.Model):
 
         return Domain.OR(domains)
 
+    @api.depends_model('ir.attachment', 'res_model', 'res_id')
     def _get_attachment_number(self):
         read_group_res = self.env['ir.attachment']._read_group(
             [('res_model', '=', 'hr.applicant'), ('res_id', 'in', self.ids)],

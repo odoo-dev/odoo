@@ -99,6 +99,7 @@ class MrpWorkcenter(models.Model):
             if workcenter in workcenter.alternative_workcenter_ids:
                 raise ValidationError(_("Workcenter %s cannot be an alternative of itself.", workcenter.name))
 
+    @api.depends_model('mrp.workorder', 'workcenter_id', 'state', 'production_date', 'duration_expected')
     def _compute_kanban_dashboard_graph(self):
         week_range, date_start, date_stop = self._get_week_range_and_first_last_days()
         load_data = self._get_workcenter_load_per_week(week_range, date_start, date_stop)
@@ -223,6 +224,7 @@ class MrpWorkcenter(models.Model):
                 # the workcenter is blocked
                 workcenter.working_state = 'blocked'
 
+    @api.depends_model('mrp.workcenter.productivity', 'date_end', 'date_start', 'duration', 'loss_type', 'workcenter_id')
     def _compute_blocked_time(self):
         # TDE FIXME: productivity loss type should be only losses, probably count other time logs differently ??
         data = self.env['mrp.workcenter.productivity']._read_group([
@@ -235,6 +237,7 @@ class MrpWorkcenter(models.Model):
         for workcenter in self:
             workcenter.blocked_time = count_data.get(workcenter.id, 0.0) / 60.0
 
+    @api.depends_model('mrp.workcenter.productivity', 'date_end', 'date_start', 'duration', 'loss_type', 'workcenter_id')
     def _compute_productive_time(self):
         # TDE FIXME: productivity loss type should be only losses, probably count other time logs differently
         data = self.env['mrp.workcenter.productivity']._read_group([
@@ -272,6 +275,7 @@ class MrpWorkcenter(models.Model):
             else:
                 workcenter.oee = 0.0
 
+    @api.depends_model('mrp.workorder', 'date_start', 'duration', 'duration_expected', 'state', 'workcenter_id')
     def _compute_performance(self):
         wo_data = self.env['mrp.workorder']._read_group([
             ('date_start', '>=', fields.Datetime.to_string(datetime.now() - relativedelta.relativedelta(months=1))),

@@ -12,6 +12,7 @@ class HrEmployee(models.Model):
 
     has_timesheet = fields.Boolean(compute='_compute_has_timesheet', export_string_translation=False)
 
+    @api.depends_model('account.analytic.line', 'project_id', 'employee_id')
     def _compute_has_timesheet(self):
         if self.ids:
             self.env['account.analytic.line'].flush_model(['project_id', 'employee_id'])

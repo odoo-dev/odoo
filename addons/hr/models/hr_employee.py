@@ -476,6 +476,7 @@ class HrEmployee(models.Model):
         for employee in self:
             employee.certification_ids = employee.employee_skill_ids._filter_company_visible().filtered('is_certification')
 
+    @api.depends_model('hr.skill.type', 'active', 'is_certification')
     def _compute_display_certification_page(self):
         self.display_certification_page = bool(self.env['hr.skill.type'].search_count([('is_certification', '=', True)], limit=1))
 
@@ -1385,6 +1386,7 @@ class HrEmployee(models.Model):
                 return date_from, date_to
         return False, False
 
+    @api.depends_model('hr.version', 'active', 'employee_id')
     def _compute_versions_count(self):
         version_count_per_employee = dict(
             self.env['hr.version']._read_group(
@@ -1609,6 +1611,7 @@ class HrEmployee(models.Model):
             employee[avatar_field] = avatar
         super(HrEmployee, employee_wo_user_and_image)._compute_avatar(avatar_field, image_field)
 
+    @api.depends_model('hr.employee.location', 'employee_id', 'date', 'work_location_id')
     def _compute_exceptional_location_id(self):
         current_employee_locations = self.env['hr.employee.location'].search([
             ('employee_id', 'in', self.ids),

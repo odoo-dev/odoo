@@ -57,6 +57,7 @@ class ResPartner(models.Model):
     l10n_in_gstin_status_feature_enabled = fields.Boolean(compute="_compute_l10n_in_gst_registered_and_status")
 
     @api.depends('vat', 'state_id', 'country_id', 'fiscal_country_codes')
+    @api.depends_model('res.country.state', 'code', 'l10n_in_tin', 'name')
     def _compute_l10n_in_gst_state_warning(self):
         for partner in self:
             if (

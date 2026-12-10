@@ -112,6 +112,9 @@ class TutorialStep(models.Model):
             step.model_id = self.env['ir.model']._get(step.action_id.sudo().res_model)
 
     @api.depends('type', 'model_id')
+    @api.depends_model('ir.actions.server', 'binding_model_id', 'name')
+    @api.depends_model('ir.ui.menu', 'action', 'active', 'complete_name', 'parent_id')
+    @api.depends_model('ir.model.data', 'model', 'module', 'name', 'res_id')
     def _compute_name_selection_options(self):
         for step in self:
             if step.type == 'generic_button':

@@ -348,6 +348,7 @@ been taken for this time type. Changing it now would affect existing employee ba
             future_leaves = work_entry_type_tuple[1].get('future_accrual_leaves', 0)
             work_entry_type.display_virtual_remaining_leaves = work_entry_type.virtual_remaining_leaves - future_leaves
 
+    @api.depends_model('hr.leave.allocation', 'work_entry_type_id', 'date_from', 'date_to', 'state')
     def _compute_allocation_count(self):
         today = fields.Date.to_string(date.today())
         domain = [
@@ -366,6 +367,7 @@ been taken for this time type. Changing it now would affect existing employee ba
         for allocation in self:
             allocation.allocation_count = grouped_dict.get(allocation.id, 0)
 
+    @api.depends_model('hr.leave', 'work_entry_type_id', 'date_from', 'state')
     def _compute_group_days_leave(self):
         min_datetime = fields.Datetime.to_string(datetime.now().replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0))
         max_datetime = fields.Datetime.to_string(datetime.now().replace(month=12, day=31, hour=23, minute=59, second=59))
@@ -384,6 +386,8 @@ been taken for this time type. Changing it now would affect existing employee ba
         for allocation in self:
             allocation.group_days_leave = grouped_dict.get(allocation.id, 0)
 
+    @api.depends_model('hr.leave', 'work_entry_type_id')
+    @api.depends_model('hr.leave.allocation', 'work_entry_type_id')
     def _compute_is_used(self):
         leaves_count = self._leaves_count_by_work_entry_type_id()
         allocations_count = self._allocations_count_by_work_entry_type_id()

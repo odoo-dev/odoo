@@ -972,6 +972,7 @@ class AccountMove(models.Model):
             move.is_storno = move.is_storno or (move.is_refund() and move.company_id.account_storno)
 
     @api.depends('company_id', 'invoice_filter_type_domain')
+    @api.depends_model('account.journal', 'company_id', 'type', 'active')
     def _compute_suitable_journal_ids(self):
         for (move_type, company), moves in self.grouped(lambda m: (m.move_type, m.company_id)).items():
             moves.suitable_journal_ids = self._get_suitable_journal_ids(move_type, company)
@@ -1006,6 +1007,7 @@ class AccountMove(models.Model):
                 move.name_placeholder = False
 
     @api.depends('journal_id', 'date')
+    @api.depends_model('account.move', 'commercial_partner_id', 'date', 'journal_id', 'move_type', 'name', 'origin_payment_id', 'sequence_number', 'sequence_prefix')
     def _compute_highest_name(self):
         for record in self:
             record.highest_name = record._get_last_sequence()
@@ -2189,6 +2191,7 @@ class AccountMove(models.Model):
             move.quick_encoding_vals = move._get_quick_edit_suggestions()
 
     @api.depends(lambda self: self._duplicated_ref_ids_depends())
+    @api.depends_model('account.move', 'company_id', 'state', 'move_type', 'currency_id', 'commercial_partner_id', 'invoice_date', 'amount_total', 'ref')
     def _compute_duplicated_ref_ids(self):
         move_to_duplicate_move = self._fetch_duplicate_reference()
         for move in self:
@@ -2514,6 +2517,7 @@ class AccountMove(models.Model):
             move.highlight_send_button = not move.is_being_sent and not move.invoice_pdf_report_file
 
     @api.depends('line_ids.matched_debit_ids', 'line_ids.matched_credit_ids', 'matched_payment_ids', 'matched_payment_ids.state')
+    @api.depends_model('account.account', 'account_type')
     def _compute_reconciled_payment_ids(self):
         ''' Retrieve the payments reconciled to the invoices through the reconciliation (account.partial.reconcile) '''
         self.env['account.payment'].flush_model(fnames=['move_id'])
@@ -6721,8 +6725,6 @@ class AccountMove(models.Model):
                 p1_made_gap = bool(check_around(move_p2, move_p1, self.browse() if invalidate_current else current_move))
                 if move_p1.made_sequence_gap != p1_made_gap:
                     move_p1.made_sequence_gap = p1_made_gap
-
-        self.journal_id.invalidate_recordset(['has_sequence_holes'])
 
     def _find_and_set_purchase_orders(self, po_references, partner_id, amount_total, from_ocr=False, timeout=10):
         # hook to be used with purchase, so that vendor bills are sync/autocompleted with purchase orders

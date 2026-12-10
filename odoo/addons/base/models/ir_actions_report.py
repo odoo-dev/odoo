@@ -75,6 +75,7 @@ class IrActionsReport(models.Model):
     linked_view_count = fields.Integer(compute='_compute_linked_view_ids')
 
     @api.depends('report_name')
+    @api.depends_model('ir.ui.view', 'type', 'name', 'active')
     def _compute_linked_view_ids(self):
         suffixes = {action: action.report_name.split('.')[1] for action in self if '.' in (action.report_name or '')}
         views = self.env['ir.ui.view'].search(Domain('type', '=', 'qweb') & Domain.OR(Domain('name', 'ilike', suffix) for suffix in suffixes.values()))

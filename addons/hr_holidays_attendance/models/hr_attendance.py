@@ -66,6 +66,7 @@ class HrAttendance(models.Model):
         help="The attendance overlaps an approved time off of the employee.")
 
     @api.depends('employee_id', 'check_in', 'check_out')
+    @api.depends_model('hr.leave', 'attendance_id', 'date_from', 'date_to', 'employee_id', 'state')
     def _compute_has_time_off_conflict(self):
         """Flag the attendances that overlap an approved time off of the employee. An attendance that is not checked
         out yet counts until the moment it is read as the field is not stored, so it is computed again at each read.

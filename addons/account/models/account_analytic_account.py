@@ -16,6 +16,7 @@ class AccountAnalyticAccount(models.Model):
     )
 
     @api.depends('line_ids')
+    @api.depends_model('account.move.line', 'parent_state', 'move_id.move_type', 'analytic_distribution')
     def _compute_invoice_count(self):
         sale_types = self.env['account.move'].get_sale_types(include_receipts=True)
         data = self.env['account.move.line']._read_group(
@@ -32,6 +33,7 @@ class AccountAnalyticAccount(models.Model):
             account.invoice_count = data.get(account.id, 0)
 
     @api.depends('line_ids')
+    @api.depends_model('account.move.line', 'parent_state', 'move_id.move_type', 'analytic_distribution')
     def _compute_vendor_bill_count(self):
         purchase_types = self.env['account.move'].get_purchase_types(include_receipts=True)
         data = self.env['account.move.line']._read_group(

@@ -46,6 +46,7 @@ class ResUsers(models.Model):
             self.sudo()._recompute_rank()
 
     @api.depends('badge_ids')
+    @api.depends_model('gamification.badge.user', 'user_id', 'badge_id.level')
     def _get_user_badge_level(self):
         """ Return total badge per level of users
         TDE CLEANME: shouldn't check type is forum ? """

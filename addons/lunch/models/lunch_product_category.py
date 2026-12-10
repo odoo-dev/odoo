@@ -22,6 +22,7 @@ class LunchProductCategory(models.Model):
     active = fields.Boolean(string='Active', default=True)
     image_1920 = fields.Image(default=_default_image)
 
+    @api.depends_model('lunch.product', 'category_id', 'active')
     def _compute_product_count(self):
         product_data = self.env['lunch.product']._read_group([('category_id', 'in', self.ids)], ['category_id'], ['__count'])
         data = {category.id: count for category, count in product_data}

@@ -95,6 +95,8 @@ class StockPickingBatch(models.Model):
         done_pickings = self.picking_ids.filtered(lambda p: p.state == 'done')
         return (self.picking_ids - done_pickings).move_line_ids.result_package_id.outermost_package_id | done_pickings.package_history_ids.outermost_dest_id
 
+    @api.depends_model('stock.move.line', 'picking_id', 'product_id.weight', 'quantity_product_uom', 'result_package_id', 'state')
+    @api.depends_model('stock.package', 'package_dest_id', 'package_type_id.base_weight', 'picking_ids', 'shipping_weight')
     def _compute_shipping_weight(self):
         done_pickings = self.picking_ids.filtered(lambda p: p.state == 'done')
 
@@ -115,6 +117,8 @@ class StockPickingBatch(models.Model):
                 weight += package._get_effective_weight_in_pickings(batch.picking_ids, defined_weights_per_pack, content_weight_per_picking, in_scope_ongoing_pack_ids, direct_done_children_by_pack)
             batch.estimated_shipping_weight = weight
 
+    @api.depends_model('stock.move.line', 'picking_id', 'product_id.volume', 'quantity_product_uom', 'result_package_id', 'state')
+    @api.depends_model('stock.package', 'package_dest_id', 'package_type_id.height', 'package_type_id.packaging_length', 'package_type_id.width', 'picking_ids', 'shipping_volume')
     def _compute_shipping_volume(self):
         done_pickings = self.picking_ids.filtered(lambda p: p.state == 'done')
 
@@ -136,6 +140,7 @@ class StockPickingBatch(models.Model):
             batch.estimated_shipping_volume = volume
 
     @api.depends('company_id', 'picking_type_id', 'state')
+    @api.depends_model('stock.picking', 'company_id', 'picking_type_id', 'state')
     def _compute_allowed_picking_ids(self):
         allowed_picking_states = ['waiting', 'confirmed', 'assigned']
 

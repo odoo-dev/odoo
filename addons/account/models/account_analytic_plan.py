@@ -31,6 +31,7 @@ class AccountAnalyticApplicability(models.Model):
     account_prefix_placeholder = fields.Char(compute='_compute_prefix_placeholder')
 
     @api.depends('account_prefix', 'business_domain')
+    @api.depends_model('account.account', 'account_type', 'active', 'code', 'code_path', 'name_path')
     def _compute_prefix_placeholder(self):
         account_expense = self.env['account.account'].search([('account_type', '=', 'expense')], limit=1)
         account_income = self.env['account.account'].search([('account_type', '=', 'income')], limit=1)

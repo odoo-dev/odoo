@@ -185,6 +185,7 @@ class StockLot(models.Model):
         elif len(quants.location_id) > 1:
             raise UserError(_('You can only move a lot/serial to a new location if it exists in a single location.'))
 
+    @api.depends_model('stock.move.line', 'is_scrap', 'lot_id')
     def _compute_is_scrap(self):
         grouped_move_lines = self.env['stock.move.line']._read_group([('lot_id', 'in', self.ids), ('is_scrap', '=', True)], ['lot_id'], ['id:recordset'])
         move_lines_by_lot = dict(grouped_move_lines)

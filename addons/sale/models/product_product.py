@@ -16,6 +16,7 @@ class ProductProduct(models.Model):
         search="_search_previously_bought_by_customer", store=False
     )
 
+    @api.depends_model("sale.order.line", "display_type", "is_downpayment", "order_id.date_order", "order_id.state", "product_id.uom_id.factor", "product_uom_id.factor", "product_uom_qty")
     def _compute_sales_count(self):
         r = {}
         self.sales_count = 0

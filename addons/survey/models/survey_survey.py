@@ -262,6 +262,7 @@ class SurveySurvey(models.Model):
             survey.update(stat.get(survey._origin.id, default_vals))
 
     @api.depends('user_input_ids.survey_id', 'user_input_ids.start_datetime', 'user_input_ids.end_datetime')
+    @api.depends_model('survey.user_input', 'end_datetime', 'start_datetime', 'state', 'survey_id')
     def _compute_answer_duration_avg(self):
         result_per_survey_id = {}
         if self.ids:
@@ -298,6 +299,7 @@ class SurveySurvey(models.Model):
                 survey.is_attempts_limited = False
 
     @api.depends('session_start_time', 'user_input_ids')
+    @api.depends_model('survey.user_input', 'create_date', 'create_uid', 'is_session_answer', 'state', 'survey_id')
     def _compute_session_answer_count(self):
         """ We have to loop since our result is dependent of the survey.session_start_time.
         This field is currently used to display the count about a single survey, in the
@@ -314,6 +316,7 @@ class SurveySurvey(models.Model):
             survey.session_answer_count = answer_count
 
     @api.depends('session_question_id', 'session_start_time', 'user_input_ids.user_input_line_ids')
+    @api.depends_model('survey.user_input.line', 'create_date', 'question_id', 'survey_id', 'user_input_id')
     def _compute_session_question_answer_count(self):
         """ We have to loop since our result is dependent of the survey.session_question_id and
         the survey.session_start_time.

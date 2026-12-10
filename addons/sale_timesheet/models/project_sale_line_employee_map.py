@@ -102,6 +102,7 @@ class ProjectSaleLineEmployeeMap(models.Model):
 
     @api.depends_context('company')
     @api.depends('cost', 'employee_id.resource_calendar_id')
+    @api.depends_model('resource.calendar', 'active', 'hours_per_day')
     def _compute_display_cost(self):
         is_uom_day = self.env.ref('uom.product_uom_day') == self.env.company.timesheet_encode_uom_id
         resource_calendar_per_hours = self._get_working_hours_per_calendar(is_uom_day)

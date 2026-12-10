@@ -120,6 +120,8 @@ class MailingContact(models.Model):
             return self.env.context['default_list_ids'][0]
         return None
 
+    @api.depends_model('mailing.trace', 'model', 'res_id')
+    @api.depends_model('link.tracker.click', 'mailing_trace_id.model', 'mailing_trace_id.res_id')
     def _compute_clicks_ratio(self):
         grouped_traces = dict(self.env['mailing.trace'].sudo()._read_group(
             domain=[('model', '=', 'mailing.contact'), ('res_id', 'in', self.ids)],
@@ -134,6 +136,7 @@ class MailingContact(models.Model):
         for contact in self:
             contact.clicks_ratio = float_round(100 * grouped_clicks.get(contact.id, 0) / grouped_traces.get(contact.id, 1), precision_digits=2)
 
+    @api.depends_model('mailing.trace', 'model', 'res_id', 'trace_status')
     def _compute_statistics(self):
         """ Compute the mailing statistics for the mailing contact """
         result = self.env["mailing.trace"].sudo()._read_group(

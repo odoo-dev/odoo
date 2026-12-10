@@ -81,6 +81,7 @@ class MailingMailing(models.Model):
                 mailing.body_plaintext = mailing.sms_template_id.body
 
     @api.depends('mailing_trace_ids.failure_type')
+    @api.depends_model('mailing.trace', 'failure_type', 'mass_mailing_id', 'trace_type')
     def _compute_sms_has_iap_failure(self):
         self.sms_has_insufficient_credit = self.sms_has_unregistered_account = False
         traces = self.env['mailing.trace'].sudo()._read_group([

@@ -13,10 +13,12 @@ class DigestDigest(models.Model):
     kpi_crm_opportunities_won = fields.Boolean('Opportunities Won')
     kpi_crm_opportunities_won_value = fields.Integer(compute='_compute_kpi_crm_opportunities_won_value')
 
+    @api.depends_model('crm.lead', 'active', 'company_id', 'create_date')
     def _compute_kpi_crm_lead_created_value(self):
         self._raise_if_not_member_of('sales_team.group_sale_salesman')
         self._calculate_kpi('crm.lead', 'kpi_crm_lead_created_value')
 
+    @api.depends_model('crm.lead', 'active', 'company_id', 'date_closed', 'probability', 'type')
     def _compute_kpi_crm_opportunities_won_value(self):
         self._raise_if_not_member_of('sales_team.group_sale_salesman')
         self._calculate_kpi(

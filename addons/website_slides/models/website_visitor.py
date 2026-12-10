@@ -18,6 +18,7 @@ class WebsiteVisitor(models.Model):
     )
 
     @api.depends('website_track_ids')
+    @api.depends_model('website.track', 'slide_channel_id')
     def _compute_slide_channel_statistics(self):
         mapped_data = self._get_visitor_statistics('slide_channel_id')
         for visitor in self:

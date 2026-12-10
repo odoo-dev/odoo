@@ -387,6 +387,7 @@ class MailMessage(models.Model):
             else:
                 message.is_current_user_or_guest_author = False
 
+    @api.depends_model('mail.notification', 'mail_message_id', 'res_partner_id', 'read_date')
     def _compute_needaction(self):
         """ Need action on a mail.message = notified on my channel """
         my_messages = self.env['mail.notification'].sudo().search([
@@ -410,6 +411,7 @@ class MailMessage(models.Model):
         notification_ids = self.env['mail.notification']._search([('res_partner_id', '=', self.env.user.partner_id.id), ('read_date', read_operator, False)])
         return [('notification_ids', 'in', notification_ids)]
 
+    @api.depends_model('mail.notification', 'mail_message_id', 'notification_status')
     def _compute_has_error(self):
         error_from_notification = self.env['mail.notification'].sudo().search([
             ('mail_message_id', 'in', self.ids),

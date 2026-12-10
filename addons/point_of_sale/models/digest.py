@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -10,6 +10,7 @@ class DigestDigest(models.Model):
     kpi_pos_total = fields.Boolean('POS Sales')
     kpi_pos_total_value = fields.Monetary(compute='_compute_kpi_pos_total_value')
 
+    @api.depends_model('pos.order', 'amount_total', 'company_id', 'date_order', 'state')
     def _compute_kpi_pos_total_value(self):
         self._raise_if_not_member_of('point_of_sale.group_pos_user')
         self._calculate_kpi(

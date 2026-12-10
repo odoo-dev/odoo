@@ -460,6 +460,7 @@ class ProjectTask(models.Model):
 
     @api.depends_context('uid')
     @api.depends('user_ids')
+    @api.depends_model('project.task.stage.personal', 'task_id', 'user_id')
     def _compute_personal_stage_id(self):
         # An user may only access his own 'personal stage' and there can only be one pair (user, task_id)
         personal_stages = self.env['project.task.stage.personal'].search([('user_id', '=', self.env.uid), ('task_id', 'in', self.ids)])
@@ -552,6 +553,7 @@ class ProjectTask(models.Model):
                         task[f] = False
 
     @api.depends('recurrence_id')
+    @api.depends_model('project.task', 'active', 'recurrence_id')
     def _compute_recurring_count(self):
         self.recurring_count = 0
         recurring_tasks = self.filtered(lambda l: l.recurrence_id)
@@ -561,6 +563,7 @@ class ProjectTask(models.Model):
             task.recurring_count = tasks_count.get(task.recurrence_id.id, 0)
 
     @api.depends('depend_on_ids')
+    @api.depends_model('project.task', 'active', 'state')
     def _compute_depend_on_count(self):
         tasks_with_dependency, tasks_without_dependency = self.partitioned('allow_task_dependencies')
         tasks_without_dependency.depend_on_count = 0
@@ -584,6 +587,7 @@ class ProjectTask(models.Model):
                 task.depend_on_count, task.closed_depend_on_count = total_and_closed_depend_on_count.get(task._origin.id or task.id, (0, 0))
 
     @api.depends('dependent_ids')
+    @api.depends_model('project.task', 'active', 'is_closed')
     def _compute_dependent_tasks_count(self):
         tasks_with_dependency = self.filtered('allow_task_dependencies')
         (self - tasks_with_dependency).dependent_tasks_count = 0
@@ -608,6 +612,7 @@ class ProjectTask(models.Model):
         self.ensure_one()
         return [('res_id', '=', self.id), ('res_model', '=', 'project.task')]
 
+    @api.depends_model('ir.attachment', 'res_id', 'res_model')
     def _compute_attachment_ids(self):
         for task in self:
             attachment_ids = self.env['ir.attachment'].search(task._get_attachments_search_domain()).ids
@@ -654,6 +659,7 @@ class ProjectTask(models.Model):
             task.subtask_allocated_hours = sum(task.child_ids.mapped('allocated_hours'))
 
     @api.depends('child_ids')
+    @api.depends_model('project.task', 'active', 'is_template', 'parent_id.is_template', 'state')
     def _compute_subtask_count(self):
         if not any(self._ids):
             for task in self:
@@ -756,6 +762,7 @@ class ProjectTask(models.Model):
             task.display_parent_task_button = task.parent_id in accessible_parent_tasks
 
     @api.depends_context('uid')
+    @api.depends_model('project.collaborator', 'project_id', 'partner_id')
     def _compute_display_follow_button(self):
         if not self.env.user.share:
             self.display_follow_button = self.env.user.has_group('project.group_project_user')
@@ -1524,6 +1531,7 @@ class ProjectTask(models.Model):
             if task.project_id != task.milestone_id.project_id:
                 task.milestone_id = task.parent_id.project_id == task.project_id and task.parent_id.milestone_id
 
+    @api.depends_model('project.milestone', 'is_reached', 'deadline')
     def _compute_has_late_and_unreached_milestone(self):
         if all(not task.allow_milestones for task in self):
             self.has_late_and_unreached_milestone = False

@@ -540,6 +540,7 @@ class MrpProduction(models.Model):
             })
 
     @api.depends('state')  # To get SAM moves after validation
+    @api.depends_model('stock.move', 'production_group_id', 'picking_id')
     def _compute_picking_ids(self):
         move_per_production_group = self.env['stock.move']._read_group(
             [('production_group_id', 'in', self.production_group_id.ids)],
@@ -728,6 +729,7 @@ class MrpProduction(models.Model):
             production.qty_produced = qty_produced
         return True
 
+    @api.depends_model('stock.move', 'is_scrap', 'production_id', 'raw_material_production_id')
     def _compute_scrap_move_count(self):
         scrapped_finished_data = self.env['stock.move']._read_group([('production_id', 'in', self.ids), ('is_scrap', '=', True)], ['production_id'], ['__count'])
         scrapped_component_data = self.env['stock.move']._read_group([('raw_material_production_id', 'in', self.ids), ('is_scrap', '=', True)], ['raw_material_production_id'], ['__count'])
@@ -766,6 +768,8 @@ class MrpProduction(models.Model):
             order.show_lot_ids = order.state != 'draft' and any(m.product_id.tracking in ['lot', 'serial'] for m in order.move_raw_ids)
 
     @api.depends('state', 'move_finished_ids')
+    @api.depends_model('stock.location', 'active', 'location_id', 'usage')
+    @api.depends_model('stock.move', 'state', 'product_qty', 'location_id', 'raw_material_production_id', 'product_id', 'move_orig_ids')
     def _compute_show_allocation(self):
         self.show_allocation = False
         for mo in self:
@@ -980,6 +984,7 @@ class MrpProduction(models.Model):
             production.remaining_time = sum(production.workorder_ids.mapped('remaining_time'))
 
     @api.depends('workorder_ids.time_ids')
+    @api.depends_model('mrp.workcenter.productivity', 'workorder_id', 'date_end', 'production_id', 'workcenter_id')
     def _compute_active_workcenter_ids(self):
         active_workcenters_by_mo = self.env["mrp.workcenter.productivity"]._read_group(
             [("workorder_id", "in", self.workorder_ids.ids), ("date_end", "=", False)],

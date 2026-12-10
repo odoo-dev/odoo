@@ -62,6 +62,9 @@ class Digest(models.Model):
         return {company: sum(value_per_website.get(website, 0) for website in websites_per_company.get(company, Website))
                 for company in companies}
 
+    @api.depends_model('website', 'company_id')
+    @api.depends_model('website.track', 'visitor_id', 'visit_datetime')
+    @api.depends_model('website.visitor', 'website_id')
     def _compute_kpi_website_track_count_value(self):
         self._raise_if_not_member_of('website.group_website_restricted_editor')
         value_per_company = self._calculate_value_per_company(self._calculate_website_track_count)
@@ -69,6 +72,9 @@ class Digest(models.Model):
             company = digest.company_id or self.env.company
             digest.kpi_website_track_count_value = value_per_company.get(company, 0)
 
+    @api.depends_model('website', 'company_id')
+    @api.depends_model('website.track', 'visitor_id', 'visit_datetime')
+    @api.depends_model('website.visitor', 'website_id')
     def _compute_kpi_website_visitors_count_value(self):
         """ Compute the aggregated unique visitor of the websites company.
         Note that this computation relies on website_visitor which may create multiple visitor for the same user

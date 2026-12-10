@@ -3,7 +3,7 @@
 from datetime import timedelta, datetime
 from zoneinfo import ZoneInfo
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class AccountJournal(models.Model):
@@ -40,6 +40,7 @@ class AccountJournal(models.Model):
             ('l10n_es_edi_sii_state', 'in', ('to_send', 'to_cancel')),
         ]
 
+    @api.depends_model('account.move', 'company_id', 'date', 'journal_id', 'l10n_es_edi_sii_error', 'l10n_es_edi_sii_state', 'move_type', 'state')
     def _compute_l10n_es_sii_pending_count(self):
         sii_journals = self.filtered(lambda journal: (
             journal.type in ('sale', 'purchase')

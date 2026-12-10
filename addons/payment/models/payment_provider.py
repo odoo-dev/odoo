@@ -272,6 +272,14 @@ class PaymentProvider(models.Model):
             )
 
     @api.depends("payment_transaction_ids")
+    @api.depends_model(
+        "payment.transaction",
+        "amount",
+        "child_transaction_ids",
+        "currency_id",
+        "source_transaction_id",
+        "state",
+    )
     def _compute_processed_amount(self):
         # Compute the sum of confirmed transactions, grouped by provider and currency
         transaction_data = self.env["payment.transaction"]._read_group(

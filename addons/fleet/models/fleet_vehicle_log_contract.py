@@ -74,6 +74,7 @@ class FleetVehicleLogContract(models.Model):
             record.name = name
 
     @api.depends('vehicle_id', 'cost_subtype_id')
+    @api.depends_model('fleet.vehicle.log.contract', 'active', 'vehicle_id', 'state', 'expiration_date', 'cost_subtype_id')
     def _compute_has_open_contract(self):
         open_contracts = self.env['fleet.vehicle.log.contract'].search([
             ('vehicle_id', 'in', self.vehicle_id.ids),

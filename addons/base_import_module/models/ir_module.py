@@ -94,6 +94,7 @@ class IrModuleModule(models.Model):
         super(IrModuleModule, self - imported_modules)._get_latest_version()
 
     @api.depends('icon')
+    @api.depends_model("ir.attachment", "url", "type", "res_model", "res_field", "raw")
     def _get_icon_image(self):
         super()._get_icon_image()
         IrAttachment = self.env["ir.attachment"]

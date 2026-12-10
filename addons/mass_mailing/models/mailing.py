@@ -308,6 +308,8 @@ class MailingMailing(models.Model):
                 total = max(int(total / 100.0 * mass_mailing.ab_testing_pc), 1)
             mass_mailing.total = total
 
+    @api.depends_model('mailing.trace', 'mass_mailing_id', 'trace_status')
+    @api.depends_model('link.tracker.click', 'mailing_trace_id')
     def _compute_clicks_ratio(self):
         self.env['mailing.trace'].flush_model(['mass_mailing_id', 'trace_status'])
         self.env['link.tracker.click'].flush_model(['mailing_trace_id'])
@@ -394,6 +396,7 @@ class MailingMailing(models.Model):
         past.next_departure_is_past = True
         (self - past).next_departure_is_past = False
 
+    @api.depends_model('link.tracker', 'mass_mailing_id')
     def _compute_link_trackers_count(self):
         result = self.env["link.tracker"].sudo()._read_group(
             domain=[("mass_mailing_id", "in", self.ids)],

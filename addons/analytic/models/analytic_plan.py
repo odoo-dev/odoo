@@ -148,6 +148,8 @@ class AccountAnalyticPlan(models.Model):
             plan.account_count = len(plan.account_ids)
 
     @api.depends('account_ids', 'children_ids')
+    @api.depends_model('account.analytic.account', 'active', 'plan_id')
+    @api.depends_model('account.analytic.plan', 'parent_id', 'parent_path')
     def _compute_all_analytic_account_count(self):
         # Get all children_ids from each plan
         if not self.ids:

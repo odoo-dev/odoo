@@ -25,6 +25,7 @@ class StockPicking(models.Model):
     integration_level = fields.Selection(related='carrier_id.integration_level')
 
     @api.depends('partner_id', 'carrier_id.max_weight', 'carrier_id.max_volume', 'carrier_id.must_have_tag_ids', 'carrier_id.excluded_tag_ids', 'move_ids.product_id.product_tag_ids', 'move_ids.product_id.weight', 'move_ids.product_id.volume')
+    @api.depends_model('delivery.carrier', 'active', 'company_id', 'country_ids', 'excluded_tag_ids', 'max_volume', 'max_weight', 'must_have_tag_ids', 'pricelist_ids', 'state_ids', 'zip_prefix_ids')
     def _compute_allowed_carrier_ids(self):
         all_carriers = self.env['delivery.carrier'].search(
             self.env['delivery.carrier']._check_company_domain(self.company_id)
@@ -46,6 +47,7 @@ class StockPicking(models.Model):
             else:
                 picking.is_return_picking = False
 
+    @api.depends_model('ir.attachment', 'name', 'res_field', 'res_id', 'res_model')
     def _compute_return_label(self):
         for picking in self:
             if picking.carrier_id:

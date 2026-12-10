@@ -32,6 +32,7 @@ class WebsiteVisitor(models.Model):
     )
 
     @api.depends('website_track_ids')
+    @api.depends_model('website.track', 'event_id')
     def _compute_event_statistics(self):
         mapped_data = self._get_visitor_statistics('event_id')
         for visitor in self:

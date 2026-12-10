@@ -49,6 +49,7 @@ class UtmCampaign(models.Model):
             campaign.ab_testing_completed = bool(self.ab_testing_winner_mailing_id)
 
     @api.depends('mailing_mail_ids')
+    @api.depends_model('mailing.mailing', 'ab_testing_enabled', 'active', 'campaign_id', 'mailing_type')
     def _compute_mailing_mail_count(self):
         mailing_data = self.env['mailing.mailing']._read_group(
             [('campaign_id', 'in', self.ids), ('mailing_type', '=', 'mail')],
@@ -65,6 +66,7 @@ class UtmCampaign(models.Model):
             campaign.mailing_mail_count = sum(mapped_data[campaign._origin.id or campaign.id])
             campaign.ab_testing_mailings_count = sum(ab_testing_mapped_data[campaign._origin.id or campaign.id])
 
+    @api.depends_model('mailing.trace', 'campaign_id', 'sent_datetime', 'trace_status')
     def _compute_statistics(self):
         """ Compute statistics of the mass mailing campaign """
         default_vals = {

@@ -344,6 +344,7 @@ class PosSession(models.Model):
             session.is_in_company_currency = session.currency_id == session.company_id.currency_id
 
     @api.depends('order_ids.payment_ids.amount')
+    @api.depends_model('pos.order', 'state')
     def _compute_total_payments_amount(self):
         result = self.env['pos.payment']._read_group(self._get_captured_payments_domain(), ['session_id'], ['amount:sum'])
         session_amount_map = {session.id: amount for session, amount in result}
@@ -363,6 +364,7 @@ class PosSession(models.Model):
         for session in self:
             session.move_ids = session.sale_move_ids | session.refund_move_ids
 
+    @api.depends_model('pos.order', 'session_id')
     def _compute_order_count(self):
         orders_data = self.env['pos.order']._read_group([('session_id', 'in', self.ids)], ['session_id'], ['__count'])
         sessions_data = {session.id: count for session, count in orders_data}

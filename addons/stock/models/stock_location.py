@@ -124,6 +124,7 @@ class StockLocation(models.Model):
                  'outgoing_move_line_ids.state', 'incoming_move_line_ids.state',
                  'outgoing_move_line_ids.product_id.weight', 'outgoing_move_line_ids.product_id.weight',
                  'quant_ids.quantity', 'quant_ids.product_id.weight')
+    @api.depends_model('stock.move.line', 'product_id.weight')
     def _compute_weight(self):
         weight_by_location = self._get_weight()
         for location in self:
@@ -138,6 +139,7 @@ class StockLocation(models.Model):
             else:
                 location.complete_name = location.name
 
+    @api.depends_model('stock.quant', 'location_id', 'location_id.usage', 'quantity')
     def _compute_is_empty(self):
         groups = self.env['stock.quant']._read_group(
             [('location_id.usage', 'in', ('internal', 'transit')),
@@ -586,6 +588,7 @@ class StockRoute(models.Model):
         'Warehouses', copy=False, ui_domain="[('id', 'in', warehouse_domain_ids)]")
 
     @api.depends('company_id')
+    @api.depends_model('stock.warehouse', 'active', 'company_id')
     def _compute_warehouses(self):
         for loc in self:
             domain = [('company_id', '=', loc.company_id.id)] if loc.company_id else []

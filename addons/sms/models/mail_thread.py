@@ -17,6 +17,8 @@ class MailThread(models.AbstractModel):
         'SMS Delivery error', compute='_compute_message_has_sms_error', search='_search_message_has_sms_error',
         help="If checked, some messages have a delivery error.")
 
+    @api.depends_model('mail.message', 'model', 'res_id', 'message_type')
+    @api.depends_model('mail.notification', 'mail_message_id', 'notification_type', 'notification_status', 'author_id')
     def _compute_message_has_sms_error(self):
         res = {}
         if self.ids:

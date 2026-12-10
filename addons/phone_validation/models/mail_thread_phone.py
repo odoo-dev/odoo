@@ -161,6 +161,7 @@ class MailThreadPhone(models.AbstractModel):
             record.phone_formatted = record._phone_get_formatted(record.phone_sanitized)
 
     @api.depends('phone_sanitized')
+    @api.depends_model('phone.blacklist', 'active', 'number')
     def _compute_blacklisted(self):
         # TODO : Should remove the sudo as compute_sudo defined on methods.
         # But if user doesn't have access to mail.blacklist, doen't work without sudo().

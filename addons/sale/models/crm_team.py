@@ -9,6 +9,7 @@ class CrmTeam(models.Model):
 
     sale_order_count = fields.Integer(compute="_compute_sale_order_count", string="# Sale Orders")
 
+    @api.depends_model("sale.order", "team_id", "state")
     def _compute_sale_order_count(self):
         sale_order_data = self.env["sale.order"]._read_group(
             [("team_id", "in", self.ids), ("state", "!=", "cancel")], ["team_id"], ["__count"]

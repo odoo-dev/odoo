@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -17,6 +17,7 @@ class ResPartner(models.Model):
     production_ids = fields.Many2many('mrp.production', compute='_compute_production_ids', string="MRP Productions for which the Partner is the subcontractor")
     picking_ids = fields.Many2many('stock.picking', compute='_compute_picking_ids', string="Stock Pickings for which the Partner is the subcontractor")
 
+    @api.depends_model('mrp.bom', 'active', 'subcontractor_ids.active', 'subcontractor_ids.commercial_partner_id')
     def _compute_bom_ids(self):
         results = self.env['mrp.bom']._read_group([('subcontractor_ids.commercial_partner_id', 'in', self.commercial_partner_id.ids)], ['subcontractor_ids'], ['id:array_agg'])
         for partner in self:
@@ -26,6 +27,7 @@ class ResPartner(models.Model):
                     bom_ids += ids
             partner.bom_ids = bom_ids
 
+    @api.depends_model('mrp.production', 'subcontractor_id.commercial_partner_id')
     def _compute_production_ids(self):
         results = self.env['mrp.production']._read_group([('subcontractor_id.commercial_partner_id', 'in', self.commercial_partner_id.ids)], ['subcontractor_id'], ['id:array_agg'])
         for partner in self:
@@ -35,6 +37,7 @@ class ResPartner(models.Model):
                     production_ids += ids
             partner.production_ids = production_ids
 
+    @api.depends_model('stock.picking', 'partner_id.commercial_partner_id')
     def _compute_picking_ids(self):
         results = self.env['stock.picking']._read_group([('partner_id.commercial_partner_id', 'in', self.commercial_partner_id.ids)], ['partner_id'], ['id:array_agg'])
         for partner in self:
@@ -51,6 +54,7 @@ class ResPartner(models.Model):
             [('type', '=', 'subcontract')]).subcontractor_ids.ids
         return [('id', 'in', subcontractor_ids)]
 
+    @api.depends_model('mrp.bom', 'active', 'subcontractor_ids', 'type')
     def _compute_is_subcontractor(self):
         """ Determine whether the partner is a subcontractor (for giving sudo access) """
         for partner in self:

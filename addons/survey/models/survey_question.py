@@ -337,6 +337,7 @@ class SurveyQuestion(models.Model):
                 question.validation_required = False
 
     @api.depends('survey_id', 'survey_id.question_ids', 'triggering_answer_ids')
+    @api.depends_model('survey.question', 'is_page', 'question_type', 'suggested_answer_ids', 'survey_id')
     def _compute_allowed_triggering_question_ids(self):
         """Although the question (and possible trigger questions) sequence
         is used here, we do not add these fields to the dependency list to

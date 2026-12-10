@@ -50,6 +50,7 @@ class AccountPayment(models.Model):
         self.available_withhold_values = self._fields['withhold'].get_values(self.env)
 
     @api.depends('company_id')
+    @api.depends_model('account.tax', 'active', 'company_id', 'is_withholding_tax', 'type_tax_use')
     def _compute_display_withholding(self):
         """ The withholding feature should not show on companies which does not contain any withholding taxes. """
         for company, payments in self.grouped('company_id').items():

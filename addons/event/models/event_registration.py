@@ -189,6 +189,7 @@ class EventRegistration(models.Model):
             registration.event_end_date = registration.event_slot_id.end_datetime or registration.event_id.date_end
 
     @api.depends("ticket_entry_limit")
+    @api.depends_model("event.registration", "active", "main_registration_id", "state")
     def _compute_remaining_entries(self):
         sub_registrations = dict(self.env['event.registration']._read_group(
             domain=[('main_registration_id', 'in', self.ids), ('state', '=', 'done')],

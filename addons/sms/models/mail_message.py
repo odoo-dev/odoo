@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class MailMessage(models.Model):
@@ -15,6 +15,7 @@ class MailMessage(models.Model):
     has_sms_error = fields.Boolean(
         'Has SMS error', compute='_compute_has_sms_error', search='_search_has_sms_error')
 
+    @api.depends_model('mail.notification', 'notification_type', 'mail_message_id', 'notification_status')
     def _compute_has_sms_error(self):
         sms_error_from_notification = self.env['mail.notification'].sudo().search([
             ('notification_type', '=', 'sms'),

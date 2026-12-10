@@ -90,12 +90,14 @@ class HrDepartment(models.Model):
         for department in self:
             department.master_department_id = int(department.parent_path.split('/')[0])
 
+    @api.depends_model('hr.employee', 'active', 'department_id', 'company_id')
     def _compute_total_employee(self):
         emp_data = self.env['hr.employee'].sudo()._read_group([('department_id', 'in', self.ids), ('company_id', 'in', self.env.companies.ids)], ['department_id'], ['__count'])
         result = {department.id: count for department, count in emp_data}
         for department in self:
             department.total_employee = result.get(department.id, 0)
 
+    @api.depends_model('mail.activity.plan', 'active', 'department_id', 'company_id')
     def _compute_plan_count(self):
         plans_data = self.env['mail.activity.plan']._read_group(
             domain=[

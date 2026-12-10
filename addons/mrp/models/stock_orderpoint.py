@@ -100,6 +100,7 @@ class StockWarehouseOrderpoint(models.Model):
             super(StockWarehouseOrderpoint, orderpoint)._compute_show_supply_warning()
 
     @api.depends('effective_route_id')
+    @api.depends_model('stock.rule', 'active', 'action', 'route_id')
     def _compute_show_bom(self):
         manufacture_route = []
         for res in self.env['stock.rule'].search_fetch([('action', '=', 'manufacture')], ['route_id']):
@@ -134,6 +135,7 @@ class StockWarehouseOrderpoint(models.Model):
         )
         return [('id', 'in', orderpoints.ids)]
 
+    @api.depends_model('stock.rule', 'active', 'action')
     def _compute_days_to_order(self):
         res = super()._compute_days_to_order()
         # Avoid computing rule_ids in case no manufacture rules.

@@ -70,6 +70,7 @@ class LunchOrder(models.Model):
             line.image_128 = line.product_id.image_128 or line.category_id.image_128
 
     @api.depends('category_id')
+    @api.depends_model('lunch.topping', 'supplier_id', 'topping_category')
     def _compute_available_toppings(self):
         for order in self:
             order.available_toppings_1 = bool(order.env['lunch.topping'].search_count([('supplier_id', '=', order.supplier_id.id), ('topping_category', '=', 1)]))
@@ -77,6 +78,8 @@ class LunchOrder(models.Model):
             order.available_toppings_3 = bool(order.env['lunch.topping'].search_count([('supplier_id', '=', order.supplier_id.id), ('topping_category', '=', 3)]))
 
     @api.depends('name')
+    @api.depends_model('lunch.order', 'date', 'user_id', 'state', 'price', 'active')
+    @api.depends_model('lunch.cashmove', 'user_id', 'amount')
     def _compute_display_add_button(self):
         new_orders = dict(self.env["lunch.order"]._read_group([
             ("date", "in", self.mapped("date")),

@@ -180,6 +180,7 @@ class PaymentTransaction(models.Model):
         for pm, txs in self.grouped("payment_method_id").items():
             txs.primary_payment_method_id = pm.primary_payment_method_id or pm
 
+    @api.depends_model("payment.data", "transaction_id")
     def _compute_payment_data_count(self):
         rg_data = self.env["payment.data"]._read_group(
             domain=[("transaction_id", "in", self.ids)],
@@ -190,6 +191,7 @@ class PaymentTransaction(models.Model):
         for record in self:
             record.payment_data_count = data.get(record.id, 0)
 
+    @api.depends_model("payment.transaction", "operation", "source_transaction_id")
     def _compute_refunds_count(self):
         rg_data = self.env["payment.transaction"]._read_group(
             domain=[("source_transaction_id", "in", self.ids), ("operation", "=", "refund")],

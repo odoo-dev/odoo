@@ -339,6 +339,7 @@ class PurchaseOrder(models.Model):
                 po.incoterm_location = partner_incoterm_location
 
     @api.depends('order_line', 'order_line.product_id')
+    @api.depends_model('purchase.order.line', 'order_id', 'product_id', 'state')
     def _compute_show_comparison(self):
         line_groupby_product = self.env['purchase.order.line']._read_group(
             [('product_id', 'in', self.order_line.product_id.ids), ('state', '=', 'purchase')],

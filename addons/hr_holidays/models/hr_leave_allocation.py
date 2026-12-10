@@ -358,6 +358,7 @@ class HrLeaveAllocation(models.Model):
             allocation.manager_id = allocation.employee_id and allocation.employee_id.parent_id
 
     @api.depends('employee_company_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id', 'employee_requests', 'requires_allocation', 'time_off_selectable')
     def _compute_allowed_work_entry_type_ids(self):
         countries = self.mapped('employee_company_id.country_id')
         work_entry_types_by_country = dict(self.env['hr.work.entry.type']._read_group(
@@ -460,6 +461,7 @@ class HrLeaveAllocation(models.Model):
             allocation.type_request_unit = allocation._get_request_unit()
 
     @api.depends("work_entry_type_id")
+    @api.depends_model('hr.leave.accrual.plan', 'active', 'work_entry_type_id')
     def _compute_hide_accrual_plan_id(self):
         for allocation in self:
             allocation.hide_accrual_plan_id = allocation.work_entry_type_id and not self.env['hr.leave.accrual.plan'].sudo().search_count([('work_entry_type_id', '=', allocation.work_entry_type_id.id)])

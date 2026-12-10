@@ -146,6 +146,9 @@ class ProjectProject(models.Model):
             project.sale_line_id = sol or project.sale_line_employee_ids.sale_line_id[:1]  # get the first SOL containing in the employee mappings if no sol found in the search
 
     @api.depends('sale_line_employee_ids.sale_line_id', 'allow_billable')
+    @api.depends_model('account.analytic.line', 'project_id.allow_billable', 'so_line')
+    @api.depends_model('project.sale.line.employee.map', 'project_id.allow_billable', 'sale_line_id')
+    @api.depends_model('project.task', 'allow_billable')
     def _compute_sale_order_count(self):
         billable_projects, non_billable_projects = self.partitioned('allow_billable')
         super(ProjectProject, billable_projects)._compute_sale_order_count()

@@ -63,6 +63,7 @@ class MailGroupMessage(models.Model):
             message.email_from_normalized = email_normalize(message.email_from)
 
     @api.depends('email_from_normalized', 'mail_group_id')
+    @api.depends_model('mail.group.moderation', 'email', 'mail_group_id', 'status')
     def _compute_author_moderation(self):
         moderations = self.env['mail.group.moderation'].search([
             ('mail_group_id', 'in', self.mail_group_id.ids),

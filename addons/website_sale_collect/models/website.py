@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.http import request
 
 CLICK_AND_COLLECT_SESSION_CACHE_KEY = "website_sale_collect_pending_selection"
@@ -24,6 +24,15 @@ class Website(models.Model):
             sale_order_sudo._apply_pending_cac_selection(pending_selection)
         return sale_order_sudo
 
+    @api.depends_model(
+        "delivery.carrier",
+        "delivery_type",
+        "is_published",
+        "website_id",
+        "company_id",
+        "sequence",
+        "active",
+    )
     def _compute_in_store_dm_id(self):
         in_store_delivery_methods = self.env["delivery.carrier"].search([
             ("delivery_type", "=", "in_store"),

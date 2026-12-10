@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class Digest(models.Model):
@@ -13,6 +13,7 @@ class Digest(models.Model):
         compute='_compute_kpi_nbr_of_certified_participants_value'
     )
 
+    @api.depends_model('survey.user_input', 'create_date', 'test_entry')
     def _compute_kpi_nbr_of_answers_value(self):
         self._raise_if_not_member_of('survey.group_survey_manager')
         self._calculate_kpi(
@@ -22,6 +23,7 @@ class Digest(models.Model):
             is_cross_company=True,
         )
 
+    @api.depends_model('survey.user_input', 'end_datetime', 'scoring_success', 'test_entry', 'survey_id.certification')
     def _compute_kpi_nbr_of_certified_participants_value(self):
         self._raise_if_not_member_of('survey.group_survey_manager')
         self._calculate_kpi(

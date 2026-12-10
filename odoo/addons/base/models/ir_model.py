@@ -257,6 +257,7 @@ class IrModel(models.Model):
         "of this (boolean) field determines which column should be folded by default.")
 
     @api.depends()
+    @api.depends_model('ir.model', 'model')
     def _inherited_models(self):
         self.inherited_model_ids = False
         for model in self:
@@ -265,6 +266,8 @@ class IrModel(models.Model):
                 model.inherited_model_ids = self.search([('model', 'in', list(records._inherits))])
 
     @api.depends()
+    @api.depends_model('ir.module.module', 'state', 'name')
+    @api.depends_model('ir.model.data', 'model', 'res_id', 'module')
     def _in_modules(self):
         installed_modules = self.env['ir.module.module'].search([('state', '=', 'installed')])
         installed_names = set(installed_modules.mapped('name'))
@@ -274,6 +277,7 @@ class IrModel(models.Model):
             model.modules = ", ".join(sorted(installed_names & module_names))
 
     @api.depends()
+    @api.depends_model('ir.ui.view', 'model', 'active', 'priority', 'name')
     def _view_ids(self):
         for model in self:
             model.view_ids = self.env['ir.ui.view'].search([('model', '=', model.model)])
@@ -750,6 +754,8 @@ class IrModelFields(models.Model):
                     raise ValidationError(_("Trigram indexes require the PostgreSQL pg_trgm extension."))
 
     @api.depends()
+    @api.depends_model('ir.module.module', 'state', 'name')
+    @api.depends_model('ir.model.data', 'model', 'res_id', 'module')
     def _in_modules(self):
         installed_modules = self.env['ir.module.module'].search([('state', '=', 'installed')])
         installed_names = set(installed_modules.mapped('name'))

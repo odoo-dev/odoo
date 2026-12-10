@@ -25,6 +25,7 @@ class AccountMove(models.Model):
         help="Total recorded duration, expressed in the encoding UoM, and rounded to the unit")
 
     @api.depends('timesheet_ids', 'company_id.timesheet_encode_uom_id')
+    @api.depends_model('account.analytic.line', 'project_id', 'unit_amount')
     def _compute_timesheet_total_duration(self):
         if not self.env.user.has_group('hr_timesheet.group_hr_timesheet_user'):
             self.timesheet_total_duration = 0
@@ -43,6 +44,7 @@ class AccountMove(models.Model):
             invoice.timesheet_total_duration = round(total_time)
 
     @api.depends('timesheet_ids')
+    @api.depends_model('account.analytic.line', 'project_id')
     def _compute_timesheet_count(self):
         timesheet_data = self.env['account.analytic.line']._read_group(
             [

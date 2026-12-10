@@ -81,6 +81,7 @@ class ProductProduct(models.Model):
         search='_search_sold_by_vendor',
     )
 
+    @api.depends_model('purchase.order.line', 'order_id.state', 'product_id', 'order_id.date_approve', 'product_uom_qty')
     def _compute_purchased_product_qty(self):
         date_from = fields.Datetime.to_string(fields.Date.context_today(self) - relativedelta(years=1))
         domain = [

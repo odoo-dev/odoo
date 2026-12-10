@@ -16,6 +16,7 @@ class StockReplenishMixin(models.AbstractModel):
 
     # INHERITS in 'Drop Shipping', 'Dropship and Subcontracting Management' and 'Dropship and Subcontracting Management'
     @api.depends('product_id', 'product_tmpl_id')
+    @api.depends_model('stock.route', 'active', 'product_selectable', 'rule_ids.location_dest_id.warehouse_id', 'rule_ids.location_src_id')
     def _compute_allowed_route_ids(self):
         domain = self._get_allowed_route_domain()
         route_ids = self.env['stock.route'].search(domain)

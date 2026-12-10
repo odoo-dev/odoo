@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -10,6 +10,7 @@ class DigestDigest(models.Model):
     kpi_account_total_revenue = fields.Boolean('Revenue')
     kpi_account_total_revenue_value = fields.Monetary(compute='_compute_kpi_account_total_revenue_value')
 
+    @api.depends_model('account.move.line', 'company_id', 'date', 'account_id.internal_group', 'parent_state', 'balance')
     def _compute_kpi_account_total_revenue_value(self):
         self._raise_if_not_member_of('account.group_account_invoice')
         start, end, companies = self._get_kpi_compute_parameters()

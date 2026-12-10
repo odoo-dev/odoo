@@ -22,6 +22,7 @@ class MailingMailing(models.Model):
         return SQL("%s", self.env.company.currency_id.id)
 
     @api.depends('mailing_domain')
+    @api.depends_model('sale.order', 'state', 'utm_reference')
     def _compute_sale_quotation_count(self):
         quotation_data = self.env['sale.order'].sudo()._read_group(
             [('utm_reference', 'in', [f'{mailing._name},{mailing.id}' for mailing in self]), ('state', '!=', 'cancel')],
@@ -35,6 +36,8 @@ class MailingMailing(models.Model):
             )
 
     @api.depends('mailing_domain')
+    @api.depends_model('account.move', 'amount_total_signed', 'company_id', 'date', 'move_type', 'state', 'utm_reference')
+    @api.depends_model('res.currency.rate', 'company_id', 'currency_id', 'name', 'rate')
     def _compute_sale_invoiced_amount(self):
         if self.ids:
             self.env['account.move'].flush_model(['amount_total_signed', 'company_id', 'date', 'move_type', 'state', 'utm_reference'])

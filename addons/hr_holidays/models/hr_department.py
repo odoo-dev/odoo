@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from dateutil.relativedelta import relativedelta
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.fields import Domain
 
 import ast
@@ -19,6 +19,8 @@ class HrDepartment(models.Model):
     allocation_to_approve_count = fields.Integer(
         compute='_compute_leave_count', string='Allocation to Approve')
 
+    @api.depends_model('hr.leave', 'department_id', 'state', 'date_from', 'date_to')
+    @api.depends_model('hr.leave.allocation', 'department_id', 'state')
     def _compute_leave_count(self):
         Requests = self.env['hr.leave']
         Allocations = self.env['hr.leave.allocation']

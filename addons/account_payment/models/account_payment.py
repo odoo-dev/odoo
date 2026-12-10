@@ -47,6 +47,7 @@ class AccountPayment(models.Model):
 
     #=== COMPUTE METHODS ===#
 
+    @api.depends_model('account.payment', 'source_payment_id', 'amount')
     def _compute_amount_available_for_refund(self):
         for payment in self:
             tx_sudo = payment.payment_transaction_id.sudo()
@@ -71,6 +72,7 @@ class AccountPayment(models.Model):
                 payment.amount_available_for_refund = 0
 
     @api.depends('payment_method_line_id')
+    @api.depends_model('payment.token', 'company_id', 'provider_id.capture_manually', 'partner_id', 'active')
     def _compute_suitable_payment_token_ids(self):
         for payment in self:
             if payment.use_electronic_payment_method:
@@ -91,6 +93,7 @@ class AccountPayment(models.Model):
             codes = [key for key in dict(self.env['payment.provider']._fields['code']._description_selection(self.env))]
             payment.use_electronic_payment_method = payment.payment_method_code in codes
 
+    @api.depends_model('account.payment', 'source_payment_id', 'payment_transaction_id.operation')
     def _compute_refunds_count(self):
         rg_data = self.env['account.payment']._read_group(
             domain=[

@@ -48,6 +48,7 @@ class HrEmployee(models.Model):
     hr_responsible_id = fields.Many2one(ui_domain=lambda self: self.env['hr.version']._get_hr_responsible_domain())
     leave_ids = fields.One2many('hr.leave', 'employee_id', groups="hr.group_hr_user")
 
+    @api.depends_model('hr.leave', 'employee_id', 'date_from', 'date_to', 'state', 'work_entry_type_id')
     def _compute_current_work_entry_type_id(self):
         self.current_work_entry_type_id = False
 

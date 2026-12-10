@@ -142,6 +142,7 @@ class MailGroup(models.Model):
             group.member_count = len(group.member_ids)
 
     @api.depends_context('uid')
+    @api.depends_model('mail.group.member', 'partner_id', 'mail_group_id')
     def _compute_is_member(self):
         if not self or self.env.user._is_public():
             self.is_member = False

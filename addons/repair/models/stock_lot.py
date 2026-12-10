@@ -14,6 +14,7 @@ class StockLot(models.Model):
     repaired_count = fields.Integer('Repaired count', compute='_compute_repaired_count')
 
     @api.depends('name')
+    @api.depends_model('stock.move', 'repair_id', 'repair_line_type', 'move_line_ids.lot_id', 'state')
     def _compute_repair_line_ids(self):
         repair_orders = defaultdict(lambda: self.env['repair.order'])
         repair_moves = self.env['stock.move'].search([
@@ -28,12 +29,14 @@ class StockLot(models.Model):
             lot.repair_line_ids = repair_orders[lot.id]
             lot.repair_part_count = len(lot.repair_line_ids)
 
+    @api.depends_model('repair.order', 'lot_id', 'state')
     def _compute_in_repair_count(self):
         lot_data = self.env['repair.order']._read_group([('lot_id', 'in', self.ids), ('state', 'not in', ('done', 'cancel'))], ['lot_id'], ['__count'])
         result = {lot.id: count for lot, count in lot_data}
         for lot in self:
             lot.in_repair_count = result.get(lot.id, 0)
 
+    @api.depends_model('repair.order', 'lot_id', 'state')
     def _compute_repaired_count(self):
         lot_data = self.env['repair.order']._read_group([('lot_id', 'in', self.ids), ('state', '=', 'done')], ['lot_id'], ['__count'])
         result = {lot.id: count for lot, count in lot_data}

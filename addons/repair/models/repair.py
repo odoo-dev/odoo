@@ -208,6 +208,7 @@ class RepairOrder(models.Model):
         ('invisible', 'Invisible'),
     ], compute='_compute_validate_button_style')
 
+    @api.depends_model('stock.picking.type', 'active', 'code', 'company_id')
     def _compute_picking_type_visible(self):
         repair_type_by_company = dict(self.env['stock.picking.type']._read_group([
                 ('code', '=', 'repair_operation'),
@@ -245,6 +246,7 @@ class RepairOrder(models.Model):
             repair.picking_product_ids = repair.picking_id.move_ids.product_id
 
     @api.depends('product_id', 'company_id', 'picking_id', 'picking_id.move_ids', 'picking_id.move_ids.lot_ids')
+    @api.depends_model('stock.lot', 'product_id')
     def _compute_allowed_lot_ids(self):
         for repair in self:
             domain = Domain('product_id', '=', repair.product_id.id)

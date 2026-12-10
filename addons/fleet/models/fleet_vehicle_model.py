@@ -101,6 +101,7 @@ class FleetVehicleModel(models.Model):
             return record.id, record.display_name
         return super().name_create(name)
 
+    @api.depends_model('fleet.vehicle', 'active', 'model_id')
     def _compute_vehicle_count(self):
         group = self.env['fleet.vehicle']._read_group(
             [('model_id', 'in', self.ids)], ['model_id'], aggregates=['__count'],

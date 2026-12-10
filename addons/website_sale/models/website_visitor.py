@@ -23,6 +23,7 @@ class WebsiteVisitor(models.Model):
     )
 
     @api.depends("website_track_ids")
+    @api.depends_model("website.track", "product_id", "product_id.company_id")
     def _compute_product_statistics(self):
         mapped_data = self._get_visitor_statistics(
             "product_id",

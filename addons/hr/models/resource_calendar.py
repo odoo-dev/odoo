@@ -74,6 +74,7 @@ class ResourceCalendar(models.Model):
             ])
         return result
 
+    @api.depends_model('hr.version', 'active', 'company_id', 'resource_calendar_id', 'employee_id')
     def _compute_employees_count(self):
         employees_per_calendar = dict(self.env['hr.version']._read_group(
             domain=[
@@ -86,6 +87,7 @@ class ResourceCalendar(models.Model):
         for calendar in self:
             calendar.employees_count = employees_per_calendar.get(calendar, 0)
 
+    @api.depends_model('resource.resource', 'active', 'resource_type', 'calendar_id')
     def _compute_material_resources_count(self):
         materials_per_calendar = dict(self.env['resource.resource']._read_group(
             domain=[

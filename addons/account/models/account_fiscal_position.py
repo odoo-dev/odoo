@@ -65,6 +65,7 @@ class AccountFiscalPosition(models.Model):
             position.states_count = len(position.country_id.state_ids)
 
     @api.depends('foreign_vat', 'country_id')
+    @api.depends_model('account.tax', 'country_id', 'active')
     def _compute_foreign_vat_header_mode(self):
         for fiscal_position in self:
             if (

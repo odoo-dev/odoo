@@ -76,10 +76,12 @@ class PosPreset(models.Model):
             'use_timing', 'slots_per_interval', 'interval_time', 'attendance_ids',
             'service_fee', 'service_fee_product_id', 'service_fee_type', 'service_fee_amount', 'service_fee_based_on', 'sequence']
 
+    @api.depends_model('pos.order', 'preset_id')
     def _compute_count_linked_orders(self):
         for record in self:
             record.count_linked_orders = self.env['pos.order'].search_count([('preset_id', 'in', record.ids)])
 
+    @api.depends_model('pos.config', 'default_preset_id', 'available_preset_ids', 'active')
     def _compute_count_linked_config(self):
         for record in self:
             record.count_linked_config = self.env['pos.config'].search_count([

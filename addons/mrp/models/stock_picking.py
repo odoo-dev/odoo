@@ -91,6 +91,7 @@ class StockPickingType(models.Model):
             if record.code == 'mrp_operation' and record.default_location_dest_id.usage == 'inventory':
                 raise ValidationError(_("You cannot set a scrap location as the destination location for a manufacturing type operation."))
 
+    @api.depends_model('mrp.production', 'date_start', 'picking_type_id', 'reservation_state', 'state')
     def _get_mo_count(self):
         mrp_picking_types, remaining = self.partitioned(lambda picking: picking.code == 'mrp_operation')
         remaining.count_mo_waiting = remaining.count_mo_todo = remaining.count_mo_late = False

@@ -50,6 +50,7 @@ class ProductTemplate(models.Model):
             if not record.available_in_pos:
                 record.self_order_available = False
 
+    @api.depends_model('pos.config', 'self_ordering_mode', 'active')
     def _compute_self_order_visible(self):
         active_self_order_configs = self.env['pos.config'].sudo().search_count([('self_ordering_mode', '!=', 'nothing')])
         for product in self:

@@ -116,6 +116,11 @@ class ProductProduct(models.Model):
 
         return result
 
+    @api.depends_model('account.move', 'state', 'payment_state', 'move_type', 'invoice_date', 'company_id', 'currency_id')
+    @api.depends_model('account.move.line', 'move_id', 'product_id', 'price_subtotal', 'quantity', 'balance', 'display_type')
+    @api.depends_model('product.product', 'product_tmpl_id')
+    @api.depends_model('product.template', 'list_price')
+    @api.depends_model('res.currency.rate', 'currency_id', 'company_id', 'rate', 'name')
     def _compute_product_margin_fields_values(self):
         if not self.ids:
             for field_name, field in self._fields.items():

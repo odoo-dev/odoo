@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class HrDepartment(models.Model):
@@ -13,6 +13,7 @@ class HrDepartment(models.Model):
     expected_employee = fields.Integer(
         compute='_compute_recruitment_stats', string='Expected Employee')
 
+    @api.depends_model('hr.applicant', 'active', 'department_id', 'stage_id.sequence')
     def _compute_new_applicant_count(self):
         if self.env.user.has_group('hr_recruitment.group_hr_recruitment_interviewer'):
             applicant_data = self.env['hr.applicant']._read_group(
@@ -24,6 +25,7 @@ class HrDepartment(models.Model):
         else:
             self.new_applicant_count = 0
 
+    @api.depends_model('hr.job', 'active', 'department_id', 'no_of_hired_employee', 'no_of_recruitment')
     def _compute_recruitment_stats(self):
         job_data = self.env['hr.job']._read_group(
             [('department_id', 'in', self.ids)],

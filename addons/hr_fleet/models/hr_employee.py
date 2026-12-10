@@ -50,6 +50,7 @@ class HrEmployee(models.Model):
             domain |= Domain('car_ids', '=', False)
         return domain
 
+    @api.depends_model('fleet.vehicle.assignation.log', 'driver_employee_id', 'driver_id')
     def _compute_employee_cars_count(self):
         rg = self.env['fleet.vehicle.assignation.log']._read_group([
             ('driver_employee_id', 'in', self.ids), ('driver_id', 'in', self.work_contact_id.ids),

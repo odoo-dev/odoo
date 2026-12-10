@@ -63,6 +63,7 @@ class L10n_Vn_Symbol(models.Model):
         'The combination symbol/template/usage must be unique per company!',
     )
 
+    @api.depends_model('account.move', 'l10n_vn_symbol_id', 'state')
     def _compute_is_used(self):
         used_symbol_ids = set()
         if self.ids:

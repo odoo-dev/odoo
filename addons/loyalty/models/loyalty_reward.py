@@ -215,6 +215,7 @@ class LoyaltyReward(models.Model):
         "discount_product_tag_id",
         "discount_product_domain",
     )
+    @api.depends_model('product.product')
     def _compute_all_discount_product_ids(self):
         compute_all_discount_product = (
             self

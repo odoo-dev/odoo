@@ -63,6 +63,7 @@ class HrLeaveAccrualPlan(models.Model):
         export_string_translation=False, default="day", store=True)
 
     @api.depends('company_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id', 'requires_allocation', 'time_off_selectable')
     def _compute_allowed_work_entry_type_ids(self):
         selectable_domain = [
             ('requires_allocation', '=', True),
@@ -92,6 +93,7 @@ class HrLeaveAccrualPlan(models.Model):
             plan.level_count = mapped_count.get(plan.id, 0)
 
     @api.depends('allocation_ids')
+    @api.depends_model('hr.leave.allocation', 'employee_id')
     def _compute_employee_count(self):
         allocations_read_group = self.env['hr.leave.allocation']._read_group(
             [('accrual_plan_id', 'in', self.ids)],

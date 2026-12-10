@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ProjectProject(models.Model):
@@ -9,6 +9,7 @@ class ProjectProject(models.Model):
     bom_count = fields.Integer(compute='_compute_bom_count', groups='mrp.group_mrp_user', export_string_translation=False)
     production_count = fields.Integer(compute='_compute_production_count', groups='mrp.group_mrp_user', export_string_translation=False)
 
+    @api.depends_model('mrp.bom', 'active', 'project_id')
     def _compute_bom_count(self):
         bom_count_per_project = dict(
             self.env['mrp.bom']._read_group(
@@ -19,6 +20,7 @@ class ProjectProject(models.Model):
         for project in self:
             project.bom_count = bom_count_per_project.get(project)
 
+    @api.depends_model('mrp.production', 'project_id')
     def _compute_production_count(self):
         production_count_per_project = dict(
             self.env['mrp.production']._read_group(

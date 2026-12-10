@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -10,6 +10,7 @@ class DigestDigest(models.Model):
     kpi_project_task_opened = fields.Boolean('Open Tasks')
     kpi_project_task_opened_value = fields.Integer(compute='_compute_project_task_opened_value', export_string_translation=False)
 
+    @api.depends_model('project.task', 'active', 'company_id', 'create_date', 'project_id', 'stage_id.fold')
     def _compute_project_task_opened_value(self):
         self._raise_if_not_member_of('project.group_project_user')
         self._calculate_kpi(

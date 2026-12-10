@@ -18,6 +18,7 @@ class SurveySurvey(models.Model):
             for survey in self:
                 survey.allowed_survey_types = [*(survey.allowed_survey_types or []), 'recruitment']
 
+    @api.depends_model('hr.job', 'active', 'survey_id', 'company_id')
     def _compute_job_count(self):
         job_read_group = self.env['hr.job']._read_group(
             [

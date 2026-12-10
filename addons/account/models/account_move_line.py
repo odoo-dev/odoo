@@ -956,6 +956,8 @@ class AccountMoveLine(models.Model):
         return SQL("(%s * %s)", table.consolidation_rate, table.balance)
 
     @api.depends_context('allowed_company_ids', 'currency_translation', 'date_from', 'date_to', 'cta_date_to')
+    @api.depends_model('account.move.line', 'company_id', 'date', 'account_id.account_type', 'debit', 'credit', 'balance')
+    @api.depends_model('res.company', 'fiscalyear_last_day', 'fiscalyear_last_month')
     def _compute_consolidation_rate(self):
         line2rate = {}
         if len(self.env.companies.currency_id) > 1:
@@ -976,6 +978,7 @@ class AccountMoveLine(models.Model):
             ) = line2rate.get(aml._origin.id, (1, aml.debit, aml.credit, aml.balance))
 
     @api.depends_context('order_cumulated_balance', 'domain_cumulated_balance')
+    @api.depends_model('account.move.line', 'account_id', 'parent_state', 'move_id.date', 'date', 'move_name', 'balance')
     def _compute_cumulated_balance(self):
         """ Compute the cumulated balance for each line in a list view.
 
@@ -1154,6 +1157,9 @@ class AccountMoveLine(models.Model):
         )
 
     @api.depends_context('recon_limit')
+    @api.depends_model('account.move.line', 'amount_residual', 'amount_residual_currency', 'balance', 'amount_currency')
+    @api.depends_model('account.partial.reconcile', 'amount', 'debit_amount_currency', 'credit_amount_currency', 'debit_move_id', 'credit_move_id', 'debit_currency_id', 'credit_currency_id', 'max_date')
+    @api.depends_model('res.currency', 'decimal_places')
     def _compute_residual_at_date(self):
         query = self._search([('id', 'in', self.ids)])
         residuals_at_date = {

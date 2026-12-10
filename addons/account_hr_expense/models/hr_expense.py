@@ -230,6 +230,7 @@ class HrExpense(models.Model):
             )
 
     @api.depends('split_expense_origin_id')
+    @api.depends_model('hr.expense', 'split_expense_origin_id')
     def _compute_split_expense_count(self):
         if not self.split_expense_origin_id:
             self.split_expense_count = 0
@@ -307,6 +308,7 @@ class HrExpense(models.Model):
             expense.payment_method_line_id = expense.selectable_payment_method_line_ids[:1]
 
     @api.depends('company_id')
+    @api.depends_model('account.payment.method.line', 'company_id', 'payment_type', 'journal_id.active', 'payment_method_id.code')
     def _compute_selectable_payment_method_line_ids(self):
         for expense in self:
             allowed_method_line_ids = expense.company_id.company_expense_allowed_payment_method_line_ids

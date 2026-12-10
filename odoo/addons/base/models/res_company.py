@@ -260,6 +260,8 @@ class ResCompany(models.CachedModel):
                     self[fname] = self.parent_id[fname]
 
     @api.depends('country_id')
+    @api.depends_model('ir.module.module', 'name', 'state', 'auto_install', 'country_ids')
+    @api.depends_model('ir.module.module.dependency', 'module_id', 'name', 'auto_install_required')
     def _compute_uninstalled_l10n_module_ids(self):
         # This will only compute uninstalled modules with auto-install without recursion,
         # the rest will eventually be handled by `button_install`

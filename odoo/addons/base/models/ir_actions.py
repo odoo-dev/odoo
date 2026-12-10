@@ -352,6 +352,7 @@ class IrActionsAct_Window(models.Model):
     filter = fields.Boolean()
     cache = fields.Boolean(string="Data Caching", default=True, help="If enabled, this action will cache the related data used in list, Kanban and form views with the aim to increase the loading speed")
 
+    @api.depends_model('ir.embedded.actions', 'parent_action_id', 'sequence', 'parent_res_model', 'parent_res_id', 'python_method', 'user_id', 'domain', 'groups_ids')
     def _compute_embedded_actions(self):
         embedded_actions = self.env["ir.embedded.actions"].search([('parent_action_id', 'in', self.ids)]).filtered(lambda x: x.is_visible)
         for action in self:
@@ -744,6 +745,7 @@ class IrActionsServer(models.Model):
         return super().write(vals)
 
     @api.depends("state", "code")
+    @api.depends_model("ir.actions.server.history", "action_id", "code")
     def _compute_show_code_history(self):
         self.show_code_history = False
         History = self.env["ir.actions.server.history"]
@@ -866,6 +868,7 @@ class IrActionsServer(models.Model):
             self.name = self.automated_name
 
     @api.depends('state')
+    @api.depends_model('ir.model', 'model')
     def _compute_available_model_ids(self):
         model_names = [model._name for model in self.env.values() if model.has_access('read')]
         models = self.env['ir.model'].sudo().search([('model', 'in', model_names)])

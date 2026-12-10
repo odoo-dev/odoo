@@ -71,6 +71,7 @@ class ProductAttribute(models.Model):
     # === COMPUTE METHODS === #
 
     @api.depends('product_tmpl_ids')
+    @api.depends_model('product.template.attribute.line', 'product_tmpl_id.active')
     def _compute_number_related_products(self):
         res = {
             attribute.id: count

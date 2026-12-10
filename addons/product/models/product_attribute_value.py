@@ -78,6 +78,7 @@ class ProductAttributeValue(models.Model):
             pav.is_used_on_products = bool(pav.pav_attribute_line_ids.filtered('product_tmpl_id.active'))
 
     @api.depends('default_extra_price')
+    @api.depends_model('product.template.attribute.value', 'price_extra', 'product_attribute_value_id', 'product_tmpl_id.company_id')
     def _compute_default_extra_price_changed(self):
         company_domain = self.env['product.template']._check_company_domain(self.env.companies)
         # `sudo` required to know which products we lack access to

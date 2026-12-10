@@ -38,11 +38,15 @@ class AccountJournal(models.Model):
     has_unhashed_entries = fields.Boolean(string='Unhashed Entries', compute='_compute_has_unhashed_entries')
     last_statement_id = fields.Many2one(comodel_name='account.bank.statement', compute='_compute_last_bank_statement')
 
+    @api.depends_model('account.bank.statement', 'journal_id', 'company_id', 'first_line_index', 'date', 'balance_end_real')
+    @api.depends_model('account.bank.statement.line', 'statement_id', 'move_id', 'journal_id', 'company_id', 'internal_index', 'amount')
+    @api.depends_model('account.move', 'state')
     def _compute_current_statement_balance(self):
         query_result = self._get_journal_dashboard_bank_running_balance()
         for journal in self:
             journal.has_statement_lines, journal.current_statement_balance = query_result.get(journal.id)
 
+    @api.depends_model('account.bank.statement', 'journal_id', 'first_line_index', 'company_id')
     def _compute_last_bank_statement(self):
         self.env['account.bank.statement'].flush_model(['journal_id', 'first_line_index', 'company_id'])
         self.env.cr.execute("""
@@ -63,6 +67,14 @@ class AccountJournal(models.Model):
         for journal in self:
             journal.last_statement_id = self.env['account.bank.statement'].browse(last_statements.get(journal.id))
 
+    @api.depends_model('account.bank.statement')
+    @api.depends_model('account.bank.statement.line')
+    @api.depends_model('account.journal', 'company_id', 'type', 'active', 'sequence', 'code')
+    @api.depends_model('account.move')
+    @api.depends_model('account.move.line')
+    @api.depends_model('account.payment')
+    @api.depends_model('onboarding.progress')
+    @api.depends_model('onboarding.progress.step')
     def _kanban_dashboard(self):
         dashboard_data = self._get_journal_dashboard_data_batched()
         for journal in self:
@@ -388,6 +400,7 @@ class AccountJournal(models.Model):
             ('date', '>', self.company_id._get_user_fiscal_lock_date(self)),
         ])._get_chains_to_hash(force_hash=True, raise_if_gap=False, raise_if_no_document=False, early_stop=early_stop, include_pre_last_hash=include_pre_last_hash)
 
+    @api.depends_model('account.move', 'company_id', 'date', 'journal_id', 'made_sequence_gap', 'sequence_prefix')
     def _compute_has_sequence_holes(self):
         has_sequence_holes = set(journal_id for journal_id, _prefix in self._query_has_sequence_holes())
         for journal in self:
@@ -400,6 +413,7 @@ class AccountJournal(models.Model):
             else:
                 journal.has_unhashed_entries = False
 
+    @api.depends_model('account.move', 'journal_id', 'state')
     def _compute_has_entries(self):
         if not self.ids:
             self.has_posted_entries = False
@@ -436,6 +450,7 @@ class AccountJournal(models.Model):
             journal.has_posted_entries = bool(r[0])
             journal.has_entries = bool(r[1])
 
+    @api.depends_model('account.move', 'company_id', 'journal_id')
     def _compute_entries_count(self):
         res = {
             journal.id: count

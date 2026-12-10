@@ -273,6 +273,8 @@ class MailThread(models.AbstractModel):
             return NotImplemented
         return [('id', 'in', SQL("(SELECT res_id FROM mail_message WHERE model = %s)", self._name))]
 
+    @api.depends_model('mail.message', 'model', 'res_id', 'message_type')
+    @api.depends_model('mail.notification', 'mail_message_id', 'res_partner_id', 'read_date')
     def _compute_message_needaction(self):
         res = dict.fromkeys(self.ids, 0)
         # public is never notified (and has no access on messages)
@@ -301,6 +303,8 @@ class MailThread(models.AbstractModel):
             domain |= Domain('message_ids', '=', False)
         return domain
 
+    @api.depends_model('mail.message', 'model', 'res_id', 'message_type')
+    @api.depends_model('mail.notification', 'mail_message_id', 'notification_status', 'author_id')
     def _compute_message_has_error(self):
         res = {}
         if self.ids:
@@ -331,6 +335,7 @@ class MailThread(models.AbstractModel):
         message_domain = [('has_error', '=', True), ('author_id', '=', self.env.user.partner_id.id)]
         return [('message_ids', 'any', message_domain)]
 
+    @api.depends_model('ir.attachment', 'res_id', 'res_model')
     def _compute_message_attachment_count(self):
         read_group_var = self.env['ir.attachment']._read_group([('res_id', 'in', self.ids), ('res_model', '=', self._name)],
                                                               groupby=['res_id'],

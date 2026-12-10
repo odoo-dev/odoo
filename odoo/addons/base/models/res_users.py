@@ -555,6 +555,7 @@ class ResUsers(models.Model):
         """)
 
     @api.depends('company_id')
+    @api.depends_model('res.company', 'active')
     def _compute_companies_count(self):
         self.companies_count = self.env['res.company'].sudo().search_count([])
 

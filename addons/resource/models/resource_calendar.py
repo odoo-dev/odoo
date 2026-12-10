@@ -258,6 +258,7 @@ class ResourceCalendar(models.Model):
             attendances = calendar.attendance_ids.filtered(lambda a: a._is_work_period())
             calendar.hours_per_week = sum(attendances.mapped('duration_hours'))
 
+    @api.depends_model('resource.resource', 'active', 'calendar_id')
     def _compute_work_resources_count(self):
         resources_per_calendar = dict(self.env['resource.resource']._read_group(
             domain=[('calendar_id', 'in', self.ids)],

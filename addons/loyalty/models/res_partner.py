@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -13,6 +13,8 @@ class ResPartner(models.Model):
         groups="base.group_user",
     )
 
+    @api.depends_model("loyalty.card", "company_id", "partner_id", "points", "program_id.active", "expiration_date", "active")
+    @api.depends_model("res.partner", "parent_id")
     def _compute_count_active_cards(self):
         loyalty_groups = self.env["loyalty.card"]._read_group(
             domain=[

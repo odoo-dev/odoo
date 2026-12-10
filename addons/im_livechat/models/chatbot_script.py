@@ -44,6 +44,7 @@ class ChatbotScript(models.Model):
             if step.step_type != "question_selection" and step.answer_ids:
                 step.answer_ids = [Command.clear()]
 
+    @api.depends_model('im_livechat.channel.rule', 'chatbot_script_id', 'channel_id')
     def _compute_livechat_channel_count(self):
         channels_data = self.env['im_livechat.channel.rule']._read_group(
             [('chatbot_script_id', 'in', self.ids)], ['chatbot_script_id'], ['channel_id:count_distinct'])

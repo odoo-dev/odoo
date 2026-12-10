@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from odoo import Command, fields, models
+from odoo import Command, api, fields, models
 
 
 class Im_LivechatExpertise(models.Model):
@@ -24,6 +24,7 @@ class Im_LivechatExpertise(models.Model):
 
     _name_unique = models.UniqueIndex("(name)")
 
+    @api.depends_model('res.users.settings', 'livechat_expertise_ids', 'user_id')
     def _compute_user_ids(self):
         users_by_expertise = self._get_users_by_expertise()
         for expertise in self:

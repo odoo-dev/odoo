@@ -96,6 +96,7 @@ class IrModuleCategory(models.Model):
     exclusive = fields.Boolean(string='Exclusive')
     xml_id = fields.Char(string='External ID', compute='_compute_xml_id')
 
+    @api.depends_model('ir.model.data', 'model', 'res_id', 'module', 'name')
     def _compute_xml_id(self):
         xml_ids = defaultdict(list)
         domain = [('model', '=', self._name), ('res_id', 'in', self.ids)]
@@ -869,7 +870,6 @@ class IrModuleModule(models.Model):
         else:
             country_recs = self.env['res.country'].search([('code', 'in', [c.upper() for c in countries])])
         self.country_ids = country_recs
-        self.env['res.company'].invalidate_model(['uninstalled_l10n_module_ids'])
 
     def _update_exclusions(self, excludes=None):
         self.ensure_one()
@@ -1068,6 +1068,7 @@ class IrModuleModuleDependency(models.Model):
              "of the dependent")
 
     @api.depends('name')
+    @api.depends_model('ir.module.module', 'name')
     def _compute_depend(self):
         # retrieve all modules corresponding to the dependency names
         names = {dep.name for dep in self}
@@ -1128,6 +1129,7 @@ class IrModuleModuleExclusion(models.Model):
     state = fields.Selection(DEP_STATES, string='Status', compute='_compute_state')
 
     @api.depends('name')
+    @api.depends_model('ir.module.module', 'name')
     def _compute_exclusion(self):
         # retrieve all modules corresponding to the exclusion names
         names = {excl.name for excl in self}

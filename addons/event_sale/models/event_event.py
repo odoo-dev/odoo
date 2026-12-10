@@ -18,6 +18,8 @@ class EventEvent(models.Model):
     @api.depends('company_id.currency_id',
                  'sale_order_lines_ids.price_total', 'sale_order_lines_ids.currency_id',
                  'sale_order_lines_ids.company_id', 'sale_order_lines_ids.order_id.date_order')
+    @api.depends_model('sale.order.line', 'state')
+    @api.depends_model('res.currency.rate', 'company_id', 'currency_id', 'name', 'rate')
     def _compute_sale_price_total(self):
         """ Takes only confirmed the sale.order.lines related to this event and converts amounts
         from the currency of the sale order to the currency of the event company.

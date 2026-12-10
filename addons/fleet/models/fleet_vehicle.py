@@ -270,6 +270,7 @@ class FleetVehicle(models.Model):
             if car.co2 <= 0 and car.fuel_type and car.fuel_type not in ('electric', 'hydrogen'):
                 raise ValidationError(self.env._('The CO₂ Emissions must be positive unless the fuel type is electric or hydrogen.'))
 
+    @api.depends_model('fleet.vehicle.odometer', 'value', 'vehicle_id')
     def _get_odometer(self):
         FleetVehicalOdometer = self.env['fleet.vehicle.odometer']
         for record in self:
@@ -289,6 +290,10 @@ class FleetVehicle(models.Model):
             } for vehicle in self if vehicle.odometer
         ])
 
+    @api.depends_model('fleet.vehicle.odometer', 'vehicle_id')
+    @api.depends_model('fleet.vehicle.log.services', 'active', 'vehicle_id')
+    @api.depends_model('fleet.vehicle.log.contract', 'active', 'state', 'vehicle_id')
+    @api.depends_model('fleet.vehicle.assignation.log', 'vehicle_id')
     def _compute_count_all(self):
         Odometer = self.env['fleet.vehicle.odometer']
         LogService = self.env['fleet.vehicle.log.services'].with_context(active_test=False)
@@ -320,6 +325,7 @@ class FleetVehicle(models.Model):
             vehicle.history_count = mapped_history_data[vehicle.id]
 
     @api.depends('log_contracts')
+    @api.depends_model('fleet.vehicle.log.contract', 'active', 'expiration_date', 'vehicle_id', 'state')
     def _compute_contract_reminder(self):
         params = self.env['ir.config_parameter'].sudo()
         delay_alert_contract = params.get_int('hr_fleet.delay_alert_contract', 30)

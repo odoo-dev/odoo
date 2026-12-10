@@ -29,6 +29,7 @@ class SaleOrder(models.Model):
         )
 
     @api.depends('state', 'invoice_status', 'amount_unpaid', 'amount_total', 'order_line.is_downpayment', 'company_id', 'currency_id')
+    @api.depends_model('pos.session', 'company_id', 'config_id.currency_id', 'config_id.name', 'name', 'state')
     def _compute_pos_session_options(self):
         sessions = self.env['pos.session'].search([
             ('state', '=', 'opened'),

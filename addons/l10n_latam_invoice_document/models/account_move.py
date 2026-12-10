@@ -135,6 +135,7 @@ class AccountMove(models.Model):
             self._compute_name()
 
     @api.depends('journal_id', 'l10n_latam_document_type_id')
+    @api.depends_model('account.move', 'company_id', 'l10n_latam_document_type_id')
     def _compute_highest_name(self):
         manual_records = self.filtered('l10n_latam_manual_document_number')
         manual_records.highest_name = ''

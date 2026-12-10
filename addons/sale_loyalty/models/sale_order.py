@@ -79,6 +79,7 @@ class SaleOrder(models.Model):
             })
             order.extra_total_fields = groups
 
+    @api.depends_model("loyalty.card", "order_id", "program_type", "active")
     def _compute_gift_card_count(self):
         gift_card_data = {}
         if self.env["loyalty.card"].has_access("read"):

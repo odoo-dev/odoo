@@ -150,6 +150,9 @@ class HrJob(models.Model):
             job.no_of_hired_employee = counts.get(job, 0)
 
     @api.depends_context('uid')
+    @api.depends_model('mail.activity', 'user_id', 'res_model', 'res_id', 'active')
+    @api.depends_model('hr.applicant', 'job_id', 'active', 'stage_id')
+    @api.depends_model('hr.recruitment.stage', 'hired_stage')
     def _compute_activities(self):
         self.env['mail.activity'].flush_model(['user_id', 'res_model', 'res_id', 'active'])
         self.env['hr.applicant'].flush_model(['job_id', 'active', 'stage_id'])
@@ -215,6 +218,8 @@ class HrJob(models.Model):
             table.id, employee.id,
         )
 
+    @api.depends_model('hr.applicant', 'job_id', 'active', 'employee_id')
+    @api.depends_model('ir.attachment', 'res_model', 'res_id')
     def _compute_document_ids(self):
         applicants = self.mapped('application_ids').filtered(lambda self: not self.employee_id)
         app_to_job = dict((applicant.id, applicant.job_id.id) for applicant in applicants)
@@ -233,6 +238,7 @@ class HrJob(models.Model):
             job.document_ids = result.get(job.id, False)
             job.documents_count = len(job.document_ids)
 
+    @api.depends_model('hr.applicant', 'job_id', 'active', 'refuse_reason_id')
     def _compute_all_application_count(self):
         read_group_result = self.env['hr.applicant'].with_context(active_test=False)._read_group([
             ('job_id', 'in', self.ids),
@@ -245,12 +251,15 @@ class HrJob(models.Model):
         for job in self:
             job.all_application_count = result.get(job.id, 0)
 
+    @api.depends_model('hr.applicant', 'job_id', 'active')
     def _compute_application_count(self):
         read_group_result = self.env['hr.applicant']._read_group([('job_id', 'in', self.ids)], ['job_id'], ['__count'])
         result = {job.id: count for job, count in read_group_result}
         for job in self:
             job.application_count = result.get(job.id, 0)
 
+    @api.depends_model('hr.recruitment.stage', 'hired_stage')
+    @api.depends_model('hr.applicant', 'job_id', 'stage_id', 'active')
     def _compute_open_application_count(self):
         hired_stages = self.env['hr.recruitment.stage'].search([('hired_stage', '=', True)])
         result = dict(self.env['hr.applicant']._read_group([
@@ -260,6 +269,7 @@ class HrJob(models.Model):
         for job in self:
             job.open_application_count = result.get(job, 0)
 
+    @api.depends_model('hr.employee', 'active', 'job_id', 'company_id')
     def _compute_employee_count(self):
         res = {
             job.id: count
@@ -282,6 +292,8 @@ class HrJob(models.Model):
             ('job_ids', '=', False),
             ('job_ids', '=', self.id)], order='sequence asc', limit=1)
 
+    @api.depends_model('hr.recruitment.stage', 'job_ids', 'sequence')
+    @api.depends_model('hr.applicant', 'job_id', 'stage_id', 'active', 'company_id')
     def _compute_new_application_count(self):
         self.env['hr.recruitment.stage'].flush_model(['job_ids', 'sequence'])
         self.env['hr.applicant'].flush_model(['job_id', 'stage_id', 'active', 'company_id'])
@@ -319,6 +331,8 @@ class HrJob(models.Model):
         for job in self:
             job.new_application_count = new_applicant_count.get(job.id, 0)
 
+    @api.depends_model('hr.recruitment.stage', 'hired_stage')
+    @api.depends_model('hr.applicant', 'job_id', 'stage_id', 'active')
     def _compute_applicant_hired(self):
         hired_stages = self.env['hr.recruitment.stage'].search([('hired_stage', '=', True)])
         hired_data = self.env['hr.applicant']._read_group([

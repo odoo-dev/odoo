@@ -74,6 +74,7 @@ class CrmTeam(models.Model):
         self.assignment_enabled = assign_enabled
         self.assignment_auto_enabled = auto_assign_enabled
 
+    @api.depends_model('crm.lead', 'active', 'team_id', 'user_id')
     def _compute_lead_unassigned_count(self):
         leads_data = self.env['crm.lead']._read_group([
             ('team_id', 'in', self.ids),
@@ -83,6 +84,7 @@ class CrmTeam(models.Model):
         for team in self:
             team.lead_unassigned_count = counts.get(team.id, 0)
 
+    @api.depends_model('crm.lead', 'active', 'team_id', 'type')
     def _compute_opportunity_count(self):
         leads_data = self.env['crm.lead']._read_group([
             ('team_id', 'in', self.ids),

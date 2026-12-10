@@ -100,6 +100,7 @@ class CrmIapLeadMiningRequest(models.Model):
             mining.team_id = team.id
 
     @api.depends('country_ids')
+    @api.depends_model('res.country.state', 'country_id')
     def _compute_available_state_ids(self):
         """ States for some specific countries should not be offered as filtering options because
         they drastically reduce the amount of IAP reveal results.

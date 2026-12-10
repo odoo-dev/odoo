@@ -61,12 +61,14 @@ class ResCompany(models.Model):
         ('one', 'When all products are ready')
     ], default='direct', required=True)
 
+    @api.depends_model('stock.location', 'active', 'company_id', 'usage')
     def _compute_scrap_location_id(self):
         grouped_scrap_locations = self.env['stock.location']._read_group([('company_id', 'in', self.ids), ('usage', '=', 'inventory')], ['company_id'], ['id:min'])
         scrap_locations_per_company = {company.id: loc_id for company, loc_id in grouped_scrap_locations}
         for company in self:
             company.scrap_location_id = scrap_locations_per_company.get(company.id)
 
+    @api.depends_model('stock.warehouse', 'active', 'company_id', 'lot_stock_id')
     def _compute_default_stock_location_id(self):
         grouped_stock_locations = self.env['stock.warehouse']._read_group([('company_id', 'in', self.ids)], ['company_id'], ['lot_stock_id:array_agg'])
         stock_locations_per_company = {company.id: lot_stock_ids[0] if lot_stock_ids else False for company, lot_stock_ids in grouped_stock_locations}

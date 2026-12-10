@@ -571,6 +571,7 @@ class ProductProduct(models.Model):
         ids = self.with_context(prefetch_fields=False).search_fetch([], [field], order='id').filtered_domain([(field, operator, value)]).ids
         return [('id', 'in', ids)]
 
+    @api.depends_model('product.document', 'res_model', 'res_id', 'active')
     def _compute_product_document_count(self):
         for product in self:
             product.product_document_count = product.env['product.document'].search_count(

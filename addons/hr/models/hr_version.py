@@ -263,6 +263,7 @@ class HrVersion(models.Model):
                 version.coach_id = False
 
     @api.depends("private_country_id")
+    @api.depends_model('res.country.state')
     def _compute_allowed_country_state_ids(self):
         versions_with_countries = self.filtered("private_country_id")
         for version in versions_with_countries:
@@ -868,6 +869,8 @@ class HrVersion(models.Model):
 
     @api.depends_context('uid', 'company')
     @api.depends('department_id')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'department_id', 'name', 'user_id')
+    @api.depends_model('hr.department', 'active', 'parent_id')
     def _compute_part_of_department(self):
         user_employee = self._get_valid_employee_for_user()
         active_department = user_employee.department_id

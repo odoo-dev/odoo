@@ -144,6 +144,7 @@ class IrActionsServer(models.Model):
                 raise models.ValidationError(_("You cannot set both an activity type and an activity plan on a server action."))
 
     @api.depends('state')
+    @api.depends_model('ir.model', 'is_mail_thread', 'transient')
     def _compute_available_model_ids(self):
         mail_thread_based = self.filtered(
             lambda action: action.state in {'log_note', 'followers', 'remove_followers', 'next_activity'}
@@ -212,6 +213,7 @@ class IrActionsServer(models.Model):
                 action.followers_partner_field_name = False
 
     @api.depends('model_id')
+    @api.depends_model('mail.activity.plan', 'active', 'res_model')
     def _compute_has_activity_plans(self):
         self.has_activity_plans = False
         for action in self:

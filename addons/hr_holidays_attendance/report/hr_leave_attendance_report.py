@@ -31,6 +31,8 @@ class HrLeaveAttendanceReport(models.Model):
     attendance_ids = fields.Many2many("hr.attendance", string="Attendances", compute="_compute_leave_attendance_fields")
 
     @api.depends('employee_id', 'date')
+    @api.depends_model('hr.leave', 'date_from', 'date_to', 'employee_id', 'state', 'work_entry_type_id.name')
+    @api.depends_model('hr.attendance', 'check_in', 'employee_id', 'state')
     def _compute_leave_attendance_fields(self):
         today = fields.Date.context_today(self)
         min_date = today - relativedelta(years=1)

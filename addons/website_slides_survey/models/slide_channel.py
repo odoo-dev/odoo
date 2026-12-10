@@ -36,6 +36,7 @@ class SlideChannel(models.Model):
         return super()._remove_membership(partner_ids)
 
     @api.depends('channel_partner_ids')
+    @api.depends_model('slide.channel.partner', 'survey_certification_success', 'active')
     def _compute_members_certified_count(self):
         channels_count = self.env['slide.channel.partner'].sudo()._read_group(
             domain=[('channel_id', 'in', self.ids),

@@ -23,6 +23,7 @@ class ResUsers(models.Model):
                 lambda l: l.is_primary and l.access_role == 'owner').calendar_id
 
     @api.depends('calendar_user_ids')
+    @api.depends_model('calendar.user', 'user_id', 'access_role', 'calendar_id')
     def _compute_calendar_ids(self):
         calendar_user_records = self.env['calendar.user'].sudo().search([('user_id', 'in', self.ids)])
         for user in self:

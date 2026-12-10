@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 
 
 class ResPartner(models.Model):
@@ -23,6 +23,8 @@ class ResPartner(models.Model):
     def _get_contact_opportunities_domain(self):
         return [('partner_id', 'in', self._fetch_children_partners_for_hierarchy().ids)]
 
+    @api.depends_model('crm.lead', 'partner_id')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_opportunity_count(self):
         self.opportunity_count = 0
         if not self.env.user.has_group('sales_team.group_sale_salesman'):

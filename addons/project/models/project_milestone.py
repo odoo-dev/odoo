@@ -51,6 +51,7 @@ class ProjectMilestone(models.Model):
             ms.is_deadline_future = ms.deadline and ms.deadline > fields.Date.context_today(self)
 
     @api.depends('task_ids.milestone_id')
+    @api.depends_model('project.task', 'active', 'allow_milestones', 'state')
     def _compute_task_count(self):
         all_and_done_task_count_per_milestone = {
             milestone.id: (count, sum(state in CLOSED_STATES for state in state_list))
@@ -62,6 +63,7 @@ class ProjectMilestone(models.Model):
         for milestone in self:
             milestone.task_count, milestone.done_task_count = all_and_done_task_count_per_milestone.get(milestone.id, (0, 0))
 
+    @api.depends_model('project.task', 'active', 'milestone_id', 'state')
     def _compute_can_be_marked_as_done(self):
         if not any(self._ids):
             for milestone in self:

@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ProjectProject(models.Model):
@@ -6,6 +6,8 @@ class ProjectProject(models.Model):
 
     purchase_orders_count = fields.Integer('# Purchase Orders', compute='_compute_purchase_orders_count', groups='purchase.group_purchase_user', export_string_translation=False)
 
+    @api.depends_model('purchase.order', 'project_id', 'order_line')
+    @api.depends_model('purchase.order.line', 'order_id', 'analytic_distribution')
     def _compute_purchase_orders_count(self):
         purchase_orders_per_project = dict(
             self.env['purchase.order']._read_group(

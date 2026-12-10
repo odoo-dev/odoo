@@ -98,6 +98,7 @@ class LinkTracker(models.Model):
         for tracker in self:
             tracker.short_url_host = tracker.get_base_url() + '/r/'
 
+    @api.depends_model('link.tracker.code', 'link_id', 'code')
     def _compute_code(self):
         for tracker in self:
             record = self.env['link.tracker.code'].search([('link_id', 'in', tracker.ids)], limit=1, order='id DESC')

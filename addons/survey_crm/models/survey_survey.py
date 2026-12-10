@@ -18,6 +18,7 @@ class SurveySurvey(models.Model):
             survey.generate_lead = survey.survey_type in ['survey', 'live_session', 'custom'] and \
                                    any(question_id.generate_lead for question_id in survey.question_ids)
 
+    @api.depends_model('crm.lead', 'utm_reference', 'active')
     def _compute_lead_count(self):
         lead_data = self.env['crm.lead'].sudo()._read_group(
             [('utm_reference', 'in', [f'{survey._name},{survey.id}' for survey in self])],

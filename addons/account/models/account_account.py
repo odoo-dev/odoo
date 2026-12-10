@@ -490,6 +490,7 @@ class AccountAccount(models.Model):
             for code, in placeholder_codes if code
         }
 
+    @api.depends_model('account.move.line', 'account_id')
     def _compute_used(self):
         domain = Domain('id', 'in', self.ids) & Domain('used', '=', True)
         used_ids = set(self.sudo().with_context(active_test=False)._search(domain))
@@ -604,6 +605,7 @@ class AccountAccount(models.Model):
             record.current_balance = balances.get(record.id, 0)
 
     @api.depends_context('company')
+    @api.depends_model('account.tax', 'company_id', 'repartition_line_ids.account_id', 'active')
     def _compute_related_taxes_amount(self):
         for record in self:
             record.related_taxes_amount = self.env['account.tax'].search_count([
@@ -645,6 +647,7 @@ class AccountAccount(models.Model):
         self.company_fiscal_country_code = self.env.company.account_fiscal_country_id.code
 
     @api.depends_context('company')
+    @api.depends_model('account.move.line', 'move_id', 'account_id', 'balance', 'debit', 'credit')
     def _compute_opening_debit_credit(self):
         opening_move = self.env.company.account_opening_move_id
         if not self.ids or not opening_move:

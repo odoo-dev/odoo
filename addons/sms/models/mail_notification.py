@@ -33,6 +33,7 @@ class MailNotification(models.Model):
     ])
 
     @api.depends('sms_id_int', 'notification_type')
+    @api.depends_model('sms.sms', 'to_delete')
     def _compute_sms_id(self):
         self.sms_id = False
         sms_notifications = self.filtered(lambda n: n.notification_type == 'sms' and bool(n.sms_id_int))

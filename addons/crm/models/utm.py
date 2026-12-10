@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class UtmCampaign(models.Model):
@@ -13,6 +13,7 @@ class UtmCampaign(models.Model):
     def _compute_use_leads(self):
         self.use_leads = self.env.user.has_group('crm.group_use_lead')
 
+    @api.depends_model('crm.lead', 'campaign_id')
     def _compute_crm_lead_count(self):
         lead_data = self.env['crm.lead'].with_context(active_test=False)._read_group([
             ('campaign_id', 'in', self.ids)],

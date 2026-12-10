@@ -73,6 +73,7 @@ class MrpRoutingWorkcenter(models.Model):
         'workcenter_id.time_start', 'workcenter_id.time_stop', 'workcenter_id.capacity_ids'
     )
     @api.depends_context('product', 'quantity', 'unit', 'workcenter')
+    @api.depends_model('mrp.workorder', 'operation_id', 'qty_produced', 'state', 'date_finished', 'duration', 'workcenter_id', 'product_id', 'uom_id', 'workcenter_id.capacity_ids.product_id', 'workcenter_id.capacity_ids.uom_id', 'workcenter_id.capacity_ids.capacity')
     def _compute_time_cycle(self):
         manual_ops = self.filtered(lambda operation: operation.time_mode == 'manual')
         for operation in manual_ops:
@@ -120,6 +121,7 @@ class MrpRoutingWorkcenter(models.Model):
             operation.time_total = setup + cleanup + operation.cycle_number * operation.time_cycle * 100.0 / (workcenter.time_efficiency or 100.0)
             operation.show_time_total = operation.cycle_number > 1 or not float_is_zero(setup + cleanup, precision_digits=0)
 
+    @api.depends_model('mrp.workorder', 'operation_id', 'state')
     def _compute_workorder_count(self):
         data = self.env['mrp.workorder']._read_group([
             ('operation_id', 'in', self.ids),

@@ -39,6 +39,7 @@ class LoyaltyCard(models.Model):
             and self.program_id.program_type not in ('gift_card', 'ewallet')
         )
 
+    @api.depends_model('pos.order.line', 'card_id')
     def _compute_use_count(self):
         super()._compute_use_count()
         read_group_res = self.env['pos.order.line']._read_group(

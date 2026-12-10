@@ -151,6 +151,7 @@ class SurveyUser_Input(models.Model):
                 user_input.question_time_limit_reached = False
 
     @api.depends('state', 'test_entry', 'survey_id.is_attempts_limited', 'partner_id', 'email', 'invite_token')
+    @api.depends_model('survey.user_input', 'email', 'invite_token', 'partner_id', 'state', 'survey_id', 'test_entry')
     def _compute_attempts_info(self):
         attempts_to_compute = self.filtered(
             lambda user_input: user_input.state == 'done' and not user_input.test_entry and user_input.survey_id.is_attempts_limited

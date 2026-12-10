@@ -365,6 +365,8 @@ class StockPickingType(models.Model):
         for rec in self:
             rec.hide_reservation_method = rec.code == 'incoming'
 
+    @api.depends_model('stock.picking', 'backorder_id', 'has_deadline_issue', 'picking_type_id', 'scheduled_date', 'state')
+    @api.depends_model('stock.picking.batch', 'picking_type_id', 'state')
     def _compute_picking_count(self):
         base_domain = Domain([('state', 'not in', ('done', 'cancel')), ('picking_type_id', 'in', self.ids)])
         # TODO (to check if it's not overkill): to avoid some `_read_group`:
@@ -506,6 +508,7 @@ class StockPickingType(models.Model):
         for picking_type in self:
             picking_type.show_return_picking_type = picking_type.code in ['incoming', 'outgoing', 'internal']
 
+    @api.depends_model('stock.picking', 'picking_type_id', 'scheduled_date', 'state')
     def _compute_kanban_dashboard_graph(self):
         grouped_records = self._get_aggregated_records_by_date()
 

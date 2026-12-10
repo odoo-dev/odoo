@@ -80,6 +80,7 @@ class DigestDigest(models.Model):
         if not any(self.env.user.has_group(group_name) for group_name in group_names):
             raise AccessError(_("Do not have access, skip this data for user's digest email"))
 
+    @api.depends_model('res.users', 'active', 'company_ids', 'login_date')
     def _compute_kpi_res_users_connected_value(self):
         self._raise_if_not_member_of('base.group_system')
         self._calculate_kpi(
@@ -88,6 +89,7 @@ class DigestDigest(models.Model):
             date_field='login_date',
         )
 
+    @api.depends_model('mail.message', 'create_date', 'message_type', 'subtype_id')
     def _compute_kpi_mail_message_total_value(self):
         self._raise_if_not_member_of('base.group_system')
         self._calculate_kpi(

@@ -152,6 +152,7 @@ class ResUsers(models.Model):
 
     @api.depends("email")
     @api.depends_context("uid")
+    @api.depends_model("ir.mail_server", "active", "from_filter", "owner_user_id", "smtp_authentication", "smtp_user")
     def _compute_outgoing_mail_server_id(self):
         if not (self.env.su or self.env.user.has_group('base.group_user')):
             self.outgoing_mail_server_id = False

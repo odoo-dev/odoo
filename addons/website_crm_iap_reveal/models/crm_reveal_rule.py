@@ -68,6 +68,7 @@ class CrmRevealRule(models.Model):
         'Maximum 5 contacts are allowed!',
     )
 
+    @api.depends_model('crm.lead', 'reveal_rule_id', 'type', 'active')
     def _compute_lead_count(self):
         leads = self.env['crm.lead']._read_group([
             ('reveal_rule_id', 'in', self.ids)

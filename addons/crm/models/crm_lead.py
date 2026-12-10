@@ -262,6 +262,7 @@ class CrmLead(models.Model):
                 raise ValidationError(_("A lead in a Won stage cannot be lost. Move it to another stage first."))
 
     @api.depends('company_id')
+    @api.depends_model('res.company', 'active')
     def _compute_user_company_ids(self):
         all_companies = self.env['res.company'].search([])
         for lead in self:
@@ -570,6 +571,8 @@ class CrmLead(models.Model):
 
     @api.depends('email_domain_criterion', 'email_normalized', 'partner_id',
                  'phone_sanitized')
+    @api.depends_model('crm.lead', 'email_domain_criterion', 'partner_id', 'phone_sanitized')
+    @api.depends_model('res.partner', 'commercial_partner_id', 'parent_id')
     def _compute_potential_lead_duplicates(self):
         """ Override potential lead duplicates computation to be more efficient
         with high lead volume.
@@ -1607,8 +1610,6 @@ class CrmLead(models.Model):
         opportunities.activity_ids.write({
             'res_id': self.id,
         })
-        # need to invalidate manually because res_id is an integer
-        (self + opportunities).invalidate_recordset(['activity_ids'])
 
         return True
 

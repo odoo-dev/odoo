@@ -56,6 +56,7 @@ class MailingTrace(models.Model):
     ])
 
     @api.depends('sms_id_int', 'trace_type')
+    @api.depends_model('sms.sms', 'to_delete')
     def _compute_sms_id(self):
         sms_traces = self.filtered(lambda t: t.trace_type == 'sms' and t.sms_id_int)
         (self - sms_traces).sms_id = False

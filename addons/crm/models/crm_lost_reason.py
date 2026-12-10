@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 
 
 class CrmLostReason(models.Model):
@@ -13,6 +13,7 @@ class CrmLostReason(models.Model):
     active = fields.Boolean('Active', default=True)
     leads_count = fields.Integer('Leads Count', compute='_compute_leads_count')
 
+    @api.depends_model('crm.lead', 'lost_reason_id')
     def _compute_leads_count(self):
         lead_data = self.env['crm.lead'].with_context(active_test=False)._read_group(
             [('lost_reason_id', 'in', self.ids)],

@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class Digest(models.Model):
@@ -13,6 +13,7 @@ class Digest(models.Model):
     kpi_nbr_of_new_attendees = fields.Boolean('Attendee Registrations')
     kpi_nbr_of_new_attendees_value = fields.Integer(compute='_compute_kpi_nbr_of_new_attendees_value')
 
+    @api.depends_model('slide.channel.partner', 'completion_date', 'active')
     def _compute_kpi_nbr_of_certified_attendees_value(self):
         self._raise_if_not_member_of('website_slides.group_website_slides_manager')
         self._calculate_kpi(
@@ -21,6 +22,7 @@ class Digest(models.Model):
             date_field='completion_date',
             is_cross_company=True)
 
+    @api.depends_model('slide.channel.partner', 'active')
     def _compute_kpi_nbr_of_new_attendees_value(self):
         self._raise_if_not_member_of('website_slides.group_website_slides_manager')
         self._calculate_kpi(

@@ -47,15 +47,18 @@ class ProjectProject(models.Model):
         for project in self:
             project.update({count_field: tasks_count_by_project.get(project, 0)})
 
+    @api.depends_model('project.task', 'active', 'has_template_ancestor', 'project_id')
     def _compute_task_count(self):
         self.__compute_task_count()
 
+    @api.depends_model('project.task', 'active', 'has_template_ancestor', 'project_id', 'state')
     def _compute_open_task_count(self):
         self.__compute_task_count(
             count_field='open_task_count',
             additional_domain=[('state', 'in', self.env['project.task'].OPEN_STATES)],
         )
 
+    @api.depends_model('project.task', 'active', 'has_template_ancestor', 'project_id', 'state')
     def _compute_closed_task_count(self):
         self.__compute_task_count(
             count_field='closed_task_count',
@@ -284,6 +287,8 @@ class ProjectProject(models.Model):
             """).format(query_params=query_params)
 
     @api.depends('milestone_ids', 'milestone_ids.is_reached', 'milestone_ids.deadline')
+    @api.depends_model('project.milestone', 'name', 'sequence')
+    @api.depends_model('project.task', 'active', 'milestone_id.is_reached', 'milestone_id.project_id', 'state')
     def _compute_next_milestone_id(self):
         milestones_per_project_id = self.env['project.milestone'].search([
             ('project_id', 'in', self.ids),

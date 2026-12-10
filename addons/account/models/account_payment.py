@@ -652,6 +652,7 @@ class AccountPayment(models.Model):
                 pay.available_payment_method_line_ids = pay.available_payment_method_line_ids.filtered(lambda x: x.code not in to_exclude)
 
     @api.depends('payment_type')
+    @api.depends_model('account.journal', 'company_id', 'type', 'active', 'inbound_payment_method_line_ids', 'outbound_payment_method_line_ids')
     def _compute_available_journal_ids(self):
         """
         Get all journals having at least one payment method for inbound/outbound depending on the payment_type.
@@ -843,6 +844,7 @@ class AccountPayment(models.Model):
                 pay.payment_receipt_title = self.env._("Refund Confirmation")
 
     @api.depends('partner_id', 'amount', 'date', 'payment_type')
+    @api.depends_model('account.payment', 'company_id', 'commercial_partner_id', 'date', 'payment_type', 'amount', 'state')
     def _compute_duplicate_payment_ids(self):
         """ Retrieve move ids with same partner_id, amount and date as the current payment """
         payment_to_duplicate_move = self._fetch_duplicate_reference()

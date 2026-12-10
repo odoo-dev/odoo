@@ -500,6 +500,7 @@ class DiscussChannel(models.Model):
             channel.member_count = member_count_by_channel_id.get(channel.id, 0)
 
     @api.depends("message_ids")
+    @api.depends_model("mail.message", "is_internal", "message_type", "model", "subtype_id.internal")
     def _compute_message_count(self):
         domain = (
             self._get_message_domain()

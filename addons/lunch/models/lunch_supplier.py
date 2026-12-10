@@ -311,6 +311,7 @@ class LunchSupplier(models.Model):
 
         return recurrency_domain & Domain(fieldname, operator, value)
 
+    @api.depends_model('lunch.order', 'supplier_id', 'state', 'date', 'active')
     def _compute_buttons(self):
         self.env['lunch.order'].flush_model(['active', 'date', 'state', 'supplier_id'])
         self.env.cr.execute("""

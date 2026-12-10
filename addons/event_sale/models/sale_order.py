@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
@@ -43,6 +43,7 @@ class SaleOrder(models.Model):
         action['domain'] = [('sale_order_id', 'in', self.ids)]
         return action
 
+    @api.depends_model('event.registration', 'active', 'sale_order_id', 'state')
     def _compute_attendee_count(self):
         sale_orders_data = self.env['event.registration']._read_group(
             [('sale_order_id', 'in', self.ids),

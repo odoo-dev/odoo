@@ -219,6 +219,7 @@ class BlogPost(models.Model):
     website_id = fields.Many2one(related='blog_id.website_id', readonly=True, store=True)
     comment_count = fields.Integer("Comment count", compute='_compute_comment_count')
 
+    @api.depends_model('mail.message', 'model', 'res_id', 'message_type', 'attachment_ids', 'body', 'ended_poll_ids', 'started_poll_ids', 'subtype_id.description', 'is_internal', 'subtype_id.internal')
     def _compute_comment_count(self):
         # sudo: mail.message - published comments, domain restricted to shared messages
         count_by_post = dict(self.env['mail.message'].sudo()._read_group(

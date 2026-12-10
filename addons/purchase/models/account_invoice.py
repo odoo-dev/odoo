@@ -144,6 +144,8 @@ class AccountMove(models.Model):
         return res
 
     @api.depends('partner_id')
+    @api.depends_model('purchase.order', 'invoice_status', 'partner_id', 'state')
+    @api.depends_model('res.partner', 'active')
     def _compute_display_auto_complete(self):
         partner_ids = self.mapped('partner_id').ids
         purchase_orders = self.env['purchase.order']._search([

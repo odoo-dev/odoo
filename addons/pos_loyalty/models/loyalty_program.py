@@ -96,6 +96,8 @@ class LoyaltyProgram(models.Model):
             if not program.pos_ok:
                 program.pos_config_ids = False
 
+    @api.depends_model('loyalty.reward', 'program_id')
+    @api.depends_model('pos.order.line', 'order_id', 'reward_id')
     def _compute_pos_order_count(self):
         query = """
             SELECT program.id, SUM(orders_count)

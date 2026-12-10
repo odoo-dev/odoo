@@ -51,6 +51,7 @@ class AccountAnalyticDistributionModel(models.Model):
     # To be able to see the placeholder when creating a record in the list view, need to depends on a field that has a
     # value directly, analytic precision has a default.
     @api.depends('analytic_precision')
+    @api.depends_model('account.account', 'company_ids', 'account_type', 'active', 'code', 'code_path', 'name_path')
     def _compute_prefix_placeholder(self):
         expense_account = self.env['account.account'].search([
             *self.env['account.account']._check_company_domain(self.env.company),

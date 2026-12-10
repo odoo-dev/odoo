@@ -68,6 +68,7 @@ class StockPackage(models.Model):
     json_popover = fields.Char('JSON data for popover widget', compute='_compute_json_popover')
 
     @api.depends('child_package_ids', 'child_package_ids.parent_path')
+    @api.depends_model('stock.package', 'parent_package_id')
     def _compute_all_children_package_ids(self):
         def fetch_all_children(parent_id, children_by_pack):
             children_ids = children_by_pack.get(parent_id, [])
@@ -152,6 +153,8 @@ class StockPackage(models.Model):
             package.location_dest_id = package.move_line_ids.location_dest_id[:1] or False
 
     @api.depends('location_id', 'child_package_dest_ids')
+    @api.depends_model('stock.move.line', 'result_package_id', 'state')
+    @api.depends_model('stock.package', 'package_dest_id')
     def _compute_move_line_ids(self):
         # location_id in depends to force the recompute of the move_line_ids if the package moves to another location.
         children_by_dest_pack, all_pack_ids = self._get_all_children_package_dest_ids()

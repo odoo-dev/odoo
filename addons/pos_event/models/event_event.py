@@ -10,6 +10,7 @@ class EventEvent(models.Model):
 
     @api.depends('company_id.currency_id', 'registration_ids.pos_order_line_id.price_subtotal_incl',
                  'registration_ids.pos_order_line_id.currency_id', 'registration_ids.pos_order_line_id.order_id.state')
+    @api.depends_model('pos.order.line', 'currency_id', 'event_ticket_id.event_id', 'order_id.state', 'price_subtotal_incl')
     def _compute_pos_price_total(self):
         """ Compute the total amount (tax included) of paid/posted PoS orders linked to the event. """
         totals = {event.id: 0.0 for event in self}

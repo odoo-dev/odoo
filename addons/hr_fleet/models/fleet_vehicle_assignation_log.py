@@ -32,6 +32,7 @@ class FleetVehicleAssignationLog(models.Model):
             )
             log.driver_employee_id = employees[0] if employees else False
 
+    @api.depends_model('ir.attachment', 'res_model', 'res_id')
     def _compute_attachment_number(self):
         attachment_data = self.env['ir.attachment']._read_group([
             ('res_model', '=', 'fleet.vehicle.assignation.log'),

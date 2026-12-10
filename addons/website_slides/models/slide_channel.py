@@ -368,6 +368,7 @@ class SlideChannel(models.Model):
 
     @api.depends('slide_partner_ids', 'slide_partner_ids.completed', 'total_slides')
     @api.depends_context('uid')
+    @api.depends_model('slide.channel.partner', 'channel_id', 'partner_id', 'member_status', 'completed_slides_count', 'active')
     def _compute_user_statistics(self):
         current_user_info = self.env['slide.channel.partner'].sudo().search(
             [('channel_id', 'in', self.ids), ('partner_id', '=', self.env.user.partner_id.id)]
@@ -410,6 +411,8 @@ class SlideChannel(models.Model):
 
     @api.depends('slide_partner_ids')
     @api.depends_context('uid')
+    @api.depends_model('slide.slide', 'is_published', 'published_date', 'channel_id', 'is_category', 'active')
+    @api.depends_model('slide.slide.partner', 'partner_id', 'slide_id', 'completed')
     def _compute_partner_has_new_content(self):
         new_published_slides = self.env['slide.slide'].sudo().search([
             ('is_published', '=', True),
@@ -463,6 +466,7 @@ class SlideChannel(models.Model):
 
     @api.depends('prerequisite_channel_ids', 'channel_partner_ids.member_status')
     @api.depends_context('uid')
+    @api.depends_model('slide.channel.partner', 'partner_id', 'channel_id', 'member_status', 'active')
     def _compute_prerequisite_user_has_completed(self):
         completed_prerequisite_channels = self.env['slide.channel.partner'].sudo().search([
             ('partner_id', '=', self.env.user.partner_id.id),

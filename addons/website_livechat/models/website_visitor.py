@@ -25,6 +25,7 @@ class WebsiteVisitor(models.Model):
         "discuss_channel_ids.livechat_end_dt",
         "discuss_channel_ids.livechat_channel_member_history_ids",
     )
+    @api.depends_model("im_livechat.channel.member.history", "livechat_member_type", "member_id", "partner_id")
     def _compute_current_livechat_agent_ids(self):
         visitors_channel_query = self.env["discuss.channel"]._search(
             [("livechat_visitor_id", "in", self.ids), ("livechat_end_dt", "=", False)],
@@ -47,6 +48,7 @@ class WebsiteVisitor(models.Model):
             visitor.current_livechat_agent_ids = correspondents_history.partner_id
 
     @api.depends('discuss_channel_ids')
+    @api.depends_model('discuss.channel', 'message_ids', 'active')
     def _compute_session_count(self):
         sessions = self.env['discuss.channel'].search([('livechat_visitor_id', 'in', self.ids)])
         session_count = dict.fromkeys(self.ids, 0)

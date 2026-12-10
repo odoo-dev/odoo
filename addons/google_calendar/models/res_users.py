@@ -24,6 +24,7 @@ class ResUsers(models.Model):
     google_calendar_sync_token = fields.Char(related='res_users_settings_id.google_calendar_sync_token', groups="base.group_system")
     google_synchronization_stopped = fields.Boolean(related='res_users_settings_id.google_synchronization_stopped', readonly=False, groups="base.group_system")
 
+    @api.depends_model('calendar.user', 'calendar_id.is_import_pending')
     def _compute_calendar_ids(self):
         super()._compute_calendar_ids()
         for user in self:

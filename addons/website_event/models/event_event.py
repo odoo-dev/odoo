@@ -111,6 +111,7 @@ class EventEvent(models.Model):
  
     @api.depends('registration_ids')
     @api.depends_context('uid')
+    @api.depends_model('event.registration', 'state', 'visitor_id', 'partner_id', 'active')
     def _compute_is_participating(self):
         participating_events = self._fetch_is_participating_events()
         participating_events.is_participating = True

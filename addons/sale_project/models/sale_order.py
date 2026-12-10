@@ -55,6 +55,7 @@ class SaleOrder(models.Model):
             ):
                 order.project_required = True
 
+    @api.depends_model('project.milestone', 'sale_line_id')
     def _compute_milestone_count(self):
         read_group = self.env['project.milestone']._read_group(
             [('sale_line_id', 'in', self.order_line.ids)],
@@ -128,6 +129,7 @@ class SaleOrder(models.Model):
             )
 
     @api.depends('order_line.product_id', 'order_line.project_id')
+    @api.depends_model('project.project', 'active', 'reinvoiced_sale_order_id', 'sale_order_id')
     def _compute_project_ids(self):
         projects = self.env['project.project'].search(['|', ('sale_order_id', 'in', self.ids), ('reinvoiced_sale_order_id', 'in', self.ids)])
         projects_per_so = defaultdict(lambda: self.env['project.project'])

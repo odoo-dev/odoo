@@ -36,6 +36,7 @@ class ResourceCalendarLeaves(models.Model):
             leave.work_entry_type_id = (public_holiday_types_by_country.get(country) or generic_public_holiday)[:1]
 
     @api.depends('calendar_id.company_id', 'company_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id')
     def _compute_allowed_work_entry_type_ids(self):
         countries = self.calendar_id.company_id.country_id | self.company_id.country_id | self.env.company.country_id
         work_entry_types_by_country = dict(self.env['hr.work.entry.type']._read_group(

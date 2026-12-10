@@ -26,6 +26,8 @@ class ResPartner(models.Model):
             if partner.company_id and partner.task_ids.company_id and partner.task_ids.company_id != partner.company_id:
                 raise UserError(_("Partner company cannot be different from its assigned tasks' company"))
 
+    @api.depends_model('project.task', 'active', 'partner_id')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_task_count(self):
         # retrieve all children partners and prefetch 'parent_id' on them
         all_partners = self.with_context(active_test=False).search_fetch(

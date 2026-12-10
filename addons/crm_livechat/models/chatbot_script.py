@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import models, fields
+from odoo import api, models, fields
 
 
 class ChatbotScript(models.Model):
@@ -10,6 +10,7 @@ class ChatbotScript(models.Model):
     lead_count = fields.Integer(
         string='Generated Lead Count', compute='_compute_lead_count')
 
+    @api.depends_model('crm.lead', 'utm_reference')
     def _compute_lead_count(self):
         leads_data = self.env['crm.lead'].with_context(active_test=False).sudo()._read_group(
             [('utm_reference', 'in', [f'{script._name},{script.id}' for script in self])],

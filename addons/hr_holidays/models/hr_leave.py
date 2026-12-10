@@ -300,6 +300,7 @@ class HrLeave(models.Model):
     _date_to_date_from_index = models.Index("(date_to, date_from)")
 
     @api.depends('company_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id', 'time_off_selectable')
     def _compute_allowed_work_entry_type_ids(self):
         selectable_domain = (
             Domain.TRUE
@@ -500,6 +501,7 @@ class HrLeave(models.Model):
 
     @api.depends('employee_id', 'state', 'request_date_from', 'request_date_to',
             'request_hour_from', 'request_hour_to', 'request_duration')
+    @api.depends_model('hr.leave', 'count_as', 'date_from', 'date_to', 'employee_id', 'employee_id.name', 'employee_id.user_id', 'state', 'work_entry_type_id.allow_request_on_top')
     def _compute_dashboard_warning_message(self):
         not_generated = ~self._get_generated_leave_domain()
         check_warning_leaves = self.filtered_domain(
@@ -867,6 +869,7 @@ class HrLeave(models.Model):
             self.has_mandatory_day = False
 
     @api.depends('number_of_days')
+    @api.depends_model('resource.calendar.leaves', 'calendar_id', 'company_id', 'count_as', 'date_from', 'date_to', 'holiday_id', 'resource_id')
     def _compute_work_entry_type_increases_duration(self):
         durations = self._get_durations(check_work_entry_type=False)
         for leave in self:

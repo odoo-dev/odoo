@@ -32,6 +32,7 @@ class ProductTemplate(models.Model):
         compute='_compute_mrp_product_qty', compute_sudo=False)
     is_kits = fields.Boolean(compute='_compute_is_kits', search='_search_is_kits')
 
+    @api.depends_model('mrp.bom', 'active', 'byproduct_ids.product_id.product_tmpl_id', 'product_tmpl_id')
     def _compute_bom_count(self):
         for product in self:
             product.bom_count = self.env['mrp.bom'].search_count(
@@ -39,6 +40,7 @@ class ProductTemplate(models.Model):
             )
 
     @api.depends_context('company')
+    @api.depends_model('mrp.bom', 'active', 'company_id', 'product_tmpl_id', 'type')
     def _compute_is_kits(self):
         domain = [('product_tmpl_id', 'in', self.ids), ('type', '=', 'phantom'), '|', ('company_id', '=', False), ('company_id', '=', self.env.company.id)]
         bom_mapping = self.env['mrp.bom'].sudo().search_fetch(domain, ['product_tmpl_id'])
@@ -64,6 +66,7 @@ class ProductTemplate(models.Model):
     def _should_open_product_quants(self):
         return super()._should_open_product_quants() or self.is_kits
 
+    @api.depends_model('mrp.bom', 'active', 'bom_line_ids.product_tmpl_id')
     def _compute_used_in_bom_count(self):
         for template in self:
             template.used_in_bom_count = self.env['mrp.bom'].search_count(
@@ -131,6 +134,7 @@ class ProductProduct(models.Model):
         compute='_compute_mrp_product_qty', compute_sudo=False)
     is_kits = fields.Boolean(compute="_compute_is_kits", search='_search_is_kits')
 
+    @api.depends_model('mrp.bom', 'active', 'byproduct_ids.product_id', 'product_id', 'product_tmpl_id')
     def _compute_bom_count(self):
         for product in self:
             product.bom_count = self.env['mrp.bom'].search_count([
@@ -180,6 +184,7 @@ class ProductProduct(models.Model):
                 product.show_on_hand_qty_status_button = True
                 product.show_forecasted_qty_status_button = False
 
+    @api.depends_model('mrp.bom', 'active', 'bom_line_ids.product_id')
     def _compute_used_in_bom_count(self):
         for product in self:
             product.used_in_bom_count = self.env['mrp.bom'].search_count(
@@ -216,6 +221,7 @@ class ProductProduct(models.Model):
         action['context'] = {'search_default_bom_active': True}
         return action
 
+    @api.depends_model('stock.move', 'picked', 'product_id', 'production_id.date_start', 'production_id.state', 'quantity', 'state', 'uom_id')
     def _compute_mrp_product_qty(self):
         date_from = fields.Datetime.to_string(fields.Datetime.now() - timedelta(days=365))
         domain = [

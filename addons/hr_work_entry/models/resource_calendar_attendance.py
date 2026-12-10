@@ -19,6 +19,7 @@ class ResourceCalendarAttendance(models.Model):
     color = fields.Integer(related='work_entry_type_id.color')
 
     @api.depends('calendar_id.company_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id')
     def _compute_allowed_work_entry_type_ids(self):
         work_entry_types_by_country = dict(self.env['hr.work.entry.type']._read_group(
             domain=[('country_id', 'in', self.calendar_id.company_id.sudo().country_id.ids + [False])],

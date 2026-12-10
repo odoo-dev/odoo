@@ -297,6 +297,7 @@ class AccountJournal(models.Model):
         related='company_id.has_ledger',
     )
 
+    @api.depends_model('account.bank.statement', 'journal_id', 'is_valid', 'is_complete', 'balance_start', 'first_line_index')
     def _compute_has_invalid_statements(self):
         journals_with_invalid_statements = self.env['account.bank.statement'].search([
             ('journal_id', 'in', self.ids),
@@ -307,6 +308,7 @@ class AccountJournal(models.Model):
         journals_with_invalid_statements.has_invalid_statements = True
         (self - journals_with_invalid_statements).has_invalid_statements = False
 
+    @api.depends_model('mail.alias.domain')
     def _compute_display_alias_fields(self):
         self.display_alias_fields = self.env['mail.alias.domain'].search_count([], limit=1)
 
@@ -391,6 +393,8 @@ class AccountJournal(models.Model):
         }
 
     @api.depends('outbound_payment_method_line_ids', 'inbound_payment_method_line_ids')
+    @api.depends_model('account.payment.method', 'code')
+    @api.depends_model('account.payment.method.line', 'payment_method_id', 'journal_id.company_id')
     def _compute_available_payment_method_ids(self):
         """
         Compute the available payment methods id by respecting the following rules:

@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ProductUom(models.Model):
@@ -7,6 +7,7 @@ class ProductUom(models.Model):
     # sudo : Added to compute allowed UoMs from BoMs/By-products regardless of user access rights.
     allowed_uom_ids = fields.Many2many(compute_sudo=True)
 
+    @api.depends_model('mrp.bom.byproduct', 'product_id', 'uom_id')
     def _compute_allowed_uom_ids(self):
         super()._compute_allowed_uom_ids()
         if self.env.context.get('active_model') == 'uom.uom':

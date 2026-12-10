@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class IrAttachment(models.Model):
@@ -8,6 +8,7 @@ class IrAttachment(models.Model):
 
     l10n_es_deca_picking_count = fields.Integer(compute='_compute_l10n_es_deca_picking_count')
 
+    @api.depends_model('stock.picking', 'l10n_es_deca_attachment_ids')
     def _compute_l10n_es_deca_picking_count(self):
         for attachment in self:
             attachment.l10n_es_deca_picking_count = self.env['stock.picking'].search_count([('l10n_es_deca_attachment_ids', 'in', attachment.ids)])

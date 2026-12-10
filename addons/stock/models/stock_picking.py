@@ -401,6 +401,7 @@ class StockPicking(models.Model):
             picking.weight = sum(move.weight for move in picking.move_ids)
 
     @api.depends('move_line_ids', 'move_line_ids.result_package_id', 'move_line_ids.uom_id', 'move_line_ids.quantity', 'move_line_ids.product_id.weight')
+    @api.depends_model('stock.move.line', 'product_id.uom_id')
     def _compute_bulk_weight(self):
         picking_weights = defaultdict(float)
         res_groups = self.env['stock.move.line']._read_group(
@@ -418,6 +419,7 @@ class StockPicking(models.Model):
             picking.weight_bulk = picking_weights[picking.id]
 
     @api.depends('move_line_ids', 'move_line_ids.result_package_id', 'move_line_ids.uom_id', 'move_line_ids.quantity', 'move_line_ids.product_id.volume')
+    @api.depends_model('stock.move.line', 'quantity_product_uom')
     def _compute_bulk_volume(self):
         picking_volumes = defaultdict(float)
         res_groups = self.env['stock.move.line']._read_group(
@@ -517,6 +519,7 @@ class StockPicking(models.Model):
                 continue
             picking.move_ids.write({'date': picking.scheduled_date})
 
+    @api.depends_model('stock.move', 'is_scrap', 'picking_id')
     def _has_scrap_move(self):
         result = {
             picking
@@ -528,6 +531,9 @@ class StockPicking(models.Model):
         for picking in self:
             picking.has_scrap_move = picking._origin in result
 
+    @api.depends_model('stock.move.line', 'picking_id', 'result_package_id', 'state')
+    @api.depends_model('stock.package', 'package_dest_id', 'picking_ids')
+    @api.depends_model('stock.package.history', 'picking_ids')
     def _compute_packages_count(self):
         done_pickings, other_pickings = self.partitioned(lambda picking: picking.state == 'done')
 

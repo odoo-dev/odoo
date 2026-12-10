@@ -16,6 +16,7 @@ class ResPartner(models.Model):
 
     @api.depends('email_normalized', 'mailing_contact_ids')
     @api.depends_context('default_list_ids')
+    @api.depends_model('mailing.subscription', 'contact_id', 'list_id')
     def _compute_mailing_contact_id(self):
         """Assign the context-dependent (best) linked contact as determined by `MailingContact._get_sort_key`.
 

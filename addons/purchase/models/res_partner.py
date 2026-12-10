@@ -7,6 +7,8 @@ from odoo.exceptions import UserError
 class ResPartner(models.Model):
     _inherit = 'res.partner'
 
+    @api.depends_model('purchase.order', 'partner_id')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_purchase_order_count(self):
         self.purchase_order_count = 0
         if not self.env.user._has_group('purchase.group_purchase_user'):

@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -9,6 +9,7 @@ class DigestDigest(models.Model):
     kpi_all_sale_total = fields.Boolean("All Sales")
     kpi_all_sale_total_value = fields.Monetary(compute="_compute_kpi_sale_total_value")
 
+    @api.depends_model("sale.order.line", "display_type", "is_downpayment", "order_id.company_id", "order_id.currency_rate", "order_id.date_order", "order_id.state", "price_total")
     def _compute_kpi_sale_total_value(self):
         self._raise_if_not_member_of("sales_team.group_sale_salesman_all_leads")
         self._calculate_kpi(

@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class CrmTeam(models.Model):
@@ -16,6 +16,8 @@ class CrmTeam(models.Model):
         string="Number of Abandoned Carts", compute="_compute_abandoned_carts"
     )
 
+    @api.depends_model("sale.order", "is_abandoned_cart", "cart_recovery_email_sent", "team_id", "amount_total")
+    @api.depends_model("website", "cart_abandoned_delay", "partner_id")
     def _compute_abandoned_carts(self):
         # abandoned carts to recover are draft sales orders that have no order lines,
         # a partner other than the public user, and created over an hour ago

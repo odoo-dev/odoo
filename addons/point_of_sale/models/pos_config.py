@@ -389,6 +389,7 @@ class PosConfig(models.Model):
         for config in self:
             config.company_has_template = config.company_id.root_id.sudo()._existing_accounting() or config.company_id.chart_template
 
+    @api.depends_model('ir.module.module', 'name', 'state')
     def _compute_is_installed_account_accountant(self):
         account_accountant = self.env['ir.module.module'].sudo().search([('name', '=', 'account_accountant'), ('state', '=', 'installed')])
         for pos_config in self:
@@ -437,6 +438,7 @@ class PosConfig(models.Model):
                 continue
             config.statistics_for_current_session = config.get_statistics_for_session(session_record)
 
+    @api.depends_model('pos.order', 'amount_total', 'config_id', 'date_order', 'state')
     def _kanban_dashboard_graph(self):
         graph_datas = self._get_pos_graph_data()
         for config in self:
@@ -534,6 +536,7 @@ class PosConfig(models.Model):
         return statistics
 
     @api.depends('session_ids')
+    @api.depends_model('pos.session', 'state', 'stop_at')
     def _compute_last_session(self):
         PosSession = self.env['pos.session']
         for pos_config in self:

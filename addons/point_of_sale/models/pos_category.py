@@ -126,6 +126,8 @@ class PosCategory(models.Model):
             if category.hour_until and category.hour_after and category.hour_until < category.hour_after:
                 raise ValidationError(_('The Availability Until must be greater than Availability After.'))
 
+    @api.depends_model('pos.category', 'parent_id', 'active')
+    @api.depends_model('product.template', 'pos_categ_ids', 'active')
     def _compute_product_count(self):
         all_categories = self.search_fetch(
             [('id', 'child_of', self.ids)],

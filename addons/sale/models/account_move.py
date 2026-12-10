@@ -62,6 +62,7 @@ class AccountMove(models.Model):
         return Domain("reinvoice_move_id", "in", self.ids)
 
     @api.depends("line_ids.sale_line_ids")
+    @api.depends_model("account.analytic.line", "reinvoice_move_id")
     def _compute_service_line_count(self):
         services_data = self.env["account.analytic.line"]._read_group(
             self._domain_services_analytic_line(), ["reinvoice_move_id"], ["__count"]

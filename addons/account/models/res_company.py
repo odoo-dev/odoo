@@ -460,6 +460,7 @@ class ResCompany(models.Model):
                 raise ValidationError(_("Default Purchase Tax must be a tax with 'Purchases' type."))
 
     @api.depends('fiscal_position_ids.foreign_vat')
+    @api.depends_model('account.fiscal.position', 'company_id', 'foreign_vat', 'country_id', 'active')
     def _compute_multi_vat_foreign_country(self):
         company_to_foreign_vat_country = {
             company.id: country_ids
@@ -482,6 +483,7 @@ class ResCompany(models.Model):
                 record.account_fiscal_country_id = record.country_id
 
     @api.depends('account_fiscal_country_id')
+    @api.depends_model('account.fiscal.position', 'company_id', 'foreign_vat', 'country_id', 'active')
     def _compute_account_enabled_tax_country_ids(self):
         for record in self:
             if record not in self.env.user.company_ids:
@@ -596,6 +598,7 @@ class ResCompany(models.Model):
     def _compute_display_qr_code(self):
         pass
 
+    @api.depends_model('account.journal.group')
     def _compute_has_ledger(self):
         self.has_ledger = bool(self.env['account.journal.group'].search_count(
             domain=[],

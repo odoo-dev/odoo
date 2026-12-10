@@ -266,6 +266,7 @@ class HrExpense(models.Model):
 
     @api.depends_context('uid')
     @api.depends('employee_id', 'manager_id', 'state')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'parent_id', 'user_id')
     def _compute_is_editable(self):
         is_hr_admin = (
             self.env.user.has_group('hr_expense.group_hr_expense_manager')
@@ -514,6 +515,7 @@ class HrExpense(models.Model):
                 expense.employee_id = self.env.user.with_company(expense.company_id).employee_id
 
     @api.depends('attachment_ids')
+    @api.depends_model('ir.attachment', 'checksum', 'res_id', 'res_model')
     def _compute_same_receipt_expense_ids(self):
         self.same_receipt_expense_ids = [Command.clear()]
 
@@ -538,6 +540,7 @@ class HrExpense(models.Model):
             expense.same_receipt_expense_ids = [Command.set(list(set(same_receipt_ids) - expense._get_duplicate_exemption_ids()))]
 
     @api.depends('employee_id', 'product_id', 'total_amount_currency')
+    @api.depends_model('hr.expense', 'company_id', 'currency_id', 'date', 'employee_id', 'product_id', 'total_amount_currency')
     def _compute_duplicate_expense_ids(self):
         self.duplicate_expense_ids = [Command.clear()]
 
@@ -578,6 +581,7 @@ class HrExpense(models.Model):
             })
             expense.analytic_distribution = distribution or expense.analytic_distribution
 
+    @api.depends_model('ir.attachment', 'res_model', 'res_id')
     def _compute_nb_attachment(self):
         attachment_data = self.env['ir.attachment']._read_group(
             [('res_model', '=', 'hr.expense'), ('res_id', 'in', self.ids)],
@@ -590,6 +594,7 @@ class HrExpense(models.Model):
 
     @api.depends_context('uid')
     @api.depends('employee_id', 'state')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'parent_id', 'user_id')
     def _compute_can_reset(self):
         user = self.env.user
         is_team_approver = user.has_group('hr_expense.group_hr_expense_team_approver') or self.env.su
@@ -632,6 +637,7 @@ class HrExpense(models.Model):
 
     @api.depends_context('uid')
     @api.depends('employee_id')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'parent_id', 'user_id')
     def _compute_can_approve(self):
         cannot_reason_per_record_id = self._get_cannot_approve_reason()
         for expense in self:

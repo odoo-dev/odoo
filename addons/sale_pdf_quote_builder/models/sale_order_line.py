@@ -36,6 +36,7 @@ class SaleOrderLine(models.Model):
     # === COMPUTE METHODS === #
 
     @api.depends("product_id", "product_template_id")
+    @api.depends_model("product.document", "active", "file_size", "mimetype", "res_id", "res_model", "sequence", "type")
     def _compute_available_product_document_ids(self):
         available_documents_ordered = self.env["product.document"]._read_group(
             [

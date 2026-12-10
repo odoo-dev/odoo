@@ -10,6 +10,7 @@ class MaintenanceEquipment(models.Model):
     match_serial = fields.Boolean(compute='_compute_match_serial')
 
     @api.depends('serial_no')
+    @api.depends_model('stock.lot', 'name')
     def _compute_match_serial(self):
         if not self.env['stock.lot'].has_access('read') or not self.env.user.has_group('stock.group_production_lot'):
             self.match_serial = False

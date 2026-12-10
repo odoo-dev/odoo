@@ -23,6 +23,8 @@ class ConsolidationRateMixin(models.AbstractModel):
     )
 
     @api.depends_context('allowed_company_ids')
+    @api.depends_model('res.company', 'currency_id')
+    @api.depends_model('res.currency.rate', 'rate', 'company_id', 'currency_id', 'name')
     def _compute_consolidation_rate(self):
         if len(self.env.companies.currency_id) <= 1:
             self.consolidation_rate = 1

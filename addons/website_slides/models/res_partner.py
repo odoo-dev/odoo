@@ -20,6 +20,7 @@ class ResPartner(models.Model):
         'Course Count', compute='_compute_slide_channel_count',
         groups="website_slides.group_website_slides_officer")
 
+    @api.depends_model('slide.channel.partner', 'partner_id', 'member_status', 'channel_id', 'active')
     def _compute_slide_channel_values(self):
         data = {
             (partner.id, member_status): channel_ids
@@ -50,6 +51,8 @@ class ResPartner(models.Model):
         return [('id', 'in', cp_enrolled.partner_id.ids)]
 
     @api.depends('child_ids')
+    @api.depends_model('res.partner', 'parent_id')
+    @api.depends_model('slide.channel.partner', 'partner_id', 'member_status', 'active')
     def _compute_slide_channel_count(self):
         self.slide_channel_count = 0
 

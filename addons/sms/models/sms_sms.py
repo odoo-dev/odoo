@@ -88,6 +88,7 @@ class SmsSms(models.Model):
         return super().create(vals_list)
 
     @api.depends('uuid')
+    @api.depends_model('sms.tracker', 'sms_uuid')
     def _compute_sms_tracker_id(self):
         self.sms_tracker_id = False
         existing_trackers = self.env['sms.tracker'].search([('sms_uuid', 'in', self.filtered('uuid').mapped('uuid'))])

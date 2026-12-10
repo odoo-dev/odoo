@@ -56,6 +56,7 @@ class CrmTeamMember(models.Model):
 
     @api.depends('crm_team_id', 'is_membership_multi', 'user_id')
     @api.depends_context('default_crm_team_id')
+    @api.depends_model('crm.team.member', 'active', 'crm_team_id', 'user_id')
     def _compute_user_in_teams_ids(self):
         """ Give users not to add in the currently chosen team to avoid duplicates.
         In multi membership mode this field is empty as duplicates are allowed. """
@@ -76,6 +77,7 @@ class CrmTeamMember(models.Model):
                 member.user_in_teams_ids = self.env['res.users']
 
     @api.depends('crm_team_id')
+    @api.depends_model('res.company', 'active')
     def _compute_user_company_ids(self):
         all_companies = self.env['res.company'].search([])
         for member in self:
@@ -87,6 +89,7 @@ class CrmTeamMember(models.Model):
         self.is_membership_multi = multi_enabled
 
     @api.depends('is_membership_multi', 'active', 'user_id', 'crm_team_id')
+    @api.depends_model('crm.team.member', 'active', 'crm_team_id.name', 'user_id')
     def _compute_member_warning(self):
         """ Display a warning message to warn user they are about to archive
         other memberships. Only valid in mono-membership mode and take into

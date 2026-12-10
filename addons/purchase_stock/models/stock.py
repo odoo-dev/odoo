@@ -205,6 +205,7 @@ class StockWarehouseOrderpoint(models.Model):
     def _compute_lead_days(self):
         return super()._compute_lead_days()
 
+    @api.depends_model('stock.rule', 'active', 'action')
     def _compute_days_to_order(self):
         res = super()._compute_days_to_order()
         # Avoid computing rule_ids if no stock.rules with the buy action
@@ -218,6 +219,7 @@ class StockWarehouseOrderpoint(models.Model):
         return res
 
     @api.depends('effective_route_id')
+    @api.depends_model('stock.rule', 'action', 'active', 'route_id')
     def _compute_show_supplier(self):
         buy_route = []
         for res in self.env['stock.rule'].search_fetch([('action', '=', 'buy')], ['route_id']):
@@ -400,6 +402,7 @@ class StockLot(models.Model):
     purchase_order_count = fields.Integer('Purchase order count', compute='_compute_purchase_order_ids')
 
     @api.depends('name')
+    @api.depends_model('stock.move.line', 'lot_id', 'move_id.picking_id.location_id.usage', 'move_id.purchase_line_id.order_id', 'state')
     def _compute_purchase_order_ids(self):
         purchase_orders = defaultdict(lambda: self.env['purchase.order'])
         for move_line in self.env['stock.move.line'].search([('lot_id', 'in', self.ids), ('state', '=', 'done')]):

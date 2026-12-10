@@ -73,6 +73,8 @@ class ResPartner(models.Model):
             'additional_identifiers', 'available_additional_identifiers_metadata', 'phone_formatted',
         ]
 
+    @api.depends_model('res.partner', 'parent_id')
+    @api.depends_model('pos.order', 'partner_id')
     def _compute_pos_order(self):
         # retrieve all children partners and prefetch 'parent_id' on them
         all_partners = self.with_context(active_test=False).search_fetch(

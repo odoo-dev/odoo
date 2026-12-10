@@ -105,6 +105,13 @@ class MailMessage(models.Model):
     def _search_account_audit_log_partner_id(self, operator, value):
         return self._search_audit_log_related_record_id('res.partner', operator, value)
 
+    @api.depends_model('account.account', 'used', 'company_ids.restrictive_audit_trail', 'active')
+    @api.depends_model('account.move', 'company_id.restrictive_audit_trail')
+    @api.depends_model('account.move.line', 'company_id.restrictive_audit_trail', 'tax_line_id', 'partner_id')
+    @api.depends_model('account.tax', 'active')
+    @api.depends_model('mail.message', 'message_type', 'model', 'res_id')
+    @api.depends_model('res.company', 'active')
+    @api.depends_model('res.partner', 'active')
     def _compute_account_audit_log_restricted(self):
         self.account_audit_log_restricted = False
         if potentially_restricted := self.filtered(lambda r: r.model in DOMAINS):

@@ -136,6 +136,7 @@ class ProjectProject(models.Model):
         return self.env['project.project'].browse(id_ for id_, in result)
 
     @api.depends('sale_order_id.invoice_status', 'tasks.sale_order_id.invoice_status')
+    @api.depends_model('project.project', 'active')
     def _compute_has_any_so_to_invoice(self):
         """Has any Sale Order whose invoice_status is set as To Invoice"""
         if not self.ids:
@@ -147,6 +148,11 @@ class ProjectProject(models.Model):
         (self - project_to_invoice).has_any_so_to_invoice = False
 
     @api.depends('sale_order_id', 'task_ids.sale_order_id')
+    @api.depends_model('project.milestone', 'allow_billable', 'project_id', 'sale_line_id')
+    @api.depends_model('project.project', 'active', 'sale_line_id')
+    @api.depends_model('project.task', 'active', 'is_closed', 'project_id', 'sale_line_id')
+    @api.depends_model('sale.order', 'amount_total', 'currency_id', 'date_order', 'project_id')
+    @api.depends_model('sale.order.line', 'display_type', 'order_id')
     def _compute_sale_order_count(self):
         sale_order_items_per_project_id = self._fetch_sale_order_items_per_project_id({'project.task': [('is_closed', '=', False)]})
         for project in self:
@@ -166,6 +172,7 @@ class ProjectProject(models.Model):
                 for order in all_sale_orders
             )
 
+    @api.depends_model('account.move.line', 'move_id.move_type', 'analytic_distribution')
     def _compute_invoice_count(self):
         data = self.env['account.move.line']._read_group(
             [('move_id.move_type', 'in', ['out_invoice', 'out_refund']), ('analytic_distribution', 'in', self.account_id.ids)],
@@ -181,6 +188,7 @@ class ProjectProject(models.Model):
         for project in self:
             project.display_sales_stat_buttons = project.allow_billable and project.partner_id
 
+    @api.depends_model('account.analytic.line', 'account_id', 'amount')
     def _compute_real_cost(self):
         cost_per_account = dict(self.env['account.analytic.line']._read_group(
             domain=[('account_id', 'in', self.account_id.ids), ('amount', '<', 0)],
@@ -329,6 +337,7 @@ class ProjectProject(models.Model):
         return action
 
     @api.depends('sale_order_id.invoice_status', 'tasks.sale_order_id.invoice_status')
+    @api.depends_model('project.project', 'active')
     def _compute_has_any_so_with_nothing_to_invoice(self):
         """Has any Sale Order whose invoice_status is set as No"""
         if not self.ids:

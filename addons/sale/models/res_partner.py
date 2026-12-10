@@ -29,6 +29,8 @@ class ResPartner(models.Model):
     def _get_sale_order_domain_count(self):
         return []
 
+    @api.depends_model("sale.order", "partner_id")
+    @api.depends_model("res.partner", "parent_id")
     def _compute_sale_order_count(self):
         self.sale_order_count = 0
         if not self.env.user.has_group("sales_team.group_sale_salesman"):

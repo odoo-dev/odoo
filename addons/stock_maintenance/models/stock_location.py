@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class StockLocation(models.Model):
@@ -6,6 +6,7 @@ class StockLocation(models.Model):
 
     equipment_count = fields.Integer('Equipment Count', compute='_compute_equipment_count')
 
+    @api.depends_model('maintenance.equipment', 'active', 'location_id')
     def _compute_equipment_count(self):
         equipment_data = self.env['maintenance.equipment']._read_group([('location_id', 'in', self.ids)], ['location_id'], ['__count'])
         mapped_data = {location.id: count for location, count in equipment_data}

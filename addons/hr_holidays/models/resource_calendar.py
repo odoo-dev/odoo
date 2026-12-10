@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResourceCalendar(models.Model):
@@ -14,6 +14,7 @@ class ResourceCalendar(models.Model):
         help="",
     )
 
+    @api.depends_model('resource.calendar.leaves', 'resource_id', 'calendar_id', 'company_id')
     def _compute_associated_leaves_count(self):
         leaves_read_group = self.env['resource.calendar.leaves']._read_group(
             [('resource_id', '=', False),

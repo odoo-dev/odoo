@@ -133,6 +133,18 @@ class ProductPublicCategory(models.Model):
         super(ProductPublicCategory, self - assignable_categories)._compute_website_url()
 
     @api.depends_context("company", "website_id")
+    @api.depends_model(
+        "product.public.category",
+        "parent_id",
+        "parent_path",
+        "product_tmpl_ids.active",
+        "product_tmpl_ids.is_published",
+        "product_tmpl_ids.sale_ok",
+        "product_tmpl_ids.website_id",
+        "product_tmpl_ids.service_tracking",
+        "product_tmpl_ids.company_id",
+    )
+    @api.depends_model("website", "company_id")
     def _compute_has_published_products(self):
         has_published_products = self.search(
             # See also :meth:`_search_has_published_products`

@@ -29,6 +29,7 @@ class EventEvent(models.Model):
         required=True,
     )
 
+    @api.depends_model('event.track', 'stage_id.is_cancel', 'event_id', 'active')
     def _compute_track_count(self):
         data = self.env['event.track']._read_group([('stage_id.is_cancel', '!=', True)], ['event_id'], ['__count'])
         result = {event.id: count for event, count in data}

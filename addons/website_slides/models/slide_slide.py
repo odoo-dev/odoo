@@ -242,6 +242,7 @@ class SlideSlide(models.Model):
             slide.questions_count = len(slide.question_ids)
 
     @api.depends("message_ids")
+    @api.depends_model("mail.message", "message_type", "attachment_ids", "body", "ended_poll_ids", "started_poll_ids", "subtype_id.description", "is_internal", "subtype_id.internal")
     def _compute_comments_count(self):
         # sudo: mail.message - published comments, domain restricted to shared messages
         count_by_slide = dict(
@@ -287,6 +288,7 @@ class SlideSlide(models.Model):
             slide.slide_views = mapped_data.get(slide.id, 0)
 
     @api.depends('embed_ids.slide_id')
+    @api.depends_model('slide.embed', 'count_views')
     def _compute_embed_counts(self):
         read_group_res = self.env['slide.embed']._read_group(
             [('slide_id', 'in', self.ids)],

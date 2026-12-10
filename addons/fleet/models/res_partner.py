@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class ResPartner(models.Model):
@@ -11,6 +11,7 @@ class ResPartner(models.Model):
         string="Cars Count"
     )
 
+    @api.depends_model('fleet.vehicle.assignation.log', 'driver_id')
     def _compute_partner_cars_count(self):
         rg = self.env['fleet.vehicle.assignation.log']._read_group([
             ('driver_id', 'in', self.ids),

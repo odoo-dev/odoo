@@ -16,6 +16,7 @@ class ResPartnerGrade(models.Model):
     partners_count = fields.Integer(compute='_compute_partners_count')
     partners_label = fields.Char(compute='_compute_partners_label')
 
+    @api.depends_model('res.partner', 'grade_id', 'active')
     def _compute_partners_count(self):
         partners_data = self.env['res.partner']._read_group(
             domain=[('grade_id', 'in', self.ids)],

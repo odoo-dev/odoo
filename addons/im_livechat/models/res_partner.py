@@ -70,6 +70,7 @@ class ResPartner(models.Model):
         for partner in self:
             partner.user_livechat_username = next(iter(partner.user_ids.mapped('livechat_username')), False)
 
+    @api.depends_model('im_livechat.channel.member.history', 'partner_id', 'livechat_member_type', 'channel_id')
     def _compute_livechat_channel_count(self):
         livechat_count_by_partner = dict(
             self.env["im_livechat.channel.member.history"]._read_group(

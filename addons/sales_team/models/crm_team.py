@@ -164,6 +164,7 @@ class CrmTeam(models.Model):
             self.env['crm.team.member'].create([{'crm_team_id': team.id, 'user_id': user.id} for user in users_new])
 
     @api.depends('is_membership_multi', 'member_ids')
+    @api.depends_model('crm.team.member', 'active', 'crm_team_id.name', 'user_id.name')
     def _compute_member_warning(self):
         """ Display a warning message to warn user they are about to archive
         other memberships. Only valid in mono-membership mode and take into
@@ -195,6 +196,7 @@ class CrmTeam(models.Model):
     # 'name' should not be in the trigger, but as 'company_id' is possibly not present in the view
     # because it depends on the multi-company group, we use it as fake trigger to force computation
     @api.depends('company_id', 'name')
+    @api.depends_model('res.company', 'active')
     def _compute_member_company_ids(self):
         """ Available companies for members. Either team company if set, either
         any company if not set on team. """

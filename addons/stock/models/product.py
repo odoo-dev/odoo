@@ -293,6 +293,7 @@ class ProductProduct(models.Model):
                     'inventory_quantity': product.qty_available,
                 })._apply_inventory()
 
+    @api.depends_model('stock.move.line', 'date', 'location_dest_id.warehouse_id', 'location_id.warehouse_id', 'product_id', 'state')
     def _compute_nbr_moves(self):
         incoming_moves = self.env['stock.move.line']._read_group([
                 ('product_id', 'in', self.ids),
@@ -528,6 +529,7 @@ class ProductProduct(models.Model):
             product_ids |= set(products_without_quants_in_domain.ids)
         return list(product_ids)
 
+    @api.depends_model('stock.warehouse.orderpoint', 'active', 'product_id', 'product_max_qty', 'product_min_qty')
     def _compute_nbr_reordering_rules(self):
         read_group_res = self.env['stock.warehouse.orderpoint']._read_group(
             [('product_id', 'in', self.ids)],
@@ -926,6 +928,7 @@ class ProductTemplate(models.Model):
             template.show_forecasted_qty_status_button = template.is_storable and template.product_variant_id
 
     @api.depends('is_storable')
+    @api.depends_model('stock.route', 'active', 'product_selectable')
     def _compute_has_available_route_ids(self):
         self.has_available_route_ids = self.env['stock.route'].search_count([('product_selectable', '=', True)])
 
@@ -948,6 +951,7 @@ class ProductTemplate(models.Model):
     def _compute_quantities(self):
         return super()._compute_quantities()
 
+    @api.depends_model('stock.move.line', 'date', 'location_dest_id.warehouse_id', 'location_id.warehouse_id', 'product_id.product_tmpl_id', 'state')
     def _compute_nbr_moves(self):
         res = defaultdict(lambda: {'moves_in': 0, 'moves_out': 0})
         incoming_moves = self.env['stock.move.line']._read_group([
@@ -1013,6 +1017,7 @@ class ProductTemplate(models.Model):
         product_variant_query = self.env['product.product']._search(domain)
         return [('product_variant_ids', 'in', product_variant_query)]
 
+    @api.depends_model('stock.warehouse.orderpoint', 'active', 'product_id.product_tmpl_id', 'product_max_qty', 'product_min_qty')
     def _compute_nbr_reordering_rules(self):
         res = {k: {'nbr_reordering_rules': 0, 'reordering_min_qty': 0, 'reordering_max_qty': 0} for k in self.ids}
         product_data = self.env['stock.warehouse.orderpoint']._read_group([('product_id.product_tmpl_id', 'in', self.ids)], ['product_id'], ['__count', 'product_min_qty:sum', 'product_max_qty:sum'])

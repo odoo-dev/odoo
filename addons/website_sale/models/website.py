@@ -345,6 +345,7 @@ class Website(models.Model):
 
     # === COMPUTE METHODS ===#
 
+    @api.depends_model("product.pricelist", "active", "company_id", "website_id", "selectable", "code", "sequence")
     def _compute_pricelist_ids(self):
         for website in self:
             website = website.with_company(website.company_id)  # noqa: PLW2901

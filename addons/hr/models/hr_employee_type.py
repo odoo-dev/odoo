@@ -28,6 +28,7 @@ class HrEmployeeType(models.Model):
                 continue
             contract_type.code = contract_type.name
 
+    @api.depends_model('hr.employee', 'active', 'employee_type_id', 'company_id')
     def _compute_employee_count(self):
         employee_count_by_employee_type = dict(self.env['hr.employee']._read_group(
             domain=[

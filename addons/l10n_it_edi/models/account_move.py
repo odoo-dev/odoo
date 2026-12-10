@@ -177,6 +177,7 @@ class AccountMove(models.Model):
             move.l10n_it_document_type = document_type.get(move._l10n_it_edi_get_document_type())
 
     @api.depends('move_type', 'debit_origin_id')
+    @api.depends_model('l10n_it.document.type', 'move_types')
     def _compute_l10n_it_available_document_type_ids(self):
         document_types = self.env['l10n_it.document.type'].search([])
         for move in self:
@@ -213,6 +214,8 @@ class AccountMove(models.Model):
                 move.l10n_it_edi_button_label = _("Send")
 
     @api.depends('move_type', 'line_ids.tax_tag_ids')
+    @api.depends_model('account.report.line', 'code', 'report_id.country_id.code', 'expression_ids.engine', 'expression_ids.formula')
+    @api.depends_model('account.account.tag', 'applicability', 'country_id', 'name')
     def _compute_l10n_it_edi_is_self_invoice(self):
         """
             Italian EDI requires Vendor bills coming from EU countries to be sent as self-invoices.

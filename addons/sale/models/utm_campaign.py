@@ -35,6 +35,7 @@ class UtmCampaign(models.Model):
     def _compute_sql_currency_id(self, table):
         return SQL("%s", self.env.company.currency_id.id)
 
+    @api.depends_model("sale.order", "campaign_id", "state")
     def _compute_quotation_count(self):
         quotation_data = self.env["sale.order"]._read_group(
             [("campaign_id", "in", self.ids), ("state", "!=", "cancel")], ["campaign_id"], ["__count"]

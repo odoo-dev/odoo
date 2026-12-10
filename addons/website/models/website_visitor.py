@@ -119,6 +119,7 @@ class WebsiteVisitor(models.Model):
             visitor.mobile = mapped_data.get(visitor.partner_id.id, {}).get('phone')
 
     @api.depends('website_track_ids')
+    @api.depends_model('website.track', 'url', 'page_id')
     def _compute_page_statistics(self):
         results = self.env['website.track']._read_group(
             [('visitor_id', 'in', self.ids), ('url', '!=', False)], ['visitor_id', 'page_id'], ['__count'])
@@ -168,6 +169,7 @@ class WebsiteVisitor(models.Model):
         return [('website_track_ids.page_id.name', operator, value)]
 
     @api.depends('website_track_ids.page_id')
+    @api.depends_model('website.track', 'visit_datetime')
     def _compute_last_visited_page_id(self):
         results = self.env['website.track']._read_group(
             [('visitor_id', 'in', self.ids), ('page_id', '!=', False)],

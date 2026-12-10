@@ -170,6 +170,7 @@ class HrEmployeePublic(models.Model):
 
     @api.depends_context('uid')
     @api.depends('parent_id')
+    @api.depends_model('hr.employee', 'active', 'company_id', 'current_version_id.parent_id', 'user_id')
     def _compute_is_manager(self):
         all_reports = self.env['hr.employee.public'].search([('id', 'child_of', self.env.user.employee_id.id)]).ids
         for employee in self:

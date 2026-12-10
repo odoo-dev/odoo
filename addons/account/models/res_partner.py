@@ -150,6 +150,10 @@ class ResPartner(models.Model):
     def _debit_search(self, operator, operand):
         return self._asset_difference_search('liability_payable', operator, operand)
 
+    @api.depends_model('account.move', 'partner_id', 'amount_total_signed', 'company_id', 'date', 'state', 'move_type')
+    @api.depends_model('res.company', 'currency_id')
+    @api.depends_model('res.currency.rate', 'rate', 'company_id', 'currency_id', 'name')
+    @api.depends_model('res.partner', 'parent_id', 'company_id')
     def _invoice_total(self):
         """Compute the total amount invoiced to the partner. Multiple currencies may have been linked to the invoices, then it
         is important to define a unique currency to compute the total amount otherwise this one is meaningless. This currency
@@ -372,6 +376,7 @@ class ResPartner(models.Model):
         for partner in self:
             partner._set_additional_identifier('EAN_GLN', partner.global_location_number)
 
+    @api.depends_model('res.partner.bank', 'partner_id', 'active')
     def _compute_bank_count(self):
         bank_data = self.env['res.partner.bank']._read_group([('partner_id', 'in', self.ids)], ['partner_id'], ['__count'])
         mapped_data = {partner.id: count for partner, count in bank_data}
@@ -379,6 +384,8 @@ class ResPartner(models.Model):
             partner.bank_account_count = mapped_data.get(partner.id, 0)
 
     @api.depends_context('allowed_company_ids')
+    @api.depends_model('account.move', 'partner_id', 'company_id', 'move_type')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_supplier_invoice_count(self):
         # retrieve all children partners and prefetch 'parent_id' on them
         all_partners = self.with_context(active_test=False).search_fetch(
@@ -922,6 +929,8 @@ class ResPartner(models.Model):
         for partner in self:
             partner.duplicate_bank_partner_ids = partner.bank_ids.duplicate_bank_partner_ids
 
+    @api.depends_model('account.move', 'partner_id', 'move_type')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_account_move_count(self):
         # retrieve all children partners and prefetch 'parent_id' on them
         all_partners = self.with_context(active_test=False).search_fetch(

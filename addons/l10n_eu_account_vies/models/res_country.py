@@ -7,6 +7,7 @@ class ResCountry(models.Model):
     has_foreign_fiscal_position = fields.Boolean(compute='_compute_has_foreign_fiscal_position')  # Caching technical field
 
     @api.depends_context('company')
+    @api.depends_model('account.fiscal.position', 'active', 'company_id', 'country_id', 'foreign_vat')
     def _compute_has_foreign_fiscal_position(self):
         for country in self:
             country.has_foreign_fiscal_position = self.env['account.fiscal.position'].search([

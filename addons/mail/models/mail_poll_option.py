@@ -35,6 +35,7 @@ class MailPollOption(models.Model):
 
     @api.depends_context("guest", "uid")
     @api.depends("vote_ids")
+    @api.depends_model("mail.poll.vote", "guest_id", "user_id")
     def _compute_selected_by_self(self):
         user, guest = self.env["res.users"]._get_current_persona()
         if not guest and not user:

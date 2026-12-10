@@ -102,6 +102,7 @@ class Data_RecycleModel(models.Model):
                 continue
             model.name = model.res_model_id.name if model.res_model_id else ''
 
+    @api.depends_model('data_recycle.record', 'active', 'recycle_model_id')
     def _compute_records_to_recycle_count(self):
         count_data = self.env['data_recycle.record']._read_group(
             [('recycle_model_id', 'in', self.ids)],

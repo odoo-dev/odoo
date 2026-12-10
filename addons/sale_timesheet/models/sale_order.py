@@ -19,6 +19,7 @@ class SaleOrder(models.Model):
     show_hours_recorded_button = fields.Boolean(compute="_compute_show_hours_recorded_button", groups="hr_timesheet.group_hr_timesheet_user", export_string_translation=False, compute_sudo=True)
 
 
+    @api.depends_model('account.analytic.line', 'order_id', 'project_id')
     def _compute_timesheet_count(self):
         timesheets_per_so = {
             order.id: count
@@ -33,6 +34,7 @@ class SaleOrder(models.Model):
             order.timesheet_count = timesheets_per_so.get(order.id, 0)
 
     @api.depends('company_id.project_time_mode_id', 'company_id.timesheet_encode_uom_id', 'order_line.timesheet_ids')
+    @api.depends_model('account.analytic.line', 'order_id', 'project_id', 'unit_amount')
     def _compute_timesheet_total_duration(self):
         group_data = self.env['account.analytic.line']._read_group([
             ('order_id', 'in', self.ids), ('project_id', '!=', False)
@@ -66,6 +68,7 @@ class SaleOrder(models.Model):
                 upsellable_lines.write({'has_displayed_warning_upsell': True})
         super(SaleOrder, self - upsellable_orders)._compute_field_value(field)
 
+    @api.depends_model('sale.order.line', 'is_expense', 'is_service', 'order_id', 'product_id.invoice_policy', 'product_id.service_type', 'state')
     def _compute_show_hours_recorded_button(self):
         show_button_ids = self._get_order_with_valid_service_product()
         for order in self.sudo():

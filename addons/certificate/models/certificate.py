@@ -105,6 +105,7 @@ class CertificateCertificate(models.Model):
     )
 
     @api.depends('pem_certificate', 'subject_common_name', 'company_id')
+    @api.depends_model('certificate.certificate', 'company_id', 'date_end', 'pem_certificate', 'subject_common_name')
     def _compute_issuer_cert_id(self):
         def load_certificate(certificate):
             with suppress(ValueError, TypeError):

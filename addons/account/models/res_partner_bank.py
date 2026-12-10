@@ -54,6 +54,7 @@ class ResPartnerBank(models.Model):
                 raise ValidationError(_('You do not have the right to trust or un-trust a bank account.'))
 
     @api.depends('account_number')
+    @api.depends_model('res.partner.bank', 'account_number', 'active', 'partner_id', 'company_id')
     def _compute_duplicate_bank_partner_ids(self):
         self.flush_model(['account_number', 'active', 'partner_id', 'company_id'])
         id2duplicates = dict(self.env.execute_query(SQL(
@@ -82,6 +83,7 @@ class ResPartnerBank(models.Model):
             bank.duplicate_bank_partner_ids = self.env['res.partner'].browse(duplicate_record) if duplicate_record else False
 
     @api.depends('allow_out_payment', 'account_type', 'sanitized_account_number', 'partner_id.country_id', 'country_id')
+    @api.depends_model('res.country', 'code')
     def _compute_phishing_warnings(self):
         warnings_common_data = {
             'level': 'danger',

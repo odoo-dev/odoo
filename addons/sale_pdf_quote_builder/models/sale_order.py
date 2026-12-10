@@ -37,6 +37,7 @@ class SaleOrder(models.Model):
     # === COMPUTE METHODS === #
 
     @api.depends("sale_order_template_id")
+    @api.depends_model("quotation.document", "active", "company_id", "quotation_template_ids", "sequence")
     def _compute_available_quotation_document_ids(self):
         for order in self:
             order.available_quotation_document_ids = (

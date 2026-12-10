@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class LoyaltyProgram(models.Model):
@@ -9,6 +9,7 @@ class LoyaltyProgram(models.Model):
     order_count = fields.Integer(compute="_compute_order_count")
     sale_ok = fields.Boolean(string="Sales", default=True)
 
+    @api.depends_model("sale.order.line", "reward_id", "order_id")
     def _compute_order_count(self):
         # An order should count only once PER program but may appear in multiple programs
         read_group_res = self.env["sale.order.line"]._read_group(

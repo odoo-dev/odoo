@@ -11,6 +11,7 @@ class ResPartner(models.Model):
     certifications_company_count = fields.Integer('Company Certifications Count', compute='_compute_certifications_company_count')
 
     @api.depends('is_company')
+    @api.depends_model('survey.user_input', 'partner_id', 'scoring_success')
     def _compute_certifications_count(self):
         read_group_res = self.env['survey.user_input'].sudo()._read_group(
             [('partner_id', 'in', self.ids), ('scoring_success', '=', True)],

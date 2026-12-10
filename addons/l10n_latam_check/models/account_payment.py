@@ -186,6 +186,7 @@ class AccountPayment(models.Model):
         'l10n_latam_new_check_ids.amount', 'l10n_latam_new_check_ids.name',
         'l10n_latam_new_check_ids.bank_account_id', 'l10n_latam_move_check_ids.bank_account_id',
     )
+    @api.depends_model('l10n_latam.check', 'bank_account_id', 'issuer_vat', 'name', 'payment_id.company_id', 'payment_id.state')
     def _compute_l10n_latam_check_warning_msg(self):
         """
         Compute warning message for latam checks checks

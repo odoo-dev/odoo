@@ -285,6 +285,7 @@ class ProductTemplate(models.Model):
     def _compute_purchase_ok(self):
         pass
 
+    @api.depends_model('product.document', 'res_model', 'res_id', 'active')
     def _compute_product_document_count(self):
         for template in self:
             template.product_document_count = template.env['product.document'].search_count(

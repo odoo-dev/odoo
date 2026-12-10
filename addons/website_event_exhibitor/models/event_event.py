@@ -18,6 +18,7 @@ class EventEvent(models.Model):
         'website.event.menu', 'event_id', string='Exhibitors Menus',
         domain=[('menu_type', '=', 'exhibitor')])
 
+    @api.depends_model('event.sponsor', 'event_id', 'active')
     def _compute_sponsor_count(self):
         data = self.env['event.sponsor']._read_group([('event_id', 'in', self.ids)], ['event_id'], ['__count'])
         result = {event.id: count for event, count in data}

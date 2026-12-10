@@ -80,6 +80,8 @@ class ProductCategory(models.Model):
             ('id', 'child_of', self.search([('name', operator, value)]).ids),
         ]
 
+    @api.depends_model('product.category', 'parent_id')
+    @api.depends_model('product.template', 'categ_id', 'active')
     def _compute_product_count(self):
         read_group_res = self.env['product.template']._read_group([('categ_id', 'child_of', self.ids)], ['categ_id'], ['__count'])
         group_data = {categ.id: count for categ, count in read_group_res}

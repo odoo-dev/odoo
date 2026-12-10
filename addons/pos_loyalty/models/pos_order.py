@@ -67,7 +67,7 @@ class PosOrder(models.Model):
 
             programs = self.lines.filtered('is_reward_line').reward_id.program_id
             if programs:
-                programs.invalidate_recordset(['pos_order_count', 'total_order_count'])
+                programs.invalidate_recordset(['total_order_count'])
                 result['loyalty.program'] = self.env['loyalty.program']._load_pos_data_read(
                     programs, config
                 )

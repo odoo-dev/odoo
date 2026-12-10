@@ -40,6 +40,7 @@ class StockPickingType(models.Model):
 
     repair_properties_definition = fields.PropertiesDefinition('Repair Properties')
 
+    @api.depends_model('repair.order', 'is_parts_available', 'is_parts_late', 'picking_type_id', 'schedule_date', 'state')
     def _compute_count_repair(self):
         repair_picking_types = self.filtered(lambda picking: picking.code == 'repair_operation')
 

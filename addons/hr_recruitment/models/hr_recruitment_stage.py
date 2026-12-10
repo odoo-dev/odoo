@@ -41,6 +41,7 @@ class HrRecruitmentStage(models.Model):
         return super().default_get(fields)
 
     @api.depends('hired_stage')
+    @api.depends_model('hr.applicant', 'active', 'stage_id')
     def _compute_is_warning_visible(self):
         applicant_data = self.env['hr.applicant']._read_group([('stage_id', 'in', self.ids)], ['stage_id'], ['__count'])
         applicants = {stage.id: count for stage, count in applicant_data}

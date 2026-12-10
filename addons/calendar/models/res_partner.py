@@ -20,12 +20,15 @@ class ResPartner(models.Model):
     calendar_last_notif_ack = fields.Datetime(
         'Last notification marked as read from base Calendar', default=fields.Datetime.now)
 
+    @api.depends_model('calendar.event', 'active', 'partner_ids', 'res_model')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_meeting_count(self):
         result = self._compute_meeting()
         for p in self:
             p.meeting_count = len(result.get(p.id, []))
 
     @api.depends('meeting_count', 'meeting_ids', 'meeting_ids.start')
+    @api.depends_model('calendar.event', 'active', 'res_model')
     def _compute_meeting_display(self):
         upcoming_meeting_per_partner = dict(self.env['calendar.event']._read_group(
             domain=Domain.AND([

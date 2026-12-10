@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class HrManagerDepartmentReport(models.AbstractModel):
@@ -22,6 +22,8 @@ class HrManagerDepartmentReport(models.AbstractModel):
                 ('employee_id.department_id', 'child_of', tuple(department_ids)),
         ]
 
+    @api.depends_model('hr.department', 'active', 'manager_id', 'parent_id')
+    @api.depends_model('hr.employee', 'active', 'user_id', 'department_id')
     def _compute_has_department_manager_access(self):
         department_ids = self.env['hr.department']._search([('manager_id', 'in', self.env.user.employee_ids.ids)])
         employees = self.env['hr.employee'].search([

@@ -67,6 +67,7 @@ class CloudStorageMigrationReport(models.Model):
         self.env.cr.execute(query)
 
     @api.depends('res_model')
+    @api.depends_model('ir.model', 'model', 'name')
     def _compute_res_model_name(self):
         model_names = self.env['ir.model'].search_fetch([('model', 'in', self.mapped('res_model'))], ['model', 'name'])
         model_names = {model.model: model.name for model in model_names}

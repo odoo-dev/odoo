@@ -46,12 +46,14 @@ class MaintenanceEquipmentCategory(models.Model):
     fold = fields.Boolean(string='Folded in Maintenance Pipe', compute='_compute_fold', store=True)
     equipment_properties_definition = fields.PropertiesDefinition('Equipment Properties')
 
+    @api.depends_model('maintenance.equipment', 'category_id', 'active')
     def _compute_equipment_count(self):
         equipment_data = self.env['maintenance.equipment']._read_group([('category_id', 'in', self.ids)], ['category_id'], ['__count'])
         mapped_data = {category.id: count for category, count in equipment_data}
         for category in self:
             category.equipment_count = mapped_data.get(category.id, 0)
 
+    @api.depends_model('maintenance.request', 'category_id', 'state')
     def _compute_maintenance_count(self):
         maintenance_data = self.env['maintenance.request']._read_group([('category_id', 'in', self.ids)], ['category_id', 'state'], ['__count'])
         mapped_data = {(category.id, state): count for category, state, count in maintenance_data}
@@ -528,6 +530,7 @@ class MaintenanceTeam(models.Model):
     alias_id = fields.Many2one(help="Email alias for this maintenance team.")
 
     @api.depends('request_ids.state')
+    @api.depends_model('maintenance.request', 'schedule_date', 'priority')
     def _compute_todo_requests(self):
         request_model = self.env['maintenance.request']
         requests_by_team = request_model.search_fetch(

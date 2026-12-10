@@ -66,6 +66,7 @@ class LunchProduct(models.Model):
             product.is_favorite = self.env.user in product.favorite_user_ids
 
     @api.depends_context('uid')
+    @api.depends_model('lunch.order', 'user_id', 'product_id', 'date', 'active')
     def _compute_last_order_date(self):
         all_orders = self.env['lunch.order'].search([
             ('user_id', '=', self.env.user.id),

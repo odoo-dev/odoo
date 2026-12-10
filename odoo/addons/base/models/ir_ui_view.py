@@ -309,6 +309,7 @@ actual arch.
                 view.with_context(no_save_prev=True, lang=None).write(write_dict)
 
     @api.depends('write_date')
+    @api.depends_model('ir.model.data', 'model', 'res_id')
     def _compute_model_data_id(self):
         # get the first ir_model_data record corresponding to self
         for view in self:

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class DigestDigest(models.Model):
@@ -10,6 +10,7 @@ class DigestDigest(models.Model):
     kpi_hr_recruitment_new_colleagues = fields.Boolean('New Employees')
     kpi_hr_recruitment_new_colleagues_value = fields.Integer(compute='_compute_kpi_hr_recruitment_new_colleagues_value')
 
+    @api.depends_model('hr.employee', 'active', 'company_id', 'create_date')
     def _compute_kpi_hr_recruitment_new_colleagues_value(self):
         self._raise_if_not_member_of('hr_recruitment.group_hr_recruitment_user')
         self._calculate_kpi(

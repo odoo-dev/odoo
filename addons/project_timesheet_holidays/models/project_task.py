@@ -10,6 +10,7 @@ class ProjectTask(models.Model):
     leave_types_count = fields.Integer(compute='_compute_leave_types_count', string="Time Types Count")
     is_timeoff_task = fields.Boolean("Is Time off Task", compute="_compute_is_timeoff_task", search="_search_is_timeoff_task", export_string_translation=False, groups="hr_timesheet.group_hr_timesheet_user")
 
+    @api.depends_model('account.analytic.line', 'task_id', 'holiday_id', 'global_leave_id')
     def _compute_leave_types_count(self):
         timesheet_read_group = self.env['account.analytic.line']._read_group(
             [('task_id', 'in', self.ids), '|', ('holiday_id', '!=', False), ('global_leave_id', '!=', False)],

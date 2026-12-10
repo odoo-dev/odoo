@@ -55,6 +55,7 @@ class IrUiView(models.Model):
                 r.sudo().visibility_password = (r.visibility_password_display and crypt_context.hash(r.visibility_password_display)) or ''
                 r.visibility = r.visibility  # double check access
 
+    @api.depends_model('website.page', 'view_id', 'website_id', 'active')
     def _compute_first_page_id(self):
         for view in self:
             view.first_page_id = self.env['website.page'].search([('view_id', 'in', view.ids)], limit=1)

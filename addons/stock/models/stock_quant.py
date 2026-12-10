@@ -134,6 +134,7 @@ class StockQuant(models.Model):
         for quant in quants:
             quant.inventory_date = date_by_location[quant.location_id]
 
+    @api.depends_model('stock.move.line', 'date', 'is_inventory', 'location_dest_id', 'location_id', 'lot_id', 'owner_id', 'package_id', 'product_id', 'result_package_id', 'state')
     def _compute_last_count_date(self):
         """ We look at the stock move lines associated with every quant to get the last count date.
         """
@@ -251,6 +252,7 @@ class StockQuant(models.Model):
             quant.inventory_quantity_auto_apply = quant.quantity
 
     @api.depends('lot_id')
+    @api.depends_model('stock.quant', 'location_id.usage', 'lot_id', 'quantity', 'tracking')
     def _compute_sn_duplicated(self):
         self.sn_duplicated = False
         lot_ids = self.lot_id.ids

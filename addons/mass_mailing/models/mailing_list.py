@@ -61,6 +61,9 @@ class MailingList(models.Model):
             mailing_list.mailing_count = data.get(mailing_list._origin.id, 0)
 
     @api.depends('contact_ids')
+    @api.depends_model('mailing.subscription', 'contact_id', 'list_id', 'opt_out')
+    @api.depends_model('mailing.contact', 'email_normalized', 'message_bounce')
+    @api.depends_model('mail.blacklist', 'active', 'email')
     def _compute_mailing_list_statistics(self):
         """ Computes various statistics for this mailing.list that allow users
         to have a global idea of its quality (based on blacklist, opt-outs, ...).

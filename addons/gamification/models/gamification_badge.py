@@ -84,6 +84,7 @@ class GamificationBadge(models.Model):
         help="If a maximum is set")
 
     @api.depends('owner_ids')
+    @api.depends_model('gamification.badge.user', 'badge_id', 'user_id.active')
     def _get_owners_info(self):
         """Return:
             the list of unique res.users ids having received this badge

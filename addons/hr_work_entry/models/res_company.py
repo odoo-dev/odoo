@@ -91,6 +91,7 @@ class ResCompany(models.Model):
         return country_type or self.env.ref('hr_work_entry.generic_work_entry_type_attendance', raise_if_not_found=False)
 
     @api.depends('partner_id.country_id')
+    @api.depends_model('hr.work.entry.type', 'active', 'country_id')
     def _compute_allowed_work_entry_type_ids(self):
         for company in self:
             country = company.country_id or self.env.company.country_id

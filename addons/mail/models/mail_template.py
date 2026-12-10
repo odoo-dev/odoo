@@ -112,6 +112,7 @@ class MailTemplate(models.Model):
     has_mail_server = fields.Boolean(compute='_compute_has_mail_server')
 
     @api.depends('model')
+    @api.depends_model('ir.actions.report', 'model')
     def _compute_has_dynamic_reports(self):
         number_of_dynamic_reports_per_model = dict(
             self.env['ir.actions.report'].sudo()._read_group(
@@ -122,6 +123,7 @@ class MailTemplate(models.Model):
         for template in self:
             template.has_dynamic_reports = template.model in number_of_dynamic_reports_per_model
 
+    @api.depends_model('ir.mail_server', 'active')
     def _compute_has_mail_server(self):
         has_mail_server = bool(self.env['ir.mail_server'].sudo().search([], limit=1))
         for template in self:

@@ -347,6 +347,7 @@ class AccountTax(models.Model):
             )
 
     @api.depends('account_move_line_ids', 'account_reconcile_model_line_ids')
+    @api.depends_model('account.tax', 'active')
     def _compute_is_used(self):
         TaxesSudo = self.env['account.tax'].sudo()
         used_taxes = TaxesSudo.search([

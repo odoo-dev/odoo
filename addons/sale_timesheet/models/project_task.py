@@ -71,6 +71,8 @@ class ProjectTask(models.Model):
             domain |= Domain('sale_line_id', '=', False)
         return domain
 
+    @api.depends_model('sale.order.line', 'is_service', 'is_expense', 'state', 'company_id', 'order_partner_id', 'remaining_hours', 'order_id', 'sequence', 'order_id.date_order')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_last_sol_of_customer(self):
         sol_per_domain = dict()
         for task in self:

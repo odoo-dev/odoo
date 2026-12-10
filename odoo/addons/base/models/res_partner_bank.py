@@ -129,6 +129,7 @@ class ResPartnerBank(models.Model):
             account.clearing_label_id = country_to_clearing_label.get(account.country_id, default_clearing_label)
 
     @api.depends('country_id')
+    @api.depends_model('clearing.label', 'country_id')
     def _compute_show_clearing_number(self):
         sepa_countries = self.env.ref('base.sepa_zone').country_ids
         clearing_label_countries = self.env['clearing.label'].search([]).country_id

@@ -761,6 +761,7 @@ class AccountReportExpression(models.Model):
             expression.auditable = expression.engine in auditable_engines
 
     @api.depends('engine', 'formula')
+    @api.depends_model('ir.model', 'model')
     def _compute_model_id(self):
         for expression in self:
             if expression.engine == "reference" and expression.formula:

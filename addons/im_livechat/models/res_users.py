@@ -70,6 +70,7 @@ class ResUsers(models.Model):
 
     @api.depends_context("im_livechat_channel_id")
     @api.depends("livechat_channel_ids.channel_ids.livechat_end_dt", "partner_id")
+    @api.depends_model('im_livechat.channel.member.history', 'member_id', 'partner_id', 'session_livechat_channel_id', 'channel_id.last_interest_dt', 'channel_id.livechat_end_dt')
     def _compute_livechat_ongoing_session_count(self):
         domain = [
             ("channel_id.livechat_end_dt", "=", False),

@@ -674,6 +674,7 @@ class SaleOrder(models.Model):
             )
 
     @api.depends("company_id")
+    @api.depends_model("product.pricelist", "active", "company_id")
     def _compute_has_active_pricelist(self):
         for order in self:
             order.has_active_pricelist = bool(

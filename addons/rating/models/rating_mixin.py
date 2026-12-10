@@ -49,6 +49,7 @@ class RatingMixin(models.AbstractModel):
             record.rating_last_value = rating_by_res_id.get(record.id, 0)
 
     @api.depends('rating_ids.res_id', 'rating_ids.rating')
+    @api.depends_model('rating.rating', 'consumed', 'res_model')
     def _compute_rating_stats(self):
         """ Compute avg and count in one query, as thoses fields will be used together most of the time. """
         domain = self._rating_domain() & Domain('rating', '>=', rating_data.RATING_LIMIT_MIN)
@@ -78,6 +79,7 @@ class RatingMixin(models.AbstractModel):
             record.rating_avg_text = rating_data._rating_avg_to_text(record.rating_avg)
 
     @api.depends('rating_ids.res_id', 'rating_ids.rating')
+    @api.depends_model('rating.rating', 'consumed', 'res_model')
     def _compute_rating_satisfaction(self):
         """ Compute the rating satisfaction percentage, this is done separately from rating_count and rating_avg
             since the query is different, to avoid computing if it is not necessary"""

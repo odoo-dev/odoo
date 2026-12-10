@@ -41,6 +41,7 @@ class MailingFilter(models.Model):
     # COMPUTE
     # ------------------------------------------------------
 
+    @api.depends_model('mailing.mailing', 'mailing_filter_ids', 'active')
     def _compute_mailing_count(self):
         groups = dict(
             self.env['mailing.mailing']._read_group(

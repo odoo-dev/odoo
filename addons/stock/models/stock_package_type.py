@@ -71,6 +71,7 @@ class StockPackageType(models.Model):
         if packages_to_process_ids:
             super(StockPackageType, self.env['stock.package.type'].browse(packages_to_process_ids))._compute_display_name()
 
+    @api.depends_model('stock.package', 'package_type_id', 'quant_ids')
     def _compute_has_quants(self):
         pack_type_quants = dict(self.env['stock.package']._read_group(
             domain=[('quant_ids', '!=', False), ('package_type_id', 'in', self.ids)], groupby=['package_type_id'], aggregates=['__count']))

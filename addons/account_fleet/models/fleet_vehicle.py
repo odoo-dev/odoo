@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import Command, models, fields
+from odoo import Command, api, models, fields
 
 
 class FleetVehicle(models.Model):
@@ -10,6 +10,7 @@ class FleetVehicle(models.Model):
     bill_count = fields.Integer(compute='_compute_move_ids', string="Bills Count")
     account_move_ids = fields.One2many('account.move', compute='_compute_move_ids')
 
+    @api.depends_model('account.move.line', 'vehicle_id', 'parent_state', 'move_id.move_type', 'move_id')
     def _compute_move_ids(self):
         if not self.env.user.has_group('account.group_account_readonly') and not self.env.user.has_group('account.group_account_invoice'):
             self.account_move_ids = False

@@ -534,6 +534,9 @@ class ResGroups(models.Model):
 
         return result
 
+    @api.depends_model('res.groups', 'name', 'comment', 'privilege_id', 'implied_ids', 'sequence')
+    @api.depends_model('res.groups.privilege', 'name', 'sequence', 'category_id', 'description', 'placeholder')
+    @api.depends_model('ir.module.category', 'name')
     def _compute_view_group_hierarchy(self):
         self.view_group_hierarchy = self._get_view_group_hierarchy()
 

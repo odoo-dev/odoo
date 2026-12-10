@@ -37,6 +37,7 @@ class AccountAccountTag(models.Model):
             tag.display_name = name
 
     @api.depends('name')
+    @api.depends_model('account.report.expression', 'formula')
     def _compute_report_expression_id(self):
         self.check_access('read')
         query = self._as_query(ordered=False)

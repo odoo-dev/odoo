@@ -98,6 +98,7 @@ class Im_LivechatChannel(models.Model):
             channel.are_you_inside = self.env.user in channel.user_ids
 
     @api.depends("channel_ids.livechat_end_dt")
+    @api.depends_model('discuss.channel.member', 'partner_id', 'channel_id.last_interest_dt', 'channel_id.livechat_channel_id', 'channel_id.livechat_end_dt')
     def _compute_ongoing_sessions_count(self):
         count_by_channel = defaultdict(int)
         for key, count in self._get_ongoing_session_count_by_agent_livechat_channel().items():
@@ -111,6 +112,7 @@ class Im_LivechatChannel(models.Model):
         "user_ids.livechat_is_in_call",
         "user_ids.livechat_ongoing_session_count",
     )
+    @api.depends_model('discuss.channel.member', 'partner_id', 'channel_id.last_interest_dt', 'channel_id.livechat_channel_id', 'channel_id.livechat_end_dt')
     def _compute_remaining_session_capacity(self):
         count = self._get_ongoing_session_count_by_agent_livechat_channel()
         for channel in self:
@@ -253,6 +255,7 @@ class Im_LivechatChannel(models.Model):
             record.nbr_channel = count_by_channel.get(record, 0)
 
     @api.depends("channel_ids.livechat_rating")
+    @api.depends_model('discuss.channel', 'active', 'create_date', 'livechat_channel_id', 'livechat_rating')
     def _compute_rating_percentage_satisfaction(self):
         read_group_data = (
             self.env["discuss.channel"]

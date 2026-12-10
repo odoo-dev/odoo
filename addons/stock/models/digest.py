@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class Digest(models.Model):
@@ -11,6 +11,7 @@ class Digest(models.Model):
     kpi_stock_receipt_count = fields.Boolean('Receipts')
     kpi_stock_receipt_count_value = fields.Integer(compute='_compute_kpi_stock_receipt_count_value')
 
+    @api.depends_model('stock.picking', 'company_id', 'date_done', 'location_dest_id.usage', 'location_id.usage', 'state')
     def _compute_kpi_stock_delivery_count_value(self):
         self._raise_if_not_member_of('stock.group_stock_manager')
         self._calculate_kpi(
@@ -23,6 +24,7 @@ class Digest(models.Model):
                                ('location_dest_id.usage', 'not in', ('internal', 'transit'))],
         )
 
+    @api.depends_model('stock.picking', 'company_id', 'date_done', 'location_dest_id.usage', 'location_id.usage', 'state')
     def _compute_kpi_stock_receipt_count_value(self):
         self._raise_if_not_member_of('stock.group_stock_manager')
         self._calculate_kpi(

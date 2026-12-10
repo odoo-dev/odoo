@@ -206,6 +206,7 @@ class ForumForum(models.Model):
         )
 
     @api.depends_context('uid')
+    @api.depends_model('forum.forum', 'active', 'post_ids.create_uid', 'post_ids.state', 'post_ids.parent_id', 'post_ids.active')
     def _compute_has_pending_post(self):
         domain = [
             ('create_uid', '=', self.env.user.id),
@@ -226,6 +227,7 @@ class ForumForum(models.Model):
             forum.can_moderate = self.env.user.karma >= forum.karma_moderate
 
     @api.depends('post_ids', 'post_ids.tag_ids', 'post_ids.tag_ids.posts_count', 'tag_ids')
+    @api.depends_model('forum.tag', 'name')
     def _compute_tag_most_used_ids(self):
         self.env['forum.tag'].flush_model(['forum_id', 'name', 'posts_count'])
         access_query = self.env['forum.tag']._search([])
@@ -270,6 +272,7 @@ class ForumForum(models.Model):
             forum.last_post_id = forum_to_last_post.get(forum, False)
 
     @api.depends('post_ids.state', 'post_ids.views', 'post_ids.child_count', 'post_ids.favourite_count')
+    @api.depends_model('forum.post', 'parent_id', 'active')
     def _compute_forum_statistics(self):
         default_stats = {'total_posts': 0, 'total_views': 0, 'total_answers': 0, 'total_favorites': 0}
 
@@ -292,11 +295,13 @@ class ForumForum(models.Model):
         for record in self:
             record.update(result[record.id])
 
+    @api.depends_model('forum.post', 'forum_id', 'state', 'active')
     def _compute_count_posts_waiting_validation(self):
         for forum in self:
             domain = [('forum_id', '=', forum.id), ('state', '=', 'pending')]
             forum.count_posts_waiting_validation = self.env['forum.post'].search_count(domain)
 
+    @api.depends_model('forum.post', 'forum_id', 'state', 'active')
     def _compute_count_flagged_posts(self):
         for forum in self:
             domain = [('forum_id', '=', forum.id), ('state', '=', 'flagged')]

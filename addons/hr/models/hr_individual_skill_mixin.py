@@ -247,6 +247,7 @@ class HrIndividualSkillMixin(models.AbstractModel):
                 raise ValidationError(self.env._("The skill level %(level)s is not valid for skill type: %(type)s",
                     level=record.skill_level_id.name, type=record.skill_type_id.name))
 
+    @api.depends_model('hr.skill.type', 'active', 'is_certification')
     def _compute_certification_skill_type_count(self):
         certification_skill_type_count = self.env['hr.skill.type'].search_count(domain=[('is_certification', '=', True)])
         self.certification_skill_type_count = certification_skill_type_count

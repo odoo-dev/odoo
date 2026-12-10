@@ -34,6 +34,7 @@ class SlideQuestion(models.Model):
                 '\n'.join(questions_to_fix)))
 
     @api.depends('slide_id')
+    @api.depends_model('slide.slide.partner', 'slide_id', 'quiz_attempts_count', 'completed')
     def _compute_statistics(self):
         slide_partners = self.env['slide.slide.partner'].sudo().search([('slide_id', 'in', self.slide_id.ids)])
         slide_stats = dict((s.slide_id.id, dict({'attempts_count': 0, 'attempts_unique': 0, 'done_count': 0})) for s in slide_partners)

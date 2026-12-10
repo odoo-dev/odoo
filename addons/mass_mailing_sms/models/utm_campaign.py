@@ -23,6 +23,7 @@ class UtmCampaign(models.Model):
         ('clicks_ratio', 'Highest Click Rate')], string="SMS Winner Selection", default="clicks_ratio")
 
     @api.depends('mailing_sms_ids')
+    @api.depends_model('mailing.mailing', 'ab_testing_enabled', 'active', 'campaign_id', 'mailing_type')
     def _compute_mailing_sms_count(self):
         mailing_sms_data = self.env['mailing.mailing']._read_group(
             [('campaign_id', 'in', self.ids), ('mailing_type', '=', 'sms')],

@@ -19,6 +19,8 @@ class ResPartner(models.Model):
     static_map_url = fields.Char(compute="_compute_static_map_url")
     static_map_url_is_valid = fields.Boolean(compute="_compute_static_map_url_is_valid")
 
+    @api.depends_model('event.event', 'active', 'registration_ids.active', 'registration_ids.partner_id')
+    @api.depends_model('res.partner', 'parent_id')
     def _compute_event_count(self):
         self.event_count = 0
         for partner in self:
