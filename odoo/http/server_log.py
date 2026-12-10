@@ -44,7 +44,7 @@ _HTTP_EXTRA = frozendict({
     'date': '30/Feb/1970 00:00:00',
     'http_request_line': '- - HTTP/?',  # method path version
     'http_response_status': '-',
-    'http_response_body': '-',
+    'http_response_body': 0,
     'query_count': 0,
     'query_time': 0.0,
     'remaining_time': 0.0,  # total time - query time
@@ -249,8 +249,6 @@ def _colorize_body_length(body_length: int | typing.Literal['-', 'stream']) -> s
     largest form we accept (10 MiB). Otherwise the length is returned
     with no color.
     """
-    if body_length == '-':
-        return body_length
     if body_length == 'stream':
         return COLOR_PATTERN % (30 + YELLOW, 40 + DEFAULT, body_length)
     return _colorize_range(int(body_length), '%s', low=MAX_FORM_SIZE, high=DEFAULT_MAX_CONTENT_LENGTH)

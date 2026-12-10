@@ -1,6 +1,10 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import NamedTuple
 from unittest.mock import patch
 
 from werkzeug.datastructures import ResponseCacheControl
@@ -13,7 +17,52 @@ from odoo.tools import config, reset_cached_properties
 from odoo.addons.base.tests.common import HttpCaseWithUserDemo
 from odoo.addons.test_http.utils import MemoryGeoipResolver
 
+ANSI_COLOR_RE = ansi_escape_8bit = re.compile(
+    r'(?:\x1B[@-Z\\-_]|[\x80-\x9A\x9C-\x9F]|(?:\x1B\[|\x9B)[0-?]*[ -/]*[@-~])')
+
 HTTP_DATETIME_FORMAT = '%a, %d %b %Y %H:%M:%S GMT'
+HTTP_SERVER_LOG_RE = re.compile(r'''^
+(?:odoo\.http\.server:(?P<loglevel>DEBUG|INFO|WARNING|ERROR|CRITICAL):)?
+(?P<remote_addr>[0-9A-Fa-f:.]+)  # ipv4/ipv6
+\ (?P<ident>[BS]/[\w/+=-]+?)  # [BS]/<base64>
+\ (?P<http_auth>[\w/+=-]+)  # base64
+\ \[(?P<date>[\w:/]+)\]  # 07/Aug/2026 06:03:51
+\ "(?P<http_request_line>
+    (?P<method>[-!#$%&'*+.^_`|a-zA-Z0-9]+)  # rfc9110 token
+  \ (?P<target>\S+)
+  \ (?P<http_version>HTTP/(?:\?|1\.[01]))
+)"
+\ (?P<http_response_status>[1-5][0-9][0-9]|-)
+\ (?P<http_response_body>[0-9]+|stream|-)
+\ (?P<query_count>[0-9]+)
+\ (?P<query_time>[0-9]+\.[0-9]+)
+\ (?P<remaining_time>[0-9]+\.[0-9]+)
+\ (?P<cursor_mode>-|ro|rw|ro->rw)
+$''', re.X)
+
+
+class HttpLogLine(NamedTuple):  # ruff: ignore[eq-without-hash]
+    loglevel: str | None
+    remote_addr: str
+    ident: str | None
+    http_auth: str | None
+    date: datetime
+    http_request_line: str
+    method: str
+    target: str
+    http_version: str
+    http_response_status: HTTPStatus | None
+    http_response_body: int
+    query_count: int
+    query_time: float
+    remaining_time: float
+    cursor_mode: str | None
+
+    def __eq__(self, other):
+        if isinstance(other, Mapping):
+            # only compare the items listed in ``other``
+            return all(self[k] == v for k, v in other.items())
+        return super().__eq__(other)
 
 
 class TestHttpBase(HttpCaseWithUserDemo):
@@ -62,3 +111,21 @@ class TestHttpBase(HttpCaseWithUserDemo):
 
     def parse_http_expires(self, expires):
         return datetime.strptime(expires, HTTP_DATETIME_FORMAT).replace(tzinfo=UTC)
+
+    def parse_http_logline(self, logline):
+        logline = ANSI_COLOR_RE.sub('', logline)  # strip colors
+        match = HTTP_SERVER_LOG_RE.fullmatch(logline)
+        if not match:
+            return None
+
+        groups = match.groups()
+        for key in ('ident', 'http_auth', 'http_response_status', 'cursor_mode'):
+            if groups[key] == '-':
+                groups[key] = None
+        if groups['http_response_status']:
+            groups['http_response_status'] = HTTPStatus(int(groups['http_response_status']))
+        groups['http_response_body'] = int(groups['http_response_body'])
+        groups['query_count'] = int(groups['query_count'])
+        groups['query_time'] = float(groups['query_time'])
+        groups['remaining_time'] = float(groups['remaining_time'])
+        return HttpLogLine(**groups)
