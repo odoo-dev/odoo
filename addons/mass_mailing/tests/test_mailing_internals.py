@@ -1011,3 +1011,9 @@ class TestMassMailingActions(MassMailCommon):
         action = mailing_with_attachment.action_new_mailing_from_template()
 
         self.assertNotEqual(action['context']['default_attachment_ids'], mailing_with_attachment.attachment_ids.ids)
+
+        # previewing it from the same form must show its values, not the template's defaults
+        mailing = self.env['mailing.mailing'].with_context(action['context']).create({'subject': 'New Subject'})
+        preview = Form.from_action(self.env, mailing.with_context(action['context']).action_preview())
+        self.assertEqual(preview.subject, 'New Subject')
+        self.assertEqual(preview.email_from, mailing.email_from)
