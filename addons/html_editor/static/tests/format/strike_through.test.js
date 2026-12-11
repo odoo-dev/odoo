@@ -260,6 +260,7 @@ test("should make a few characters strikeThrough inside table (strikeThrough)", 
     });
 });
 
+test.tags("mobile");
 test("should change strikethrough active state when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -274,6 +275,7 @@ test("should change strikethrough active state when changing selection", async (
     expect(getContent(el)).toBe(`<p>ax[]bcd</p>`);
 });
 
+test.tags("mobile");
 test("should not add history commit for strikethrough on collapsed selection", async () => {
     const { editor, el } = await setupEditor("<p>abcd[]</p>");
 

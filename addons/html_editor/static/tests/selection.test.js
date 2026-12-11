@@ -186,6 +186,7 @@ test("setEditableSelection should not crash if getSelection returns null", async
     expect(selection.endOffset).toBe(2);
 });
 
+test.tags("mobile");
 test("getSelectionData should use the range of the document selection to set nodes and offsets (specifically for safari)", async () => {
     const { editor, el } = await setupEditor("<p>[abc</p><p>]def</p>");
     const [abc, def] = [el.firstChild.firstChild, el.lastChild.firstChild];
@@ -218,6 +219,7 @@ test("getSelectionData should use the range of the document selection to set nod
     expect(selection.focusNode).toBe(abc); // startContainer
 });
 
+test.tags("mobile");
 test("active selection shouldn't change when document selection is inconsistent with its range", async () => {
     const { editor } = await setupEditor("<p>[]</p>abc");
     let selection = editor.shared.selection.getEditableSelection();

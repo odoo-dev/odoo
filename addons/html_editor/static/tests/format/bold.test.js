@@ -359,6 +359,7 @@ test("should make two paragraphs (separated with whitespace) bold, then not bold
     });
 });
 
+test.tags("mobile");
 test("should remove bold format on formatting bold twice", () =>
     testEditor({
         contentBefore: `<p>[]<br></p>`,
@@ -383,6 +384,7 @@ async function typeChar(editor, char) {
     await manuallyDispatchProgrammaticEvent(editor.editable, "keyup", { key: char });
 }
 
+test.tags("mobile");
 test("should type in bold", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -506,6 +508,7 @@ describe("inside container font-weight: 500 and strong being strong-weight: 500"
     });
 });
 
+test.tags("mobile");
 test("should remove bold state when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -520,6 +523,7 @@ test("should remove bold state when changing selection", async () => {
     expect(getContent(el)).toBe(`<p>ax[]bcd</p>`);
 });
 
+test.tags("mobile");
 test("should remove multiple formatted state when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -535,6 +539,7 @@ test("should remove multiple formatted state when changing selection", async () 
     expect(getContent(el)).toBe(`<p>ax[]bcd</p>`);
 });
 
+test.tags("mobile");
 test("should not remove empty bold tag in an empty block when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>abcd</p><p>[]<br></p>");
 
@@ -549,6 +554,7 @@ test("should not remove empty bold tag in an empty block when changing selection
     expect(getContent(el)).toBe(`<p>[]abcd</p><p><br></p>`);
 });
 
+test.tags("mobile");
 test("should not add history commit for bold on collapsed selection", async () => {
     const { editor, el } = await setupEditor("<p>abcd[]</p>");
 

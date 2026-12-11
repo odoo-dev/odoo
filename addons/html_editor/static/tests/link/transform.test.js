@@ -17,6 +17,7 @@ describe("transform on space", () => {
     /**
      * Automatic link creation when pressing Space, Enter or Shift+Enter after an url
      */
+    test.tags("mobile");
     test("should transform url after space (1)", async () => {
         await testEditor({
             contentBefore: "<p>a http://test.com b http://test.com[] c http://test.com d</p>",
@@ -27,6 +28,7 @@ describe("transform on space", () => {
                 '<p>a http://test.com b <a href="http://test.com">http://test.com</a>&nbsp;[] c http://test.com d</p>',
         });
     });
+    test.tags("mobile");
     test("should transform url after space (2)", async () => {
         await testEditor({
             contentBefore: "<p>http://test.com[]</p>",
@@ -55,6 +57,7 @@ describe("transform on space", () => {
         });
     });
 
+    test.tags("mobile");
     test("typing valid URL + space should convert to link", async () => {
         const { editor, el } = await setupEditor("<p>[]</p>");
         await insertText(editor, "http://google.co.in");
@@ -63,6 +66,7 @@ describe("transform on space", () => {
             '<p><a href="http://google.co.in">http://google.co.in</a>&nbsp;[]</p>'
         );
     });
+    test.tags("mobile");
     test("typing valid URL without protocol + space should convert to https link", async () => {
         const { editor, el } = await setupEditor("<p>[]</p>");
         await insertText(editor, "google.com");
@@ -71,6 +75,7 @@ describe("transform on space", () => {
             '<p><a href="https://google.com">google.com</a>&nbsp;[]</p>'
         );
     });
+    test.tags("mobile");
     test("typing valid http URL + space should convert to http link", async () => {
         const { editor, el } = await setupEditor("<p>[]</p>");
         await insertText(editor, "http://google.com");
@@ -79,6 +84,7 @@ describe("transform on space", () => {
             '<p><a href="http://google.com">http://google.com</a>&nbsp;[]</p>'
         );
     });
+    test.tags("mobile");
     test("typing invalid URL + space should not convert to link", async () => {
         const { editor, el } = await setupEditor("<p>[]</p>");
         await insertText(editor, "www.odoo");
@@ -96,6 +102,7 @@ describe("transform on space", () => {
         );
     });
 
+    test.tags("mobile");
     test("should transform url followed by punctuation characters after space (1)", async () => {
         await testEditor({
             contentBefore: "<p>http://test.com.[]</p>",
@@ -188,6 +195,7 @@ describe("transform on space", () => {
 });
 
 describe("transform on enter and shift+enter", () => {
+    test.tags("mobile");
     test("should transform url after enter", async () => {
         await testEditor({
             contentBefore: "<p>a http://test.com b http://test.com[] c http://test.com d</p>",

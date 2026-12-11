@@ -63,6 +63,7 @@ test("should apply a background color to a slice of text in a span in a font", a
     });
 });
 
+test.tags("mobile");
 test("should get ready to type with a different color", async () => {
     const { el, editor } = await setupEditor("<p>ab[]cd</p>");
     await setColor("rgb(255, 0, 0)", "color")(editor);
@@ -71,6 +72,7 @@ test("should get ready to type with a different color", async () => {
     expect(getContent(el)).toBe('<p>ab<font style="color: rgb(255, 0, 0);">x[]</font>cd</p>');
 });
 
+test.tags("mobile");
 test("should get ready to type with a different background color", async () => {
     const { el, editor } = await setupEditor("<p>ab[]cd</p>");
     await setColor("rgb(255, 0, 0)", "backgroundColor")(editor);
@@ -81,6 +83,7 @@ test("should get ready to type with a different background color", async () => {
     );
 });
 
+test.tags("mobile");
 test("should get ready to type without color after removing format on a collapsed selection", async () => {
     const { el, editor } = await setupEditor(
         '<p>ab<font style="color: rgb(255, 0, 0);">cd[]ef</font>gh</p>'
@@ -299,6 +302,7 @@ test("caret color should be preserved when deleting a text colored with a class"
     expect(closestElement(selection.anchorNode)).toHaveStyle(`caret-color: rgb(113, 75, 103)`);
 });
 
+test.tags("mobile");
 test("collapsed remove-format defers color removal when the color is on an ancestor", async () => {
     const { el, editor } = await setupEditor(
         '<p><font style="color: rgb(255, 0, 0);"><strong>ab[]cd</strong></font></p>'

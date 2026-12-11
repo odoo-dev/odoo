@@ -68,6 +68,7 @@ test("close emoji picker with escape", async () => {
     expect(getContent(el)).toBe("<p>ab[]</p>");
 });
 
+test.tags("mobile");
 test("should not reapply emoji conversion after undoing it with backspace on mobile", async () => {
     mockTouch(true);
     const { el, editor } = await setupEditor("<p>[]<br></p>");

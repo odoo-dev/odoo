@@ -223,6 +223,7 @@ test("should make a few characters underline inside table (underline)", async ()
 });
 
 describe("with strikeThrough", () => {
+    test.tags("mobile");
     test("should get ready to write in strikeThrough without underline (underline was first)", async () => {
         await testEditor({
             contentBefore: `<p>ab<u><s>cd[]ef</s></u></p>`,
@@ -235,6 +236,7 @@ describe("with strikeThrough", () => {
         });
     });
 
+    test.tags("mobile");
     test("should remove underline after restoring it and writing after removing it (collapsed, strikeThrough)", async () => {
         await testEditor({
             contentBefore: `<p>ab<u><s>cd</s></u><s><u>ghi[]</u></s><u><s>ef</s></u></p>`,
@@ -277,6 +279,7 @@ describe("with strikeThrough", () => {
 });
 
 describe("with italic", () => {
+    test.tags("mobile");
     test("should get ready to write in italic and underline", async () => {
         await testEditor({
             contentBefore: `<p>ab[]cd</p>`,
@@ -290,6 +293,7 @@ describe("with italic", () => {
         });
     });
 
+    test.tags("mobile");
     test("should get ready to write in italic, after changing one's mind about underline (two consecutive at the end)", async () => {
         await testEditor({
             contentBefore: `<p>ab[]cd</p>`,
@@ -304,6 +308,7 @@ describe("with italic", () => {
         });
     });
 
+    test.tags("mobile");
     test("should get ready to write in italic, after changing one's mind about underline (separated by italic)", async () => {
         const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -315,6 +320,7 @@ describe("with italic", () => {
         expect(getContent(el)).toBe(`<p>ab<em>A[]</em>cd</p>`);
     });
 
+    test.tags("mobile");
     test("should get ready to write in italic, after changing one's mind about underline (two consecutive at the beginning)", async () => {
         await testEditor({
             contentBefore: `<p>ab[]cd</p>`,
@@ -329,6 +335,7 @@ describe("with italic", () => {
         });
     });
 
+    test.tags("mobile");
     test("should get ready to write in italic without underline (underline was first)", async () => {
         await testEditor({
             contentBefore: `<p>ab<u><em>cd[]ef</em></u></p>`,
@@ -341,6 +348,7 @@ describe("with italic", () => {
         });
     });
 
+    test.tags("mobile");
     test("should remove underline after restoring it and writing after removing it (collapsed, italic)", async () => {
         await testEditor({
             contentBefore: `<p>ab<u><em>cd</em></u><em><u>ghi[]</u></em><u><em>ef</em></u></p>`,
@@ -372,6 +380,7 @@ describe("with italic", () => {
         });
     });
 
+    test.tags("mobile");
     test("should discard underline request when changing selection", async () => {
         const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -387,6 +396,7 @@ describe("with italic", () => {
     });
 });
 
+test.tags("mobile");
 test("should not add history commit for underline on collapsed selection", async () => {
     const { editor, el } = await setupEditor("<p>abcd[]</p>");
 

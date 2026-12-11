@@ -175,6 +175,7 @@ test("should not format non-editable text (italic)", async () => {
     });
 });
 
+test.tags("mobile");
 test("should change italic active state when changing selection", async () => {
     const { editor, el } = await setupEditor("<p>ab[]cd</p>");
 
@@ -238,6 +239,7 @@ test("should make a few characters italic inside table (italic)", async () => {
     });
 });
 
+test.tags("mobile");
 test("should not add history commit for italic on collapsed selection", async () => {
     const { editor, el } = await setupEditor("<p>abcd[]</p>");
 
