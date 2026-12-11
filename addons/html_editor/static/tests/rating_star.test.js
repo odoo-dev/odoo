@@ -42,6 +42,7 @@ test("add 5 star elements", async () => {
     );
 });
 
+test.tags("desktop");
 test("select star rating", async () => {
     const { el } = await setupEditor(
         `<p><span contenteditable="false" class="o_stars"><i class="oi" data-icon="star" contenteditable="false">\u200B</i><i class="o_stars oi" data-icon="star" contenteditable="false">\u200B</i><i class="o_stars oi" data-icon="star" contenteditable="false">\u200B</i></span>[]</p>`

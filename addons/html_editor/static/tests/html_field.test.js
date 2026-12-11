@@ -2935,6 +2935,7 @@ describe("save image", () => {
 });
 
 describe("translatable", () => {
+    test.tags("mobile");
     test("should display translate button when html field is translatable", async () => {
         Partner._fields.txt = fields.Html({ string: "txt", translate: true });
         serverState.lang = "en_US";

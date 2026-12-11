@@ -813,6 +813,7 @@ test("clear content is hidden in column menu when column has no content", async 
     ]);
 });
 
+test.tags("desktop");
 test("basic delete column operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -862,6 +863,7 @@ test("basic delete column operation", async () => {
     );
 });
 
+test.tags("desktop");
 test("basic clear column content operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -911,6 +913,7 @@ test("basic clear column content operation", async () => {
     );
 });
 
+test.tags("desktop");
 test("basic delete row operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -959,6 +962,7 @@ test("basic delete row operation", async () => {
     );
 });
 
+test.tags("desktop");
 test("basic clear row content operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -1008,6 +1012,7 @@ test("basic clear row content operation", async () => {
     );
 });
 
+test.tags("desktop");
 test("insert column left operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -1064,6 +1069,7 @@ test("insert column left operation", async () => {
     );
 });
 
+test.tags("desktop");
 test("editable should be focused after delete operation", async () => {
     const { el } = await setupEditor(
         unformat(`

@@ -14,6 +14,7 @@ import { CustomColorPicker } from "@html_editor/components/color_picker/custom_c
 import { registry } from "@web/core/registry";
 import { getIframeInput } from "./_helpers/iframe_input";
 
+test.tags("desktop");
 test("basic rendering", async () => {
     await mountWithCleanup(ColorPicker, {
         props: {
@@ -34,6 +35,7 @@ test("basic rendering", async () => {
     );
 });
 
+test.tags("desktop");
 test("basic rendering with selected color", async () => {
     await mountWithCleanup(ColorPicker, {
         props: {
@@ -53,6 +55,7 @@ test("basic rendering with selected color", async () => {
     ).toHaveCount(1);
 });
 
+test.tags("desktop");
 test("keyboard navigation", async () => {
     await mountWithCleanup(ColorPicker, {
         props: {

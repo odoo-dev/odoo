@@ -773,6 +773,7 @@ test("add a caption then a link to an image surrounded by text", async () => {
     });
 });
 
+test.tags("desktop");
 test("add a link then a caption to an image surrounded by text", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,

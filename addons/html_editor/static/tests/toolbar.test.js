@@ -179,6 +179,7 @@ test("toolbar remains visible while a button tooltip is shown in mobile", async 
     expect(".o-we-toolbar button[name='bold']").toBeVisible();
 });
 
+test.tags("desktop");
 test("toolbar closes when selection leaves editor", async () => {
     const { el } = await setupEditor("<p>test</p>");
     setContent(el, "<p>[test]</p>");
@@ -1956,6 +1957,7 @@ test("toolbar buttons should have title attribute", async () => {
     }
 });
 
+test.tags("desktop");
 test("toolbar buttons should have title attribute with translated text", async () => {
     // Retrieve toolbar buttons descriptions in English
     const { editor, plugins } = await setupEditor("");
