@@ -175,16 +175,24 @@ class AccountMove(models.Model):
 
     def _get_product_base_line_currency_rate(self, product_line):
         # EXTENDS 'account'
-        dp_so_lines = product_line.sale_line_ids.filtered('is_downpayment')
-        dp_lines = dp_so_lines.invoice_lines.filtered(lambda l: l.move_id._is_downpayment())
-        dp_account = dp_lines.account_id[:1]
-        income_account = self.company_id.income_account_id
-
-        if (dp_lines
+        if (
+            self.is_invoice(include_receipts=True)
             and not self._is_downpayment()
-            and dp_account != income_account
-            and (product_line.quantity > 0 or product_line.account_id == dp_account)):
-            return dp_lines[0].currency_rate
+            and (
+                computation_key := (
+                    product_line.extra_tax_data or {})
+                    .get('computation_key', '')
+                )
+            and computation_key.startswith('down_payment')
+            and (
+                dp_move :=
+                    product_line.sale_line_ids.invoice_lines.move_id
+                    .filtered(lambda move: move != product_line.move_id)
+                )
+            and len(dp_move) == 1
+            and dp_move._is_downpayment()
+        ):
+            return dp_move.invoice_currency_rate
 
         return super()._get_product_base_line_currency_rate(product_line)
 

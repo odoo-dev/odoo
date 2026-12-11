@@ -1208,7 +1208,7 @@ class AccountMove(models.Model):
                         total_tax_currency += line.amount_currency
                         total += line.balance
                         total_currency += line.amount_currency
-                    elif line.display_type in ('product', 'rounding', 'non_deductible_product', 'non_deductible_product_total'):
+                    elif line.display_type in ('product', 'rounding', 'non_deductible_product', 'non_deductible_product_total', 'down_payment_deduction', 'down_payment_adjustment'):
                         # Untaxed amount.
                         total_untaxed += line.balance
                         total_untaxed_currency += line.amount_currency
@@ -1752,6 +1752,29 @@ class AccountMove(models.Model):
             rate=rate,
         )
 
+    def _prepare_down_payment_pair_base_line_for_taxes_computation(self, pair_line):
+        """ Convert an account.move.line having display_type='down_payment_deduction' or
+        'down_payment_adjustment' into a base line for the taxes computation.
+
+        :param pair_line: An account.move.line.
+        :return: A base line returned by '_prepare_base_line_for_taxes_computation'.
+        """
+        self.ensure_one()
+        sign = self.direction_sign
+        if pair_line.balance:
+            rate = abs(pair_line.amount_currency / pair_line.balance)
+        else:
+            rate = self.invoice_currency_rate
+        return self.env['account.tax']._prepare_base_line_for_taxes_computation(
+            pair_line,
+            price_unit=sign * pair_line.amount_currency,
+            quantity=1.0,
+            sign=sign,
+            special_mode='total_excluded',
+            is_refund=self.move_type in ('out_refund', 'in_refund'),
+            rate=rate,
+        )
+
     def _prepare_non_deductible_base_lines_for_taxes_computation_from_base_lines(self, base_lines):
         """ Anticipate the non deductible lines to be generated from the base lines passed as parameter.
         When the record is in draft (not saved), the accounting items are not there so we can't
@@ -1832,6 +1855,8 @@ class AccountMove(models.Model):
             base_lines += [self._prepare_cash_rounding_base_line_for_taxes_computation(line) for line in cash_rounding_amls]
             non_deductible_base_lines = self.line_ids.filtered(lambda line: line.display_type in ('non_deductible_product', 'non_deductible_product_total'))
             base_lines += [self._prepare_non_deductible_base_line_for_taxes_computation(line) for line in non_deductible_base_lines]
+            down_payment_pair_lines = self.line_ids.filtered(lambda line: line.display_type in ('down_payment_deduction', 'down_payment_adjustment'))
+            base_lines += [self._prepare_down_payment_pair_base_line_for_taxes_computation(line) for line in down_payment_pair_lines]
             AccountTax._add_tax_details_in_base_lines(base_lines, self.company_id)
             tax_amls = self.line_ids.filtered('tax_repartition_line_id')
             tax_lines = [self._prepare_tax_line_for_taxes_computation(tax_line) for tax_line in tax_amls]
@@ -3330,7 +3355,7 @@ class AccountMove(models.Model):
         fake_base_line = AccountTax._prepare_base_line_for_taxes_computation(None)
 
         def get_base_lines(move):
-            return move.line_ids.filtered(lambda line: line.display_type in ('product', 'epd', 'rounding', 'non_deductible_product'))
+            return move.line_ids.filtered(lambda line: line.display_type in ('product', 'epd', 'rounding', 'non_deductible_product', 'down_payment_deduction', 'down_payment_adjustment'))
 
         def get_tax_lines(move):
             return move.line_ids.filtered('tax_repartition_line_id')
@@ -3627,6 +3652,135 @@ class AccountMove(models.Model):
         if to_delete:
             self.env['account.move.line'].browse(to_delete).with_context(dynamic_unlink=True).unlink()
 
+
+    @contextmanager
+    def _sync_foreign_currency_downpayment_deduction_lines(self, container):
+        """
+        Create and update the 'deduction' and 'adjustment' lines pairs that
+        makes the taxes and recievables computation on the final invoice correct
+        in both the local and used currencies, on Sale Orders where
+        down payments were made.
+
+        Those lines matches the down payment amounts but are split between
+        the products accounts according to the product's price's weights
+        in the total.
+
+        (WIP)
+        """
+        def is_dp(line):
+            return (line.extra_tax_data or {}).get('computation_key', '').startswith('down_payment')
+
+        def get_invoice_products_accounts_split_ratio(base_lines_values):
+            # Check if zero-amount behavior is correct
+            total_amount = sum(line.price_unit * line.quantity for line in base_lines_values if not is_dp(line))
+            if total_amount == 0:
+                return {}
+
+            # group lines per account
+            account_groups = defaultdict(list)
+            for line in base_lines_values:
+                if not is_dp(line):
+                    account_groups[line.account_id].append(line)
+
+            # compute ratio of total per account
+            for key, value in account_groups.items():
+                total = sum(line.price_unit * line.quantity for line in value)
+                account_groups[key] = total / total_amount
+
+            return account_groups
+
+        def get_dp_deduction_lines_inputs(move):
+            product_keys = Counter(
+                (line.account_id, line.price_subtotal)
+                for line in move.line_ids
+                if line.display_type == 'product'
+            )
+
+            down_payment_keys = Counter(
+                (line.tax_ids, line.price_subtotal)
+                for line in move.line_ids
+                if line.display_type == 'product'
+                and is_dp(line)
+            )
+
+            return {
+                'product_keys': product_keys,
+                'down_payment_keys': down_payment_keys,
+                'rate': move.invoice_currency_rate
+                }
+
+        all_inputs_before = {
+            move : get_dp_deduction_lines_inputs(move)
+            for move in container['records']
+        }
+
+        yield
+
+        to_delete = []
+        to_create = []
+        for move in container['records']:
+            if move.state != 'draft':
+                continue
+            inputs_now = get_dp_deduction_lines_inputs(move)
+            if all_inputs_before.get(move, None) == inputs_now:
+                continue
+
+            old_deduction_lines = move.line_ids.filtered(
+                lambda line: line.display_type in (
+                    'down_payment_deduction',
+                    'down_payment_adjustment'
+                    )
+                )
+            to_delete += old_deduction_lines.ids
+
+            base_lines = move.line_ids.filtered(lambda l: l.display_type == "product")
+            dp_lines = [line for line in base_lines if is_dp(line)]
+
+            if not (
+                len(dp_lines) > 0
+                and dp_lines[0].currency_id != dp_lines[0].company_id.currency_id
+                and any(not is_dp(line) for line in base_lines)
+                ):
+                continue
+
+            split_ratios = get_invoice_products_accounts_split_ratio(base_lines)
+
+            for dp in dp_lines:
+                dp_rate = move._get_product_base_line_currency_rate(dp)
+                for account, ratio in split_ratios.items():
+                    amount = dp.price_unit * ratio
+                    common = {
+                        'move_id': move.id,
+                        'account_id': account.id,
+                        'tax_ids': [Command.set(dp.tax_ids.ids)]
+                    }
+                    to_create.append({
+                        **common,
+                        'balance': amount / move.invoice_currency_rate,
+                        'amount_currency': amount,
+                        'display_type': 'down_payment_deduction',
+                        'name': self.env._("%(label)s (Deduction)", label="temp name"),
+                    })
+                    to_create.append({
+                        **common,
+                        'amount_currency': -amount,
+                        'balance': -amount / dp_rate,
+                        'display_type': 'down_payment_adjustment',
+                        'name': self.env._("%(label)s (Adjustment)", label="temp name"),
+                    })
+
+        while to_create and to_delete:
+            line_data = to_create.pop()
+            line_id = to_delete.pop()
+            self.env['account.move.line'].browse(line_id).write(line_data)
+        if to_create:
+            self.env['account.move.line'].create(to_create)
+        if to_delete:
+            self.env['account.move.line'].browse(to_delete).with_context(dynamic_unlink=True).unlink()
+
+        # (check for perfet & correct rounding?)
+
+
     @contextmanager
     def _sync_dynamic_line(self, existing_key_fname, needed_vals_fname, needed_dirty_fname, line_type, container):
         def existing():
@@ -3791,6 +3945,7 @@ class AccountMove(models.Model):
                 )),
             (50, self._sync_tax_lines(tax_container)),
             (60, self._sync_non_deductible_base_lines(invoice_container)),
+            (65, self._sync_foreign_currency_downpayment_deduction_lines(invoice_container)),
             (70, self._sync_dynamic_line(
                     existing_key_fname='epd_key',
                     needed_vals_fname='line_ids.epd_needed',

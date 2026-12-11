@@ -346,6 +346,8 @@ class AccountMoveLine(models.Model):
             ('non_deductible_product_total', 'Non Deductible Products Total'),
             ('non_deductible_product', 'Non Deductible Products'),
             ('non_deductible_tax', 'Non Deductible Tax'),
+            ('down_payment_deduction', 'Down Payment Deduction'),
+            ('down_payment_adjustment', 'Down Payment Adjustmenit'),
         ],
         compute='_compute_display_type', store=True, readonly=False, precompute=True,
         required=True,
