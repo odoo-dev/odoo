@@ -742,7 +742,7 @@ export class Composer extends Component {
                         onAccidentalDiscard: async (isEmpty) => {
                             if (!isEmpty) {
                                 this.state.isFullComposerOpen = true;
-                                this.saveContent();
+                                await this.saveContent();
                                 await this.restoreContent();
                                 this.state.isFullComposerOpen = false;
                             }
@@ -1029,7 +1029,7 @@ export class Composer extends Component {
         this.props.composer.isFocused = false;
     }
 
-    saveContent() {
+    async saveContent() {
         if (this.props.composer.restoredFromFullComposer && !this.state.isFullComposerOpen) {
             return;
         }
@@ -1057,7 +1057,7 @@ export class Composer extends Component {
                     saveContentToLocalStorage({ ...args[0], fromFullComposer: true }),
             });
         } else {
-            saveContentToLocalStorage({
+            await saveContentToLocalStorage({
                 composerHtml: this.props.composer.composerHtml,
                 emailAddSignature: true,
                 replyToMessageId: this.props.composer.replyToMessage?.id,
