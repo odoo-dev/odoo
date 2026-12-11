@@ -269,3 +269,26 @@ test("CallDebrief: generates silence gaps in timeline", async () => {
     expect(segments[3].style.width).toBe("25%");
     await contains(".o-CallDebriefTimeline-segment:eq(3).o-CallDebriefTimeline-silence-segment");
 });
+
+test("CallDebrief: playback speed dropdown on top", async () => {
+    _setupCallDebriefPatch();
+    const pyEnv = await startServer();
+    const audioId = _createRecording(pyEnv, { start: 0, type: "audio" });
+    const discussCallHistoryId = pyEnv["discuss.call.history"].create({
+        start_date: "2023-01-01 10:00:00",
+        end_date: "2023-01-01 10:01:00",
+        artifact_ids: [audioId],
+    });
+    await start();
+    await _openDebriefView(pyEnv, discussCallHistoryId);
+    const toggle = "[data-control-feedback='playback-speed']";
+    await contains(toggle, { text: "1x" });
+    // Leave room above the controls so the menu doesn't flip below.
+    queryOne(".o-CallDebrief").style.marginTop = "200px";
+    await click(toggle);
+    await contains(".dropdown-menu .dropdown-item.active", { text: "1x" });
+    await click(".dropdown-menu .dropdown-item:contains('2x')");
+    await contains(".dropdown-menu", { count: 0 });
+    await contains(toggle, { text: "2x" });
+    expect(queryOne(".o-CallDebrief audio").playbackRate).toBe(2);
+});
