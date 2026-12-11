@@ -786,6 +786,9 @@ class MailMail(models.Model):
                     raise MailDeliveryException(self.env._('Unable to connect to SMTP Server'), exc)
                 else:
                     batch = self.browse(batch_ids)
+                    if auto_commit:
+                        self.env['ir.cron']._commit_progress()
+                        batch = batch.filtered(lambda mail: mail.state == 'outgoing')
                     batch.write({'state': 'exception', 'failure_reason': tools.exception_to_unicode(exc)})
                     batch._postprocess_sent_message(success_pids=[], success_emails=[], failure_type="mail_smtp")
             else:
