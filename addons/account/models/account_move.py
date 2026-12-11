@@ -3627,6 +3627,109 @@ class AccountMove(models.Model):
         if to_delete:
             self.env['account.move.line'].browse(to_delete).with_context(dynamic_unlink=True).unlink()
 
+    def _is_dp(self, line):
+        return (line.extra_tax_data or {}).get('computation_key', '').startswith('down_payment')
+
+    def _get_invoice_products_accounts_split_ratio(self, base_lines_values):
+        total_amount = sum(line.price_unit * line.quantity for line in base_lines_values if not self._is_dp(line))
+        # temporary; not dealing with zero amounts properly yet.
+        if total_amount == 0:
+            return {'dummy_account', [1,]}
+
+        # group lines per account
+        account_groups = defaultdict(list)
+        for line in base_lines_values:
+            if not self._is_dp(line):
+                account_groups[line.account_id].append(line)
+
+        # compute ratio of total per account
+        for key, value in account_groups.items():
+            total = sum(line.price_unit * line.quantity for line in value)
+            account_groups[key] = total / total_amount
+
+        return account_groups
+
+    # find better func name ..
+    @contextmanager
+    def _sync_foreign_currency_downpayment_deduction_lines(self, container):
+        """
+        Create and update the 'deduction' and 'adjustment' lines pairs that
+        makes the taxes and recievables computation on the final invoice correct
+        in both the local and used currencies, on Sale Orders where
+        down payments were made.
+
+        Those lines matches the down payment amounts but are split between
+        the products accounts according to the product's price's weights
+        in the total.
+
+        (WIP)
+        """
+        ...
+
+        yield
+
+        to_delete = []
+        to_create = []
+        for move in container['records']:
+            if move.state != 'draft':
+                continue
+
+            old_deduction_lines = move.line_ids.filtered(
+                lambda line: line.display_type in (
+                    'down_payment_deduction',
+                    'down_payment_adjustment'
+                    )
+                )
+            to_delete += old_deduction_lines.ids
+
+            base_lines = move.line_ids.filtered(lambda l: l.display_type == "product")
+            dp_lines = [line for line in base_lines if self._is_dp(line)]
+
+            if (
+                len(dp_lines) > 0
+                and dp_lines[0].currency_id != dp_lines[0].company_id.currency_id
+                and any(
+                    line.display_type == "product"
+                    and not self._is_dp(line)
+                    for line in base_lines
+                    )
+                ):
+                split_ratios = self._get_invoice_products_accounts_split_ratio(base_lines)
+                deduction_lines_values = [
+                    {
+                        k.id: dp['price_unit'] * ratio
+                        for k, ratio in split_ratios.items()
+                    }
+                    for dp in dp_lines
+                ]
+
+                for dp in deduction_lines_values:
+                    for k, v in dp.items():
+                        to_create.append({
+                            'move_id': move.id,
+                            'account_id': k,
+                            'amount_currency': v,
+                            'display_type': 'down_payment_deduction',
+                            'quantity': -1.0,
+                            'name': self.env._("%(label)s (Deduction)", label="temp name"),
+                        })
+                        to_create.append({
+                            'move_id': move.id,
+                            'account_id': k,
+                            'amount_currency': v * -1,
+                            'display_type': 'down_payment_adjustment',
+                            'quantity': 1.0,
+                            'name': self.env._("%(label)s (Adjustment)", label="temp name"),
+                        })
+
+        if to_create:
+            self.env['account.move.line'].create(to_create)
+        if to_delete:
+            self.env['account.move.line'].browse(to_delete).with_context(dynamic_unlink=True).unlink()
+
+        # (check for perfet & correct rounding?)
+
+
     @contextmanager
     def _sync_dynamic_line(self, existing_key_fname, needed_vals_fname, needed_dirty_fname, line_type, container):
         def existing():
@@ -3791,6 +3894,7 @@ class AccountMove(models.Model):
                 )),
             (50, self._sync_tax_lines(tax_container)),
             (60, self._sync_non_deductible_base_lines(invoice_container)),
+            (65, self._sync_foreign_currency_downpayment_deduction_lines(invoice_container)),
             (70, self._sync_dynamic_line(
                     existing_key_fname='epd_key',
                     needed_vals_fname='line_ids.epd_needed',
