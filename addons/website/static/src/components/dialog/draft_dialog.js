@@ -3,11 +3,7 @@ import { CheckBox } from "@web/core/checkbox/checkbox";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 
-function getSkipDialogKey(isPublishing, pageOnly) {
-    const action = isPublishing ? "publish" : "delete";
-    const target = pageOnly ? "page" : "website";
-    return `website_no_${action}_${target}_draft_dialog`;
-}
+const SKIP_PUBLISH_DIALOG_KEY = "website_no_publish_website_draft_dialog";
 
 /**
  * Asks the user to confirm a draft publish/delete, unless they opted out.
@@ -15,14 +11,14 @@ function getSkipDialogKey(isPublishing, pageOnly) {
  *
  * @returns {Promise<boolean>} whether the action is confirmed
  */
-export function confirmDraftAction(dialog, isPublishing, pageOnly) {
-    if (isPublishing && localStorage.getItem(getSkipDialogKey(isPublishing, pageOnly))) {
+export function confirmDraftAction(dialog, isPublishing) {
+    if (isPublishing && localStorage.getItem(SKIP_PUBLISH_DIALOG_KEY)) {
         return Promise.resolve(true);
     }
     return new Promise((resolve) => {
         dialog.add(
             DraftActionDialog,
-            { isPublishing, pageOnly, confirm: () => resolve(true) },
+            { isPublishing, confirm: () => resolve(true) },
             { onClose: () => resolve(false) }
         );
     });
@@ -32,7 +28,6 @@ export class DraftActionDialog extends Component {
     static components = { CheckBox, Dialog };
     static template = "website_builder.DraftDialog";
     props = useProps({
-        pageOnly: Boolean,
         isPublishing: Boolean,
         confirm: Function,
         close: Function,
@@ -40,19 +35,14 @@ export class DraftActionDialog extends Component {
 
     setup() {
         this.state = proxy({ shouldShowAgain: true });
-        this.title = _t("Confirmation");
-        if (this.props.isPublishing) {
-            this.body = this.props.pageOnly
-                ? _t(
-                      "You are about to publish this page's draft. If you've made changes to the shared components (header, footer, etc), or to the styles, it will publish it too."
-                  )
-                : _t("You are about to publish this website's draft.");
+        const { isPublishing } = this.props;
+        this.title = isPublishing ? _t("Publish your draft?") : _t("Discard your draft?");
+        if (isPublishing) {
+            this.body = _t("Your visitors will see the draft of your whole website right away.");
+            this.hint = _t("You can go back to the current website from the version history.");
         } else {
-            this.body = this.props.pageOnly
-                ? _t(
-                      "You are about to delete this page's draft. If you've made changes to the shared components (header, footer, etc), or to the styles, it will delete it too."
-                  )
-                : _t("You are about to delete this website's draft.");
+            this.body = _t("All the unpublished changes of your website will be lost.");
+            this.hint = _t("This cannot be undone.");
         }
     }
 
@@ -62,8 +52,7 @@ export class DraftActionDialog extends Component {
 
     onConfirmClick() {
         if (!this.state.shouldShowAgain) {
-            const localStorageKey = getSkipDialogKey(this.props.isPublishing, this.props.pageOnly);
-            localStorage.setItem(localStorageKey, true);
+            localStorage.setItem(SKIP_PUBLISH_DIALOG_KEY, true);
         }
         this.props.confirm();
         this.props.close();

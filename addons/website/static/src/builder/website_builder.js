@@ -46,6 +46,7 @@ export class WebsiteBuilder extends Component {
         this.websiteEditService =
             this.websiteService.websiteRootInstance?.env.services["website_edit"];
         this.orm = useService("orm");
+        this.notification = useService("notification");
         useSetupAction({
             beforeUnload: (ev) => this.onBeforeUnload(ev),
             beforeLeave: () => this.onBeforeLeave(),
@@ -180,6 +181,12 @@ export class WebsiteBuilder extends Component {
             async () => {
                 await this.editor.shared.savePlugin.save();
                 if (shouldClose) {
+                    if (this.websiteService.isDraftEnabled) {
+                        this.notification.add(
+                            _t("Saved in your draft. Publish it to show it to your visitors."),
+                            { type: "success" }
+                        );
+                    }
                     this.props.builderProps.closeEditor(reloadIframe);
                 }
             },
@@ -229,7 +236,7 @@ export class WebsiteBuilder extends Component {
 
     async publishDraft() {
         if (
-            !(await confirmDraftAction(this.dialog, true, true)) ||
+            !(await confirmDraftAction(this.dialog, true)) ||
             !(await this.save({ shouldClose: false }))
         ) {
             return;
@@ -238,19 +245,21 @@ export class WebsiteBuilder extends Component {
     }
 
     async deleteDraft() {
-        if (await confirmDraftAction(this.dialog, false, true)) {
+        if (await confirmDraftAction(this.dialog, false)) {
             await this.exitDraft("delete_draft");
         }
     }
 
     exitDraft(method) {
-        const { pathname } = new URL(window.location.href);
         return this.editor.shared.operation.next(
             async () => {
-                await this.orm.call("website.page", method, [
-                    pathname,
-                    this.websiteService.currentWebsiteId,
-                ]);
+                await this.orm.call("website", method, [this.websiteService.currentWebsiteId]);
+                this.notification.add(
+                    method === "publish_draft"
+                        ? _t("Your draft is published. Your visitors see it now.")
+                        : _t("Your draft is discarded."),
+                    { type: method === "publish_draft" ? "success" : "info" }
+                );
                 deleteQueryParam("draft_preview", this.websiteService.contentWindow, true);
                 this.props.builderProps.closeEditor();
             },

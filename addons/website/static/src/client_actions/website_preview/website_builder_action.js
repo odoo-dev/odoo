@@ -36,9 +36,10 @@ import { redirect } from "@web/core/utils/urls";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 import { AddPageDialog } from "@website/components/dialog/add_page_dialog";
 import { ResourceEditor } from "@website/components/resource_editor/resource_editor";
-import { deleteQueryParam, withDraftParam } from "@website/utils/misc";
+import { deleteQueryParam, showPreview, withDraftParam } from "@website/utils/misc";
 import { CreatePageMessage } from "./create_page_message";
 import { isHTTPSorNakedDomainRedirection } from "./utils";
+import { VersionHistoryPanel } from "./version_history_panel";
 import { WebsiteSystrayItem } from "./website_systray_item";
 
 const websiteSystrayRegistry = registry.category("website_systray");
@@ -51,6 +52,7 @@ export class WebsiteBuilderClientAction extends Component {
         ResizablePanel,
         ResourceEditor,
         CreatePageMessage,
+        VersionHistoryPanel,
     };
     props = useProps({
         ...standardActionServiceProps,
@@ -96,7 +98,13 @@ export class WebsiteBuilderClientAction extends Component {
         this.snippetsTemplate = "website.snippets";
 
         this.containerRef = signal.ref();
-        this.state = proxy({ isEditing: false, showSidebar: true, key: 1, is404: false });
+        this.state = proxy({
+            isEditing: false,
+            showSidebar: true,
+            key: 1,
+            is404: false,
+            isPastVersion: false,
+        });
         this.websiteContext = proxy(this.websiteService.context);
 
         const scope = useScope();
@@ -104,7 +112,10 @@ export class WebsiteBuilderClientAction extends Component {
         useBus(
             websiteSystrayRegistry,
             "CONTENT-UPDATED",
-            () => (this.state.is404 = this.websiteService.is404)
+            () => {
+                this.state.is404 = this.websiteService.is404;
+                this.state.isPastVersion = !!this.websiteService.previewVersion;
+            }
         );
 
         let disposeToggleMobileEffect = () => {};
@@ -138,8 +149,9 @@ export class WebsiteBuilderClientAction extends Component {
                 this.websiteService.fetchUserGroups(),
             ];
             if (this.websiteId) {
-                updateWebsiteId(this.websiteId);
+                // the path depends on the groups of the user
                 await Promise.all(proms);
+                updateWebsiteId(this.websiteId);
             } else {
                 const [backendWebsiteId] = await Promise.all([
                     rpc("/website/get_current_website_id"),
@@ -153,7 +165,7 @@ export class WebsiteBuilderClientAction extends Component {
             this.addSystrayItems();
             const edition = !!(this.enableEditor || this.editTranslations);
             if (edition) {
-                this.onEditPage();
+                this.onEditPage({ isStarting: true });
             }
             if (!this.ui.isSmall) {
                 // preload builder and snippets so clicking on "edit" is faster
@@ -295,7 +307,7 @@ export class WebsiteBuilderClientAction extends Component {
     get systrayProps() {
         return {
             onNewPage: this.onNewPage.bind(this),
-            onEditPage: this.onEditPage.bind(this),
+            onEditPage: () => this.onEditPage(),
             iframeLoaded: this.iframeLoaded,
             newInstalledModule: this.newInstalledModule,
         };
@@ -326,11 +338,17 @@ export class WebsiteBuilderClientAction extends Component {
         this.dialog.add(AddPageDialog, params);
     }
 
-    async onEditPage() {
+    /**
+     * @param {Object} [options]
+     * @param {boolean} [options.isStarting] the action starts in edition, so
+     *   its first page is still loading, and is already the draft one
+     */
+    async onEditPage({ isStarting = false } = {}) {
         if (!this.websiteContent()) {
             await this.iframeLoaded;
         }
         this.websiteContext.showResourceEditor = false;
+        this.websiteContext.showVersionHistory = false;
         this.blockIframe();
 
         // Wait for navigation to complete if currently navigating
@@ -339,7 +357,11 @@ export class WebsiteBuilderClientAction extends Component {
         }
 
         // Edits are always saved in the draft, so they are made on top of it.
-        if (this.websiteService.isDraftEnabled && !this.websiteService.isDraftPreview) {
+        if (
+            !isStarting &&
+            this.websiteService.isDraftEnabled &&
+            !this.websiteService.isDraftPreview
+        ) {
             this.showDraft();
         }
 
@@ -547,12 +569,21 @@ export class WebsiteBuilderClientAction extends Component {
                             }
                             this.websiteService.isNavigatingToAnotherPage = Promise.withResolvers();
                         }
-                        // If draft preview is active, inject the param before
-                        // the browser navigates
-                        if (this.websiteService.isDraftPreview) {
+                        // Keep showing the draft or the version: inject its
+                        // param before the browser navigates
+                        const { isDraftPreview: draft, previewVersion: version } =
+                            this.websiteService;
+                        if (
+                            (draft || version) &&
+                            new URL(href).origin === window.location.origin
+                        ) {
                             ev.preventDefault();
-                            this.websiteContent().contentWindow.location.href =
-                                withDraftParam(href);
+                            showPreview(this.websiteContent().contentWindow, {
+                                href,
+                                isNewEntry: true,
+                                draft,
+                                version,
+                            });
                             return;
                         }
                     }
@@ -602,6 +633,9 @@ export class WebsiteBuilderClientAction extends Component {
             }
         } else {
             path = "/";
+        }
+        if (this.websiteService.isDraftEnabled && (this.enableEditor || this.editTranslations)) {
+            path = withDraftParam(path);
         }
         return path;
     }
@@ -671,7 +705,7 @@ export class WebsiteBuilderClientAction extends Component {
         this.preparePublicRootReady();
         this.setIframeLoaded();
         this.websiteService.websiteRootInstance = undefined;
-        contentWindow.location.replace(withDraftParam(contentWindow.location.href));
+        showPreview(contentWindow, { draft: true });
     }
 
     async reloadIframe(isEditing = true, url) {

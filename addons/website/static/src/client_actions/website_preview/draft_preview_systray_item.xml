@@ -2,20 +2,35 @@
 <templates xml:space="preserve">
 
 <t t-name="website.DraftPreviewSystrayItem">
-    <div class="o_menu_systray_item o_website_draft_preview d-flex ms-auto">
-        <div class="o_nav_entry d-flex align-items-center mx-1">
-            <span class="d-none d-md-block mx-0 pe-1" style="white-space: nowrap;">Draft Preview</span>
-            <a href="#" data-hotkey="d" t-on-click.prevent="this.toggleDraftPreview">
-                <CheckBox value="this.state.isDraftPreview" className="'form-switch d-flex justify-content-center m-0 pe-none'"/>
-            </a>
-            <t t-if="this.state.isDraftPreview">
-                <button type="button" t-on-click="this.deleteDraft" class="o-hb-btn btn px-1" data-action="remove" title="Delete draft">
-                    <i class="oi oi-fw oi-filled" data-icon="delete"/>
+    <div class="o_menu_systray_item o_website_draft_preview d-flex align-items-center gap-2 ms-auto mx-2">
+        <div class="btn-group" role="group" aria-label="Website shown">
+            <button type="button" class="btn btn-sm btn-secondary" data-action="show_live"
+                t-att-class="{ active: !this.state.isDraftPreview }"
+                t-att-aria-pressed="this.state.isDraftPreview ? 'false' : 'true'"
+                t-on-click="() => this.show(false)">Live</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-action="show_draft" data-hotkey="d"
+                t-att-class="{ active: this.state.isDraftPreview }"
+                t-att-aria-pressed="this.state.isDraftPreview ? 'true' : 'false'"
+                t-on-click="() => this.show(true)">
+                Draft
+                <span t-if="this.state.hasDraft" class="o_website_draft_dot" role="img"
+                    title="Unpublished changes" aria-label="Unpublished changes"/>
+            </button>
+        </div>
+        <div t-if="this.state.hasDraft" class="btn-group">
+            <button type="button" class="btn btn-sm btn-secondary" data-action="publish"
+                t-on-click="this.publishDraft">Publish</button>
+            <Dropdown position="'bottom-end'">
+                <button type="button" class="o_dropdown_toggle_custo btn btn-sm btn-secondary px-1"
+                    title="More draft actions" aria-label="More draft actions">
+                    <i class="oi oi-fw" data-icon="arrow_drop_down"/>
                 </button>
-                <button type="button" t-on-click="this.publishDraft" class="o-hb-btn btn px-1" style="text-overflow: clip" data-action="publish" title="Publish draft">
-                    <i class="oi oi-fw" data-icon="cloud_upload"/>
-                </button>
-            </t>
+                <t t-set-slot="content">
+                    <DropdownItem onSelected.bind="this.deleteDraft" class="'text-danger'" attrs="{ 'data-action': 'remove' }">
+                        <i class="oi oi-fw oi-filled me-2" data-icon="delete"/>Discard draft
+                    </DropdownItem>
+                </t>
+            </Dropdown>
         </div>
     </div>
 </t>

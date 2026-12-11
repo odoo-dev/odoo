@@ -382,16 +382,59 @@ class WebsiteAssets(models.AbstractModel):
         return values
 
     @api.model
-    def publish_draft(self, website_id):
-        """Publish all draft asset customizations for the provided website."""
-        WebsiteAssets = self.with_context(website_id=website_id)
-        draft_attachments = self.env['ir.attachment'].search([
+    def _get_draft_attachments(self, website_id):
+        return self.env['ir.attachment'].search([
             ('url', 'like', '/_custom_draft/'),
             ('website_id', '=', website_id),
         ])
+
+    @api.model
+    def _split_draft_url(self, draft_url):
+        """ Return the bundle and the original URL of a draft asset. """
+        _, _, bundle, url = draft_url.split('/', 3)
+        return bundle, f'/{url}'
+
+    @api.model
+    def _website_version_capture(self, version):
+        """ Save the customized files the draft is about to change. The
+        copies belong to the version, so they are deleted with it. """
+        WebsiteAssets = self.with_context(website_id=version.website_id.id)
+        vals_list = []
+        for draft in self._get_draft_attachments(version.website_id.id):
+            bundle, url = self._split_draft_url(draft.url)
+            custom_url = self._make_custom_asset_url(url, bundle)
+            attachment = WebsiteAssets._get_custom_attachment(custom_url).sudo()
+            attachment_url = False
+            if attachment:
+                attachment_url = f'/_custom_version/{version.id}/{bundle}{url}'
+                attachment.copy({'url': attachment_url, 'res_model': version._name, 'res_id': version.id})
+            vals_list.append({
+                'res_model': self._name,
+                'res_url': custom_url,
+                'value': {'url': url, 'bundle': bundle, 'attachment_url': attachment_url},
+            })
+        return vals_list
+
+    @api.model
+    def _website_version_restore(self, lines):
+        for line in lines:
+            value = line.value
+            Attachment = self.env['ir.attachment'].sudo()
+            content = (
+                Attachment.search([('url', '=', value['attachment_url'])]).raw
+                if value['attachment_url'] else self._get_content_from_url(value['url'])
+            ).decode()
+            live_url = line.res_url if self._get_custom_attachment(line.res_url) else value['url']
+            if content != self._get_content_from_url(live_url).decode():
+                self.save_asset(value['url'], value['bundle'], content, value['url'].rpartition('.')[2], draft=True)
+
+    @api.model
+    def publish_draft(self, website_id):
+        """Publish all draft asset customizations for the provided website."""
+        WebsiteAssets = self.with_context(website_id=website_id)
+        draft_attachments = self._get_draft_attachments(website_id)
         for attach in draft_attachments:
-            custom_url = attach.url.split('/')
-            bundle, url = custom_url[2], '/' + '/'.join(custom_url[3:])
+            bundle, url = self._split_draft_url(attach.url)
             file_content = WebsiteAssets._get_content_from_url(attach.url).decode()
             WebsiteAssets.save_asset(url, bundle, file_content, url.split('.')[-1])
         draft_attachments.unlink()
@@ -409,10 +452,7 @@ class WebsiteAssets(models.AbstractModel):
     def delete_draft(self, website_id):
         """Deletes all draft asset customizations for the provided website."""
 
-        self.env['ir.attachment'].search([
-            ('url', 'like', '/_custom_draft/'),
-            ('website_id', '=', website_id),
-        ]).unlink()
+        self._get_draft_attachments(website_id).unlink()
         self.env['ir.asset'].with_context(active_test=False).search([
             ('path', 'like', '/_custom_draft/'),
             ('website_id', '=', website_id),

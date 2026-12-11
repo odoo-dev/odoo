@@ -13,7 +13,7 @@ import { useService } from "@web/core/utils/hooks";
 
 import { ResourceEditorWarningOverlay } from "./resource_editor_warning";
 import { checkSCSS, checkXML, formatXML } from "./utils";
-import { withDraftParam } from "@website/utils/misc";
+import { showPreview } from "@website/utils/misc";
 
 import {
     Component,
@@ -313,7 +313,7 @@ export class ResourceEditor extends Component {
         const contentWindow = this.website.contentWindow;
         if (this.website.isDraftEnabled) {
             // the changes are saved in the draft, show it
-            contentWindow.location.replace(withDraftParam(contentWindow.location.href));
+            showPreview(contentWindow, { draft: true });
         } else {
             contentWindow.location.reload();
         }

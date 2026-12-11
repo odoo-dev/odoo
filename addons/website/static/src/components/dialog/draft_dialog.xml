@@ -3,18 +3,14 @@
 
 <div t-name="website_builder.DraftDialog">
     <Dialog title="this.title" size="'md'">
-        <p>
-            <t t-out="this.body" />
-            <br/>
-            <br/>
-            Would you like to proceed?
-        </p>
+        <p t-out="this.body"/>
+        <p class="text-muted mb-0" t-out="this.hint"/>
         <t t-set-slot="footer">
             <div class="d-flex flex-column">
                 <div>
                     <button class="btn" t-att-class="this.props.isPublishing ? 'btn-primary' : 'btn-danger'" t-on-click="this.onConfirmClick.bind(this)" data-hotkey="q">
-                        <t t-if="this.props.isPublishing">Publish draft</t>
-                        <t t-else="">Delete draft</t>
+                        <t t-if="this.props.isPublishing">Publish</t>
+                        <t t-else="">Discard draft</t>
                     </button>
                     <button class="btn btn-secondary ms-2" t-on-click="this.props.close" data-hotkey="x">
                         Cancel

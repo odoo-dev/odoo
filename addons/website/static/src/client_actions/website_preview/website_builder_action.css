@@ -142,3 +142,13 @@ body.o_builder_open .o_notification_manager {
     bottom: auto;
     right: calc(var(--o-we-sidebar-width) + 0.5rem);
 }
+
+.o_website_draft_preview .o_website_draft_dot {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: 0.25em;
+    border-radius: 50%;
+    background-color: var(--o-warning, #e99d00);
+    vertical-align: middle;
+}

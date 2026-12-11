@@ -1,14 +1,15 @@
 import { Component, proxy, useProps } from "@odoo/owl";
-import { CheckBox } from "@web/core/checkbox/checkbox";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { confirmDraftAction } from "@website/components/dialog/draft_dialog";
+import { showPreview } from "@website/utils/misc";
 
 export class DraftPreviewSystrayItem extends Component {
     static template = "website.DraftPreviewSystrayItem";
-    static components = {
-        CheckBox,
-    };
+    static components = { Dropdown, DropdownItem };
     props = useProps({});
 
     setup() {
@@ -16,35 +17,46 @@ export class DraftPreviewSystrayItem extends Component {
         this.ui = useService("ui");
         this.orm = useService("orm");
         this.dialog = useService("dialog");
-        this.state = proxy({ isDraftPreview: this.websiteService.isDraftPreview });
+        this.notification = useService("notification");
+        this.state = proxy({
+            isDraftPreview: this.websiteService.isDraftPreview,
+            hasDraft: this.websiteService.hasDraft,
+        });
         const websiteSystrayRegistry = registry.category("website_systray");
         useBus(websiteSystrayRegistry, "CONTENT-UPDATED", () => {
             this.state.isDraftPreview = this.websiteService.isDraftPreview;
+            this.state.hasDraft = this.websiteService.hasDraft;
         });
     }
 
-    toggleDraftPreview() {
-        const newDraftPreview = !this.state.isDraftPreview;
-        this.state.isDraftPreview = newDraftPreview;
-        this.reloadIframe();
+    show(isDraftPreview) {
+        if (isDraftPreview !== this.state.isDraftPreview) {
+            this.state.isDraftPreview = isDraftPreview;
+            this.reloadIframe();
+        }
     }
 
     async publishDraft() {
-        if (await confirmDraftAction(this.dialog, true, false)) {
+        if (await confirmDraftAction(this.dialog, true)) {
             await this.orm.call("website", "publish_draft", [this.websiteService.currentWebsiteId]);
+            this.notification.add(_t("Your draft is published. Your visitors see it now."), {
+                type: "success",
+            });
             this.exitDraftPreview();
         }
     }
 
     async deleteDraft() {
-        if (await confirmDraftAction(this.dialog, false, false)) {
+        if (await confirmDraftAction(this.dialog, false)) {
             await this.orm.call("website", "delete_draft", [this.websiteService.currentWebsiteId]);
+            this.notification.add(_t("Your draft is discarded."), { type: "info" });
             this.exitDraftPreview();
         }
     }
 
     exitDraftPreview() {
         this.state.isDraftPreview = false;
+        this.state.hasDraft = false;
         this.reloadIframe();
     }
 
@@ -54,16 +66,10 @@ export class DraftPreviewSystrayItem extends Component {
         if (!contentWindow) {
             return;
         }
-        const url = new URL(contentWindow.location.href);
-        if (this.state.isDraftPreview) {
-            url.searchParams.set("draft_preview", "1");
-        } else {
-            url.searchParams.delete("draft_preview");
-        }
         this.ui.block();
         contentWindow.frameElement.addEventListener("load", () => this.ui.unblock(), {
             once: true,
         });
-        contentWindow.location.replace(url.pathname + url.search);
+        showPreview(contentWindow, { draft: this.state.isDraftPreview });
     }
 }

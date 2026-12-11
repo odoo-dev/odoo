@@ -232,7 +232,7 @@ class Website(models.CachedModel):
             website.language_count = len(website.language_ids)
 
     @api.depends('menu_draft')
-    @api.depends_context('draft_preview')
+    @api.depends_context('draft_preview', 'website_version')
     def _compute_menu(self):
         # prefetch all accessible menus at once
         all_menus = self.env['website.menu'].search_fetch(Domain('website_id', 'in', self.ids))
@@ -253,14 +253,94 @@ class Website(models.CachedModel):
 
             top_menus = menus.filtered(lambda m: not m.parent_id)
             website.menu_id = top_menus[:1].id
-            if self.env.context.get('draft_preview') and website.sudo().menu_draft:
-                website.menu_id = website._get_draft_menu(website.menu_id)
+            if version_id := self.env.context.get('website_version'):
+                overlay = self.env['website.version']._get_overlay(version_id).get('website', {})
+                draft = website.id in overlay and website._get_menu_draft_to(overlay[website.id]['menus'])
+            else:
+                draft = self.env.context.get('draft_preview') and website.sudo().menu_draft
+            if draft:
+                website.menu_id = website._get_draft_menu(website.menu_id, draft)
 
-    def _get_draft_menu(self, root):
+    def _get_menu_snapshot(self):
+        """ Return the values of the saved menus of the website. """
+        self.ensure_one()
+        Menu = self.env['website.menu']
+        root = Menu.search([('website_id', '=', self.id), ('parent_id', '=', False)], limit=1)
+        menus = Menu.search([('id', 'child_of', root.id)]) - root
+        return [{
+            'id': menu.id,
+            'name': menu.name,
+            'url': menu.url,
+            'new_window': menu.new_window,
+            'sequence': menu.sequence,
+            'parent_id': menu.parent_id.id,
+            'page_id': menu.page_id.id,
+        } for menu in menus]
+
+    def _get_menu_draft_to(self, snapshot):
+        """ Return the draft changing the saved menus into the given snapshot
+        of them, if they differ. """
+        self.ensure_one()
+        saved_menus = {menu['id']: menu for menu in self._get_menu_snapshot()}
+        deleted_ids = {menu['id'] for menu in snapshot} - saved_menus.keys()
+        page_ids = set(self.env['website.page'].browse(menu['page_id'] for menu in snapshot if menu['page_id']).exists().ids)
+
+        def ref(menu_id):
+            return f'restored-{menu_id}' if menu_id in deleted_ids else menu_id
+
+        data = []
+        for menu in snapshot:
+            if menu != saved_menus.get(menu['id']):
+                data.append({
+                    **menu,
+                    'id': ref(menu['id']),
+                    'parent_id': ref(menu['parent_id']),
+                    'page_id': menu['page_id'] in page_ids and menu['page_id'],
+                })
+        to_delete = sorted(saved_menus.keys() - {menu['id'] for menu in snapshot})
+        return (data or to_delete) and {'data': data, 'to_delete': to_delete}
+
+    def _website_version_capture(self):
+        self.ensure_one()
+        if not self.sudo().menu_draft:
+            return []
+        # ponytail: the names are saved in the language of the user only, save
+        # their translations when menus restored in another language matter
+        return [{'res_model': self._name, 'res_id': self.id, 'value': {'menus': self._get_menu_snapshot()}}]
+
+    @api.model
+    def _website_version_restore(self, lines):
+        for line in lines:
+            website = self.browse(line.res_id)
+            website.sudo().menu_draft = website._get_menu_draft_to(line.value['menus'])
+
+    def _has_draft(self):
+        self.ensure_one()
+        View = self.env['ir.ui.view'].with_context(active_test=False)
+        return bool(
+            self.sudo().menu_draft
+            or View.search_count(View._draft_views_domain(self.id), limit=1)
+            or self.env['website.assets']._get_draft_attachments(self.id)
+            or self.env['ir.asset'].with_context(active_test=False).search_count(
+                [('website_id', '=', self.id), ('active_draft', '!=', -1)], limit=1)
+            or self.env['website.page'].search_count(
+                [('website_id', '=', self.id), ('created_in_draft', '=', True)], limit=1)
+        )
+
+    def _publish_draft(self, views, pages):
+        """ Publish the draft of the given views and pages, with the draft of
+        the theme and of the menu. """
+        self.ensure_one()
+        self.env['website.version']._record(self, views, pages)
+        views.publish_draft()
+        self.env['website.assets'].publish_draft(self.id)
+        self._publish_menu_draft()
+        pages.publish_created_in_draft()
+
+    def _get_draft_menu(self, root, draft):
         """ Return ``root`` with the draft changes applied to its menus. """
         self.ensure_one()
         Menu = self.env['website.menu']
-        draft = self.sudo().menu_draft
         saved_menus = Menu.search([('id', 'child_of', root.id)]) - root
         menus = {
             menu.id: {'id': menu.id, 'parent_id': menu.parent_id.id, 'sequence': menu.sequence}
@@ -2969,12 +3049,10 @@ class Website(models.CachedModel):
         if not website_id:
             return
         View = self.env['ir.ui.view'].with_context(active_test=False)
-        View.search(View._draft_views_domain(website_id)).publish_draft()
-        self.env['website.assets'].publish_draft(website_id)
-        self.browse(website_id)._publish_menu_draft()
-        self.env['website.page'].search([
-            ('website_id', '=', website_id), ('created_in_draft', '=', True),
-        ]).publish_created_in_draft()
+        self.browse(website_id)._publish_draft(
+            View.search(View._draft_views_domain(website_id)),
+            self.env['website.page'].search([('website_id', '=', website_id), ('created_in_draft', '=', True)]),
+        )
 
     @api.model
     def delete_draft(self, website_id):
