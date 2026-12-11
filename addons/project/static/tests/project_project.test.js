@@ -7,7 +7,7 @@ import {
     toggleKanbanColumnActions
 } from "@web/../tests/web_test_helpers";
 
-import { defineProjectModels } from "./project_models";
+import { defineProjectModels, ProjectProject } from "./project_models";
 
 defineProjectModels();
 describe.current.tags("desktop");
@@ -66,3 +66,20 @@ test("project.project (kanban) hide archive/unarchive action for project user", 
     await expect('.o_column_archive_records').toHaveCount(0, { message: "Archive action should not be visible" });
     await expect('.o_column_unarchive_records').toHaveCount(0, { message: "Unarchive action should not be visible" });
 });
+
+for (const [viewType, newButton, arch] of [
+    ["kanban", ".o-kanban-button-new", `<kanban js_class="project_project_kanban"><templates><t t-name="card"><field name="name"/></t></templates></kanban>`],
+    ["list", ".o_list_button_add", listViewParams.arch],
+]) {
+    test(`project.project (${viewType}) create a project from a template of the New dropdown`, async () => {
+        ProjectProject._records.push({ id: 99, name: "Project Template", is_template: true });
+        onRpc("project.template.create.wizard", "action_open_template_view", ({ kwargs }) => {
+            expect.step(kwargs.context.template_id);
+            return { type: "ir.actions.act_window_close" };
+        });
+        await mountView({ resModel: "project.project", type: viewType, arch });
+        await contains(newButton).click();
+        await contains(".o-project-template:contains(Project Template)").click();
+        expect.verifySteps([99]);
+    });
+}
