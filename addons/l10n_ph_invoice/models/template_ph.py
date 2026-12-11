@@ -31,4 +31,25 @@ class AccountChartTemplate(models.AbstractModel):
                 "discount_amount": 0.05,
                 "account_id": "l10n_ph_account_401021",
             },
+            "l10n_ph_discount_privilege_solo_parent_10": {
+                "name": "10% Solo Parent",
+                "discount_type": "special",
+                "discount_amount": 0.1,
+                "fiscal_position_id": "l10n_ph_fiscal_position_discount_privileges",
+                "account_id": "l10n_ph_account_401020",
+            },
+            "l10n_ph_discount_privilege_mov_20": {
+                "name": "20% MoV",
+                "discount_type": "special",
+                "discount_amount": 0.2,
+                "fiscal_position_id": "l10n_ph_fiscal_position_discount_privileges",
+                "account_id": "l10n_ph_account_401020",
+            },
+            "l10n_ph_discount_privilege_naac_20": {
+                "name": "20% NAAC",
+                "discount_type": "special",
+                "discount_amount": 0.2,
+                "fiscal_position_id": "l10n_ph_fiscal_position_discount_privileges",
+                "account_id": "l10n_ph_account_401020",
+            },
         }
