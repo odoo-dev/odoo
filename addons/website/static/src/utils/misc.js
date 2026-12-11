@@ -85,3 +85,23 @@ export function verifyHttpsUrl(link) {
     }
     return url;
 }
+
+export function deleteQueryParam(param, target = window, adaptBrowserUrl = false) {
+    const url = new URL(target.location.href);
+    url.searchParams.delete(param);
+    // TODO: maybe to use in the action service
+    target.history.replaceState(target.history.state, null, url);
+    if (adaptBrowserUrl) {
+        deleteQueryParam(param);
+    }
+}
+
+/**
+ * @param {string} href
+ * @returns {string} `href` with the param that shows the website's draft
+ */
+export function withDraftParam(href) {
+    const url = new URL(href, window.location.origin);
+    url.searchParams.set("draft_preview", "1");
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : url.href;
+}

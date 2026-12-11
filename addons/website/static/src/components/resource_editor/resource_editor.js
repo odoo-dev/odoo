@@ -13,6 +13,7 @@ import { useService } from "@web/core/utils/hooks";
 
 import { ResourceEditorWarningOverlay } from "./resource_editor_warning";
 import { checkSCSS, checkXML, formatXML } from "./utils";
+import { withDraftParam } from "@website/utils/misc";
 
 import {
     Component,
@@ -192,12 +193,17 @@ export class ResourceEditor extends Component {
 
     async loadResources() {
         const resources = await this.keepLast.add(
-            rpc("/website/get_assets_editor_resources", {
-                key: this.viewKey,
-                bundles: this.state.xmlFilter === "all",
-                bundles_restriction: BUNDLES_RESTRICTION,
-                only_user_custom_files: this.state.scssFilter === "custom",
-            })
+            rpc(
+                `/website/get_assets_editor_resources${
+                    this.website.isDraftEnabled ? "?draft_preview=1" : ""
+                }`,
+                {
+                    key: this.viewKey,
+                    bundles: this.state.xmlFilter === "all",
+                    bundles_restriction: BUNDLES_RESTRICTION,
+                    only_user_custom_files: this.state.scssFilter === "custom",
+                }
+            )
         );
         this.state.resources = { xml: {}, js: {}, scss: {} };
         this.processResources(resources.views || [], "xml");
@@ -303,16 +309,29 @@ export class ResourceEditor extends Component {
      *
      * @returns {Promise}
      */
+    reloadPreview() {
+        const contentWindow = this.website.contentWindow;
+        if (this.website.isDraftEnabled) {
+            // the changes are saved in the draft, show it
+            contentWindow.location.replace(withDraftParam(contentWindow.location.href));
+        } else {
+            contentWindow.location.reload();
+        }
+    }
+
     async resetResource() {
         if (this.state.type === "xml") {
             throw new Error(_t("Reseting views is not supported yet"));
         }
         const resource = this.state.currentResource;
-        await this.orm.call("website.assets", "reset_asset", [resource.url, resource.bundle], {
-            context: this.context,
-        });
+        await this.orm.call(
+            "website.assets",
+            "reset_asset",
+            [resource.url, resource.bundle, this.website.isDraftEnabled],
+            { context: this.context }
+        );
         await this.loadResources();
-        this.website.contentWindow.location.reload();
+        this.reloadPreview();
     }
 
     async saveResources() {
@@ -360,7 +379,7 @@ export class ResourceEditor extends Component {
             }
         }
         await this.loadResources();
-        this.website.contentWindow.location.reload();
+        this.reloadPreview();
     }
 
     /**
@@ -377,7 +396,7 @@ export class ResourceEditor extends Component {
             ? this.state.resources.js[url].bundle
             : this.state.resources.scss[url].bundle;
         const fileType = isJSFile ? "js" : "scss";
-        const params = [url, bundle, arch, fileType];
+        const params = [url, bundle, arch, fileType, this.website.isDraftEnabled];
         await this.orm.call("website.assets", "save_asset", params, { context: this.context });
         delete resource.dirty;
     }
@@ -393,6 +412,7 @@ export class ResourceEditor extends Component {
         await rpc("/website/save_xml", {
             view_id: id,
             arch: arch,
+            draft: this.website.isDraftEnabled,
         });
         delete resource.dirty;
     }
