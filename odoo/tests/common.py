@@ -1978,7 +1978,7 @@ class ChromeBrowser:
             # and crash. These should be re-commented when the process is correctly
             # configured.
             '--enable-precise-memory-info': '',
-            '--js-flags': '--expose-gc',
+            '--js-flags': '"--expose-gc --managed-zone-memory"',
         }
         if headless:
             switches.update(headless_switches)
