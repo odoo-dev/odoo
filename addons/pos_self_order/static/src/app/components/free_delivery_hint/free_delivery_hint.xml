@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="pos_self_order.FreeDeliveryHint">
+        <t t-set="missing_amount" t-value="this.selfOrder.getFreeDeliveryMissingAmount()"/>
+        <div class="o_self_free_delivery_hint o-so-tabular-nums" aria-live="polite">
+            <div t-if="missing_amount === 0" class="d-flex align-items-center gap-1 fw-bold text-success">
+                <i class="oi oi-filled" data-icon="check_circle" role="img" aria-hidden="true"/>
+                Free delivery
+            </div>
+            <t t-else="">
+                <div class="text-muted" t-out="this.getMessage(missing_amount)"/>
+                <div t-if="this.props.showProgress" class="progress mt-1" style="height: 4px;" role="progressbar" aria-label="Progress to free delivery" t-att-aria-valuenow="this.getProgress(missing_amount)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" t-attf-style="width: {{this.getProgress(missing_amount)}}%;"/>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

@@ -3,6 +3,7 @@ import { Component, proxy, signal } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { useSelfOrder } from "@pos_self_order/app/services/self_order_service";
 import { OrderWidget } from "@pos_self_order/app/components/order_widget/order_widget";
+import { FreeDeliveryHint } from "@pos_self_order/app/components/free_delivery_hint/free_delivery_hint";
 import { PresetInfoPopup } from "@pos_self_order/app/components/preset_info_popup/preset_info_popup";
 import { useScrollShadow } from "../../utils/scroll_shadow_hook";
 import { CancelPopup } from "@pos_self_order/app/components/cancel_popup/cancel_popup";
@@ -20,7 +21,7 @@ const { DateTime } = luxon;
 
 export class CartPage extends Component {
     static template = "pos_self_order.CartPage";
-    static components = { OrderWidget };
+    static components = { OrderWidget, FreeDeliveryHint };
 
     scrollContainerRef = signal.ref();
 
@@ -35,16 +36,6 @@ export class CartPage extends Component {
         });
 
         this.scrollShadow = useScrollShadow(this.scrollContainerRef);
-        useLayoutEffect(
-            () => this.selfOrder.ensureDeliveryLine(),
-            () => {
-                const order = this.selfOrder.currentOrder;
-                const nonDeliveryTotal = order.lines
-                    .filter((l) => !l.isDeliveryLine && !l.isTipLine())
-                    .reduce((sum, l) => sum + (l.qty || 0) * (l.price_unit || 0), 0);
-                return [order.preset_id?.id, nonDeliveryTotal];
-            }
-        );
         useLayoutEffect(
             () => this.selfOrder.currentOrder.recomputeServiceFees(),
             () => {
@@ -136,7 +127,7 @@ export class CartPage extends Component {
                     (l) => order.uiState.lineChanges[l.uuid] && !l.combo_parent_id && !l.isTipLine()
                 );
         }
-        return lines;
+        return lines.filter((line) => !line.isDeliveryLine);
     }
 
     getLineDisplayQty(line) {
