@@ -37,6 +37,25 @@
                 </div>
             </div>
         </t>
+        <t t-set-slot="belowActions">
+            <div t-if="this.canEditOtherPages" class="o_website_edit_page p-2">
+                <SelectMenu groups="this.pages.groups" value="this.currentPath" required="true"
+                    autoSort="false" fillSearchWithSelection="false"
+                    placeholder.translate="Search a page..."
+                    onOpened.bind="this.loadPages" onSelect.bind="this.selectPage">
+                    <i class="oi oi-fw me-1" data-icon="article" role="none"/>
+                    <t t-out="this.pages.byUrl[this.currentPath]?.name or this.currentPath"/>
+                    <t t-set-slot="choice" t-slot-scope="scope">
+                        <t t-set="page" t-value="this.pages.byUrl[scope.data.value]"/>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="text-truncate" t-out="page.name"/>
+                            <span t-if="!page.isPublished" class="badge rounded-pill border text-body fw-normal">Unpublished</span>
+                            <small class="ms-auto text-muted text-truncate" t-out="scope.data.value"/>
+                        </div>
+                    </t>
+                </SelectMenu>
+            </div>
+        </t>
     </Builder>
 </t>
 

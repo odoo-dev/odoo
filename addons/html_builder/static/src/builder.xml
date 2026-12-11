@@ -13,6 +13,7 @@
                 <t t-if="this.props.slots?.extraActions" t-call-slot="extraActions"/>
             </div>
         </div>
+        <t t-if="this.props.slots?.belowActions" t-call-slot="belowActions"/>
         <div t-if="!this.props.onlyCustomizeTab" class="o_hb_snippets_tabs position-relative">
             <div
                 class="o_hb_snippets_tabs_highlighter position-absolute start-50 h-100 pe-none"

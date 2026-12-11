@@ -72,6 +72,29 @@
         }
     }
 
+    /* SelectMenu comes with a light toggler, the sidebar is dark. */
+    .o_website_edit_page .o_select_menu_toggler {
+        border-color: var(--o-we-bg-lighter) !important;
+        align-items: center;
+        background: none !important;
+        color: inherit;
+
+        .o_select_menu_toggler_slot {
+            display: flex;
+            align-items: center;
+        }
+
+        /* SelectMenu only shows its caret on hover. */
+        .o_select_menu_caret {
+            --o-caret-color: currentColor;
+            display: flex;
+            align-items: center;
+            top: 0;
+            bottom: 0;
+            visibility: visible;
+        }
+    }
+
     .btn {
         --gradient: none;
     }

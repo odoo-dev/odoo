@@ -2,13 +2,14 @@ import { Builder } from "@html_builder/builder";
 import { CORE_PLUGINS, MAIN_PLUGINS } from "@html_builder/core/core_plugins";
 import { removePlugins } from "@html_builder/utils/utils";
 import { closestElement } from "@html_editor/utils/dom_traversal";
-import { Component, onMounted, onWillStart, useProps, t } from "@odoo/owl";
+import { Component, onMounted, onWillStart, proxy, useProps, t } from "@odoo/owl";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
-import { useService } from "@web/core/utils/hooks";
+import { SelectMenu } from "@web/core/select_menu/select_menu";
+import { useBus, useService } from "@web/core/utils/hooks";
 import { useSetupAction } from "@web/search/action_hook";
 import { ThemeTab } from "./plugins/theme/theme_tab";
 import { Plugin } from "@html_editor/plugin";
@@ -19,7 +20,7 @@ import {
     localStorageNoDialogKey,
     TranslatorInfoDialog,
 } from "./translation_components/translatorInfoDialog";
-import { deleteQueryParam } from "@website/utils/misc";
+import { deleteQueryParam, withDraftParam } from "@website/utils/misc";
 import { confirmDraftAction } from "@website/components/dialog/draft_dialog";
 
 // Other Plugins depend on those 2 plugins, but they are not used in translation
@@ -34,7 +35,7 @@ class FakeRemovePlugin extends Plugin {
 
 export class WebsiteBuilder extends Component {
     static template = "website.WebsiteBuilder";
-    static components = { Builder, Dropdown, DropdownItem };
+    static components = { Builder, Dropdown, DropdownItem, SelectMenu };
     props = useProps({
         translation: t.boolean(),
         builderProps: t.object(),
@@ -47,6 +48,12 @@ export class WebsiteBuilder extends Component {
             this.websiteService.websiteRootInstance?.env.services["website_edit"];
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this.pages = proxy({ groups: [], byUrl: {} });
+        if (this.canEditOtherPages) {
+            // the name of the current page is shown before the list is opened
+            this.loadPages();
+        }
+        useBus(this.websiteService.bus, "EDIT-PAGE", ({ detail }) => this.onEditPage(detail));
         useSetupAction({
             beforeUnload: (ev) => this.onBeforeUnload(ev),
             beforeLeave: () => this.onBeforeLeave(),
@@ -73,14 +80,94 @@ export class WebsiteBuilder extends Component {
             : history.pushState(state, "");
     }
 
+    /**
+     * Edits another page of the website, without leaving the editor. The
+     * changes made on the current page are saved in the draft first, so this
+     * is only possible when the website has a draft.
+     *
+     * @param {{ url: string, isHandled: boolean }} request
+     */
+    async onEditPage(request) {
+        const { pathname } = this.websiteService.contentWindow.location;
+        if (
+            !this.canEditOtherPages ||
+            new URL(request.url).pathname === pathname
+        ) {
+            return;
+        }
+        request.isHandled = true;
+        if (
+            this.editor.shared.history.canUndo() &&
+            !(await this.save({ shouldClose: false }))
+        ) {
+            return;
+        }
+        await this.props.builderProps.reloadEditor(withDraftParam(request.url));
+    }
+
+    async loadPages() {
+        if (this.pages.groups.length) {
+            return;
+        }
+        const websiteId = this.websiteService.currentWebsiteId;
+        const [pages, apps] = await Promise.all([
+            this.orm.searchRead(
+                "website.page",
+                [["website_id", "in", [false, websiteId]]],
+                ["name", "url", "is_published", "website_id"],
+                // the page of the website comes after the generic one it replaces
+                { order: "website_id DESC" }
+            ),
+            this.orm.call("website", "get_suggested_controllers", [websiteId]),
+        ]);
+        const byUrl = {};
+        for (const page of pages) {
+            byUrl[page.url] = { name: page.name, isPublished: page.is_published };
+        }
+        const pageUrls = Object.keys(byUrl).sort(
+            (a, b) => (b === "/") - (a === "/") || byUrl[a].name.localeCompare(byUrl[b].name)
+        );
+        const appUrls = [];
+        for (const [name, url] of apps) {
+            if (!(url in byUrl)) {
+                byUrl[url] = { name, isPublished: true };
+                appUrls.push(url);
+            }
+        }
+        // the label is what the search matches
+        const toChoices = (urls) =>
+            urls.map((url) => ({ value: url, label: `${byUrl[url].name} ${url}` }));
+        this.pages.byUrl = byUrl;
+        this.pages.groups = [
+            { label: _t("Pages"), choices: toChoices(pageUrls) },
+            { label: _t("Apps"), choices: toChoices(appUrls) },
+        ].filter((group) => group.choices.length);
+    }
+
+    get canEditOtherPages() {
+        return this.websiteService.isDraftEnabled && !this.props.translation;
+    }
+
+    get currentPath() {
+        return this.websiteService.contentWindow.location.pathname;
+    }
+
+    selectPage(url) {
+        this.onEditPage({ url: new URL(url, window.location.origin).href });
+    }
+
     async discard() {
         await revertPreview(this.editor);
         if (this.editor.shared.history.canUndo()) {
             this.dialog.add(ConfirmationDialog, {
                 title: _t("Discard all changes?"),
-                body: _t(
-                    "Are you sure you want to discard all your changes? Once you do, they're gone for good."
-                ),
+                body: this.websiteService.isDraftEnabled
+                    ? _t(
+                          "The changes of this page that are not saved will be lost. What is already saved in your draft is kept, on this page and on the others."
+                      )
+                    : _t(
+                          "Are you sure you want to discard all your changes? Once you do, they're gone for good."
+                      ),
                 confirmLabel: _t("Discard changes"),
                 cancelLabel: _t("Keep editing"),
                 confirm: () => this.props.builderProps.closeEditor(),
