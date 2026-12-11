@@ -1,4 +1,4 @@
-import { animationFrame, delay, expect, test } from "@odoo/hoot";
+import { animationFrame, delay, describe, expect, test } from "@odoo/hoot";
 import { setupEditor, testEditor } from "../_helpers/editor";
 import { deleteBackward, deleteForward, insertText } from "../_helpers/user_actions";
 import { getContent } from "../_helpers/selection";
@@ -7,6 +7,8 @@ import { expectElementCount } from "../_helpers/ui_expectations";
 import { click } from "@odoo/hoot-dom";
 import { expandToolbar } from "../_helpers/toolbar";
 import { DELAY_TOOLBAR_OPEN } from "@html_editor/main/toolbar/toolbar_plugin";
+
+describe.current.tags("desktop");
 
 test("should merge successive inline code", async () => {
     await testEditor({

@@ -12,6 +12,8 @@ import {
 } from "../_helpers/syntax_highlighting";
 import { MAIN_EMBEDDINGS } from "@html_editor/others/embedded_components/embedding_sets";
 
+describe.current.tags("desktop");
+
 /**
  * content of the "deleteForward" sub suite in editor.test.js
  */

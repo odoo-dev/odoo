@@ -27,6 +27,8 @@ import { getIframeInput } from "./_helpers/iframe_input";
 import { undo } from "./_helpers/user_actions";
 import { DEFAULT_GRADIENT_COLORS } from "@html_editor/components/color_picker/tabs/gradient/color_picker_gradient_tab";
 
+describe.current.tags("desktop");
+
 test("can set foreground color", async () => {
     const { el } = await setupEditor("<p>[test]</p>");
 

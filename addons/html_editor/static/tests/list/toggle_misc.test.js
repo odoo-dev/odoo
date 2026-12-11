@@ -6,6 +6,8 @@ import { expandToolbar } from "../_helpers/toolbar";
 import { getContent } from "../_helpers/selection";
 import { press, queryOne } from "@odoo/hoot-dom";
 
+describe.current.tags("desktop");
+
 async function openListDropdown() {
     await expandToolbar();
     await waitFor(".btn[name='list_selector']");

@@ -24,6 +24,8 @@ import { EmbeddedComponentPlugin } from "@html_editor/others/embedded_component_
 import { ToggleBlockPlugin } from "@html_editor/others/embedded_components/plugins/toggle_block_plugin/toggle_block_plugin";
 import { parseHTML } from "@html_editor/utils/html";
 
+describe.current.tags("desktop");
+
 let embeddedToggleMountedPromise;
 
 function getConfig(components) {

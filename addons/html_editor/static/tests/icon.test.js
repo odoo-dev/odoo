@@ -10,6 +10,8 @@ import { execCommand } from "./_helpers/userCommands";
 import { unformat } from "./_helpers/format";
 import { expandToolbar } from "./_helpers/toolbar";
 
+describe.current.tags("desktop");
+
 async function setupIcon(icon = "local_bar", extraClass = "") {
     extraClass = (icon.startsWith("fa-") ? extraClass : `oi ${extraClass}`).trim();
     const attr =

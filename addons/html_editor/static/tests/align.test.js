@@ -13,6 +13,8 @@ import { expandToolbar } from "./_helpers/toolbar";
 import { getContent } from "./_helpers/selection";
 import { animationFrame, press } from "@odoo/hoot-dom";
 
+describe.current.tags("desktop");
+
 async function openAlignDropdown() {
     await expandToolbar();
     await click(".btn[name='text_align']");

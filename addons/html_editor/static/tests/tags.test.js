@@ -6,6 +6,8 @@ import { insertSpace, insertText, tripleClick, undo } from "./_helpers/user_acti
 import { animationFrame } from "@odoo/hoot-mock";
 import { defineStyle } from "@web/../tests/web_test_helpers";
 
+describe.current.tags("desktop");
+
 function setTag(tagName) {
     return (editor) => editor.shared.dom.setBlock({ tagName });
 }

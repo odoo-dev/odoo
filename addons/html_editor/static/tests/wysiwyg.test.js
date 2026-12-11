@@ -7,6 +7,8 @@ import { expectElementCount } from "./_helpers/ui_expectations";
 import { htmlJoin } from "@web/core/utils/html";
 import { markup } from "@odoo/owl";
 
+describe.current.tags("desktop");
+
 describe("Wysiwyg Component", () => {
     test("Wysiwyg component can be instantiated", async () => {
         const { el } = await setupWysiwyg();

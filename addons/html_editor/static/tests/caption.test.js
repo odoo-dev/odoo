@@ -104,7 +104,7 @@ const getCaptionSpan = (captionId, captionText = "", focused = false, hasSelecti
         focused ? ` o-we-hint-text="Write a caption..."` : ""
     }>${captionText}${hasSelection ? "[]" : ""}</span>`;
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("add a caption to an image and focus it", async () => {
     const captionId = 1;
     await testEditor({
@@ -136,7 +136,7 @@ test("add a caption to an image and focus it", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("add a caption to an image surrounded by text and focus it", async () => {
     const captionId = 1;
     await testEditor({
@@ -166,6 +166,7 @@ test("add a caption to an image surrounded by text and focus it", async () => {
     });
 });
 
+test.tags("desktop");
 test("saving an image with a caption replaces the span with plain text", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -210,7 +211,7 @@ test("saving an image with a caption replaces the span with plain text", async (
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("loading an image with a caption embeds it", async () => {
     const { editor } = await setupEditorWithEmbeddedCaption(`
         <figure>
@@ -225,7 +226,7 @@ test("loading an image with a caption embeds it", async () => {
     expect(editor.document.activeElement).toBe(span);
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("clicking the caption button on an image with a caption doesn't removes the caption", async () => {
     const caption = "Hello";
     await testEditor({
@@ -252,7 +253,7 @@ test("clicking the caption button on an image with a caption doesn't removes the
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("leaving the caption persists its value", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -298,7 +299,7 @@ test("leaving the caption persists its value", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("can't use the powerbox in a caption", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -362,7 +363,7 @@ test("can't use the toolbar in a caption", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("undo in a caption undoes the last caption action then returns to regular editor undo", async () => {
     const caption = "Hello";
     await testEditor({
@@ -425,6 +426,7 @@ test("undo in a caption undoes the last caption action then returns to regular e
     });
 });
 
+test.tags("desktop");
 test("remove an image with a caption", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -482,7 +484,7 @@ const getDeleteImageTestData = () => {
     };
 };
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("remove an image with a caption, using the delete key", async () => {
     const { config, contentBefore, prepareImage, contentAfter } = getDeleteImageTestData();
     await testEditor({
@@ -496,7 +498,7 @@ test("remove an image with a caption, using the delete key", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("remove an image with a caption, using the backspace key", async () => {
     const { config, contentBefore, prepareImage, contentAfter } = getDeleteImageTestData();
     await testEditor({
@@ -510,6 +512,7 @@ test("remove an image with a caption, using the backspace key", async () => {
     });
 });
 
+test.tags("desktop");
 test("replace an image with a caption", async () => {
     onRpc("ir.attachment", "search_read", () => [
         {
@@ -551,6 +554,7 @@ test("replace an image with a caption", async () => {
     });
 });
 
+test.tags("desktop");
 test("remove caption when replacing an image with other media", async () => {
     onRpc("ir.attachment", "search_read", () => [
         {
@@ -584,6 +588,7 @@ test("remove caption when replacing an image with other media", async () => {
     );
 });
 
+test.tags("desktop");
 test("edit caption after replacing image", async () => {
     onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
         {
@@ -633,6 +638,7 @@ test("edit caption after replacing image", async () => {
     });
 });
 
+test.tags("desktop");
 test("after replacing a captioned image, undo should revert to the original image and caption", async () => {
     onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
         {
@@ -677,6 +683,7 @@ test("after replacing a captioned image, undo should revert to the original imag
     });
 });
 
+test.tags("desktop");
 test("add a link to an image with a caption", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -706,7 +713,7 @@ test("add a link to an image with a caption", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("add a caption to an image with a link", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -740,6 +747,7 @@ test("add a caption to an image with a link", async () => {
     });
 });
 
+test.tags("desktop");
 test("add a caption then a link to an image surrounded by text", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -794,6 +802,7 @@ test("add a link then a caption to an image surrounded by text", async () => {
     });
 });
 
+test.tags("desktop");
 test("remove a link from an image with a caption", async () => {
     const caption = "Hello";
     const captionId = 1;
@@ -840,6 +849,7 @@ test("remove a link from an image with a caption", async () => {
     });
 });
 
+test.tags("desktop");
 test("remove a caption from an image with a link", async () => {
     const caption = "Hello";
     const captionId = 1;
@@ -886,6 +896,7 @@ test("remove a caption from an image with a link", async () => {
     });
 });
 
+test.tags("desktop");
 test("previewing an image with a caption shows the caption as title", async () => {
     const { editor } = await setupEditorWithEmbeddedCaption(
         `<img class="img-fluid test-image" src="${base64Img}">`
@@ -914,6 +925,7 @@ test("previewing an image with a caption shows the caption as title", async () =
     expect(titleSpan.textContent).toBe("Hello");
 });
 
+test.tags("desktop");
 test("previewing an image without caption doesn't show the caption as title (even if data-caption exists)", async () => {
     const { editor } = await setupEditorWithEmbeddedCaption(
         `<img class="img-fluid test-image" src="${base64Img}">`
@@ -948,6 +960,7 @@ test("previewing an image without caption doesn't show the caption as title (eve
     expect(titleSpan.textContent).toBe(base64Img.replaceAll("\n", "%0A"));
 });
 
+test.tags("desktop");
 test("should drag and drop image with its caption(1)", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -1007,6 +1020,7 @@ test("should drag and drop image with its caption(1)", async () => {
     );
 });
 
+test.tags("desktop");
 test("should drag and drop image with its caption(2)", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -1060,6 +1074,7 @@ test("should drag and drop image with its caption(2)", async () => {
     );
 });
 
+test.tags("desktop");
 test("should drag and drop image with caption along with selected text", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -1113,6 +1128,7 @@ test("should drag and drop image with caption along with selected text", async (
     );
 });
 
+test.tags("desktop");
 test("should cut an image and its caption as a single embedded figure", async () => {
     const captionId = 1;
     const captionText = "Hello";
@@ -1171,6 +1187,7 @@ test("should cut an image and its caption as a single embedded figure", async ()
     );
 });
 
+test.tags("desktop");
 test("should copy an image along with its caption", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -1210,6 +1227,7 @@ test("should copy an image along with its caption", async () => {
     );
 });
 
+test.tags("desktop");
 test("should properly parse figure without fig caption", async () => {
     const captionId = 1;
     await testEditor({
@@ -1233,6 +1251,7 @@ test("should properly parse figure without fig caption", async () => {
     });
 });
 
+test.tags("desktop");
 test("removing an image caption inside a table should wrap image in a base container", async () => {
     const caption = "Hello";
     await testEditor({
@@ -1278,6 +1297,7 @@ test("removing an image caption inside a table should wrap image in a base conta
     });
 });
 
+test.tags("desktop");
 test("adding an image caption inside a list item should not split a list item", async () => {
     const captionId = 1;
     await testEditor({
@@ -1319,6 +1339,7 @@ test("adding an image caption inside a list item should not split a list item", 
     });
 });
 
+test.tags("desktop");
 test("removing an image caption inside list item should wrap image in a base container", async () => {
     const caption = "Hello";
     await testEditor({
@@ -1352,6 +1373,7 @@ test("removing an image caption inside list item should wrap image in a base con
     });
 });
 
+test.tags("desktop");
 test("Should be able to revert image replace", async () => {
     onRpc("/web/dataset/call_kw/ir.attachment/search_read", () => [
         {
@@ -1407,6 +1429,7 @@ test("Should be able to revert image replace", async () => {
     expect(span.textContent).toBe(captionText);
 });
 
+test.tags("desktop");
 test("should toggle caption on an image with display:block (add and remove caption)", async () => {
     const captionId = 1;
     const { el, editor } = await setupEditorWithEmbeddedCaption(
@@ -1448,6 +1471,7 @@ test("should toggle caption on an image with display:block (add and remove capti
     );
 });
 
+test.tags("desktop");
 test("figure should follow the wrap and size of its captioned image", async () => {
     await setupEditorWithEmbeddedCaption(`
         <figure>
@@ -1476,7 +1500,7 @@ test("figure should follow the wrap and size of its captioned image", async () =
     expect(queryOne("figure").style.width).toBe("");
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("should select whole editable on 'ctrl+a' when image with caption is selected", async () => {
     const captionId = 1;
     await testEditor({
@@ -1505,6 +1529,7 @@ test("should select whole editable on 'ctrl+a' when image with caption is select
     });
 });
 
+test.tags("desktop");
 test("paste inside span should only paste text", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -1539,6 +1564,7 @@ test("paste inside span should only paste text", async () => {
     });
 });
 
+test.tags("desktop");
 test("select all inside span and paste should not create paragraph", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -1579,6 +1605,7 @@ test("select all inside span and paste should not create paragraph", async () =>
     });
 });
 
+test.tags("desktop");
 test("when selecting the text inside o_caption_editable CTRL+B should not format the text", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -1613,6 +1640,7 @@ test("when selecting the text inside o_caption_editable CTRL+B should not format
     });
 });
 
+test.tags("desktop");
 test("When selecting text along with o_caption_editable CTRL+B should format the text outside the figure but not o_caption_editable", async () => {
     const captionId = 1;
     await testEditor({
@@ -1650,6 +1678,7 @@ test("When selecting text along with o_caption_editable CTRL+B should format the
     });
 });
 
+test.tags("desktop");
 test("drop inside span should only drop text", async () => {
     await testEditor({
         config: configWithEmbeddedCaption,
@@ -1691,6 +1720,7 @@ test("drop inside span should only drop text", async () => {
     });
 });
 
+test.tags("desktop");
 test("pressing Enter inside o_caption_editable should do nothing", async () => {
     const captionId = 1;
     const caption = "Hello";
@@ -1740,6 +1770,7 @@ test("pressing Enter inside o_caption_editable should do nothing", async () => {
     });
 });
 
+test.tags("desktop");
 test("should ignore figure without image", async () => {
     const caption = "Quote";
     await testEditor({
@@ -1763,6 +1794,7 @@ test("should ignore figure without image", async () => {
     });
 });
 
+test.tags("desktop");
 test("should ignore figure with multiple images", async () => {
     const caption = "Two Images";
     await testEditor({
@@ -1784,7 +1816,7 @@ test("should ignore figure with multiple images", async () => {
     });
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("loading an image with a caption within a figure nested within a figure embeds it", async () => {
     const { editor } = await setupEditorWithEmbeddedCaption(`
         <figure>

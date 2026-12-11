@@ -10,6 +10,8 @@ import { getContent, setSelection } from "../_helpers/selection";
 
 import { expectElementCount } from "../_helpers/ui_expectations";
 
+describe.current.tags("desktop");
+
 describe("edit directly in editable", () => {
     describe("range collapsed", () => {
         test("should not change the url when a link is not edited (1)", async () => {

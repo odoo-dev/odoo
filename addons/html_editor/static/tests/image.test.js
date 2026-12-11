@@ -17,6 +17,8 @@ import { redo, undo } from "./_helpers/user_actions";
 import { expectElementCount } from "./_helpers/ui_expectations";
 import { getMimetype } from "@html_editor/utils/image";
 
+describe.current.tags("desktop");
+
 const imageHtml = `<p><img class="img-fluid" src="${base64Img}"></p>`;
 const imageP2Html = `<p><img class="img-fluid p-2" src="${base64Img}"></p>`;
 const imageFloatHtml = `<p><img class="img-fluid float-start" src="${base64Img}"></p>`;

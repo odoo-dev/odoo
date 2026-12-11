@@ -12,6 +12,8 @@ import { delay } from "@web/core/utils/concurrency";
 import { ImageCrop } from "@html_editor/main/media/image_crop";
 import { ImageSelector } from "@html_editor/main/media/media_dialog/image_selector";
 
+describe.current.tags("desktop");
+
 test("Can replace an image", async () => {
     onRpc("ir.attachment", "search_read", () => [
         {

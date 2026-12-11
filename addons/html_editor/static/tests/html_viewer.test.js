@@ -1,5 +1,5 @@
 import { HtmlViewer } from "@html_editor/components/html_viewer/html_viewer";
-import { expect, test } from "@odoo/hoot";
+import { describe, expect, test } from "@odoo/hoot";
 import { dblclick, queryOne, waitFor } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
 import { markup } from "@odoo/owl";
@@ -8,6 +8,8 @@ import { registry } from "@web/core/registry";
 import { WebClient } from "@web/webclient/webclient";
 import { base64Img } from "./_helpers/editor";
 import { expectElementCount } from "./_helpers/ui_expectations";
+
+describe.current.tags("desktop");
 
 test(`XML-like self-closing elements are fixed in a standalone HtmlViewer`, async () => {
     await mountWithCleanup(WebClient);

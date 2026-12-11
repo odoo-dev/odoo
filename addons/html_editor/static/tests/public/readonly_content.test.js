@@ -8,6 +8,8 @@ import { location } from "@web/core/browser/browser";
 import { base64Img } from "../_helpers/editor";
 import { expectElementCount } from "../_helpers/ui_expectations";
 
+describe.current.tags("desktop");
+
 setupInteractionWhiteList("html_editor.readonly_content");
 
 describe.current.tags("interaction_dev");

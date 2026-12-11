@@ -20,6 +20,8 @@ import { nodeToTree } from "@html_editor/core/dom_reference_map_plugin";
 import { HISTORY_COMMIT_TYPES } from "@html_editor/core/history_plugin";
 import { NATIVE_MUTATION_TYPES } from "../src/core/dom_observer_plugin";
 
+describe.current.tags("desktop");
+
 describe("reset", () => {
     test("should not add mutations in the current commit from the normalization when calling reset", async () => {
         const TestPlugin = class extends Plugin {

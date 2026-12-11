@@ -172,6 +172,7 @@ function setSelectionInHtmlField(selector = "p", fieldName = "txt") {
     return anchorNode;
 }
 
+test.tags("desktop");
 test("html field in readonly", async () => {
     await mountView({
         type: "form",
@@ -198,6 +199,7 @@ test("html field in readonly", async () => {
     expect(`[name="txt"] .o_readonly`).toHaveInnerHTML("<p>first</p>");
 });
 
+test.tags("desktop");
 test("html field in readonly updated by onchange", async () => {
     await mountView({
         type: "form",
@@ -220,6 +222,7 @@ test("html field in readonly updated by onchange", async () => {
     expect(`[name="txt"] .o_readonly`).toHaveInnerHTML("<p>hello</p>");
 });
 
+test.tags("desktop");
 test("html field in readonly with embedded components", async () => {
     patch(Counter, {
         template: xml`
@@ -286,6 +289,7 @@ test("html field in readonly with embedded components", async () => {
     expect.verifySteps(["destroyed"]);
 });
 
+test.tags("desktop");
 test("html field in readonly with embedded components and editable descendants", async () => {
     const Wrapper = EmbeddedWrapperMixin("editable");
     // patchWithCleanup Array => cleanup keeps the last array entry set to undefined,
@@ -335,6 +339,7 @@ test("html field in readonly with embedded components and editable descendants",
     );
 });
 
+test.tags("desktop");
 test("only external links should always open on a new tab in readonly", async () => {
     Partner._records = [
         {
@@ -391,6 +396,7 @@ test("only external links should always open on a new tab in readonly", async ()
     }
 });
 
+test.tags("desktop");
 test("XML-like self-closing elements are fixed in readonly mode", async () => {
     Partner._records = [
         {
@@ -415,6 +421,7 @@ test("XML-like self-closing elements are fixed in readonly mode", async () => {
     );
 });
 
+test.tags("desktop");
 test("XML-like self-closing elements are fixed in editable mode", async () => {
     Partner._records = [
         {
@@ -439,6 +446,7 @@ test("XML-like self-closing elements are fixed in editable mode", async () => {
     );
 });
 
+test.tags("desktop");
 test("edit and save a html field", async () => {
     onRpc("web_save", ({ args }) => {
         expect(args[1]).toEqual({
@@ -472,6 +480,7 @@ test("edit and save a html field", async () => {
     expect(`.o_form_button_save`).not.toBeVisible();
 });
 
+test.tags("desktop");
 test("edit and save a html field containing JSON as some attribute values should keep the same wysiwyg", async () => {
     patch(Wysiwyg.prototype, {
         setup() {
@@ -510,6 +519,7 @@ test("edit and save a html field containing JSON as some attribute values should
     expect.verifySteps(["web_save"]);
 });
 
+test.tags("desktop");
 test("edit a html field in new form view dialog and close the dialog with 'escape'", async () => {
     await mountViewInDialog({
         type: "form",
@@ -535,6 +545,7 @@ test("edit a html field in new form view dialog and close the dialog with 'escap
     expect(".modal").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("onchange update html field in edition", async () => {
     onRpc("web_save", ({ args }) => {
         expect(args[1]).toEqual({
@@ -561,6 +572,7 @@ test("onchange update html field in edition", async () => {
     expect(".odoo-editor-editable p").toHaveText("hello");
 });
 
+test.tags("desktop");
 test("create new record and load it correctly", async () => {
     class Composer extends models.Model {
         linked_composer_id = fields.Many2one({ relation: "composer" });
@@ -627,6 +639,7 @@ test("create new record and load it correctly", async () => {
     expect(".odoo-editor-editable").toHaveInnerHTML("<p>2</p>");
 });
 
+test.tags("desktop");
 test("edit a html field with `o-contenteditable-true` or `o-contenteditable-false` in its content should not reset the editable value when saving", async () => {
     patch(HtmlField.prototype, {
         updateValue() {
@@ -689,6 +702,7 @@ test("edit a html field with `o-contenteditable-true` or `o-contenteditable-fals
     expect.verifySteps(["update_value", "update_value", "web_save"]);
 });
 
+test.tags("desktop");
 test("blurring an inner contenteditable field by clicking outside should trigger update_value", async () => {
     patch(HtmlField.prototype, {
         updateValue() {
@@ -718,7 +732,7 @@ test("blurring an inner contenteditable field by clicking outside should trigger
     expect.verifySteps(["update_value"]);
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("edit html field and blur multiple time should apply 1 onchange", async () => {
     const def = Promise.withResolvers();
     Partner._onChanges = {
@@ -754,7 +768,7 @@ test("edit html field and blur multiple time should apply 1 onchange", async () 
     expect.verifySteps([]);
 });
 
-test.tags("focus required");
+test.tags("desktop", "focus required");
 test("edit an html field during an onchange", async () => {
     const def = Promise.withResolvers();
     Partner._onChanges = {
@@ -793,6 +807,7 @@ test("edit an html field during an onchange", async () => {
     expect("[name='txt'] .odoo-editor-editable").toHaveInnerHTML("<p>Yop Hello first </p>");
 });
 
+test.tags("desktop");
 test("click on next/previous page", async () => {
     await mountView({
         type: "form",
@@ -813,6 +828,7 @@ test("click on next/previous page", async () => {
     expect(".odoo-editor-editable p:contains(first)").toHaveCount(1);
 });
 
+test.tags("desktop");
 test("edit and switch page", async () => {
     onRpc("web_save", ({ args }) => {
         expect(args[1]).toEqual({
@@ -850,6 +866,7 @@ test("edit and switch page", async () => {
     expect(`.o_form_button_save`).not.toBeVisible();
 });
 
+test.tags("desktop");
 test("discard changes in html field in form", async () => {
     await mountView({
         type: "form",
@@ -878,6 +895,7 @@ test("discard changes in html field in form", async () => {
     expect(`.o_form_button_cancel`).not.toBeVisible();
 });
 
+test.tags("desktop");
 test("undo after discard html field changes in form", async () => {
     await mountView({
         type: "form",
@@ -916,6 +934,7 @@ test("undo after discard html field changes in form", async () => {
     expect(`.o_form_button_cancel`).not.toBeVisible();
 });
 
+test.tags("desktop");
 test("A new MediaDialog after switching record in a Form view should have the correct resId", async () => {
     patch(MediaDialog.prototype, {
         setup() {
@@ -959,6 +978,7 @@ test("A new MediaDialog after switching record in a Form view should have the co
     expect.verifySteps(["partner : 2"]);
 });
 
+test.tags("desktop");
 test("Embed video by pasting video URL", async () => {
     Partner._records = [
         {
@@ -1004,6 +1024,7 @@ test("Embed video by pasting video URL", async () => {
     ).toHaveCount(1);
 });
 
+test.tags("desktop");
 test("Embedded video shouldn't have the 'media_iframe_video' class", async () => {
     const videoId = "nbso3NVz3p8";
     const videoURL = `https://www.youtube.com/watch?v=${videoId}`;
@@ -1036,6 +1057,7 @@ test("Embedded video shouldn't have the 'media_iframe_video' class", async () =>
     expect("div[data-embedded='video']").not.toHaveClass("media_iframe_video");
 });
 
+test.tags("desktop");
 test("isDirty should be false when the content is being transformed by the editor", async () => {
     Partner._records = [
         {
@@ -1059,6 +1081,7 @@ test("isDirty should be false when the content is being transformed by the edito
     expect(`.o_form_button_save`).not.toBeVisible();
 });
 
+test.tags("desktop");
 test("isDirty should not be reset to false if onChange fired between getEditorContent and updateValue", async () => {
     let htmlField;
     const { promise: firstStep, resolve: resolveFirst } = Promise.withResolvers();
@@ -1177,6 +1200,7 @@ test("link preview in Link Popover", async () => {
     });
 });
 
+test.tags("desktop");
 test("html field with a placeholder", async () => {
     Partner._records = [
         {
@@ -1286,6 +1310,7 @@ test("should display overlay on video hover and handle video replacement and rem
     await expectElementCount('div[data-embedded="video"]', 0);
 });
 
+test.tags("desktop");
 test("should preserve vertical video setting when reopening media dialog", async () => {
     const videoId = "nbso3NVz3p8";
     const videoURL = `https://www.youtube.com/watch?v=${videoId}`;
@@ -1345,6 +1370,7 @@ test("should preserve vertical video setting when reopening media dialog", async
     ).toBeChecked();
 });
 
+test.tags("desktop");
 test("MediaDialog contains 'Videos' tab by default in html field", async () => {
     await mountView({
         type: "form",
@@ -1370,6 +1396,7 @@ test("MediaDialog contains 'Videos' tab by default in html field", async () => {
     ]);
 });
 
+test.tags("desktop");
 test("MediaDialog does not contain 'Videos' tab in html field when 'allowVideo' = false", async () => {
     await mountView({
         type: "form",
@@ -1395,6 +1422,7 @@ test("MediaDialog does not contain 'Videos' tab in html field when 'allowVideo' 
     ]);
 });
 
+test.tags("desktop");
 test("MediaDialog does not contain 'Videos' tab when sanitize = true and embedded_components = false", async () => {
     class SanitizePartner extends models.Model {
         _name = "sanitize.partner";
@@ -1427,6 +1455,7 @@ test("MediaDialog does not contain 'Videos' tab when sanitize = true and embedde
     ]);
 });
 
+test.tags("desktop");
 test("MediaDialog does not contain 'Videos' tab when sanitize = true and sanitize_tags = false", async () => {
     class SanitizePartner extends models.Model {
         _name = "sanitize.partner";
@@ -1459,6 +1488,7 @@ test("MediaDialog does not contain 'Videos' tab when sanitize = true and sanitiz
     ]);
 });
 
+test.tags("desktop");
 test("MediaDialog contains 'Videos' tab when sanitize_tags = true and 'allowVideo' = true", async () => {
     class SanitizePartner extends models.Model {
         _name = "sanitize.partner";
@@ -1492,6 +1522,7 @@ test("MediaDialog contains 'Videos' tab when sanitize_tags = true and 'allowVide
     ]);
 });
 
+test.tags("desktop");
 test("'Media' command is available by default", async () => {
     await mountView({
         type: "form",
@@ -1508,6 +1539,7 @@ test("'Media' command is available by default", async () => {
     expect(queryAllTexts(".o-we-command-name")[0]).toBe("Media");
 });
 
+test.tags("desktop");
 test("'Media' command is not available when 'allowImage' = false", async () => {
     await mountView({
         type: "form",
@@ -1524,6 +1556,7 @@ test("'Media' command is not available when 'allowImage' = false", async () => {
     expect(queryAllTexts(".o-we-command-name")).not.toInclude("Media");
 });
 
+test.tags("desktop");
 test("MediaDialog does not contain 'Documents' tab in html field when 'allowMediaDocuments' = false", async () => {
     await mountView({
         type: "form",
@@ -1549,6 +1582,7 @@ test("MediaDialog does not contain 'Documents' tab in html field when 'allowMedi
     ]);
 });
 
+test.tags("desktop");
 test("'Upload a file' command is not available when 'allowFile' = false", async () => {
     await mountView({
         type: "form",
@@ -1607,6 +1641,7 @@ test("'Table wrapper' is not available when 'allowScrollableTables' = false (mob
     await expectElementCount(".o_table_wrapper", 0);
 });
 
+test.tags("desktop");
 test("codeview is not available by default", async () => {
     await mountView({
         type: "form",
@@ -1623,6 +1658,7 @@ test("codeview is not available by default", async () => {
     expect(".o-we-toolbar button[name='codeview']").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("codeview is not available when not in debug mode", async () => {
     await mountView({
         type: "form",
@@ -1639,6 +1675,7 @@ test("codeview is not available when not in debug mode", async () => {
     expect(".o-we-toolbar button[name='codeview']").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("codeview is available when option is active and in debug mode", async () => {
     serverState.debug = "1";
     await mountView({
@@ -1656,6 +1693,7 @@ test("codeview is available when option is active and in debug mode", async () =
     expect(".o-we-toolbar button[name='codeview']").toHaveCount(1);
 });
 
+test.tags("desktop");
 test("enable/disable codeview with editor toolbar", async () => {
     serverState.debug = "1";
     await mountView({
@@ -1685,6 +1723,7 @@ test("enable/disable codeview with editor toolbar", async () => {
     expect("[name='txt'] textarea").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("edit and enable/disable codeview with editor toolbar", async () => {
     serverState.debug = "1";
     onRpc("partner", "web_save", ({ args }) => {
@@ -1730,6 +1769,7 @@ test("edit and enable/disable codeview with editor toolbar", async () => {
     expect("[name='txt'] .odoo-editor-editable").toHaveInnerHTML("<p>Hellofirst </p>");
 });
 
+test.tags("desktop");
 test("edit and save a html field in collaborative should keep the same wysiwyg", async () => {
     patch(Wysiwyg.prototype, {
         setup() {
@@ -1769,6 +1809,7 @@ test("edit and save a html field in collaborative should keep the same wysiwyg",
     expect.verifySteps(["web_save"]);
 });
 
+test.tags("desktop");
 test("deleting a record with a collaborative html field should not broadcast without peers", async () => {
     onRpc("/html_editor/get_ice_servers", () => []);
     onRpc("/html_editor/bus_broadcast", () => expect.step("bus_broadcast"));
@@ -1791,6 +1832,7 @@ test("deleting a record with a collaborative html field should not broadcast wit
     expect.verifySteps([]);
 });
 
+test.tags("desktop");
 test("'checklist' command is not available when 'allowChecklist' = false", async () => {
     await mountView({
         type: "form",
@@ -1807,6 +1849,7 @@ test("'checklist' command is not available when 'allowChecklist' = false", async
     expect(queryAllTexts(".o-we-command-name")).not.toInclude("Checklist");
 });
 
+test.tags("desktop");
 test("'checklist' toolbar option is not available when 'allowChecklist' = false", async () => {
     await mountView({
         type: "form",
@@ -1826,6 +1869,7 @@ test("'checklist' toolbar option is not available when 'allowChecklist' = false"
     expect("button[name='checklist']").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("typing '[] ' does not create a checklist when 'allowChecklist' is false", async () => {
     Partner._records = [
         {
@@ -1847,6 +1891,7 @@ test("typing '[] ' does not create a checklist when 'allowChecklist' is false", 
     expect(queryOne(".odoo-editor-editable")).toHaveInnerHTML("<p>[] </p>");
 });
 
+test.tags("desktop");
 test("should not paste checklist when allowchecklist is false", async () => {
     Partner._records = [
         {
@@ -1880,6 +1925,7 @@ test("should not paste checklist when allowchecklist is false", async () => {
     );
 });
 
+describe.tags("desktop");
 describe("sandbox", () => {
     const recordWithComplexHTML = {
         id: 1,
@@ -2295,6 +2341,7 @@ describe("sandbox", () => {
     });
 });
 
+describe.tags("desktop");
 describe("direction config", () => {
     test("ltr direction", async () => {
         defineParams({
@@ -2347,6 +2394,7 @@ describe("direction config", () => {
     });
 });
 
+describe.tags("desktop");
 describe("save image", () => {
     function pasteFile(editor, file) {
         const clipboardData = new DataTransfer();
@@ -2918,6 +2966,7 @@ describe("translatable", () => {
     });
 });
 
+describe.tags("desktop");
 describe("codeview enabled", () => {
     test("Code view command should be available", async () => {
         await mountView({
@@ -2956,6 +3005,7 @@ describe("codeview enabled", () => {
     });
 });
 
+test.tags("desktop");
 test("should always have a block before a Table of Contents", async () => {
     Partner._records = [
         {
@@ -3013,6 +3063,7 @@ test("should not open icon toolbar when creating table of contents inside a list
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("html field is forced readonly in list views", async () => {
     await mountView({
         type: "list",
@@ -3029,6 +3080,7 @@ test("html field is forced readonly in list views", async () => {
     expect(queryAllTexts(`[name="txt"] .o_readonly`)).toEqual(["first", "second"]);
 });
 
+test.tags("desktop");
 test("should not render xml template as html in specific invalid cases", async () => {
     var values = [
         [`<table><tr><td><t></t></td></tr></table>`, true],
@@ -3044,6 +3096,7 @@ test("should not render xml template as html in specific invalid cases", async (
     }
 });
 
+test.tags("desktop");
 test("embedded file name stays editable after toggling its inline preview twice", async () => {
     patchWithCleanup(HtmlField.prototype, {
         getConfig() {

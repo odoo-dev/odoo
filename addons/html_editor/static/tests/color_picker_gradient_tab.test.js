@@ -1,7 +1,9 @@
-import { test, expect } from "@odoo/hoot";
+import { describe, test, expect } from "@odoo/hoot";
 import { animationFrame, click } from "@odoo/hoot-dom";
 import { ColorPicker } from "@html_editor/components/color_picker/color_picker";
 import { mountWithCleanup } from "@web/../tests/web_test_helpers";
+
+describe.current.tags("desktop");
 
 test("custom gradient must be defined", async () => {
     await mountWithCleanup(ColorPicker, {

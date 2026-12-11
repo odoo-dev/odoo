@@ -5,6 +5,8 @@ import { describe, expect, hover, test } from "@odoo/hoot";
 import { expandToolbar } from "../_helpers/toolbar";
 import { contains } from "@web/../tests/web_test_helpers";
 
+describe.current.tags("desktop");
+
 async function openFontTypeDropdown() {
     await waitFor(".btn[name='font_type']");
     await contains(".btn[name='font_type']").click();

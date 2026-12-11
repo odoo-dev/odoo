@@ -4,6 +4,8 @@ import { setupEditor } from "../_helpers/editor";
 import { expandToolbar } from "../_helpers/toolbar";
 import { animationFrame, hover, press, queryOne, waitFor } from "@odoo/hoot-dom";
 
+describe.current.tags("desktop");
+
 async function openTableBorderDropdown(type) {
     await expandToolbar();
     await contains(`.btn[name='table_border_${type}']`).click();

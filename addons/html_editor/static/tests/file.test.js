@@ -24,6 +24,8 @@ import { nodeSize } from "@html_editor/utils/position";
 import { EmbeddedFilePlugin } from "@html_editor/others/embedded_components/plugins/embedded_file_plugin/embedded_file_plugin";
 import { FilePlugin } from "@html_editor/main/media/file_plugin";
 
+describe.current.tags("desktop");
+
 const configWithEmbeddedFile = {
     includePlugins: [EmbeddedFilePlugin, ...EMBEDDED_COMPONENT_PLUGINS],
     excludePlugins: [FilePlugin],

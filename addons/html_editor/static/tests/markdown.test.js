@@ -4,6 +4,8 @@ import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { base64Img, setupEditor, testEditor } from "./_helpers/editor";
 import { insertSpace, insertText } from "./_helpers/user_actions";
 
+describe.current.tags("desktop");
+
 describe("inline code", () => {
     test("should convert text into inline code (start) (1)", async () => {
         await testEditor({

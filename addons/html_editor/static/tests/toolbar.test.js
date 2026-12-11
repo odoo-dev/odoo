@@ -260,6 +260,7 @@ test("should move focus from toolbar to editable on escape", async () => {
     expect(el).toBeFocused();
 });
 
+test.tags("desktop");
 test("clicking a toolbar button restores the focus to the editable", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
@@ -285,6 +286,7 @@ test("clicking a toolbar button restores the focus to the editable", async () =>
     expect(el).toBeFocused();
 });
 
+test.tags("desktop");
 test("a toolbar button with opensUi does not restore the focus to the editable", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
@@ -375,6 +377,7 @@ test("pressing Escape closes dropdown and returns focus to dropdown button, then
     expect(el).toBeFocused();
 });
 
+test.tags("desktop");
 test("toolbar works: can format bold", async () => {
     const { el } = await setupEditor("<p>test</p>");
     expect(getContent(el)).toBe("<p>test</p>");
@@ -408,7 +411,7 @@ test("bold shortcut should work when focus is on a toolbar button", async () => 
     expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
 });
 
-test.tags("iframe");
+test.tags("desktop", "iframe");
 test("toolbar in an iframe works: can format bold", async () => {
     const { el } = await setupEditor("<p>test</p>", { props: { iframe: true } });
     expect("iframe").toHaveCount(1);
@@ -424,6 +427,7 @@ test("toolbar in an iframe works: can format bold", async () => {
     expect(getContent(el)).toBe("<p><strong>[test]</strong></p>");
 });
 
+test.tags("desktop");
 test("toolbar buttons react to selection change", async () => {
     const { el } = await setupEditor("<p>test some text</p>");
 
@@ -456,6 +460,7 @@ test("toolbar buttons react to selection change", async () => {
     expect(".btn[name='bold']").toHaveClass("active");
 });
 
+test.tags("desktop");
 test("toolbar buttons react to selection change (2)", async () => {
     const { el } = await setupEditor("<p><strong>test [some]</strong> some text</p>");
 
@@ -474,6 +479,7 @@ test("toolbar buttons react to selection change (2)", async () => {
     expect(".btn[name='bold']").toHaveClass("active");
 });
 
+test.tags("desktop");
 test("toolbar list buttons react to selection change", async () => {
     const { el } = await setupEditor("<ul><li>[abc]</li></ul>");
 
@@ -526,6 +532,7 @@ test("toolbar list buttons react to selection change", async () => {
     expect(".btn[name='checklist']").not.toHaveClass("active");
 });
 
+test.tags("desktop");
 test("toolbar link buttons react to selection change", async () => {
     const { el } = await setupEditor("<p>th[is is a] <a>link</a> test!</p>");
 
@@ -575,6 +582,7 @@ test("move focus in list dropdown on Tab, Escape returns focus to dropdown butto
     expect(el).toBeFocused();
 });
 
+test.tags("desktop");
 test("toolbar unlink button should be disabled when link is unremovable", async () => {
     await setupEditor('<p>a<a class="oe_unremovable" href="http://test.test/">bc[d]</a>e</p>');
     await waitFor(".o-we-toolbar");
@@ -584,6 +592,7 @@ test("toolbar unlink button should be disabled when link is unremovable", async 
     expect(".btn[name='unlink']").toHaveClass("disabled");
 });
 
+test.tags("desktop");
 test("toolbar format buttons should react to format change", async () => {
     await setupEditor(
         `<div class="o-paragraph">[\ufeff<a href="http://test.com">\ufefftest.com\ufeff</a>\ufeff&nbsp;]</div>`
@@ -595,6 +604,7 @@ test("toolbar format buttons should react to format change", async () => {
     expect(".btn[name='bold']").toHaveClass("active");
 });
 
+test.tags("desktop");
 test("toolbar format buttons should react to format change across blocks (with whitespace)", async () => {
     await setupEditor(`
         <p>[abc</p>
@@ -607,12 +617,14 @@ test("toolbar format buttons should react to format change across blocks (with w
     expect(".btn[name='bold']").toHaveClass("active");
 });
 
+test.tags("desktop");
 test("toolbar disable link button when selection cross blocks", async () => {
     await setupEditor("<div>[<div>a<p>b</p></div>]</div>");
     await waitFor(".o-we-toolbar");
     expect(".btn[name='link']").toHaveClass("disabled");
 });
 
+test.tags("desktop");
 test("toolbar disable link button when table cells are selected", async () => {
     await setupEditor(`
         <table class="table table-bordered o_table">
@@ -632,6 +644,7 @@ test("toolbar disable link button when table cells are selected", async () => {
     expect(".btn[name='link']").toHaveClass("disabled");
 });
 
+test.tags("desktop");
 test("toolbar enable link button when selection has only link", async () => {
     await setupEditor(`<p>[<a href="test.com">test.com</a>]</p>`);
 
@@ -639,6 +652,7 @@ test("toolbar enable link button when selection has only link", async () => {
     expect(".btn[name='link']").not.toHaveClass("disabled");
 });
 
+test.tags("desktop");
 test("toolbar works: can select font", async () => {
     const { el } = await setupEditor("<p>test</p>");
     expect(getContent(el)).toBe("<p>test</p>");
@@ -655,6 +669,7 @@ test("toolbar works: can select font", async () => {
     expect(".o-we-toolbar .btn[name='font_type']").toHaveText("Header 2");
 });
 
+test.tags("desktop");
 test("toolbar works: show the right font name", async () => {
     const { editor } = await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");
@@ -680,6 +695,7 @@ test("toolbar works: show the right font name", async () => {
     }
 });
 
+test.tags("desktop");
 test("toolbar works: show the right font name after undo", async () => {
     const { el } = await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");
@@ -699,6 +715,7 @@ test("toolbar works: show the right font name after undo", async () => {
     expect(".o-we-toolbar .btn[name='font_type']").toHaveText("Header 2");
 });
 
+test.tags("desktop");
 test("toolbar works: can select font size", async () => {
     const { el } = await setupEditor("<p>test</p>");
     expect(getContent(el)).toBe("<p>test</p>");
@@ -736,6 +753,7 @@ test("toolbar works: can select font size", async () => {
     expect(fontSizeInputEl).toHaveValue(oSmallSize);
 });
 
+test.tags("desktop");
 test("toolbar works: change font size correctly when closest block element has already font size class", async () => {
     const { el } = await setupEditor(`<h2 class="h3-fs">abc <strong>def [ghi]</strong></h2>`);
     const style = getHtmlStyle(document);
@@ -766,6 +784,7 @@ test("toolbar works: change font size correctly when closest block element has a
     expect(fontSizeInputEl).toHaveValue(h1Size);
 });
 
+test.tags("desktop");
 test("toolbar font size selector reflects heading size after remove format", async () => {
     const { el } = await setupEditor(`<h2 class="display-3-fs">[heading 2]</h2>`);
     await expandToolbar();
@@ -790,6 +809,7 @@ test("toolbar font size selector reflects heading size after remove format", asy
     expect(inputEl).toHaveValue(getFontSizeFromVar("h2-font-size"));
 });
 
+test.tags("desktop");
 test("toolbar font size selector reflects default size with o_default_font_size class", async () => {
     await setupEditor(
         '<p class="display-3-fs">abc <span class="o_default_font_size">[def]</span> ghi</p>'
@@ -810,6 +830,7 @@ test("toolbar font size selector reflects default size with o_default_font_size 
     expect(inputEl).toHaveValue(getFontSizeFromVar("font-size-base"));
 });
 
+test.tags("desktop");
 test("toolbar works: apply custom font size on a selection inside block default class", async () => {
     const { el } = await setupEditor(
         '<h2 class="display-3-fs">abc <span class="h2">d[e]f</span> ghi</h2>'
@@ -830,6 +851,7 @@ test("toolbar works: apply custom font size on a selection inside block default 
     );
 });
 
+test.tags("desktop");
 test("toolbar works: show the correct text alignment", async () => {
     const { el } = await setupEditor("<p>[test</p><p>]<br></p>");
     await expandToolbar();
@@ -845,6 +867,7 @@ test("toolbar works: show the correct text alignment", async () => {
     );
 });
 
+test.tags("desktop");
 test("toolbar works: show the correct text alignment after undo/redo", async () => {
     const { el } = await setupEditor("<p>[test]</p>");
     await expandToolbar();
@@ -1045,6 +1068,7 @@ test("should allow font size up to 144px in editor", async () => {
     expect(fontSizeInputEl).toHaveValue(144);
 });
 
+test.tags("desktop");
 test("toolbar works: font size dropdown closes on Enter and Escape key press", async () => {
     await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");
@@ -1157,6 +1181,7 @@ test("toolbar should not open on keypress tab inside table", async () => {
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("toolbar open on single selected cell in table", async () => {
     const contentBefore = unformat(`
         <div class="o_table_wrapper"><table class="table table-bordered o_table">
@@ -1200,6 +1225,7 @@ test("toolbar open on single selected cell in table", async () => {
     await expectElementCount(".o-we-toolbar", 1);
 });
 
+test.tags("desktop");
 test("toolbar opens when selecting table header cells", async () => {
     await setupEditor(`
         <table class="table table-bordered o_table">
@@ -1246,6 +1272,7 @@ test("Position toolbar correctly on table selection", async () => {
     expect([toolbarRect.left, toolbarRect.bottom]).toMatch([cellRect.left, cellRect.top]);
 });
 
+test.tags("desktop");
 test("should select table single cell when entire content is selected via mouse movement", async () => {
     const content = unformat(`
         <table class="table table-bordered o_table" style="width: 250px;">
@@ -1319,6 +1346,7 @@ test("should select table single cell when entire content is selected via mouse 
     await expectElementCount(".o-we-toolbar", 1);
 });
 
+test.tags("desktop");
 test("should select table single formatted cell when entire content is selected via mouse movement", async () => {
     const content = unformat(`
         <table class="table table-bordered o_table" style="width: 250px;">
@@ -1429,6 +1457,7 @@ test("toolbar should close on keypress tab inside table", async () => {
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("toolbar works: show the correct vertical alignment", async () => {
     const { el } = await setupEditor(
         unformat(`
@@ -1477,6 +1506,7 @@ test("toolbar works: show the correct vertical alignment", async () => {
     );
 });
 
+test.tags("desktop");
 test("toolbar works: show the correct vertical alignment after undo/redo", async () => {
     const { el } = await setupEditor(
         unformat(`
@@ -1563,12 +1593,14 @@ test("toolbar works: show the correct vertical alignment after undo/redo", async
     );
 });
 
+test.tags("desktop");
 test("toolbar buttons shouldn't be active without text node in the selection", async () => {
     await setupEditor("<div>[<p><br></p>]</div>");
     await waitFor(".o-we-toolbar");
     expect(".o-we-toolbar .btn.active").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("toolbar behave properly if selection has no range", async () => {
     const { el } = await setupEditor("<p>test</p>");
 
@@ -1583,6 +1615,7 @@ test("toolbar behave properly if selection has no range", async () => {
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("toolbar correctly show namespace button group and stop showing when namespace change", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
@@ -1614,6 +1647,7 @@ test("toolbar correctly show namespace button group and stop showing when namesp
     await expectElementCount(".o-we-toolbar .btn-group[name='test_group']", 0);
 });
 
+test.tags("desktop");
 test("toolbar does not evaluate isActive when namespace does not match", async () => {
     const { promise: isActivePromise, resolve: resolveIsActive } = Promise.withResolvers();
     class TestPlugin extends Plugin {
@@ -1655,6 +1689,7 @@ test("toolbar does not evaluate isActive when namespace does not match", async (
     expect.verifySteps(["image format evaluated"]);
 });
 
+describe.tags("desktop");
 describe("compact toolbar", () => {
     test("toolbar opens in 'compact' namespace by default", async () => {
         await setupEditor("<p>[test]</p>");
@@ -1793,6 +1828,7 @@ test("expanded toolbar reopens in 'compact' namespace by default after closing",
     expect(".o-we-toolbar").toHaveAttribute("data-namespace", "compact");
 });
 
+test.tags("desktop");
 test("toolbar items without namespace default to 'expanded'", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
@@ -1821,6 +1857,7 @@ test("toolbar items without namespace default to 'expanded'", async () => {
     expect(".o-we-toolbar .btn[name='test_btn']").toHaveCount(1);
 });
 
+test.tags("desktop");
 test("toolbar should open with image namespace the selection spans an image and whitespace", async () => {
     const { el } = await setupEditor(`<p>[abc]</p>`);
     // Make sure we start with a compact toolbar so we know that at the end when
@@ -1850,6 +1887,7 @@ test("toolbar should not be visible for collapsed selection after image", async 
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("plugins can create buttons with text in toolbar", async () => {
     class TestPlugin extends Plugin {
         static id = "TestPlugin";
@@ -1874,6 +1912,7 @@ test("plugins can create buttons with text in toolbar", async () => {
     expect("button[name='test_btn']").toHaveText("Text button");
 });
 
+test.tags("desktop");
 test("toolbar buttons should have rounded corners at the edges of a group", async () => {
     await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");
@@ -1908,6 +1947,7 @@ test("toolbar buttons should have rounded corners at the edges of a group", asyn
     }
 });
 
+test.tags("desktop");
 test("toolbar buttons should have title attribute", async () => {
     await setupEditor("<ul><li>[abc]</li></ul>");
     const toolbar = await waitFor(".o-we-toolbar");
@@ -1955,6 +1995,7 @@ test("toolbar buttons should have title attribute with translated text", async (
     }
 });
 
+test.tags("desktop");
 test("toolbar button titles show the shortcut with the macOS key names", async () => {
     mockUserAgent("mac");
     await setupEditor("<p><strong>[test]</strong></p>");
@@ -2088,6 +2129,7 @@ test("should not close image cropper while loading media", async () => {
     await waitForNone('.btn:contains("Discard")', { timeout: 1500 });
 });
 
+test.tags("desktop");
 test("toolbar shouldn't be visible if namespace === disabled", async () => {
     const { el } = await setupEditor("<p>[test]<img></p>", {
         config: {
@@ -2509,6 +2551,7 @@ describe("history", () => {
     });
 });
 
+test.tags("desktop");
 test("toolbar update should be run only once", async () => {
     let counter = 0;
     patchWithCleanup(ToolbarPlugin.prototype, {
@@ -2526,6 +2569,7 @@ test("toolbar update should be run only once", async () => {
     expect(counter).toBe(1);
 });
 
+test.tags("desktop");
 test("toolbar strikethrough buttons should not be active when checked list is strikethrough using o_checked class", async () => {
     const { el } = await setupEditor(
         '<ul class="o_checklist"><li class="o_checked">[test]</li></ul>'
@@ -2656,6 +2700,7 @@ test("toolbar should not be displayed when only invisible nodes are selected", a
     await expectElementCount(".o-we-toolbar", 0);
 });
 
+test.tags("desktop");
 test("should highlight text color button on color picker opened", async () => {
     await setupEditor(`<div><p>[abc]</p></div>`);
     await waitFor(".o-we-toolbar");
@@ -2666,6 +2711,7 @@ test("should highlight text color button on color picker opened", async () => {
     expect(".o-select-color-foreground").toHaveClass("active");
 });
 
+test.tags("desktop");
 test("formats should be enabled when inline code selected", async () => {
     await setupEditor(`<div class="o-paragraph">[ab<code class="o_inline_code">code</code>]</div>`);
     await expectElementCount(".o-we-toolbar", 1);
@@ -2680,6 +2726,7 @@ test("formats should be enabled when inline code selected", async () => {
     expect("strong").toHaveCount(0);
 });
 
+test.tags("desktop");
 test("font size class should be preserved when replacing HTML element text", async () => {
     const { el, editor } = await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");
@@ -2697,6 +2744,7 @@ test("font size class should be preserved when replacing HTML element text", asy
     expect(getContent(el)).toBe(`<p><span class="h2-fs">a[]</span></p>`);
 });
 
+test.tags("desktop");
 test("font-size should be preserved when replacing HTML element text", async () => {
     const { el, editor } = await setupEditor("<p>[test]</p>");
     await waitFor(".o-we-toolbar");

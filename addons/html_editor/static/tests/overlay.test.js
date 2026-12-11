@@ -21,6 +21,8 @@ import { Wysiwyg } from "@html_editor/wysiwyg";
 import { insertText } from "./_helpers/user_actions";
 import { getScrollContainer } from "@html_editor/core/overlay";
 
+describe.current.tags("desktop");
+
 class Test extends models.Model {
     name = fields.Char();
     txt = fields.Html();

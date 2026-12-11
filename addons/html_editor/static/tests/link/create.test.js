@@ -9,6 +9,8 @@ import { getContent, setSelection } from "../_helpers/selection";
 import { expectElementCount } from "../_helpers/ui_expectations";
 import { insertLineBreak, insertText, splitBlock, undo } from "../_helpers/user_actions";
 
+describe.current.tags("desktop");
+
 describe("link creation by powerbox", () => {
     test("click on link command in powerbox should not (yet) create a link element and open the linkpopover", async () => {
         const { editor, el } = await setupEditor("<p>ab[]</p>");

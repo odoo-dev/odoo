@@ -18,6 +18,8 @@ import { parseHTML } from "@html_editor/utils/html";
 import { oeTab } from "./_helpers/tabs";
 import { expectElementCount } from "./_helpers/ui_expectations";
 
+describe.current.tags("desktop");
+
 // Press a key combination, then wait for useEffect to kick in.
 const pressAndWait = async (...args) => {
     await press(...args);

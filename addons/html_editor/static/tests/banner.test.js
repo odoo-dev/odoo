@@ -1,6 +1,7 @@
 import {
     animationFrame,
     click,
+    describe,
     expect,
     manuallyDispatchProgrammaticEvent,
     press,
@@ -20,6 +21,8 @@ import {
     undo,
 } from "./_helpers/user_actions";
 import { execCommand } from "./_helpers/userCommands";
+
+describe.current.tags("desktop");
 
 preloadBundle("web.assets_emoji");
 

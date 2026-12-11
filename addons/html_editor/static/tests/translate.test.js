@@ -1,4 +1,4 @@
-import { expect, test } from "@odoo/hoot";
+import { describe, expect, test } from "@odoo/hoot";
 import { press, waitFor } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
 import { contains, onRpc, serverState } from "@web/../tests/web_test_helpers";
@@ -10,6 +10,8 @@ import { getContent } from "./_helpers/selection";
 import { TranslatePlugin } from "@html_editor/main/translate/translate_plugin";
 import { expandToolbar } from "./_helpers/toolbar";
 import { execCommand } from "./_helpers/userCommands";
+
+describe.current.tags("desktop");
 
 const TRANSLATE_DIALOG_TITLE = "Translate";
 

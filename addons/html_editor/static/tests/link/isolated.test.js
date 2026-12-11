@@ -11,6 +11,8 @@ import { isBlock } from "@html_editor/utils/blocks";
 import { onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { QWebPlugin } from "@html_editor/others/qweb_plugin";
 
+describe.current.tags("desktop");
+
 test("should pad a link with ZWNBSPs and add visual indication", async () => {
     await testEditor({
         contentBefore: '<p>a<a href="http://test.test/">b</a>c</p>',
