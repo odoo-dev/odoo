@@ -460,6 +460,102 @@ class TestTaxesDownPaymentSale(TestTaxCommonSale, TestTaxesDownPayment):
                 {'tax_ids': [],                     'amount_currency': 966.0,       'balance': 483.0},
             ])
 
+
+
+    # TDD test for the following complex case :
+    # - Create a sale order with multiple product lines belonging to multiple accounts.
+    # - Create a down payment invoice in foreign currency.
+    # - Create the final invoice in foreign currency.
+    # - Everything must resolve correctly (down payment account to 0, correct taxes, correct receivable)
+    def test_down_payment_invoice_foreign_currency_multiple_accounts(self):
+        self.skipTest("This test is WIP and is meant for TDD flow - Not working yet.")
+
+        # Creating test accounts
+        revenue_account_1 = self.company_data['default_account_revenue']
+        revenue_account_2 = revenue_account_1.copy()
+        tax_account = self.company_data['default_account_tax_sale']
+        receivable = self.company_data['default_account_receivable']
+
+        # Creating test products on different accounts
+        product_1 = self.company_data['product_order_cost']
+        product_1.property_account_income_id = revenue_account_1
+        product_2 = self.company_data['product_order_sales_price']
+        product_2.property_account_income_id = revenue_account_2
+
+        # Generate tax
+        tax_10 = self.percent_tax(10.0)
+        tax_10.invoice_repartition_line_ids.account_id = tax_account
+
+        # Creating the sale order
+        so = self.env['sale.order'].create({
+            'partner_id': self.partner_a.id,
+            'currency_id': self.other_currency.id,
+            'pricelist_id': self.foreign_currency_pricelist.id,
+            'order_line': [
+                Command.create({
+                    'name': 'line_1',
+                    'product_id': product_1.id,
+                    'price_unit': 1000.0,
+                    'tax_ids': [Command.set(tax_10.ids)],
+                }),
+                Command.create({
+                    'name': 'line_2',
+                    'product_id': product_2.id,
+                    'price_unit': 2000.0,
+                    'tax_ids': [Command.set(tax_10.ids)],
+                }),
+            ],
+        })
+        so.action_confirm()
+        self.assertRecordValues(so, [{
+            'amount_untaxed': 3000.0,
+            'amount_tax': 300.0,
+            'amount_total': 3300.0,
+        }])
+
+        # Create a down payment invoice of 20% at previous date
+        with freeze_time('2016-01-01'):
+            wizard = (
+                self.env['sale.advance.payment.inv']
+                .with_context(active_model=so._name, active_ids=so.ids)
+                .create({
+                    'advance_payment_method': 'percentage',
+                    'amount': 20,
+                })
+            )
+            action_values = wizard.create_invoices()
+
+            dp_invoice = self.env['account.move'].browse(action_values['res_id'])
+            dp_invoice.action_post()
+            self.assertRecordValues(dp_invoice, [{
+                'amount_untaxed': 600.0,
+                'amount_tax': 60.0,
+                'amount_total': 660.0,
+            }])
+
+        # Create the final invoice at a later date
+        with freeze_time('2017-01-01'):
+            wizard = (
+                self.env['sale.advance.payment.inv']
+                .with_context(active_model=so._name, active_ids=so.ids)
+                .create({'advance_payment_method': 'delivered'})
+            )
+            action_values = wizard.create_invoices()
+
+            final_invoice = self.env['account.move'].browse(action_values['res_id'])
+            final_invoice.action_post()
+            self.assertRecordValues(final_invoice, [{
+                'amount_untaxed': so.amount_untaxed - dp_invoice.amount_untaxed,
+                'amount_tax': so.amount_tax - dp_invoice.amount_tax,
+                'amount_total': so.amount_total - dp_invoice.amount_total,
+            }])
+
+            # Final assertion :
+            # ...
+            # (WIP)
+
+
+
     def test_down_payment_invoice_then_refunded_then_invoiced_again(self):
         product = self.company_data['product_order_cost']
         tax_15 = self.percent_tax(15.0)
