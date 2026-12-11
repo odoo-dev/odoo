@@ -10,8 +10,13 @@
     grid-area: search;
 }
 
-.item {
-    grid-area: pagination;
+/* Width from the free space, not from the facets, so they wrap inside the
+   search bar instead of squeezing the status and preset buttons. */
+@media (min-width: 576px) {
+    .ticket-screen .pos-search-bar {
+        flex-basis: 0;
+        min-width: 15rem;
+    }
 }
 
 .table > :not(caption) > * > * {

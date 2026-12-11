@@ -111,20 +111,27 @@ describe("getFilteredOrderList", () => {
         expect(activeResult.length).toBe(2);
         expect(activeResult[0].pos_reference).toBe("O-01");
         expect(activeResult[1].pos_reference).toBe("O-02");
+    });
 
-        screen.state.filter = "ONGOING";
-        const ongoingResult = screen.getFilteredOrderList();
-        expect(ongoingResult.length).toBe(1);
-        expect(ongoingResult[0].pos_reference).toBe("O-01");
+    test("TIPPING filter keeps the orders waiting for a tip", async () => {
+        const store = await setupPosEnv();
+        const screen = await mountWithCleanup(TicketScreen);
 
-        screen.state.filter = "PAYMENT";
-        const paymentResult = screen.getFilteredOrderList();
-        expect(paymentResult.length).toBe(1);
-        expect(paymentResult[0].pos_reference).toBe("O-02");
+        makeOrder(store, {
+            pos_reference: "O-01",
+            state: "draft",
+            getScreenData: () => ({ name: "ProductScreen" }),
+        });
+        makeOrder(store, {
+            pos_reference: "O-02",
+            state: "paid",
+            getScreenData: () => ({ name: "TipScreen" }),
+        });
 
-        screen.state.filter = "RECEIPT";
-        const receiptResult = screen.getFilteredOrderList();
-        expect(receiptResult.length).toBe(0);
+        screen.state.filter = "TIPPING";
+        const result = screen.getFilteredOrderList();
+        expect(result.length).toBe(1);
+        expect(result[0].pos_reference).toBe("O-02");
     });
 
     test("search.searchTerm", async () => {
@@ -225,16 +232,16 @@ describe("getFilteredOrderList", () => {
         expect(result[1].pos_reference).toBe("O-02");
     });
 
-    test("pagination", async () => {
+    test("sort order", async () => {
         const store = await setupPosEnv();
         const screen = await mountWithCleanup(TicketScreen);
 
         const now = DateTime.now();
         // ACTIVE_ORDERS sorts ascending (oldest first); SYNCED/CANCELLED sort descending (newest first)
         const configs = [
-            { state: "draft", prefix: "A", filter: "ACTIVE_ORDERS", page2Ref: "A-03" },
-            { state: "cancel", prefix: "C", filter: "CANCELLED", page2Ref: "C-01" },
-            { state: "paid", prefix: "S", filter: "SYNCED", page2Ref: "S-01" },
+            { state: "draft", prefix: "A", filter: "ACTIVE_ORDERS", lastRef: "A-03" },
+            { state: "cancel", prefix: "C", filter: "CANCELLED", lastRef: "C-01" },
+            { state: "paid", prefix: "S", filter: "SYNCED", lastRef: "S-01" },
         ];
 
         for (const { state, prefix } of configs) {
@@ -247,19 +254,11 @@ describe("getFilteredOrderList", () => {
             }
         }
 
-        screen.state.nbrByPage = 2;
-
-        for (const { filter, page2Ref } of configs) {
+        for (const { filter, lastRef } of configs) {
             screen.state.filter = filter;
-
-            screen.state.page = 1;
-            const page1 = screen.getFilteredOrderList();
-            expect(page1.length).toBe(2);
-
-            screen.state.page = 2;
-            const page2 = screen.getFilteredOrderList();
-            expect(page2.length).toBe(1);
-            expect(page2[0].pos_reference).toBe(page2Ref);
+            const orders = screen.getFilteredOrderList();
+            expect(orders.length).toBe(3);
+            expect(orders[2].pos_reference).toBe(lastRef);
         }
     });
 });
@@ -332,28 +331,43 @@ test("getStatus", async () => {
     expect(screen.getStatus(order)).toBe("Payment");
 });
 
-test("_getOrderStates", async () => {
+test("_getStatusTabs", async () => {
     const store = await setupPosEnv();
     const screen = await mountWithCleanup(TicketScreen);
 
     store.config.set_tip_after_payment = false;
-    const expectedNoTip = new Map([
-        ["ACTIVE_ORDERS", { text: "Active" }],
-        ["ONGOING", { text: "Ongoing", indented: true }],
-        ["PAYMENT", { text: "Payment", indented: true }],
-        ["CANCELLED", { text: "Cancelled" }],
+    expect(screen._getStatusTabs()).toEqual([
+        { key: "ACTIVE_ORDERS", text: "Ongoing" },
+        { key: "SYNCED", text: "Paid" },
+        { key: "CANCELLED", text: "Cancelled" },
     ]);
-    expect(screen._getOrderStates()).toEqual(expectedNoTip);
 
     store.config.set_tip_after_payment = true;
-    const expectedWithTip = new Map([
-        ["ACTIVE_ORDERS", { text: "Active" }],
-        ["ONGOING", { text: "Ongoing", indented: true }],
-        ["OPEN", { text: "Open", indented: true }],
-        ["TIPPING", { text: "Tipping", indented: true }],
-        ["CANCELLED", { text: "Cancelled" }],
+    expect(screen._getStatusTabs()).toEqual([
+        { key: "ACTIVE_ORDERS", text: "Ongoing" },
+        { key: "TIPPING", text: "Tipping" },
+        { key: "SYNCED", text: "Paid" },
+        { key: "CANCELLED", text: "Cancelled" },
     ]);
-    expect(screen._getOrderStates()).toEqual(expectedWithTip);
+});
+
+test("getStatusTabCount", async () => {
+    const store = await setupPosEnv();
+    const screen = await mountWithCleanup(TicketScreen);
+
+    makeOrder(store, { state: "draft" });
+    makeOrder(store, { state: "paid", getScreenData: () => ({ name: "TipScreen" }) });
+    makeOrder(store, { state: "paid" });
+
+    expect(screen.getStatusTabCount("ACTIVE_ORDERS")).toBe(2);
+    expect(screen.getStatusTabCount("TIPPING")).toBe(0);
+
+    screen.state.filter = "TIPPING";
+    expect(screen.getStatusTabCount("ACTIVE_ORDERS")).toBe(0);
+    expect(screen.getStatusTabCount("TIPPING")).toBe(1);
+
+    screen.state.filter = "SYNCED";
+    expect(screen.getStatusTabCount("SYNCED")).toBe(0);
 });
 
 test("getStatusDecoration", async () => {
@@ -391,6 +405,30 @@ test("_updateSyncedOrders", async () => {
     await screen._updateSyncedOrders();
     expect(capturedCalls.length).toBe(2);
     expect(capturedCalls[1]).toBe("cancelled");
+
+    await screen._updateSyncedOrders();
+    expect(capturedCalls.length).toBe(2);
+});
+
+test("_computeSyncedOrdersDomain: same field is or-ed, fields and preset are and-ed", async () => {
+    const store = await setupPosEnv();
+    const screen = await mountWithCleanup(TicketScreen);
+
+    screen.state.search = [
+        { fieldName: "RECEIPT_NUMBER", searchTerm: "A" },
+        { fieldName: "RECEIPT_NUMBER", searchTerm: "B" },
+        { fieldName: "PARTNER", searchTerm: "C" },
+    ];
+    screen.state.selectedPreset = store.models["pos.preset"].get(1);
+    expect(screen._computeSyncedOrdersDomain()).toEqual([
+        "&",
+        "&",
+        "|",
+        ["pos_reference", "ilike", "%A%"],
+        ["pos_reference", "ilike", "%B%"],
+        ["partner_id.complete_name", "ilike", "%C%"],
+        ["preset_id", "=", 1],
+    ]);
 });
 
 test("isOrderSynced", async () => {

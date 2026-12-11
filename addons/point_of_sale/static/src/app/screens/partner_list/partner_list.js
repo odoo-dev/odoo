@@ -105,7 +105,7 @@ export class PartnerList extends Component {
                 searchTerm: partner.name,
                 partnerId: partner.id,
             },
-            filter: partnerHasActiveOrders ? "" : "SYNCED",
+            filter: partnerHasActiveOrders ? "ACTIVE_ORDERS" : "SYNCED",
         };
         this.pos.navigate("TicketScreen", { stateOverride });
     }

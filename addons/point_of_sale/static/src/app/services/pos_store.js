@@ -133,7 +133,6 @@ export class PosStore extends WithLazyGetterTrap {
         this.screenState = {
             ticketScreen: {
                 offsetByDomain: {},
-                totalCount: 0,
             },
             partnerList: {
                 offsetBySearch: {},
