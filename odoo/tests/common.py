@@ -1713,6 +1713,7 @@ class ChromeBrowser:
         self.throttling_factor = 1
         self.name = name
         self.parent = parent
+        self.headless = parent.headless if parent else headless
         self.target_id = None
         self._logger = test_case._logger.getChild(name) if name else test_case._logger
         self.test_case = test_case
@@ -2241,6 +2242,10 @@ class ChromeBrowser:
         # current version modifies the args in place which could and should
         # probably be improved
         if args:
+            if self.headless and any('objectId' in arg for arg in args):
+                # only their description is used, the inspector keeps them alive
+                # (kept in watch mode, to inspect them in the DevTools)
+                self._websocket_send('Runtime.discardConsoleEntries')
             arg0, args = str(self._from_remoteobject(args[0])), args[1:]
         else:
             arg0, args = '', []
