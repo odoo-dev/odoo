@@ -142,8 +142,7 @@ class PrefetchRelational(Iterable):
     """ A prefetch object for the values of a relational field. """
     __slots__ = ('_fallback', '_field', '_records')
 
-    def __init__(self, field, records, fallback=()):
-        self._fallback = fallback
+    def __init__(self, field, records):
         self._field = field
         self._records = records
 
@@ -159,9 +158,6 @@ class PrefetchRelational(Iterable):
 
     def __iter__(self):
         field_cache = self._field._get_cache(self._records.env)
-        if not field_cache:
-            yield from self._fallback
-            return
         if self._field.type == 'many2one':
             for id_ in self._records._prefetch_ids:
                 if (coid := field_cache.get(id_)) is not None:
