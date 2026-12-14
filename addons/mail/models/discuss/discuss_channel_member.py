@@ -335,9 +335,9 @@ class DiscussChannelMember(models.Model):
         res.guest_id.invalidate_recordset(["channel_ids"])
         # Always link members to parent channels as well. Member list should be
         # kept in sync.
-        for member in res:
-            if parent := member.channel_id.parent_channel_id:
-                parent._add_members(partners=member.partner_id, guests=member.guest_id)
+        for parent, members in res.grouped(lambda m: m.channel_id.parent_channel_id).items():
+            if parent:
+                parent._add_members(partners=members.partner_id, guests=members.guest_id)
         for channel, members in name_members_by_channel.items():
             if channel.channel_name_member_ids == members:
                 continue
@@ -416,25 +416,20 @@ class DiscussChannelMember(models.Model):
     def unlink(self):
         # sudo: discuss.channel.rtc.session - cascade unlink of sessions for self member
         self.sudo().rtc_session_ids.unlink()  # ensure unlink overrides are applied
+        members_by_channel = self.grouped("channel_id")
         # always unlink members of sub-channels as well
-        if self:
-            domains = [
-                [
-                    ("partner_id", "=", member.partner_id.id),
-                    ("guest_id", "=", member.guest_id.id),
-                    ("channel_id", "in", member.channel_id.sub_channel_ids.ids),
-                ]
-                for member in self
-            ]
+        if domains := [
+            Domain("channel_id", "in", channel.sub_channel_ids.ids)
+            & (Domain("partner_id", "in", members.partner_id.ids) | Domain("guest_id", "in", members.guest_id.ids))
+            for channel, members in members_by_channel.items()
+            if channel.sub_channel_ids
+        ]:
             self.env["discuss.channel.member"].search_fetch(
                 Domain("id", "not in", self.ids) & Domain.OR(domains),
             ).unlink()
         # sudo - discuss.channel: allowed to access channels to update member-based naming
         name_members_by_channel = {
             channel: channel.channel_name_member_ids for channel in self.channel_id
-        }
-        members_by_channel = {
-            channel: self.filtered(lambda m: m.channel_id == channel) for channel in self.channel_id
         }
         res = super().unlink()
         stores = Store.Stores()
