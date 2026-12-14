@@ -695,6 +695,20 @@ class ProductProduct(models.Model):
         fifo_stack.reverse()
         return fifo_stack, remaining_qty_on_first_stack_move
 
+    def _get_avco_cost_from_lots(self):
+        """Average cost of a lot valuated AVCO product, from the cost stored on its lots.
+
+        An outgoing move never changes the average cost of a lot, and an incoming one updates
+        the cost of its own lots, so there is no need to replay the moves of every lot.
+        """
+        self.ensure_one()
+        product = self.sudo().with_context(allowed_company_ids=self.env.company.ids)._with_valuation_context()
+        if product.uom_id.is_zero(product.qty_available):
+            return product.standard_price
+        # PERF: not ('product_qty', '!=', 0): its search sums the quants of every lot of every product
+        lots = product.env['stock.lot'].search([('product_id', '=', product.id), ('quant_ids', '!=', False)])
+        return sum(lot.standard_price * lot.product_qty for lot in lots) / product.qty_available
+
     def _update_standard_price(self, extra_value=None, extra_quantity=None):
         """ Update the standard price of product in self.
         :params extra_value dict: Additional value by product in case of in move in order to simply recompute
@@ -705,9 +719,11 @@ class ProductProduct(models.Model):
         products_by_cost_method = defaultdict(set)
         for product in self:
             if product.lot_valuated and product.cost_method != 'standard':
-                product.sudo().with_context(
-                    disable_auto_revaluation=True
-                ).standard_price = product.with_context(allowed_company_ids=self.env.company.ids).avg_cost
+                if product.cost_method == 'average' and self.env.context.get('avco_cost_from_lots'):
+                    new_cost = product._get_avco_cost_from_lots()
+                else:
+                    new_cost = product.with_context(allowed_company_ids=self.env.company.ids).avg_cost
+                product.sudo().with_context(disable_auto_revaluation=True).standard_price = new_cost
                 continue
             products_by_cost_method[product.cost_method].add(product.id)
         for cost_method, product_ids in products_by_cost_method.items():

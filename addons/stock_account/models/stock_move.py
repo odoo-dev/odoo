@@ -192,7 +192,7 @@ class StockMove(models.Model):
         (moves_in - moves_in_incremental).with_context(std_price_incremental_recompute=False)._set_value()
         moves._create_account_move()
         # Update standard price on outgoing fifo or lot valuated average products
-        moves_out.product_id.filtered(lambda p: p.cost_method == 'fifo' or (p.cost_method == 'average' and p.lot_valuated))._update_standard_price()
+        moves_out.product_id.filtered(lambda p: p.cost_method == 'fifo' or (p.cost_method == 'average' and p.lot_valuated)).with_context(avco_cost_from_lots=True)._update_standard_price()
         (moves_in | moves_out).sudo()._create_analytic_move()
         return moves
 
@@ -366,11 +366,17 @@ class StockMove(models.Model):
                     move.value = move.product_id.standard_price * move._get_valued_qty()
 
             # Recompute the standard price
-            self.env['product.product'].browse(products_to_recompute).with_company(company)._update_standard_price(
+            lots = self.env['stock.lot'].browse(lots_to_recompute).with_company(company)
+            # The cost of a lot valuated AVCO product is computed from its lots: update them first
+            avco_lots = lots.filtered(lambda l: l.product_id.lot_valuated and l.product_id.cost_method == 'average')
+            avco_lots._update_standard_price()
+            self.env['product.product'].browse(products_to_recompute).with_company(company).with_context(
+                avco_cost_from_lots=True,
+            )._update_standard_price(
                 extra_value=extra_value_by_product,
                 extra_quantity=extra_qty_by_product,
             )
-            self.env['stock.lot'].browse(lots_to_recompute).with_company(company)._update_standard_price()
+            (lots - avco_lots)._update_standard_price()
 
     def _get_value(self, forced_std_price=False, at_date=False, ignore_manual_update=False):
         return self._get_value_data(forced_std_price, at_date, ignore_manual_update)['value']
