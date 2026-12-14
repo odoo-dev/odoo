@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, timedelta
 from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
@@ -9,7 +9,7 @@ from odoo.tools import SQL
 from odoo.tools.intervals import Intervals
 
 from odoo.addons.hr_work_entry.models.hr_time_rule import _to_utc
-from odoo.addons.hr_work_entry.models.hr_time_rule_source_mixin import _to_local_date
+from odoo.addons.hr_work_entry.models.hr_time_rule_source_mixin import _to_local_shift_day
 
 # fields that when changed update the working time leave of the attendance
 _WORKING_TIME_LEAVE_FIELDS = frozenset({'check_in', 'check_out', 'break_duration', 'employee_id', 'state'})
@@ -179,15 +179,18 @@ class HrAttendance(models.Model):
         tz = ZoneInfo(self.employee_id._get_tz())
         local_from = date_from.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
         local_to = date_to.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
+        Leave = self.env['hr.leave']
+        request_day_from, hour_from = Leave._get_request_day_hour(self.employee_id, local_from)
+        request_day_to, hour_to = Leave._get_request_day_hour(self.employee_id, local_to, end=True)
         return [{
             'employee_id': self.employee_id.id,
             'work_entry_type_id': work_entry_type.id,
             'date_from': date_from,
             'date_to': date_to,
-            'request_date_from': local_from.date(),
-            'request_date_to': local_to.date(),
-            'request_hour_from': local_from.hour + local_from.minute / 60,
-            'request_hour_to': local_to.hour + local_to.minute / 60,
+            'request_date_from': request_day_from,
+            'request_date_to': request_day_to,
+            'request_hour_from': hour_from,
+            'request_hour_to': hour_to,
             'attendance_id': self.id,
             'state': 'validate',
         }]
@@ -227,7 +230,7 @@ class HrAttendance(models.Model):
         :rtype: set[tuple]
         """
         return {
-            (attendance.employee_id, attendance.date, _to_local_date(attendance.employee_id, attendance.check_out))
+            (attendance.employee_id, attendance.date, _to_local_shift_day(attendance.employee_id, attendance.check_out))
             for attendance in self.sudo()
             if attendance.check_out
         }
@@ -330,11 +333,13 @@ class HrAttendance(models.Model):
         evaluated_days = Domain.OR(
             Domain('employee_id', '=', employee_id)
             & Domain('time_rule_id', 'in', rule_ids)
-            & Domain('date_from', '>=', _to_utc(datetime.combine(date_from, time.min), tz))
-            & Domain('date_from', '<', _to_utc(datetime.combine(date_to + timedelta(days=1), time.min), tz))
+            & Domain('date_from', '>=', _to_utc(start, tz))
+            & Domain('date_from', '<', _to_utc(stop, tz))
             for rule_ids, ranges in self.env.context.get('time_rule_windows', [])
             for employee_id, (date_from, date_to) in ranges.items()
-            for tz in [ZoneInfo(self.env['hr.employee'].browse(employee_id).sudo()._get_tz())]
+            for employee in [self.env['hr.employee'].browse(employee_id)]
+            for tz in [ZoneInfo(employee.sudo()._get_tz())]
+            for start, stop in [employee._get_shift_day_bounds(date_from, date_to)]
         )
         outputs = self.env['hr.leave'].sudo().with_context(**_WORKING_TIME_LEAVE_CTX).search(
             Domain('attendance_id', 'in', list(collected_ids))

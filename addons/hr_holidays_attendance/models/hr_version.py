@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from collections import defaultdict
-from datetime import datetime, time, timedelta, UTC
+from datetime import timedelta, UTC
 from itertools import pairwise
 from zoneinfo import ZoneInfo
 
@@ -75,11 +75,9 @@ class HrVersion(models.Model):
                 tz = ZoneInfo(emp._get_tz())
                 rid = emp.resource_id.id
                 start, stop = (moment.replace(tzinfo=UTC).astimezone(tz) for moment in (att.check_in, att.check_out))
-                worked_hours_raw[rid][start.date()] -= att.break_duration
-                while start < stop:
-                    day_stop = min(stop, datetime.combine(start.date() + timedelta(days=1), time.min, tzinfo=tz))
-                    worked_hours_raw[rid][start.date()] += (day_stop - start).total_seconds() / 3600
-                    start = day_stop
+                worked_hours_raw[rid][emp._get_shift_day(start)] -= att.break_duration
+                for day, part_start, part_stop in emp._split_by_shift_days(start, stop):
+                    worked_hours_raw[rid][day] += (part_stop - part_start).total_seconds() / 3600
 
         return super(HrVersion, self.with_context(
             time_on_intervals={
@@ -102,12 +100,13 @@ class HrVersion(models.Model):
         outputs, others = [], []
         for part in self._split_worked_leaves(worked_leaves):
             (outputs if part[2].holiday_id.time_rule_id and part[2].holiday_id.attendance_id else others).append(part)
+        employee = self.employee_id
         output_hours = defaultdict(float)
         for start, stop, _leave in outputs:
-            output_hours[start.date()] += (stop - start).total_seconds() / 3600
+            output_hours[employee._get_shift_day(start)] += (stop - start).total_seconds() / 3600
         schedule_by_day = defaultdict(list)
         for interval in attendances - leaves - Intervals(others, keep_distinct=True):
-            schedule_by_day[interval[0].date()].append(interval)
+            schedule_by_day[employee._get_shift_day(interval[0])].append(interval)
         result = []
         for day, intervals in schedule_by_day.items():
             scheduled = sum((stop - start).total_seconds() / 3600 for start, stop, _payload in intervals)
