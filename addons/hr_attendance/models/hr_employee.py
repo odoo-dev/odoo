@@ -559,14 +559,18 @@ class HrEmployee(models.Model):
             )
             periods = [(day, day) for day in group_days] if has_contract_between else [(first_day, last_day)]
             for period_start, period_end in periods:
-                # until the end of the next day, where the night shifts of the last day end. Unless the next day is in
-                # contract and the period is not: the period would overlap the contract and get no shift.
+                # from the day before, so that the night shift ending on the first day stays on the day before, until
+                # the end of the next day, where the night shifts of the last day end. Unless that day is in contract
+                # and the period is not: the period would overlap the contract and get no shift.
                 # shortcut: a night shift on the day before a contract is cut at midnight, fix it if anyone needs it
+                period_begin = period_start - datetime.timedelta(days=1)
+                if not in_contract and self._get_versions_with_contract_overlap_with_period(period_begin, period_begin):
+                    period_begin = period_start
                 period_stop = period_end + datetime.timedelta(days=1)
                 if not in_contract and self._get_versions_with_contract_overlap_with_period(period_stop, period_stop):
                     period_stop = period_end
                 expected = self._get_expected_attendances(
-                    datetime.datetime.combine(period_start, time.min, tz),
+                    datetime.datetime.combine(period_begin, time.min, tz),
                     datetime.datetime.combine(period_stop, time.max, tz),
                 )
                 # The schedule ends a day at 23:59:59.999999. Move that end to midnight, so that Intervals joins it to

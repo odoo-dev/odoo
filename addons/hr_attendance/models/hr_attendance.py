@@ -213,9 +213,9 @@ class HrAttendance(models.Model):
         expects nothing, the other attendances of the day share the day.
 
         The expected hours of a day are the work intervals of
-        ``hr.employee._get_expected_attendances_batch`` (working schedule, time off deduced) within
-        that local day. A schedule line never crosses midnight, so a timed night schedule splits each
-        night between two days: night workers need a schedule by duration.
+        ``hr.employee._get_expected_attendances_batch`` (working schedule, time off deduced) starting
+        on that local day. A night shift line (e.g. from 20:00 to 04:00) expects its whole night on the
+        day it starts on.
         """
         attendances, invalid = self.partitioned(lambda a: a.employee_id and a.check_in)
         for attendance in invalid:
@@ -232,8 +232,8 @@ class HrAttendance(models.Model):
             tz = ZoneInfo(tz_name)
             dates = tz_attendances.mapped('date')
             expected_by_employee = tz_attendances.employee_id._get_expected_attendances_batch(
-                datetime.combine(min(dates), time.min, tz),
-                datetime.combine(max(dates) + timedelta(days=1), time.min, tz),
+                datetime.combine(min(dates) - timedelta(days=1), time.min, tz),
+                datetime.combine(max(dates) + timedelta(days=2), time.min, tz),
             )
             for employee_id, shifts in expected_by_employee.items():
                 for start, stop, _attendance in shifts:
@@ -1006,8 +1006,9 @@ class HrAttendance(models.Model):
         current version takes its work entries from the attendances, or whose user is an attendance
         user (``group_hr_attendance_own``), in contract that day, and for the days expecting hours
         (``hr.employee._get_expected_attendances_batch``). The attendance starts and ends when the
-        first expected shift of the day starts, so that it has no worked hours and its overtime is
-        the opposite of the expected hours of the day. If an attendance of a previous day is still
+        first expected shift starting on that day starts, a night shift belongs to the day it starts
+        on, so that it has no worked hours and its overtime is the opposite of the expected hours of
+        the day. If an attendance of a previous day is still
         ongoing then, it starts and ends at the check-out of that attendance instead, or is not
         created if that attendance covers the rest of the day.
         """
@@ -1041,7 +1042,6 @@ class HrAttendance(models.Model):
             datetime.combine(yesterday + timedelta(days=2), time.min, UTC),
         )
 
-        dummy = self.env['resource.calendar.attendance']
         absences = []
         for employee in employees:
             version = employee.current_version_id
@@ -1052,14 +1052,15 @@ class HrAttendance(models.Model):
                         or (version.contract_date_end and day > version.contract_date_end):
                     continue
                 tz = ZoneInfo(employee._get_tz(day))
-                shifts = expected_by_employee[employee.id] & Intervals([(
-                    datetime.combine(day, time.min, tz), datetime.combine(day + timedelta(days=1), time.min, tz), dummy,
-                )])
-                if not shifts:
+                first_shift = next((
+                    start for start, _stop, _attendance in expected_by_employee[employee.id]
+                    if start.astimezone(tz).date() == day
+                ), None)
+                if not first_shift:
                     continue
                 absences.append((
                     employee,
-                    next(iter(shifts))[0].astimezone(UTC).replace(tzinfo=None),
+                    first_shift.astimezone(UTC).replace(tzinfo=None),
                     datetime.combine(day + timedelta(days=1), time.min, tz).astimezone(UTC).replace(tzinfo=None),
                 ))
 
