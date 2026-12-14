@@ -1,11 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import datetime, time, UTC
+from datetime import UTC, datetime, time
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 
-from odoo import api, fields, models, _
+from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Datetime
 
@@ -26,7 +26,7 @@ class ResourceCalendarLeaves(models.Model):
             date_to = datetime.combine(today, time.max, tzinfo=tz)
             res.update(
                 date_from=date_from.astimezone(UTC).replace(tzinfo=None),
-                date_to=date_to.astimezone(UTC).replace(tzinfo=None)
+                date_to=date_to.astimezone(UTC).replace(tzinfo=None),
             )
         return res
 
@@ -74,6 +74,28 @@ class ResourceCalendarLeaves(models.Model):
     def check_dates(self):
         if self.filtered(lambda leave: leave.date_from > leave.date_to):
             raise ValidationError(_('The start date of the time off must be earlier than the end date.'))
+
+    def _get_interval_bounds(self, calendar, tz):
+        """Return the local leave bounds. Whole-day public holidays follow the calendar's shift days;
+        resource-specific time off already carries its actual start and end instants.
+        """
+        self.ensure_one()
+        start = self.date_from.replace(tzinfo=UTC).astimezone(tz)
+        stop = self.date_to.replace(tzinfo=UTC).astimezone(tz)
+        if not self.resource_id:
+            company_tz = ZoneInfo(self.company_id.tz or 'UTC')
+            company_start = self.date_from.replace(tzinfo=UTC).astimezone(company_tz)
+            company_stop = self.date_to.replace(tzinfo=UTC).astimezone(company_tz)
+
+            def whole_days(first, last):
+                return first.time() == time.min and (
+                    last.time() >= time(23, 59, 59)
+                    or (last.time() == time.min and last.date() > first.date())
+                )
+
+            if whole_days(company_start, company_stop) or whole_days(start, stop):
+                return calendar._get_night_shift_end(start), calendar._get_night_shift_end(stop)
+        return start, stop
 
     @api.model
     def _get_leave_intervals_domain(self):
