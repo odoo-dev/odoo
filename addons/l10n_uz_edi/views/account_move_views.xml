@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_move_form_l10n_uz_edi" model="ir.ui.view">
+        <field name="name">account.move.form.l10n_uz_edi</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <!-- Invoice type: first row of the right header group, above the invoice date. -->
+            <xpath expr="//group[@id='header_right_group']/label[@for='invoice_date']" position="before">
+                <field name="l10n_uz_edi_invoice_type"
+                       invisible="country_code != 'UZ' or move_type not in ('out_invoice', 'out_refund')"
+                       readonly="state != 'draft' or move_type == 'out_refund' or debit_origin_id"/>
+            </xpath>
+            <!-- Risk status: right under the currency; contract and original document follow. -->
+            <div name="journal_div" position="after">
+                <field name="l10n_uz_edi_risk_status"
+                       string="Risk Status"
+                       widget="account_review_state_selection_badge"
+                       options="{
+                           'unknown': {},
+                           'green': {'decoration': 'success'},
+                           'red': {'decoration': 'danger'},
+                       }"
+                       invisible="country_code != 'UZ' or move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or (state != 'posted' and not l10n_uz_edi_risk_status)"/>
+                <field name="l10n_uz_edi_contract_number"
+                       invisible="country_code != 'UZ' or move_type not in ('out_invoice', 'out_refund')"
+                       readonly="state != 'draft'"/>
+                <field name="l10n_uz_edi_contract_date"
+                       invisible="country_code != 'UZ' or move_type not in ('out_invoice', 'out_refund')"
+                       readonly="state != 'draft'"/>
+                <field name="l10n_uz_edi_original_move_id"
+                       invisible="country_code != 'UZ' or l10n_uz_edi_invoice_type not in ('corrective', 'additional')"
+                       readonly="state != 'draft'"
+                       domain="[('company_id', '=', company_id), ('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]"
+                       options="{'no_create': True}"/>
+            </div>
+            <!-- IKPU right after the product column, as on the product-level mockup. -->
+            <xpath expr="//field[@name='invoice_line_ids']/list//column[@name='product_and_description']" position="after">
+                <field name="l10n_uz_edi_ikpu_code" string="IKPU" optional="show"
+                       column_invisible="parent.country_code != 'UZ' or parent.move_type not in ('out_invoice', 'out_refund')"/>
+            </xpath>
+            <page id="other_tab" position="after">
+                <page id="l10n_uz_edi_tab"
+                      string="Uzbekistan e-Invoice"
+                      name="l10n_uz_edi"
+                      invisible="country_code != 'UZ' or move_type not in ('out_invoice', 'out_refund')">
+                    <group>
+                        <group>
+                            <field name="l10n_uz_edi_state" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="l10n_uz_edi_operator" readonly="1"/>
+                            <field name="l10n_uz_edi_operator_uid" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="l10n_uz_edi_error" readonly="1" invisible="not l10n_uz_edi_error"/>
+                </page>
+            </page>
+        </field>
+    </record>
+
+    <record id="view_invoice_tree_l10n_uz_edi" model="ir.ui.view">
+        <field name="name">account.invoice.list.l10n_uz_edi</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <field name="journal_id" position="after">
+                <field name="l10n_uz_edi_state" optional="hide"/>
+                <field name="l10n_uz_edi_risk_status" optional="hide" widget="badge"
+                       decoration-success="l10n_uz_edi_risk_status == 'green'"
+                       decoration-danger="l10n_uz_edi_risk_status == 'red'"/>
+            </field>
+        </field>
+    </record>
+</odoo>
