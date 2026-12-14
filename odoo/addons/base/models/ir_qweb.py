@@ -353,6 +353,7 @@ structure.
 from __future__ import annotations
 
 import ast
+import hashlib
 import fnmatch
 import glob
 import io
@@ -374,6 +375,7 @@ from markupsafe import Markup, escape
 from collections import defaultdict
 from collections.abc import Buffer, Callable, Sized, Mapping, Sequence, Iterator
 from copy import deepcopy
+from importlib.util import MAGIC_NUMBER
 from itertools import count, chain
 from lxml import etree
 from dateutil.relativedelta import relativedelta
@@ -780,6 +782,10 @@ class IrQweb(models.AbstractModel):
 
         loaded_functions = process['qweb_loaded_functions']
         loaded_options = process['qweb_loaded_options']
+        # `_get_cache_context_key` of each environment compiling a template:
+        # computed once per rendering (the context of an environment never
+        # changes), the environment is kept so that its id is not reused
+        context_keys = {}
 
         params = QwebCallParameters(
             context={},
@@ -842,7 +848,13 @@ class IrQweb(models.AbstractModel):
                         ):
                             inherit_branding = False
                             edit_translations = False
-                        template_functions, def_name, options, _code = irQweb.with_context(inherit_branding=inherit_branding, edit_translations=edit_translations)._compile(params.view_ref)
+                        compile_qweb = irQweb.with_context(inherit_branding=inherit_branding, edit_translations=edit_translations)
+                        if (context_key := context_keys.get(id(compile_qweb.env))) is None:
+                            context_key = compile_qweb._get_cache_context_key()
+                            context_keys[id(compile_qweb.env)] = (compile_qweb.env, context_key)
+                        else:
+                            context_key = context_key[1]
+                        template_functions, def_name, options, _code = compile_qweb._compile__(params.view_ref, context_key)
                         loaded_functions.update(template_functions)
                         loaded_options[params.view_ref] = options
                         render_template = template_functions[params.method or def_name]
@@ -1014,12 +1026,32 @@ class IrQweb(models.AbstractModel):
     # assume cache will be invalidated by third party on write to ir.ui.view
     def _get_template_cache_keys(self):
         """ Return the list of context keys to use for caching ``_compile``. """
-        return ['lang', 'inherit_branding', 'edit_translations', 'profile', 'preserve_comments']
+        return ['lang', 'inherit_branding', 'edit_translations', 'profile', 'preserve_comments', 'active_test']
+
+    def _get_cache_context_key(self) -> str:
+        """ Return the part of the key of the compiled code that comes from
+        the context (see `_get_template_cache_keys`), hashed: computed once
+        per environment by the rendering (see `_render_iterall`), for the
+        template and its t-calls. """
+        # the namespaces of the caller (t-call) change the compiled code too
+        nsmap = tuple(sorted((self.env.context.get('nsmap') or {}).items(), key=lambda item: (item[0] or '', item[1])))
+        # marshalled code objects are not portable between versions of python
+        # `active_test` is True when absent (it changes the resolution of the t-calls)
+        context = self.env.context
+        values = tuple(context.get(k, k == 'active_test') or False for k in self._get_template_cache_keys())
+        data = (values, nsmap, MAGIC_NUMBER.hex())
+        return hashlib.blake2b(repr(data).encode(), digest_size=16).hexdigest()
 
     def _get_template_info(self, template):
         return self.env['ir.ui.view']._get_cached_template_info(template)
 
     def _compile(self, template):
+        return self._compile__(template, None)
+
+    def _compile__(self, template, context_key: str | None):
+        """ See `_compile`; ``context_key`` is `_get_cache_context_key` of
+        this environment, given by the rendering, out of reach of `safe_eval`:
+        a wrong one would store the code under the key of another context. """
         ref = None
         if isinstance(template, str) and template.endswith('.xml'):
             module_path = Manifest.for_addon(Path(template).parts[0]).path
@@ -1032,7 +1064,7 @@ class IrQweb(models.AbstractModel):
             ref = self._get_template_info(template)['id']
 
         if ref:
-            template_functions, def_name, options, code = self.__load_code(self._generate_code_cached(ref), ref)
+            template_functions, def_name, options, code = self._generate_code_cached__(ref, context_key or self._get_cache_context_key())
         else:
             template_functions, def_name, options, code = self._generate_code_uncached(template)
 
@@ -1060,11 +1092,74 @@ class IrQweb(models.AbstractModel):
 
     @tools.conditional(
         'xml' not in tools.config['dev_mode'],
-        api.ormcache('ref', 'tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys())', cache='templates', shared=True),
+        api.ormcache('ref', 'context_key', cache='templates', shared=True),
     )
-    def _generate_code_cached(self, ref: int):
-        """ The compiled code of the template (see :meth:`_compile_code`), shared by the workers. """
+    def _generate_code_shared__(self, ref: int, context_key: str):
+        """ The compiled code of the template (see :meth:`_compile_code`),
+        shared by the workers; ``context_key`` is `_get_cache_context_key`
+        of this environment (see `_compile__`). """
         return self._compile_code(ref)
+
+    def _code_cache__(self) -> dict:
+        """ BENCH: no LRU in front of the shared memory, the loaded code is
+        kept for the transaction only (dropped when the views change, like
+        the preloaded views). """
+        self.env['ir.ui.view']._clear_preload_views_cache_if_needed()
+        return self.env.cr.cache.setdefault('_qweb_code_', {})
+
+    def _generate_code_cached__(self, ref: int, context_key: str):
+        """ The compiled code of the template, ``context_key`` being
+        `_get_cache_context_key` of this environment (see `_compile__`). """
+        if 'xml' in tools.config['dev_mode']:
+            return self._generate_code_uncached(ref)
+        cache = self._code_cache__()
+        if (result := cache.get((ref, context_key))) is not None:
+            return result
+        result = self.__load_code(self._generate_code_shared__(ref, context_key), ref)
+        cache[ref, context_key] = result
+        self._preload_code_cached__(result[2].get('calls', ()), context_key)
+        return result
+
+    def _generate_code_cached(self, ref: int):
+        return self._generate_code_cached__(ref, self._get_cache_context_key())
+
+    def _preload_code_cached__(self, calls, context_key: str):
+        """ Load in batch the compiled code of the called templates (and of
+        the templates they call) from the shared memory. The missing ones are
+        compiled, with their trees loaded in batch, even if they are not
+        rendered (e.g. a `t-call` in a `t-if`): they are then in the shared
+        memory for the next workers. """
+        cache = self._code_cache__()
+        shared = type(self)._generate_code_shared__.__cache__
+        IrUiView = self.env['ir.ui.view']
+        context = self.env.context
+        editing = context.get('inherit_branding') or context.get('edit_translations')
+        while calls:
+            # `calls`: (xmlid or id, id) of the templates, stored with the
+            # compiled code: the code is read without resolving the t-calls
+            refs = [ref for _call, ref in calls if (ref, context_key) not in cache]
+            # the t-calls are resolved when rendering, from the template map
+            # (see `ir.ui.view._get_template_map`); the editor needs their
+            # views (see `_can_user_modify` in `_render_iterall`)
+            if editing:
+                IrUiView._preload_views([call for call, _ref in calls])
+            values = [shared.get_value(self, ref, context_key) for ref in refs]
+            missing_refs = [ref for ref, value in zip(refs, values) if value is None]
+            try:
+                self._preload_trees(missing_refs)
+            except Exception as e:  # noqa: BLE001
+                # a broken view fails the whole batch: each template loads its
+                # own tree when compiled, and the error is only raised (as a
+                # QWebError) if the template is rendered, so it is not a
+                # warning here (e.g. a broken studio view, or a t-call in a
+                # t-if that is never rendered)
+                _logger.info("Failed to preload the called templates %s: %s", missing_refs, e)
+            calls = OrderedSet()
+            for ref, value in zip(refs, values):
+                if value is None:
+                    value = self._generate_code_shared__(ref, context_key)
+                result = cache[ref, context_key] = self.__load_code(value, ref)
+                calls.update(result[2].get('calls', ()))
 
     def _compile_code(self, template: int | str | etree._Element):
         """ Return the marshallable ``(code, options, def_name, error, compiled code object)``. """
@@ -1143,6 +1238,10 @@ class IrQweb(models.AbstractModel):
         # technical information useful for generating the function. This
         # dictionary is only used when compiling the template.
         compile_context = self.env.context.copy()
+        # from the configuration, like `_prepare_environment`: not part of the
+        # key of the compiled code (see `_get_cache_key`), the context of the
+        # caller must not decide it (e.g. `t-debug` in the shared code)
+        compile_context['dev_mode'] = 'qweb' in tools.config['dev_mode']
 
         try:
             element, document, ref = self._get_template(template)
@@ -1188,6 +1287,13 @@ class IrQweb(models.AbstractModel):
             key: compile_context.get(key, False)
             for key in self._get_template_cache_keys() + ['ref', 'ref_name']
         }
+        # ids of the templates statically called, their code is loaded in
+        # batch with this one (see `_preload_code_cached`); only a preload: the
+        # t-calls are resolved when rendering
+        options['calls'] = [
+            (call, ref) for call in map(_id_or_xmlid, self._get_called_templates(element))
+            if (ref := self._get_template_info(call)['id'])
+        ]
 
         # generate code
         ref_name = compile_context['ref_name'] or ''
@@ -1296,21 +1402,20 @@ class IrQweb(models.AbstractModel):
     def _get_preload_attribute_xmlids(self):
         return ['t-call']
 
-    def _is_code_cached(self, ref: str) -> bool:
-        """ Return whether the compiled code of the template ``ref`` (from a
-        t-call) is cached for the current context: it is not compiled again, so
-        its view does not need to be preloaded. Only for the templates of the
-        template map (no query); the editor needs the views of the t-calls. """
-        cache = getattr(type(self)._generate_code_cached, '__cache__', None)
-        context = self.env.context
-        if cache is None or context.get('inherit_branding') or context.get('edit_translations'):
-            return False
-        View = self.env['ir.ui.view']
-        info = View._get_template_map().get(_id_or_xmlid(ref), context.get('active_test', True))
-        return info is not None and cache.get_value(self, info['id']) is not None
+    def _get_called_templates(self, tree) -> list:
+        """ Return the templates statically called by ``tree`` (from t-call
+        and the other `_get_preload_attribute_xmlids` values). """
+        return list(OrderedSet(
+            el.get(ref_name)
+            for ref_name in self._get_preload_attribute_xmlids()
+            for el in tree.xpath(f'//*[@{ref_name}]')
+            if not any(att.startswith('t-options-') or att == 't-options' or att == 't-lang' for att in el.attrib)
+            if '{' not in el.get(ref_name) and '<' not in el.get(ref_name) and '/' not in el.get(ref_name)
+        ))
 
     def _preload_trees(self, refs: Sequence[int | str]):
-        """ Preload all tree and subtree (from t-call and other '_get_preload_attribute_xmlids' values).
+        """ Preload the trees, and the views of the templates they call (from
+        t-call and other '_get_preload_attribute_xmlids' values).
 
             Returns::
 
@@ -1320,6 +1425,7 @@ class IrQweb(models.AbstractModel):
                         'ref': int | None,
                         'tree': etree | None,
                         'template': str | None,
+                        'calls': list[str] | None,
                         'error': None | MissingError
                     }
                 }
@@ -1342,23 +1448,13 @@ class IrQweb(models.AbstractModel):
             data = {
                 'tree': tree,
                 'template': etree.tostring(tree, encoding='unicode'),
+                'calls': self._get_called_templates(tree),
             }
             compile_batch[view.id].update(data)
             compile_batch[xmlid].update(data)
 
-        # preload sub template
-        ref_names = self._get_preload_attribute_xmlids()
-        sub_refs = OrderedSet()
-        for tree in trees:
-            sub_refs.update(
-                el.get(ref_name)
-                for ref_name in ref_names
-                for el in tree.xpath(f'//*[@{ref_name}]')
-                if not any(att.startswith('t-options-') or att == 't-options' or att == 't-lang' for att in el.attrib)
-                if '{' not in el.get(ref_name) and '<' not in el.get(ref_name) and '/' not in el.get(ref_name)
-            )
-        assert not any(not f for f in sub_refs), "template is required"
-        self._preload_trees([ref for ref in sub_refs if not self._is_code_cached(ref)])
+        # the compilation needs the views of the called templates (t-snippet)
+        self.env['ir.ui.view']._preload_views([call for data in missing_refs_values for call in data.get('calls', ())])
 
         # not found template
         for ref in missing_refs:
@@ -3223,6 +3319,9 @@ def render(template_name: str | int, values: dict, load: Callable[[str], tuple[e
 
         def _get_asset_nodes(self, *args):
             raise NotImplementedError("Assets are not allowed in this rendering mode. Please use \"env['ir.qweb']._render\" method")
+
+        def _generate_code_cached__(self, ref, context_key):
+            return self._generate_code_uncached(ref)
 
     class MockCr:
         def __init__(self):

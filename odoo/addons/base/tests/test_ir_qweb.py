@@ -2588,7 +2588,7 @@ class TestQwebPerformance(TransactionCaseWithUserDemo):
         self.env.transaction.invalidate_ormcache('templates')
         view.invalidate_model()
 
-        check('base.testing_content', 'test-cold-0', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE)  # 8
+        check('base.testing_content', 'test-cold-0', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE + 1)  # 9: BENCH, preload of the compiled code of the t-calls
         check('base.testing_content', 'test-hot-0', 0)
         check('base.testing_content', 'test-hot-1', 0)
 
@@ -2598,12 +2598,12 @@ class TestQwebPerformance(TransactionCaseWithUserDemo):
 
         # like 'test-cold-0'
         self.env.transaction.invalidate_ormcache('templates')
-        check(view.id, 'test-cold-id-1', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE)  # 8
+        check(view.id, 'test-cold-id-1', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE + 1)  # 9: BENCH, preload of the compiled code of the t-calls
 
         # like 'test-cold-0' the first search query is replaced by a fetching
         self.env.transaction.invalidate_ormcache('templates')
         view.invalidate_model()
-        check(view.id, 'test-cold-id-2', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE)  # 8
+        check(view.id, 'test-cold-id-2', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE + 1)  # 9: BENCH, preload of the compiled code of the t-calls
 
         # like 'test-cold-0'
         self.env.transaction.invalidate_ormcache('templates')
@@ -2611,7 +2611,7 @@ class TestQwebPerformance(TransactionCaseWithUserDemo):
 
         # like 'test-cold-0'
         self.env.transaction.invalidate_ormcache('templates')
-        check(view.id, 'test-cold-id-3', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE - 1)  # 7
+        check(view.id, 'test-cold-id-3', FIRST_SEARCH_FETCH + OTHER_SEARCH_FETCH + ARCH_COMBINE)  # 8: BENCH, preload of the compiled code of the t-calls
 
     def test_render_query_count_after_write(self):
         View = self.env['ir.ui.view']
@@ -2677,19 +2677,20 @@ class TestQwebPerformance(TransactionCaseWithUserDemo):
         check(extend_view_2.id, "<div><div>Hello World</div><h1></h1><section></section></div>", queries=0)
         check(first_view.id, "<div>Hello World</div>", queries=0)
 
+        # BENCH: a cache miss reads the template map again (+1)
         first_view.arch_db = '<div>Hello 2</div>'
 
-        check(first_view.id, "<div>Hello 2</div>", queries=1, cachemiss=1)
+        check(first_view.id, "<div>Hello 2</div>", queries=2, cachemiss=1)
         check(extend_view_2.id, "<div><div>Hello 2</div><h1></h1><section></section></div>", queries=1, cachemiss=1)
 
         first_view.arch_db = '<div>Hello</div>'
 
-        check(extend_view_2.id, "<div><div>Hello</div><h1></h1><section></section></div>", queries=3, cachemiss=2)
+        check(extend_view_2.id, "<div><div>Hello</div><h1></h1><section></section></div>", queries=4, cachemiss=2)
         check(first_view.id, "<div>Hello</div>", queries=0)
 
         first_view.arch_db = '<div>Hello1</div>'
 
-        check(first_view.id, "<div>Hello1</div>", queries=1, cachemiss=1)
+        check(first_view.id, "<div>Hello1</div>", queries=2, cachemiss=1)
         check(extend_view_2.id, "<div><div>Hello1</div><h1></h1><section></section></div>", queries=1, cachemiss=1)
 
         first_view.arch_db = '<div>Hello2</div>'
@@ -2698,20 +2699,20 @@ class TestQwebPerformance(TransactionCaseWithUserDemo):
         # 1 more query on ir_mode_data from _is_studio_view() in apply_inheritance_specs
         # TODO: use key (actually empty for some view) instead of xml_id field
         addons = tuple(self.env.registry._init_modules) + (self.env.context.get('install_module'),)
-        check(extend_view_2.id, "<div><div>Hello2</div><h1></h1><section></section></div>", queries=5, cachemiss=2)
+        check(extend_view_2.id, "<div><div>Hello2</div><h1></h1><section></section></div>", queries=6, cachemiss=2)
         check(first_view.id, "<div>Hello2</div>", queries=0)
 
         first_view.arch_db = '<div>Hello3</div>'
         self.env.invalidate_all()
 
-        check(first_view.id, "<div>Hello3</div>", queries=2, cachemiss=1)
+        check(first_view.id, "<div>Hello3</div>", queries=3, cachemiss=1)
 
         check(extend_view_2.id, "<div><div>Hello3</div><h1></h1><section></section></div>", queries=3, cachemiss=1)
 
         extend_view_1.arch_db = '<xpath expr="//div" position="inside"><article/></xpath>'
         self.env.invalidate_all()
 
-        check(extend_view_2.id, "<div><div>Hello3</div><article></article><section></section></div>", queries=5, cachemiss=2)
+        check(extend_view_2.id, "<div><div>Hello3</div><article></article><section></section></div>", queries=6, cachemiss=2)
 
 
 class TestQwebMocked(BaseCase):

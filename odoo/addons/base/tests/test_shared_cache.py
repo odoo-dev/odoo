@@ -180,7 +180,7 @@ class TestSharedQwebCode(TransactionCase):
         self.startPatcher(patch('odoo.orm.cache.get_shared_memory', lambda: {'templates': self.shm}))
         # as if the creation of the view was committed: the cache of the worker
         # is not invalidated by the transaction
-        cache, _key, _counter = get_cache_key_counter(self.env['ir.qweb']._generate_code_cached, self.view.id)
+        cache, _key, _counter = get_cache_key_counter(self.env['ir.qweb']._generate_code_shared__, self.view.id, self.env['ir.qweb']._get_cache_context_key())
         while hasattr(cache, 'parent'):
             if cache.parent is None:
                 self.patch(cache, 'parent', LRU(1024))
@@ -199,11 +199,14 @@ class TestSharedQwebCode(TransactionCase):
     def cold_worker(self):
         """ Forget the code like a new worker: empty the worker's caches,
         without invalidating them. """
-        cache, _key, _counter = get_cache_key_counter(self.env['ir.qweb']._generate_code_cached, self.view.id)
+        cache, _key, _counter = get_cache_key_counter(self.env['ir.qweb']._generate_code_shared__, self.view.id, self.env['ir.qweb']._get_cache_context_key())
         while hasattr(cache, 'parent'):
             cache.data.clear()
             cache = cache.parent
         cache.clear()
+        # the values of the transaction (no LRU in front of the shared memory)
+        self.env.cr.cache.pop('_shared_values', None)
+        self.env.cr.cache.pop('_qweb_code_', None)
 
     def render(self):
         # as a transaction that did not write (unless self.wrote)
@@ -270,12 +273,6 @@ class TestSharedQwebCode(TransactionCase):
             self.cold_worker()
             self.render()
         self.assertEqual(self.compiled, [self.view.id, self.view.id])
-
-    def test_registry_lru(self):
-        """ A small LRU per registry in front of the shared memory. """
-        with patch('odoo.orm.registry.get_shared_memory', lambda: {'templates': self.shm}):
-            self.assertEqual(registry_cache_size('templates'), SHARED_LRU_SIZE)
-            self.assertEqual(registry_cache_size('stable'), _REGISTRY_CACHES['stable'])
 
     def test_values_of_a_writing_transaction(self):
         """ They stay in the transaction (like CacheLayer), not in the shared memory. """
