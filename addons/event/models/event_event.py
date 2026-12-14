@@ -266,10 +266,10 @@ class EventEvent(models.Model):
         if self.ids:
             query = """ SELECT event_id, state, count(event_id)
                         FROM event_registration
-                        WHERE event_id IN %s AND state IN ('open', 'done') AND active = true
+                        WHERE event_id IN %s AND state IN ('open', 'done') AND active = true AND main_registration_id IS NULL
                         GROUP BY event_id, state
                     """
-            self.env['event.registration'].flush_model(['event_id', 'state', 'active'])
+            self.env['event.registration'].flush_model(['event_id', 'state', 'active', 'main_registration_id'])
             self.env.cr.execute(query, (tuple(self.ids),))
             res = self.env.cr.fetchall()
             for event_id, state, num in res:
