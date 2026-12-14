@@ -22,20 +22,20 @@ class PurchaseOrderLine(models.Model):
     _rec_names_search = ('name', 'order_id.name')
 
     name = fields.Text(
-        string='Description', compute='_compute_price_unit_and_date_planned_and_name', store=True, readonly=False)
+        string='Description', compute='_compute_price_unit_and_date_planned_and_name', store=True, precompute=True, readonly=False)
     label = fields.Text(string="Label", compute="_compute_label", inverse="_inverse_label")
     sequence = fields.Integer(string='Sequence', default=10)
     product_qty = fields.Float(string='Quantity', digits='Product Unit', required=True)
     product_uom_qty = fields.Float(string='Total Quantity', compute='_compute_product_uom_qty', store=True)
     date_planned = fields.Datetime(
         string='Expected Arrival', index=True,
-        compute="_compute_price_unit_and_date_planned_and_name", readonly=False, store=True,
+        compute="_compute_price_unit_and_date_planned_and_name", readonly=False, store=True, precompute=True,
         help="Delivery date expected from vendor. This date respectively defaults to vendor pricelist lead time then today's date.")
     discount = fields.Float(
         string="Discount (%)",
         compute='_compute_price_unit_and_date_planned_and_name',
         min_display_digits='Discount', aggregator='avg',
-        store=True, readonly=False)
+        store=True, precompute=True, readonly=False)
     tax_ids = fields.Many2many(
         comodel_name='account.tax',
         relation='account_tax_purchase_order_line_rel',
@@ -51,7 +51,7 @@ class PurchaseOrderLine(models.Model):
     product_type = fields.Selection(related='product_id.type', readonly=True)
     price_unit = fields.Float(
         string='Unit Price', required=True, min_display_digits='Product Price', aggregator='avg',
-        compute="_compute_price_unit_and_date_planned_and_name", readonly=False, store=True)
+        compute="_compute_price_unit_and_date_planned_and_name", readonly=False, store=True, precompute=True)
     price_unit_product_uom = fields.Float(
         string='Unit Price Product UoM', min_display_digits='Product Price', compute="_compute_price_unit_product_uom",
         help="The Price of one unit of the product's Unit of Measure", aggregator='avg', store=True)
@@ -145,7 +145,7 @@ class PurchaseOrderLine(models.Model):
         string="Parent Section Line",
         compute='_compute_parent_id',
     )
-    technical_price_unit = fields.Float(help="Technical field for price computation", readonly=False, store=True,
+    technical_price_unit = fields.Float(help="Technical field for price computation", readonly=False, store=True, precompute=True,
                                         compute='_compute_price_unit_and_date_planned_and_name')
 
     @api.depends('product_qty', 'price_unit', 'tax_ids', 'discount', 'document_tax_mode')
@@ -554,7 +554,7 @@ class PurchaseOrderLine(models.Model):
             ).uom_id
             line.allowed_uom_ids = line.product_id._get_available_uoms() | seller_uom
 
-    @api.depends('product_qty', 'uom_id', 'company_id', 'order_id.partner_id')
+    @api.depends('product_qty', 'uom_id', 'order_id.company_id', 'order_id.partner_id')
     def _compute_price_unit_and_date_planned_and_name(self):
         for line in self:
             if not line.product_id or line.invoice_lines or not line.company_id or self.env.context.get('skip_uom_conversion') or (line.technical_price_unit != line.price_unit):

@@ -34,7 +34,7 @@ class HrLeaveAccrualLevel(models.Model):
         [('creation', 'At allocation creation'),
          ('after', 'After')],
         compute='_compute_milestone_date', inverse='_inverse_milestone_date', readonly=False,
-        store=True, export_string_translation=False,
+        store=True, precompute=True, export_string_translation=False,
         default='creation', required=True
     )
     # Accrue of
@@ -132,7 +132,7 @@ class HrLeaveAccrualLevel(models.Model):
         [('lost', 'Lost (Reset)'),
          ('all', 'Carried over')],
         compute="_compute_action_with_unused_accruals",
-        store=True, readonly=False,
+        store=True, precompute=True, readonly=False,
         export_string_translation=False,
         default='lost', required=True,
         help="When the Carry-Over Time is reached, according to Plan's setting, select what you want "
@@ -141,7 +141,7 @@ class HrLeaveAccrualLevel(models.Model):
     carryover_options = fields.Selection(
         [('unlimited', 'Unlimited'),
          ('limited', 'Up to')],
-        store=True, readonly=False,
+        store=True, precompute=True, readonly=False,
         export_string_translation=False,
         compute="_compute_carryover_options",
         default='unlimited', required=True,

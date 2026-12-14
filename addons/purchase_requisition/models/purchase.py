@@ -160,7 +160,7 @@ class PurchaseOrderLine(models.Model):
 
     requisition_line_id = fields.Many2one(
         'purchase.requisition.line',
-        compute='_compute_requisition_line_id', store=True, readonly=False,
+        compute='_compute_requisition_line_id', store=True, readonly=False, precompute=True,
         ondelete='set null',
         index=True,
     )

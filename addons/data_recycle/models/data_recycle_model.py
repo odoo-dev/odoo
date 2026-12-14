@@ -23,7 +23,7 @@ class Data_RecycleModel(models.Model):
 
     active = fields.Boolean(default=True)
     name = fields.Char(
-        compute='_compute_name', string='Name', readonly=False, store=True, required=True, copy=True)
+        compute='_compute_name', string='Name', readonly=False, store=True, precompute=True, required=True, copy=True)
 
     res_model_id = fields.Many2one('ir.model', string='Model', required=True, ondelete='cascade')
     res_model_name = fields.Char(

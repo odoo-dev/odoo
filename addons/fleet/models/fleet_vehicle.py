@@ -103,7 +103,7 @@ class FleetVehicle(models.Model):
     transmission = fields.Selection(
         [('manual', 'Manual'), ('semi_automatic', 'Semi-Automatic'), ('automatic', 'Automatic')], 'Transmission',
         compute='_compute_transmission', store=True, readonly=False)
-    fuel_type = fields.Selection(FUEL_TYPES, 'Fuel Type', compute='_compute_fuel_type', store=True, readonly=False)
+    fuel_type = fields.Selection(FUEL_TYPES, 'Fuel Type', compute='_compute_fuel_type', store=True, precompute=True, readonly=False)
     power_unit = fields.Selection([
         ('power', 'kW'),
         ('horsepower', 'Horsepower')

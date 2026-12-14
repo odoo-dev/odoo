@@ -26,7 +26,7 @@ class AccountSecureEntriesWizard(models.TransientModel):
         string='Hash All Entries',
         required=True,
         compute="_compute_hash_date",
-        store=True,
+        store=True, precompute=True,
         readonly=False,
         help="The selected Date",
     )

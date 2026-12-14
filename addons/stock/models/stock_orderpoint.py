@@ -64,7 +64,7 @@ class StockWarehouseOrderpoint(models.Model):
              "- Availability Time.")
     product_max_qty = fields.Float(
         'Max Quantity', digits='Product Unit', required=True, default=0.0,
-        compute='_compute_product_max_qty', readonly=False, store=True,
+        compute='_compute_product_max_qty', readonly=False, store=True, precompute=True,
         help="Forecasted stock level when replenishing.\nAutomatically calculated as = Min + Max (Order frequency x "
              "Daily Demand x Growth factor, MoQ) with MoQ = Minimum quantity from vendor pricelist / BOM.\nWon't be "
              "reached by on Hand stock if unforecasted demand is delivered while waiting for arrival.")

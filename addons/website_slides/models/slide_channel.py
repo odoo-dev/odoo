@@ -132,7 +132,7 @@ class SlideChannel(models.Model):
         domain=[('model', '=', 'slide.channel.partner')])
     enroll = fields.Selection([
         ('public', 'Open'), ('invite', 'On Invitation')],
-        compute='_compute_enroll', store=True, readonly=False,
+        compute='_compute_enroll', store=True, precompute=True, readonly=False,
         default='public', string='Enroll Policy', required=True,
         help='Defines how people can enroll to your Course.', copy=False)
     enroll_msg = fields.Html(

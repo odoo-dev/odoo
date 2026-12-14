@@ -15,7 +15,7 @@ class AccountResequenceWizard(models.TransientModel):
     sequence_number_reset = fields.Char(compute='_compute_sequence_number_reset')
     first_date = fields.Date(help="Date (inclusive) from which the numbers are resequenced.")
     end_date = fields.Date(help="Date (inclusive) to which the numbers are resequenced. If not set, all Journal Entries up to the end of the period are resequenced.")
-    first_name = fields.Char(compute="_compute_first_name", readonly=False, store=True, required=True, string="First New Sequence")
+    first_name = fields.Char(compute="_compute_first_name", readonly=False, store=True, precompute=True, required=True, string="First New Sequence")
     ordering = fields.Selection([('keep', 'Keep current order'), ('date', 'Reorder by accounting date')], required=True, default='keep')
     move_ids = fields.Many2many('account.move')
     new_values = fields.Text(compute='_compute_new_values')

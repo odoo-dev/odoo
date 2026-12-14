@@ -39,7 +39,7 @@ class HrExpenseSplit(models.TransientModel):
     total_amount_currency = fields.Monetary(
         string="Total In Currency",
         required=True,
-        compute='_compute_from_product_id', store=True, readonly=False,
+        compute='_compute_from_product_id', store=True, precompute=True, readonly=False,
     )
     employee_id = fields.Many2one(comodel_name='hr.employee', string="Employee", required=True)
     company_id = fields.Many2one(comodel_name='res.company')
@@ -47,7 +47,7 @@ class HrExpenseSplit(models.TransientModel):
 
     product_has_cost = fields.Boolean(
         string="Is product with non zero cost selected",
-        compute='_compute_from_product_id', store=True,
+        compute='_compute_from_product_id', store=True, precompute=True,
     )
     approval_state = fields.Selection(selection=EXPENSE_APPROVAL_STATE, copy=False, readonly=True)
     approval_date = fields.Datetime(string="Approval Date", readonly=True)

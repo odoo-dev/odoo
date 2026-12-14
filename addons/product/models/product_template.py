@@ -97,7 +97,6 @@ class ProductTemplate(models.Model):
         compute="_compute_service_tracking",
         required=True,
         store=True,
-        precompute=True,
         readonly=False,
     )
     categ_id = fields.Many2one(

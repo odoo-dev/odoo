@@ -27,7 +27,7 @@ class MrpUnbuild(models.Model):
     product_qty = fields.Float(
         'Quantity', default=1.0,
         digits='Product Unit',
-        compute='_compute_product_qty', store=True, readonly=False,
+        compute='_compute_product_qty', store=True, precompute=True, readonly=False,
         required=True)
     uom_id = fields.Many2one(
         'uom.uom', 'Unit',

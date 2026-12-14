@@ -134,8 +134,8 @@ class LoyaltyProgram(models.Model):
             ("future", "Future orders"),
             ("both", "Current & Future orders"),
         ],
-        compute="_compute_from_program_type",
-        store=True,
+        compute="_compute_applies_on",
+        store=True, precompute=True,
         readonly=False,
         required=True,
         default="current",
@@ -522,7 +522,17 @@ class LoyaltyProgram(models.Model):
             if program_type in program_type_defaults:
                 # this enables to clear reward_ids
                 programs = programs.with_context(loyalty_skip_reward_check=True)
-                programs.update(program_type_defaults[program_type])
+                values = dict(program_type_defaults[program_type])
+                values.pop("applies_on", None)
+                programs.update(values)
+
+    @api.depends("program_type")
+    def _compute_applies_on(self):
+        program_type_defaults = self._program_type_default_values()
+        for program in self:
+            applies_on = program_type_defaults.get(program.program_type, {}).get("applies_on")
+            if applies_on:
+                program.applies_on = applies_on
 
     @api.depends("currency_id", "program_type")
     def _compute_portal_point_name(self):

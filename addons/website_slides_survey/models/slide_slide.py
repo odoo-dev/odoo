@@ -45,7 +45,7 @@ class SlideSlidePartner(models.Model):
 class SlideSlide(models.Model):
     _inherit = 'slide.slide'
 
-    name = fields.Char(compute='_compute_name', readonly=False, store=True)
+    name = fields.Char(compute='_compute_name', readonly=False, store=True, precompute=True)
     slide_category = fields.Selection(selection_add=[
         ('certification', 'Certification')
     ], ondelete={'certification': 'set default'})

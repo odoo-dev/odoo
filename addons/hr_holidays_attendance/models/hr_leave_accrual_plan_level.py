@@ -10,7 +10,7 @@ class HrLeaveAccrualLevel(models.Model):
         selection_add=[('worked_hours', 'Per Hour Worked')],
         ondelete={'worked_hours': 'cascade'},
         compute='_compute_frequency',
-        store=True,
+        store=True, precompute=True,
         readonly=False,
     )
 

@@ -12,7 +12,7 @@ class Test_HttpStargate(models.Model):
     _description = 'Stargate'
     _inherit = ['mail.thread', 'mail.activity.mixin']
 
-    name = fields.Char(required=True, store=True, compute='_compute_name', readonly=False)
+    name = fields.Char(required=True)  # XXX to check
     address = fields.Char(required=True)
     sgc_designation = fields.Char(store=True, compute='_compute_sgc_designation')
     galaxy_id = fields.Many2one('test_http.galaxy', required=True)
@@ -36,12 +36,6 @@ class Test_HttpStargate(models.Model):
         milky_way = self.env.ref('test_http.milky_way')
         for gate in self:
             gate.has_galaxy_crystal = gate.galaxy_id == milky_way
-
-    @api.depends('sgc_designation')
-    def _compute_name(self):
-        for gate in self:
-            if not gate.name:
-                gate.name = gate.sgc_designation
 
     @api.depends('address')
     def _compute_sgc_designation(self):

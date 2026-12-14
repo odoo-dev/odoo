@@ -23,7 +23,7 @@ class FleetVehicleLogServices(models.Model):
     amount = fields.Monetary(string='Cost', compute="_compute_amount", inverse="_inverse_amount",
         readonly=False, store=True, tracking=True)
     vehicle_id = fields.Many2one(comodel_name='fleet.vehicle', string='Vehicle',
-        compute="_compute_vehicle_id", store=True, readonly=False, required=True)
+        compute="_compute_vehicle_id", store=True, precompute=True, readonly=False, required=True)
 
     @api.depends('account_move_line_ids.vehicle_id')
     def _compute_vehicle_id(self):

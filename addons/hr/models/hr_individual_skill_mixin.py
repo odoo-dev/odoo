@@ -64,10 +64,10 @@ class HrIndividualSkillMixin(models.AbstractModel):
             domain &= Domain('is_certification', '=', True)
         return self.env['hr.skill.type'].search(domain, limit=1)
 
-    skill_id = fields.Many2one('hr.skill', compute='_compute_skill_id', store=True,
+    skill_id = fields.Many2one('hr.skill', compute='_compute_skill_id', store=True, precompute=True,
         ui_domain="[('skill_type_id', '=', skill_type_id)]", readonly=False, required=True, ondelete='cascade')
     skill_level_id = fields.Many2one('hr.skill.level', compute='_compute_skill_level_id',
-        ui_domain="[('skill_type_id', '=', skill_type_id)]", store=True, readonly=False, required=True, index=True, ondelete='cascade')
+        ui_domain="[('skill_type_id', '=', skill_type_id)]", store=True, precompute=True, readonly=False, required=True, index=True, ondelete='cascade')
     skill_type_id = fields.Many2one('hr.skill.type',
                                     default=_default_skill_type_id,
                                     ui_domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",

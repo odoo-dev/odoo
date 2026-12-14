@@ -89,7 +89,7 @@ class Test_PerformanceMozzarella(models.Model):
     _description = 'Test Performance Mozzarella'
 
     value = fields.Integer(default=0, required=True)
-    value_plus_one = fields.Integer(compute="_value_plus_one", required=True, store=True)
+    value_plus_one = fields.Integer(compute="_value_plus_one", required=True, store=True, precompute=True)
     value_null_by_default = fields.Integer()
 
     @api.depends('value')

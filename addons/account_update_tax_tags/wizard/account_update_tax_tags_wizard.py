@@ -12,7 +12,7 @@ class AccountUpdateTaxTagsWizard(models.TransientModel):
         string='Starting from',
         help='Date from which journal items will be updated.',
         compute='_compute_date_from',
-        store=True,
+        store=True, precompute=True,
         readonly=False,
         required=True,
     )

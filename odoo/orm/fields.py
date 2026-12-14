@@ -590,7 +590,7 @@ class Field[T, C]:
                 setup_warning(self, f'property required should be a boolean ({self.required})')
             if not (self.ui_required is None or isinstance(self.ui_required, bool)):
                 setup_warning(self, f'property ui_required should be a boolean or None ({self.ui_required})')
-            if self.required and self.store and self.compute and not self.precompute and self.column_type:
+            if self.required and self.store and self.compute and not self.precompute and not self.default and self.column_type:
                 setup_warning(self, "required stored computed field should be precomputed, as its column is NOT NULL")
 
             if not isinstance(self.readonly, bool):

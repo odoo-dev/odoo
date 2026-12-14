@@ -15,7 +15,7 @@ class EventBoothConfigurator(models.TransientModel):
     event_booth_category_available_ids = fields.Many2many(related='event_id.event_booth_category_available_ids', readonly=True)
     event_booth_category_id = fields.Many2one(
         'event.booth.category', string='Booth Category', required=True,
-        compute='_compute_event_booth_category_id', readonly=False, store=True)
+        compute='_compute_event_booth_category_id', readonly=False, store=True, precompute=True)
     event_booth_ids = fields.Many2many(
         'event.booth', string='Booth', ui_required=True,
         compute='_compute_event_booth_ids', readonly=False, store=True)

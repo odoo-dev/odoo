@@ -22,7 +22,7 @@ class AccountMoveReversal(models.TransientModel):
         required=True,
         compute='_compute_journal_id',
         readonly=False,
-        store=True,
+        store=True, precompute=True,
         check_company=True,
     )
     company_id = fields.Many2one('res.company', required=True, readonly=True)

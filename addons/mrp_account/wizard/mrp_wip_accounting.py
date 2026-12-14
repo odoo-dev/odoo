@@ -59,7 +59,7 @@ class MrpAccountWipAccounting(models.TransientModel):
     date = fields.Date("Date", default=fields.Datetime.now)
     reversal_date = fields.Date(
         "Reversal Date", compute="_compute_reversal_date", required=True,
-        store=True, readonly=False)
+        store=True, precompute=True, readonly=False)
     journal_id = fields.Many2one('account.journal', "Journal", required=True)
     reference = fields.Char("Reference")
     line_ids = fields.One2many(
