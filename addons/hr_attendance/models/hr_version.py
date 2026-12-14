@@ -69,11 +69,19 @@ class HrVersion(models.Model):
 
     @api.model
     def _recompute_attendance_issues(self, attendances):
-        """Recompute the expected hours and the issues of the days of the attendances after a change of schedule. The
-        days left without issue get reviewed, as after any change of their day, see ``hr.attendance._auto_review``."""
+        """Reassign shift days, then recompute both the old and new day groups after a schedule change.
+
+        A check-in after midnight may move from its civil day to the previous shift day (or
+        back again). The attendances left on its old day must share that day's expected hours
+        again, just as those on its new day must.
+        """
         if attendances:
-            had_issue = attendances.with_context(skip_time_rules=False)._recompute_same_day_issues()
-            attendances._search_same_day_attendances()._recompute_expected_hours()
+            old_day_attendances = attendances._search_same_day_attendances()
+            attendances.mark_to_compute(['date'])
+            attendances.flush_recordset(['date'])
+            affected = old_day_attendances | attendances | attendances._search_same_day_attendances()
+            had_issue = affected.with_context(skip_time_rules=False)._recompute_same_day_issues()
+            affected._search_same_day_attendances()._recompute_expected_hours()
             had_issue._auto_review()
 
     def _get_attendances_with_expected_hours(self):
@@ -94,37 +102,3 @@ class HrVersion(models.Model):
             )
             & attendances._get_worked_time_domain()
         )
-
-    @api.model
-    def _get_versions_by_employee_and_date(self, employee_dates):
-        """Return the active version of each employee on each date.
-
-        :param dict employee_dates: ``{employee: iterable of dates}``
-        :return: ``{employee: {date: version}}``; a date before the first version of the
-            employee gets the first version, an employee without version an empty dict
-        :rtype: dict
-        """
-        # for `employee_dates` a dict[employee] -> dates
-        # Generate a 2 level dict[employee][date] -> version
-        employees = self.env['hr.employee'].union(employee_dates.keys())
-        all_dates = [date for dates in employee_dates.values() for date in dates]
-        if not all_dates:
-            return {}
-        date_to = max(all_dates)
-        all_versions = self.env['hr.version'].search([
-            ('employee_id', 'in', employees.ids),
-            ('active', '=', True),
-            ('date_version', '<=', date_to),
-        ])
-        versions_by_employee = all_versions.grouped('employee_id')
-        version_by_employee_and_date = {employee: {} for employee in employees}
-
-        for employee, dates in employee_dates.items():
-            if not (versions := versions_by_employee.get(employee)):
-                continue
-            version_index = 0
-            for date in sorted(dates):
-                if version_index + 1 < len(versions) and date >= versions[version_index + 1].date_version:
-                    version_index += 1
-                version_by_employee_and_date[employee][date] = versions[version_index]
-        return version_by_employee_and_date
