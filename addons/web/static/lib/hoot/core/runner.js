@@ -157,11 +157,16 @@ const T_PRESET = t.object({
 //-----------------------------------------------------------------------------
 
 /**
+ * Aborts the signal of the given job, if it has been acquired, then gives it the
+ * shared aborted controller: jobs are kept until the end of the run, and so would
+ * their own aborted controller, signal and abort reason (an error holding its stack
+ * trace).
+ *
  * @param {Job} job
  */
 function abortJob(job) {
-    job._controller ||= new AbortController();
-    job._controller.abort();
+    job._controller?.abort();
+    job._controller = abortedController;
 }
 
 /**
@@ -388,6 +393,9 @@ const RESIZE_OBSERVER_MESSAGE = "ResizeObserver loop completed with undelivered 
  * times out.
  */
 const WAIT_TIMEOUT_RATIO = 2 / 3;
+/** Given to the jobs that are over: see {@link abortJob} */
+const abortedController = new AbortController();
+abortedController.abort();
 const handledErrors = new WeakSet();
 /** @type {string | null} */
 let lastPresetWarn = null;
