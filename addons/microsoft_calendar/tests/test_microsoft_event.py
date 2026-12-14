@@ -146,6 +146,29 @@ class TestMicrosoftEvent(TestCommon):
             })
             self.assertEqual(recurring_event.name, f'Changed by {user.name}')
 
+    def test_forbid_edit_outlook_recurring_event_organizer_stopped(self):
+        """
+        A synced attendee cannot edit an occurrence of an Outlook recurrence whose organizer
+        stopped the sync: the change would stay pending until the organizer restarts.
+        """
+        self.attendee_user.microsoft_calendar_token = "fake_token"
+        self.organizer_user.microsoft_calendar_token = "fake_token"
+        self.organizer_user.microsoft_synchronization_stopped = True
+        occurrence = self.env['calendar.event'].with_context(dont_notify=True).create({
+            'name': 'Outlook Recurring Event',
+            'start': datetime(2023, 9, 25, 10, 0),
+            'stop': datetime(2023, 9, 25, 11, 0),
+            'microsoft_id': 'AAA123:BBB456',
+            'microsoft_recurrence_master_id': 'MASTER123',
+            'user_id': self.organizer_user.id,
+            'partner_ids': [(4, self.attendee_user.partner_id.id)],
+            'recurrency': True,
+        })
+
+        with self.assertRaises(UserError):
+            occurrence.with_user(self.attendee_user).with_context(dont_notify=False).write({'location': 'Room 1'})
+        self.assertFalse(occurrence.location)
+
     def test_map_an_event_using_global_id(self):
         # arrange
         event_id = self.simple_event.microsoft_id

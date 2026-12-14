@@ -175,11 +175,14 @@ class Meeting(models.Model):
             # Check if this is an Outlook recurring event with active sync
             if recurrence_update_attempt and 'active' not in values:
                 recurring_events = self.filtered('microsoft_recurrence_master_id')
-                if recurring_events and any(
+                # A synced user must not edit it either when the organizer has stopped the sync:
+                # the change would be patched with that user's token on the organizer's event id,
+                # which Outlook refuses (404), and stay pending until the organizer restarts the sync.
+                if recurring_events and (self._check_microsoft_sync_status() or any(
                     event.with_user(organizer)._check_microsoft_sync_status()
                     for event in recurring_events
                     if (organizer := event._get_organizer())
-                ):
+                )):
                     self._forbid_recurrence_update()
 
         # When changing the organizer, check its sync status and verify if the user is listed as attendee.
