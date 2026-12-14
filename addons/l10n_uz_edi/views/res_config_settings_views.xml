@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.l10n_uz_edi</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='invoicing_settings']" position="after">
+                <block title="E-invoicing (Uzbekistan)" id="l10n_uz_edi_settings" invisible="country_code != 'UZ'">
+                    <setting string="E-invoicing Operator"
+                             help="Licensed operator through which e-invoices are sent to the state system"
+                             company_dependent="1">
+                        <field name="l10n_uz_edi_operator"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

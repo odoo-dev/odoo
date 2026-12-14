@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_l10n_uz_edi" model="ir.ui.view">
+        <field name="name">sale.order.form.l10n_uz_edi</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <group name="partner_details" position="inside">
+                <field name="l10n_uz_edi_contract_number"
+                       invisible="country_code != 'UZ'"
+                       readonly="state == 'cancel'"/>
+                <field name="l10n_uz_edi_contract_date"
+                       invisible="country_code != 'UZ'"
+                       readonly="state == 'cancel'"/>
+            </group>
+        </field>
+    </record>
+</odoo>

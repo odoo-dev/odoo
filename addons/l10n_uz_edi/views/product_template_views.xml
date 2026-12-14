@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_l10n_uz_edi" model="ir.ui.view">
+        <field name="name">product.template.form.inherit.l10n_uz_edi</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <div name="standard_price_uom" position="after">
+                <field name="l10n_uz_edi_ikpu_code" string="IKPU" invisible="'UZ' not in fiscal_country_codes"/>
+                <field name="l10n_uz_edi_ikpu_name" invisible="'UZ' not in fiscal_country_codes"/>
+                <field name="l10n_uz_edi_package_code" invisible="'UZ' not in fiscal_country_codes"/>
+            </div>
+        </field>
+    </record>
+</odoo>
