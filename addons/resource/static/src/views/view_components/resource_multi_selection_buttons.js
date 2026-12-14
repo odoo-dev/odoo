@@ -41,10 +41,8 @@ export class ResourceMultiSelectionButtons extends MultiSelectionButtons {
         if (!hour_from && !hour_to) {
             return { duration_hours: duration };
         }
-        if (hour_from + duration > 24) {
-            return { duration_hours: duration, hour_from: 24 - duration, hour_to: 24 };
-        }
-        return { duration_hours: duration, hour_to: hour_from + duration };
+        const end = hour_from + duration;
+        return { duration_hours: duration, hour_to: end > 24 ? end - 24 : end };
     }
 
     /**

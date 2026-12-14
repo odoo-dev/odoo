@@ -16,7 +16,8 @@ export class AttendanceDurationKeeper {
         if (!isEndTimeUnchanged) {
             return;
         }
-        const newHourTo = Math.min(hour_from + previous.duration_hours, 24);
+        const end = hour_from + previous.duration_hours;
+        const newHourTo = end > 24 ? end - 24 : end;
         if (newHourTo !== hour_to) {
             record.update({ hour_to: newHourTo });
         }

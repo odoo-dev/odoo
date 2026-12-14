@@ -92,6 +92,8 @@ export class ResourceCalendarAttendanceCalendarModel extends CalendarModel {
         let end = deserializeDate(rawRecord[fieldMapping.date_start]);
         if (rawRecord.hour_to === 0) {
             end = this._combineDate(end, rawRecord.duration_hours);
+        } else if (rawRecord.hour_to < rawRecord.hour_from) {
+            end = this._combineDate(end.plus({ days: 1 }), rawRecord.hour_to);
         } else {
             end = this._combineDate(end, rawRecord.hour_to);
         }

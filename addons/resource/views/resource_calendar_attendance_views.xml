@@ -10,7 +10,8 @@
                 <field name="dayofweek"/>
                 <field name="duration_hours" sum="Hours per Week" force_save="1" widget="float_time"/>
                 <field name="hour_from" widget="float_time" optional="hidden" decoration-muted="hour_from == hour_to"/>
-                <field name="hour_to" widget="float_time" optional="hidden" decoration-muted="hour_from == hour_to"/>
+                <field name="hour_to" widget="resource_float_time" optional="hidden"
+                    decoration-muted="hour_from == hour_to"/>
             </list>
         </field>
     </record>
@@ -27,6 +28,8 @@
                     <div id="resource_attendance_hours" class="o_row">
                         <field name="hour_from" widget="float_time" decoration-muted="hour_from == hour_to"/> -
                         <field name="hour_to" widget="float_time" decoration-muted="hour_from == hour_to"/>
+                        <i class="oi text-info" data-icon="dark_mode" title="Night Shift" role="img"
+                           aria-label="Night Shift" invisible="not hour_to or hour_to &gt;= hour_from"/>
                     </div>
                 </group>
                 </sheet>
@@ -48,6 +51,8 @@
                         <field name="hour_from" nolabel="1" class="o_hr_narrow_field" widget="float_time"/>
                         <i class="oi" data-icon="east" title="to"/>
                         <field name="hour_to" nolabel="1" class="o_hr_narrow_field" widget="float_time"/>
+                        <i class="oi text-info" data-icon="dark_mode" title="Night Shift" role="img"
+                           aria-label="Night Shift" invisible="not hour_to or hour_to &gt;= hour_from"/>
                     </span>
                     <field name="recurrency" widget="boolean_toggle" options="{'autosave': False}"/>
                     <label for="recurrency_interval" string="Repeat every" invisible="not recurrency"/>

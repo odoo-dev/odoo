@@ -334,7 +334,8 @@ class ResourceCalendar(models.Model):
         resource (attendance hours are local times) and carries its single attendance record
         as payload (``keep_distinct=True``: two adjacent attendances stay two intervals).
         Duration-based attendances (no ``hour_from``/``hour_to``) are placed contiguously,
-        centered on 12:00.
+        centered on 12:00. A night shift attendance (``hour_to`` before ``hour_from``) gives a
+        single interval ending on the next day, so the day before ``start_dt`` is read too.
 
         Flexible resources get synthetic intervals instead, based on the calendar returned
         by ``resource._get_calendar_data_at`` (the resource's own calendar, or the employee's
@@ -385,7 +386,9 @@ class ResourceCalendar(models.Model):
 
         domain = Domain(domain or Domain.TRUE)
         if self:
-            attendances_per_day = self._get_attendances_by_date(start.date(), end.date(), domain | Domain('duration_based', '=', True))
+            attendances_per_day = self._get_attendances_by_date(
+                start.date() - timedelta(days=1), end.date(), domain | Domain('duration_based', '=', True),
+            )
         else:
             attendances_per_day = defaultdict(lambda: self.env['resource.calendar.attendance'])
 
@@ -413,11 +416,11 @@ class ResourceCalendar(models.Model):
                 if attendance.duration_based:
                     day_from = datetime.combine(day, float_to_time(12 - attendance.duration_hours / 2))
                     day_to = datetime.combine(day, float_to_time(12 + attendance.duration_hours / 2))
-                    base_result.append((day_from, day_to, attendance))
                 else:
                     day_from = datetime.combine(day, float_to_time(attendance.hour_from))
-                    day_to = datetime.combine(day, float_to_time(attendance.hour_to))
-                    base_result.append((day_from, day_to, attendance))
+                    end_day = day + timedelta(days=1) if attendance._is_night_shift() else day
+                    day_to = datetime.combine(end_day, float_to_time(attendance.hour_to))
+                base_result.append((day_from, day_to, attendance))
 
         # Copy the result localized once per necessary timezone
         # Strictly speaking comparing start_dt < time or start_dt.astimezone(tz) < time

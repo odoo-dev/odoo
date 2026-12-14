@@ -22,7 +22,8 @@ class ResourceCalendarAttendance(models.Model):
     hour_from = fields.Float(string='Work from', compute="_compute_hours", store=True, default=0,
         readonly=False, required=True, index=True, precompute=True,
         help="Start and End time of working.\n"
-             "A specific value of 24:00 is interpreted as 23:59:59.999999.")
+             "A specific value of 24:00 is interpreted as 23:59:59.999999.\n"
+             "An end before the start ends on the next day: a night shift, part of the day it starts on.")
     hour_to = fields.Float(string='Work to', compute="_compute_hours", store=True, default=0,
         readonly=False, required=True, precompute=True)
     # For the hour duration, the compute function is used to compute the value
@@ -105,7 +106,9 @@ class ResourceCalendarAttendance(models.Model):
             issue = self.env._("Total duration of attendances cannot exceed 24 hours")
         elif len(set(self.mapped('duration_based'))) > 1:
             issue = self.env._("You can't have duration based and time based attendances on the same day")
-        elif not self[0].duration_based and len(self) != len(Intervals([(att.hour_from, att.hour_to, att) for att in self], keep_distinct=True)):
+        elif not self[0].duration_based and len(self) != len(Intervals([
+            (att.hour_from, 24 if att._is_night_shift() else att.hour_to, att) for att in self
+        ], keep_distinct=True)):
             issue = self.env._("Overlap of attendances")
         if not issue:
             return
@@ -284,18 +287,21 @@ class ResourceCalendarAttendance(models.Model):
         if self.hour_from and not self.hour_to:
             self.hour_from = 0.0
 
-        # avoid wrong order
-        self.hour_to = max(self.hour_to, self.hour_from)
-
     @api.onchange('duration_hours')
     def _onchange_duration_hours(self):
         self.duration_hours = min(self.duration_hours, 24)
         if self.hour_from or self.hour_to:
-            if self.hour_from + self.duration_hours > 24:
-                self.hour_from = 24 - self.duration_hours
-                self.hour_to = 24
-            else:
-                self.hour_to = self.hour_from + self.duration_hours
+            hour_to = self.hour_from + self.duration_hours
+            self.hour_to = hour_to - 24 if hour_to > 24 else hour_to
+
+    def _is_night_shift(self):
+        """Return whether this attendance ends on the next day: its end is before its start,
+        e.g. from 20:00 to 04:00. It belongs to the day it starts on.
+
+        :rtype: bool
+        """
+        self.ensure_one()
+        return 0 < self.hour_to < self.hour_from
 
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_based(self):
@@ -327,7 +333,9 @@ class ResourceCalendarAttendance(models.Model):
     def _compute_duration_hours(self):
         for attendance in self:
             if not attendance.duration_based:
-                attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
+                attendance.duration_hours = (
+                    attendance.hour_to - attendance.hour_from + (24 if attendance._is_night_shift() else 0)
+                )
 
     @api.depends('duration_based')
     def _compute_hours(self):
