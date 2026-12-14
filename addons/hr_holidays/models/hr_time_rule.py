@@ -78,15 +78,18 @@ class HrTimeRule(models.Model):
         tz = ZoneInfo(employee._get_tz())
         df_local = date_from.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
         dt_local = date_to.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
+        Leave = self.env['hr.leave']
+        request_day_from, hour_from = Leave._get_request_day_hour(employee, df_local)
+        request_day_to, hour_to = Leave._get_request_day_hour(employee, dt_local, end=True)
         return {
             'employee_id': employee.id,
             'work_entry_type_id': rule.work_entry_type_id.id,
             'date_from': date_from,
             'date_to': date_to,
-            'request_date_from': df_local.date(),
-            'request_date_to': dt_local.date(),
-            'request_hour_from': df_local.hour + df_local.minute / 60,
-            'request_hour_to': dt_local.hour + dt_local.minute / 60,
+            'request_date_from': request_day_from,
+            'request_date_to': request_day_to,
+            'request_hour_from': hour_from,
+            'request_hour_to': hour_to,
             'time_rule_id': rule.id,
             'source_leave_id': source_leave.id,
             'resource_calendar_id': source_leave.resource_calendar_id.id,

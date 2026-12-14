@@ -375,12 +375,13 @@ class HrVersion(models.Model):
 
         interval_start = interval[0].astimezone(UTC).replace(tzinfo=None)
         interval_stop = interval[1].astimezone(UTC).replace(tzinfo=None)
-        including_rcleaves = [
-            rcleave
-            for leave in leaves
-            for rcleave in leave[2]
-            if interval_start >= rcleave.date_from and interval_stop <= rcleave.date_to
-        ]
+        tz = interval[0].tzinfo
+
+        def includes(rcleave):
+            start, stop = rcleave._get_interval_bounds(self.resource_calendar_id, tz)
+            return start <= interval[0] and interval[1] <= stop
+
+        including_rcleaves = [rcleave for leave in leaves for rcleave in leave[2] if includes(rcleave)]
         including_global_rcleaves = [l for l in including_rcleaves if not l.holiday_id]
         including_holiday_rcleaves = [l for l in including_rcleaves if l.holiday_id]
         rc_leave = False

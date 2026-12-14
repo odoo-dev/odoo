@@ -251,8 +251,8 @@ class HrLeave(models.Model):
     request_duration = fields.Selection(
         [
             ("full", "Full Day"),
-            ("am", "Morning"),
-            ("pm", "Afternoon"),
+            ("am", "1st Half"),
+            ("pm", "2nd Half"),
             ("specific", "Specific"),
         ],
         default="full",
@@ -318,9 +318,15 @@ class HrLeave(models.Model):
 
     @api.onchange('request_hour_from', 'request_hour_to')
     def _onchange_hours(self):
-        # avoid negative or after midnight
-        self.request_hour_from = min(max(self.request_hour_from, 0.0), 23.99)
-        self.request_hour_to = min(max(self.request_hour_to, 0.0), 24)
+        # avoid negative or after the end of the day, the end of its night shift for a night
+        day = self.request_date_to
+        calendar = day and self.employee_id and self.employee_id.sudo()._get_version(day).resource_calendar_id
+        first_day = self.request_date_from
+        first_calendar = first_day and self.employee_id and self.employee_id.sudo()._get_version(first_day).resource_calendar_id
+        first_limit = 24 + (first_calendar._get_night_end(first_day) if first_calendar else 0)
+        self.request_hour_from = min(max(self.request_hour_from, 0.0), first_limit - 0.01)
+        last_hour = 24 + (calendar._get_night_end(day) if calendar else 0)
+        self.request_hour_to = min(max(self.request_hour_to, 0.0), last_hour)
 
     def action_open_employee_calendar(self):
         self.ensure_one()
@@ -682,12 +688,22 @@ class HrLeave(models.Model):
             ]),
             Domain('work_entry_type_request_unit', 'not in', ('hour', 'half_day')) & spans_the_day,
         ])
+        extended_hours = Domain('work_entry_type_request_unit', '=', 'hour') & Domain(
+            hour_field, '>=' if starts else '>', 24)
+        previous_day = day - timedelta(days=1)
+        on_extended_hour = Domain(hour_field, hour_operator, hour + 24)
         if operator in ('=', '!='):
-            same_moment = Domain(date_field, '=', day) & on_hour
+            same_moment = (Domain(date_field, '=', day) & on_hour & ~extended_hours) | (
+                extended_hours & Domain(date_field, '=', previous_day) & on_extended_hour
+            )
             return same_moment if operator == '=' else ~same_moment
         # on the day it names the hour decides, so the day is compared strictly
         beyond_the_day = {'>=': '>', '<=': '<'}.get(operator, operator)
-        return Domain(date_field, beyond_the_day, day) | (Domain(date_field, '=', day) & on_hour)
+        ordinary = Domain(date_field, beyond_the_day, day) | (Domain(date_field, '=', day) & on_hour)
+        extended = Domain(date_field, beyond_the_day, previous_day) | (
+            Domain(date_field, '=', previous_day) & on_extended_hour
+        )
+        return (ordinary & ~extended_hours) | (extended & extended_hours)
 
     @api.depends('employee_id', 'request_date_from', 'request_date_to')
     def _compute_resource_calendar_id(self):
@@ -841,7 +857,8 @@ class HrLeave(models.Model):
             else:
                 hour_from, hour_to = holiday._get_hour_from_to(holiday.request_date_from, holiday.request_date_to, count_non_working_days=is_calendar_leave)
 
-            holiday.date_from = self._to_utc(holiday.request_date_from, hour_from, holiday.employee_id or holiday)
+            holiday.date_from = self._to_utc(
+                holiday.request_date_from, hour_from, holiday.employee_id or holiday, end=False)
             holiday.date_to = self._to_utc(holiday.request_date_to, hour_to, holiday.employee_id or holiday)
 
     def reschedule_from_calendar(self, date_from, date_to):
@@ -1299,11 +1316,16 @@ class HrLeave(models.Model):
                 and (local_from.hour < 12) == (local_to_incl.hour < 12)):
             vals['request_duration'] = 'am' if local_from.hour < 12 else 'pm'
         elif unit == 'hour':
-            # a request_hour of 0 reads as unset everywhere: keep the hour it already has
-            vals['request_duration'] = 'specific'
-            vals['request_hour_from'] = (self.request_hour_from if local_from.time() == time.min
-                                         else time_to_float(local_from.time()))
-            vals['request_hour_to'] = 24.0 if local_to.time() == time.min else time_to_float(local_to.time())
+            request_day_from, hour_from = self._get_request_day_hour(self.employee_id, local_from)
+            request_day_to, hour_to = self._get_request_day_hour(self.employee_id, local_to, end=True)
+            vals.update({
+                'request_date_from': request_day_from,
+                'request_date_to': request_day_to,
+                'request_duration': 'specific',
+                # A civil midnight with hour 0 reads as unset; an overnight midnight is hour 24.
+                'request_hour_from': hour_from or self.request_hour_from,
+                'request_hour_to': hour_to,
+            })
         elif self._is_half_day() and date_hour_to - date_hour_from == current_to - current_from:
             # a move keeps the length of a half day: snap it onto the nearest one rather than grow it into whole days
             stood_on = datetime.combine(self.request_date_from, time(12 if self.request_duration == 'pm' else 0))
@@ -1390,8 +1412,9 @@ class HrLeave(models.Model):
             calendar = leave.employee_id.sudo()._get_version(leave.request_date_from).resource_calendar_id
             compute_leaves = not leave.work_entry_type_id.include_public_holidays_in_duration
             # a request stands on the days it selects, so it is planned within them
-            days_start = leave._to_utc(leave.request_date_from, 0, leave.employee_id).replace(tzinfo=UTC)
-            days_end = leave._to_utc(leave.request_date_to + timedelta(days=1), 0, leave.employee_id).replace(tzinfo=UTC)
+            tz = ZoneInfo(leave.employee_id.tz) if leave.employee_id.tz else self.env.tz
+            days_start, days_end = (moment.astimezone(UTC) for moment in leave.employee_id._get_shift_day_bounds(
+                leave.request_date_from, leave.request_date_to, tz))
             worked_hours = calendar.get_work_hours_count(days_start, days_end, compute_leaves=compute_leaves)
             hours_given = (leave.request_hour_from or leave.request_hour_to) \
                 and not self.env.context.get('leave_place_hours')
@@ -1421,11 +1444,8 @@ class HrLeave(models.Model):
                         "A duration of %s per day does not fit in the working time of the selected dates.",
                         format_duration(leave.number_of_hours)))
                 date_hour_to_user_tz = request_date_hour_to.astimezone(leave_tz).replace(tzinfo=None)
-                if date_hour_to_user_tz.time() == time.min and date_hour_to_user_tz.date() > leave.request_date_from:
-                    # an end at midnight ends the day before, not the next one
-                    date_hour_to_user_tz -= timedelta(microseconds=1)
-                new_request_date_to = date_hour_to_user_tz.date()
-                new_request_hour_to = time_to_float(date_hour_to_user_tz.time())
+                new_request_date_to, new_request_hour_to = leave._get_request_day_hour(
+                    leave.employee_id, date_hour_to_user_tz, end=True)
                 changes = {}
                 if leave.request_date_to != new_request_date_to:
                     changes['request_date_to'] = new_request_date_to
@@ -1433,8 +1453,8 @@ class HrLeave(models.Model):
                     changes['request_hour_to'] = new_request_hour_to
                 if changes and leave.work_entry_type_request_unit == 'hour' and not hours_given:
                     # the end alone would move the start to midnight
-                    changes['request_hour_from'] = time_to_float(
-                        date_from.replace(tzinfo=UTC).astimezone(leave_tz).time())
+                    changes['request_hour_from'] = leave._get_relative_hour(
+                        leave.request_date_from, date_from.replace(tzinfo=UTC).astimezone(leave_tz))
                 if changes:
                     # create() protects these fields while its inverses run, so an
                     # assignment would reach the cache only and leave date_to stale
@@ -2042,11 +2062,12 @@ class HrLeave(models.Model):
         """
         tz = ZoneInfo(self.employee_id._get_tz())
         start_local = self.date_from.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
+        request_day_to, hour_to = self._get_request_day_hour(self.employee_id, stop_local, end=True)
         vals = {
             'date_to': end_utc,
-            'request_date_to': stop_local.date(),
-            'request_hour_from': start_local.hour + start_local.minute / 60,
-            'request_hour_to': stop_local.hour + stop_local.minute / 60,
+            'request_date_to': request_day_to,
+            'request_hour_from': self._get_relative_hour(self.request_date_from, start_local),
+            'request_hour_to': hour_to,
         }
         if self.work_entry_type_request_unit in ('day', 'half_day'):
             vals['is_time_rule_trimmed'] = True
@@ -2091,14 +2112,16 @@ class HrLeave(models.Model):
         tz = ZoneInfo(self.employee_id._get_tz())
         df_local = df.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
         dt_local = dt.replace(tzinfo=UTC).astimezone(tz).replace(tzinfo=None)
+        request_day_from, hour_from = self._get_request_day_hour(self.employee_id, df_local)
+        request_day_to, hour_to = self._get_request_day_hour(self.employee_id, dt_local, end=True)
         return {
             'employee_id': self.employee_id.id,
             'date_from': df,
             'date_to': dt,
-            'request_date_from': df_local.date(),
-            'request_date_to': dt_local.date(),
-            'request_hour_from': df_local.hour + df_local.minute / 60,
-            'request_hour_to': dt_local.hour + dt_local.minute / 60,
+            'request_date_from': request_day_from,
+            'request_date_to': request_day_to,
+            'request_hour_from': hour_from,
+            'request_hour_to': hour_to,
             'source_leave_id': self.id,
             'resource_calendar_id': self.resource_calendar_id.id,
             'state': 'validate',
@@ -2951,17 +2974,38 @@ class HrLeave(models.Model):
         employee = self.env['hr.employee'].browse(employee_id) if employee_id else self.env.user.employee_id
         return employee.sudo(False)._get_unusual_days(date_from, date_to)
 
-    def _to_utc(self, date, hour, resource):
+    @api.model
+    def _get_relative_hour(self, day, moment):
+        """The local hour of a moment relative to the selected shift day (04:00 next day is 28)."""
+        return time_to_float(moment.time()) + 24 * (moment.date() - day).days
+
+    @api.model
+    def _get_request_day_hour(self, employee, moment, end=False):
+        """Encode a local datetime as a shift date and its relative hour.
+
+        An exclusive end at a shift boundary belongs to the preceding shift day.
+        """
+        inside = moment - timedelta(microseconds=1) if end else moment
+        day = employee._get_shift_day(inside) if employee else inside.date()
+        return day, self._get_relative_hour(day, moment)
+
+    def _to_utc(self, date, hour, resource, *, end=True):
         """Return the naive UTC datetime of ``hour`` on ``date`` in the resource's timezone.
 
         :param datetime.date date: local day
-        :param float hour: local hour, capped at 24
+        :param float hour: local hour, over 24 on the next day (the end of a night shift), capped at 48
         :param resource: record with a ``tz`` field (employee); the user's timezone without it
+        :param bool end: an end at hour 24 uses the last instant of the day
         :rtype: datetime.datetime
         """
         # float_to_time carries the rounded minutes itself, but stops at 24h
         holiday_tz = ZoneInfo(resource.tz) if resource.tz else self.env.tz
-        return datetime.combine(date, float_to_time(min(float(hour), 24.0)), tzinfo=holiday_tz).astimezone(UTC).replace(tzinfo=None)
+        days, hour = divmod(min(float(hour), 48.0), 24) if hour >= 24 else (0, float(hour))
+        if end and days and hour == 0:
+            days, hour = days - 1, 24
+        return datetime.combine(
+            date + timedelta(days=days), float_to_time(hour), tzinfo=holiday_tz,
+        ).astimezone(UTC).replace(tzinfo=None)
 
     def _get_hour_from_to(self, request_date_from, request_date_to, day_period=None, count_non_working_days=False):
         """Return the local hours a request starts and ends at.
@@ -3001,18 +3045,22 @@ class HrLeave(models.Model):
                 # a day of work is counted on the clock, so by default it lasts its planned hours from their start
                 calendar = employee.sudo()._get_version(request_date_from).resource_calendar_id
                 tz = ZoneInfo(employee.tz) if employee.tz else self.env.tz
+                day_start, day_end = employee._get_shift_day_bounds(request_date_from, request_date_from, tz)
                 skips_absences = self._skips_scheduled_absences(work_entry_type)
                 # a flexible schedule plans no hours of its own: the day lasts its average day
                 planned = calendar and not calendar._is_flexible() and [
-                    interval for interval in calendar._attendance_intervals_batch(
-                        datetime.combine(request_date_from, time.min, tz),
-                        datetime.combine(request_date_from + timedelta(days=1), time.min, tz),
-                    )[False]
+                    interval for interval in calendar._attendance_intervals_batch(day_start, day_end)[False]
                     if not skips_absences or all(attendance._is_work_period() for attendance in interval[2])
                 ]
+                duration = sum_intervals(planned or []) or calendar.hours_per_day or HOURS_PER_DAY
+                first_hour = self._get_relative_hour(request_date_from, day_start)
+                last_hour = self._get_relative_hour(request_date_from, day_end)
                 if planned:
-                    hour_from = time_to_float(planned[0][0].time())
-                hour_to = min(hour_from + (sum_intervals(planned or []) or calendar.hours_per_day or HOURS_PER_DAY), 24)
+                    hour_from = self._get_relative_hour(request_date_from, planned[0][0])
+                else:
+                    # On a day off, fit the average duration within the selected shift day.
+                    hour_from = max(first_hour, min(hour_from, last_hour - duration))
+                hour_to = min(hour_from + duration, last_hour)
             if not day_period:
                 hour_from, hour_to = self._place_default_hours(
                     work_entry_type, employee, request_date_from, request_date_to, hour_from, hour_to)
@@ -3033,25 +3081,26 @@ class HrLeave(models.Model):
         ``employee`` on the days, or nothing for the types allowed to overlap them."""
         if not employee or work_entry_type.count_as != 'working_time' or work_entry_type.allow_request_on_top:
             return []
+        tz = ZoneInfo(employee.tz) if employee.tz else self.env.tz
+        day_start, day_end = employee._get_shift_day_bounds(request_date_from, request_date_to, tz)
         others = self.search(
             Domain('employee_id', '=', employee.id)
             & Domain('id', 'not in', self._origin.ids)
             & Domain('state', 'not in', ['refuse', 'cancel'])
             & Domain('work_entry_type_id.count_as', '=', 'working_time')
             & Domain('work_entry_type_id.allow_request_on_top', '=', False)
-            & Domain('date_from', '<', self._to_utc(request_date_to + timedelta(days=1), 0, employee))
-            & Domain('date_to', '>', self._to_utc(request_date_from, 0, employee)),
+            & Domain('date_from', '<', day_end.astimezone(UTC).replace(tzinfo=None))
+            & Domain('date_to', '>', day_start.astimezone(UTC).replace(tzinfo=None)),
         )
-        tz = ZoneInfo(employee.tz) if employee.tz else self.env.tz
-
-        def local_hours(other):
-            local_from = other.date_from.replace(tzinfo=UTC).astimezone(tz)
-            local_to = other.date_to.replace(tzinfo=UTC).astimezone(tz)
-            if local_from.date() != local_to.date():
-                return 0.0, 24.0
-            return time_to_float(local_from.time()), time_to_float(local_to.time())
-
-        return sorted(local_hours(other) for other in others)
+        busy = []
+        for other in others:
+            local_from = max(day_start, other.date_from.replace(tzinfo=UTC).astimezone(tz))
+            local_to = min(day_end, other.date_to.replace(tzinfo=UTC).astimezone(tz))
+            busy.extend(
+                (self._get_relative_hour(day, start), self._get_relative_hour(day, stop))
+                for day, start, stop in employee._split_by_shift_days(local_from, local_to)
+            )
+        return sorted(busy)
 
     def _place_default_hours(self, work_entry_type, employee, request_date_from, request_date_to, hour_from, hour_to):
         """Move the default hours of a working time request to the first free hour of its days,
@@ -3083,13 +3132,15 @@ class HrLeave(models.Model):
         busy = self._get_busy_hours(self.work_entry_type_id, self.employee_id, self.request_date_from, self.request_date_to)
         tz = ZoneInfo(self.employee_id.tz) if self.employee_id.tz else self.env.tz
         local_from = self.date_from.replace(tzinfo=UTC).astimezone(tz)
-        start = time_to_float(local_from.time())
+        day = self.request_date_from
+        start = self._get_relative_hour(day, local_from)
         for busy_from, busy_to in busy:
             if busy_from < start + number_of_hours and busy_to > start:
                 start = busy_to
-        if start + number_of_hours > 24.0:
+        day_end = self.employee_id._get_shift_day_bounds(day, day, tz)[1]
+        if start + number_of_hours > self._get_relative_hour(day, day_end):
             return self.date_from
-        return self._to_utc(local_from.date(), start, self.employee_id)
+        return self._to_utc(day, start, self.employee_id, end=False)
 
     ####################################################
     # Cron methods
@@ -3214,8 +3265,8 @@ class HrLeave(models.Model):
                 domain=domain, compute_leaves=not self.work_entry_type_id.include_public_holidays_in_duration,
             )[self.employee_id.resource_id.id]
             compined_intervals = {}
-            for start, stop, _ in work_intervals:
-                compined_intervals[start.date()] = 1
+            for start, _stop, _ in work_intervals:
+                compined_intervals[self.resource_calendar_id._get_shift_day(start)] = 1
             days_data = sorted(compined_intervals.items())
 
         period_from = 'pm' if self.request_duration == 'pm' else 'am'
@@ -3318,22 +3369,23 @@ class HrLeave(models.Model):
         self.ensure_one()
         date_from = self.date_from.replace(tzinfo=UTC)
         for interval in work_intervals:
-            if interval[1].date() < self.request_date_from:
+            day = self.resource_calendar_id._get_shift_day(interval[0])
+            if day < self.request_date_from:
                 continue
             if interval[1] <= date_from:
                 continue
             if interval[0] < date_from:
                 interval = (date_from, interval[1], interval[2])
-            is_first_afternoon = period_from == 'pm' and interval[1].date() == self.request_date_from
+            is_first_afternoon = period_from == 'pm' and day == self.request_date_from
             interval_days = self.resource_calendar_id._get_attendance_intervals_days_data([interval])['days']
             if number_of_days < interval_days:
-                return (interval[1].date(), 'am')
+                return (day, 'am')
             if number_of_days == interval_days:
                 if float_compare(number_of_days, 0.5, precision_digits=2) == 0 and not is_first_afternoon:
-                    last_day_morning_hours = self.employee_id._get_hours_for_date(interval[0].date(), day_period='morning')
+                    last_day_morning_hours = self.employee_id._get_hours_for_date(day, day_period='morning')
                     last_day_morning = last_day_morning_hours[1] - last_day_morning_hours[0]
-                    return (interval[1].date(), 'am') if interval[2].day_period != 'afternoon' and last_day_morning else (interval[1].date(), 'pm')
-                return (interval[1].date(), 'pm')
+                    return (day, 'am') if interval[2].day_period != 'afternoon' and last_day_morning else (day, 'pm')
+                return (day, 'pm')
             number_of_days -= interval_days
         return False
 
