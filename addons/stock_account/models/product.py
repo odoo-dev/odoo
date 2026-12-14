@@ -213,14 +213,14 @@ class ProductProduct(models.Model):
                     groupby=['product_id'],
                     aggregates=['id:recordset']
                 )
-                # Collect all lots and trigger batch computation of total_value
-                env['stock.lot'].browse(
-                        lot.id
-                        for _, lots in lots_by_product
-                        for lot in lots
-                ).mapped('total_value')
+                # PERF: value all the lots at once: reading total_value would replay the history of
+                # their moves by batches of PREFETCH_MAX lots
+                all_lots = env['stock.lot'].concat(*(lots for _, lots in lots_by_product))
+                total_value_by_lot_id = all_lots._get_value_by_lot_id()[0] if all_lots else {}
+                # Same rounding as the monetary field total_value
+                currency = env.company.currency_id
                 for product, lots in lots_by_product:
-                    value = sum(lots.mapped('total_value'))
+                    value = sum(currency.round(total_value_by_lot_id[lot.id]) for lot in lots)
                     std_price_by_product_id[product.id] = value / product.qty_available if product.qty_available else product.standard_price
                     total_value_by_product_id[product.id] = value
 
@@ -468,10 +468,10 @@ class ProductProduct(models.Model):
             for product in products_with_manual_value.with_context(to_date=oldest_manual_value, skip_in_progress=True, allowed_company_ids=self.env.company.ids)
         }
         lots_with_manual_value = self.env['stock.lot'].concat(*product_value_by_lot.keys())
-        qty_by_lot_id = {
-            lot.id: lot.product_qty
-            for lot in lots_with_manual_value.with_context(to_date=oldest_manual_value, skip_in_progress=True, allowed_company_ids=self.env.company.ids)
-        }
+        # PERF: in one go, rather than by batches of PREFETCH_MAX lots with product_qty
+        qty_by_lot_id = lots_with_manual_value.with_context(
+            to_date=oldest_manual_value, skip_in_progress=True, allowed_company_ids=self.env.company.ids,
+        )._get_product_qty_by_lot_id()
 
         # --- Product-level state initialization ---
         std_price_by_product_id = {}
