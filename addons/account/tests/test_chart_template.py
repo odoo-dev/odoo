@@ -156,15 +156,14 @@ def _account_vals(name, code, account_type):
 
 CSV_DATA = {
     'tax_1': (
-        '"id","name","type_tax_use","amount","amount_type","description","invoice_label","tax_group_id","repartition_line_ids/repartition_type",'
-        '"repartition_line_ids/tax_part","repartition_line_ids/document_type","repartition_line_ids/tag_ids","repartition_line_ids/account_id",'
-        '"repartition_line_ids/use_in_tax_closing","description@en"\n'
-        '"tax_1","5%","sale","5.0","percent","","VAT 5%","tax_group_taxes","base","base","invoice","tax_tag_name_1||tax_tag_name_2","","","Test tax"\n'
-        '"","","","","","","","","tax","deductible","invoice","tax_tag_name_3","test_account_income_template","False",""\n'
-        '"","","","","","","","","tax","non_deductible","invoice","tax_tag_name_4","test_account_income_template","False",""\n'
-        '"","","","","","","","","base","base","refund","tax_tag_name_5||tax_tag_name_6","","",""\n'
-        '"","","","","","","","","tax","deductible","refund","tax_tag_name_7","test_account_income_template","False",""\n'
-        '"","","","","","","","","tax","non_deductible","refund","tax_tag_name_8","test_account_income_template","False",""\n'
+        '"id","name","type_tax_use","amount","amount_type","description","invoice_label","tax_group_id","is_deductible",'
+        '"has_non_deductible_line","invoice_base_tag_ids","invoice_tax_account_id","invoice_tax_tag_ids",'
+        '"invoice_non_deductible_account_id","invoice_non_deductible_tag_ids","refund_base_tag_ids","refund_tax_account_id",'
+        '"refund_tax_tag_ids","refund_non_deductible_account_id","refund_non_deductible_tag_ids","tax_use_in_tax_closing",'
+        '"description@en"\n'
+        '"tax_1","5%","sale","5.0","percent","","VAT 5%","tax_group_taxes","True","True","tax_tag_name_1||tax_tag_name_2",'
+        '"test_account_income_template","tax_tag_name_3","","tax_tag_name_4","tax_tag_name_5||tax_tag_name_6",'
+        '"test_account_income_template","","","tax_tag_name_8","False","Test tax"\n'
     ),
     "tax_4": (
         '"id","fiscal_position_ids"\n'
@@ -1093,8 +1092,11 @@ class TestChartTemplate(AccountTestInvoicingCommon):
         })
 
     def test_parsed_csv_submodel_being_loaded(self):
+        """ The distribution of the CSV templates gives one repartition line per slot. An empty value is really empty,
+        even if the one of the invoices is set.
+        """
         def get_rep_line_data(x):
-            return (x.document_type, x.repartition_type, x.tax_part, x.use_in_tax_closing)
+            return (x.document_type, x.tax_part, bool(x.account_id), sorted(x.tag_ids.mapped('name')), x.use_in_tax_closing)
 
         with patch('odoo.addons.account.models.chart_template.file_open',
                    side_effect=lambda *args: io.StringIO(CSV_DATA['tax_1'])):
@@ -1102,13 +1104,14 @@ class TestChartTemplate(AccountTestInvoicingCommon):
         self.ChartTemplate._load_data(data)
 
         tax_1 = self.env.ref(f'account.{self.company.id}_tax_1', raise_if_not_found=False)
-        tax_rep_lines = tax_1.repartition_line_ids.filtered(lambda x: x.repartition_type == 'tax')
         self.assertEqual([
-            ('invoice', 'tax', 'deductible', False),
-            ('invoice', 'tax', 'non_deductible', False),
-            ('refund', 'tax', 'deductible', False),
-            ('refund', 'tax', 'non_deductible', False),
-        ], tax_rep_lines.mapped(get_rep_line_data))
+            ('invoice', 'base', False, ['tax_tag_name_1', 'tax_tag_name_2'], False),
+            ('invoice', 'deductible', True, ['tax_tag_name_3'], False),
+            ('invoice', 'non_deductible', False, ['tax_tag_name_4'], False),
+            ('refund', 'base', False, ['tax_tag_name_5', 'tax_tag_name_6'], False),
+            ('refund', 'deductible', True, [], False),
+            ('refund', 'non_deductible', False, ['tax_tag_name_8'], False),
+        ], tax_1.repartition_line_ids.sorted(lambda x: (x.document_type, x.id)).mapped(get_rep_line_data))
 
     def test_parsed_csv_submodel_being_updated(self):
         def local_get_data(self, template_code, demo=False):
