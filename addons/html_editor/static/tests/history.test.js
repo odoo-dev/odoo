@@ -1078,6 +1078,50 @@ describe("history data", () => {
         ]);
     });
 
+    test("reverting data can't be recorded if `revert` returns nothing", async () => {
+        const { history } = await setupEditorWithHistoryProperties({
+            changes: { changes1: { apply: () => {}, revert: () => {} } },
+        });
+        history.stage("changes1", 1);
+        history.commit();
+        expect(() => history.undo()).toThrow(/"changes1" can't be recorded/);
+    });
+
+    test("a property can record reverting data without before and after values", async () => {
+        const apply = ({ value }) => expect.step(`changes1 = ${value}`);
+        // Revert the data by applying the opposite value, which is then what
+        // the history records.
+        const revert = ({ value }) => {
+            const opposite = { value: !value };
+            apply(opposite);
+            return opposite;
+        };
+        const { history } = await setupEditorWithHistoryProperties({
+            changes: { changes1: { apply, revert } },
+        });
+        history.stage("changes1", { value: true });
+        expect.verifySteps(["changes1 = true"]);
+        history.commit();
+
+        // The undo commit holds the inverted data.
+        history.undo();
+        expect.verifySteps(["changes1 = false"]);
+        expect(history.getCommits().at(-1).changes.changes1).toEqual([{ value: false }]);
+
+        // And the redo, which reverts the undo commit.
+        history.redo();
+        expect.verifySteps(["changes1 = true"]);
+        expect(history.getCommits().at(-1).changes.changes1).toEqual([{ value: true }]);
+
+        // Where changes aren't staged, such as when discarding staged data,
+        // reverting it only reverts it.
+        history.stage("changes1", { value: false });
+        expect.verifySteps(["changes1 = false"]);
+        history.stash();
+        expect.verifySteps(["changes1 = true"]);
+        expect(history.getStaged("changes1")).toBe(undefined);
+    });
+
     test("undo and redo call state hooks, which can stage the state of their commit", async () => {
         const { history } = await setupEditorWithHistoryProperties({
             changes: makeBasicChangesProperties("changes1"),
