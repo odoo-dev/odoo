@@ -483,6 +483,12 @@ class StockMove(models.Model):
             self.env['stock.move.line'].browse(mls_to_unlink).unlink()
 
         def _process_increase(move, quantity):
+            lot_move_lines = move.move_line_ids.filtered('lot_id')
+            if move.is_scrap and move.has_tracking == 'lot' and lot_move_lines:
+                # A scrap takes the selected lot, even if it is reserved by another move
+                move_line = lot_move_lines[-1]
+                move_line.quantity += move.uom_id._compute_quantity(quantity, move_line.uom_id, round=False)
+                return
             # move._action_assign(quantity)
             move._set_quantity_done(move.quantity)
 

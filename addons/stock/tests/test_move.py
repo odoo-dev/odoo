@@ -5044,6 +5044,31 @@ class TestStockMove(TestStockCommon):
         Form.from_action(self.env, scrap.action_scrap()).save().action_done()
         self.assertRecordValues(scrap, [{'state': 'done', 'quantity': 0.5}])
 
+    def test_scrap_14_reserved_lot_increase_quantity(self):
+        """ Check that increasing the quantity of a saved scrap still takes it
+            from the selected lot when the lot is reserved by another move.
+        """
+        lot = self.env['stock.lot'].create({'name': 'lot1', 'product_id': self.product_lot.id})
+        self.env['stock.quant']._update_available_quantity(self.product_lot, self.stock_location, 10, lot_id=lot)
+        delivery = self.env['stock.move'].create({
+            'location_id': self.stock_location.id,
+            'location_dest_id': self.customer_location.id,
+            'product_id': self.product_lot.id,
+            'product_uom_qty': 9,
+        })
+        delivery._action_confirm()
+        delivery._action_assign()
+        scrap_form = Form(self.env['stock.move'].with_context(default_is_scrap=True), view='stock.view_scrap_move_form')
+        scrap_form.product_id = self.product_lot
+        scrap_form.location_id = self.stock_location
+        scrap_form.lot_ids.add(lot)
+        scrap = scrap_form.save()
+        scrap_form.quantity = 2
+        scrap_form.save()
+        scrap.action_scrap()
+        self.assertRecordValues(scrap.move_line_ids, [{'lot_id': lot.id, 'quantity': 2}])
+        self.assertEqual(delivery.quantity, 8)
+
     def test_in_date_1(self):
         """ Check that moving a tracked quant keeps the incoming date.
         """
