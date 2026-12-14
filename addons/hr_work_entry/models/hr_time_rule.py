@@ -479,9 +479,11 @@ class HrTimeRule(models.Model):
             rid = emp.resource_id.id
 
             for p_start, p_stop, version in periods:
-                p_dt_start = datetime.combine(p_start, time.min, tzinfo=tz)
-                # the end of the period excluded, at the start of the day after its last day
-                p_dt_end = datetime.combine(p_stop + timedelta(days=1), time.min, tzinfo=tz)
+                sched_cal = schedule_calendar or version.resource_calendar_id
+                leave_cal = version.resource_calendar_id
+                p_dt_start, p_dt_end = sched_cal._get_shift_day_bounds(p_start, p_stop, tz)
+                if not schedule_calendar:
+                    p_dt_start = max(p_dt_start, emp._get_shift_day_bounds(p_start, p_start, tz)[0])
                 period = Intervals([(p_dt_start.replace(tzinfo=None), p_dt_end.replace(tzinfo=None), version)])
 
                 if version._is_fully_flexible():
@@ -491,9 +493,6 @@ class HrTimeRule(models.Model):
                         # no reference calendar provided: the employee's own (absent)
                         # schedule would be the baseline -> nothing to compare against.
                         continue
-
-                sched_cal = schedule_calendar or version.resource_calendar_id
-                leave_cal = version.resource_calendar_id
 
                 key = (sched_cal.id, tz, p_dt_start, p_dt_end)
                 if key not in sched_cache:
@@ -538,9 +537,13 @@ class HrTimeRule(models.Model):
 
         return result
 
-    def _dates_to_day_intervals(self, intervals):
-        """Return one whole-day interval (00:00 to 23:59:59.999999) per day touched by ``intervals``.
+    def _dates_to_day_intervals(self, intervals, employee, calendar=None):
+        """Return one whole-day interval per day touched by ``intervals``, from 00:00 to
+        the following midnight, or from the end of the night before to the end of its night for the
+        days of night shifts, see ``hr.employee._get_shift_day_bounds``.
 
+        :param employee: ``hr.employee`` the intervals belong to
+        :param calendar: ``resource.calendar`` of the shifts, the employee's one if empty
         :rtype: Intervals
         """
         dates = set()
@@ -548,11 +551,8 @@ class HrTimeRule(models.Model):
             start_dt = interval[0]
             if start_dt.time() == datetime.max.time():
                 start_dt += relativedelta(days=1)
-            start_day = start_dt.date()
-            stop_dt = interval[1]
-            if stop_dt.time() == datetime.min.time():
-                stop_dt -= relativedelta(days=1)
-            stop_day = stop_dt.date()
+            start_day = (calendar or employee)._get_shift_day(start_dt)
+            stop_day = (calendar or employee)._get_shift_day(interval[1] - timedelta(microseconds=1))
             if stop_day < start_day:
                 continue
             for day in rrule(
@@ -563,8 +563,7 @@ class HrTimeRule(models.Model):
                 dates.add(day.date())
         return Intervals([
             (
-                datetime.combine(date, datetime.min.time()),
-                datetime.combine(date, datetime.max.time()),
+                *(calendar or employee)._get_shift_day_bounds(date, date),
                 self.env['resource.calendar'],
             )
             for date in dates
@@ -583,19 +582,20 @@ class HrTimeRule(models.Model):
         window_stop = max(self.timing_start, self.timing_stop)
         for employee in employees:
             for interval in day_intervals_by_employee[employee]:
-                day = interval[0].date()
-                start_dt = datetime.combine(day, float_to_time(window_start))
-                stop_dt = datetime.combine(day, float_to_time(window_stop))
-                if self.timing_start > self.timing_stop:
-                    day_start = datetime.combine(day, datetime.min.time())
-                    day_end = datetime.combine(day, datetime.max.time())
-                    window = Intervals([
-                        (i_start, i_stop, self.env['resource.calendar'])
-                        for i_start, i_stop in invert_intervals([(start_dt, stop_dt)], day_start, day_end)
-                    ])
-                else:
-                    window = Intervals([(start_dt, stop_dt, self.env['resource.calendar'])])
-                result[employee] |= window
+                for day in rrule(freq=DAILY, dtstart=datetime.combine(interval[0].date(), time.min), until=interval[1]):
+                    day = day.date()
+                    start_dt = datetime.combine(day, float_to_time(window_start))
+                    stop_dt = datetime.combine(day, float_to_time(window_stop))
+                    if self.timing_start > self.timing_stop:
+                        day_start = datetime.combine(day, datetime.min.time())
+                        day_end = datetime.combine(day, datetime.max.time())
+                        window = Intervals([
+                            (i_start, i_stop, self.env['resource.calendar'])
+                            for i_start, i_stop in invert_intervals([(start_dt, stop_dt)], day_start, day_end)
+                        ])
+                    else:
+                        window = Intervals([(start_dt, stop_dt, self.env['resource.calendar'])])
+                    result[employee] |= window & Intervals([interval])
         return result
 
     def _build_rule_day_intervals(self, min_date, max_date, employees, work_intervals_by_type):
@@ -622,19 +622,18 @@ class HrTimeRule(models.Model):
         ]
         if not all_days and not self.apply_on_public_holidays:
             return {emp: Intervals() for emp in employees}
-        base_intervals = Intervals([
-            (
-                datetime.combine(d, datetime.min.time()),
-                datetime.combine(d, datetime.max.time()),
-                self.env['resource.calendar'],
-            )
-            for d in all_days
-        ])
+        calendar = self._get_schedule_calendar()
         result = {}
         for employee in employees:
-            day_intervals = base_intervals
+            day_intervals = Intervals([
+                (
+                    *(calendar or employee)._get_shift_day_bounds(d, d),
+                    self.env['resource.calendar'],
+                )
+                for d in all_days
+            ])
             public_leave = work_intervals_by_type['public_leave'][employee]
-            ph_days = self._dates_to_day_intervals(public_leave)
+            ph_days = self._dates_to_day_intervals(public_leave, employee, calendar)
             if self.apply_on_public_holidays:
                 day_intervals = day_intervals | ph_days
             else:
@@ -701,6 +700,32 @@ class HrTimeRule(models.Model):
             result.append(iv._replace(wet=effective_wet, pp=pp))
         return result
 
+    def _get_deficit_period_key(self, employee, start):
+        """Return the last day of the period (day or week) of the rule a deficit starting at
+        ``start`` is in, the day of its shift for a night shift, see ``hr.employee._get_shift_day``.
+
+        :param employee: ``hr.employee``
+        :param datetime start: start of the deficit, naive local
+        :rtype: date
+        """
+        self.ensure_one()
+        day = (self._get_schedule_calendar() or employee)._get_shift_day(start)
+        if self.quantity_period != 'week':
+            return day
+        return day + timedelta(days=((int(self.week_start or '0') - 1) % 7 - day.weekday()) % 7)
+
+    def _get_deficit_period_end(self, employee, period_key):
+        """Return the end of the period of the rule ending on ``period_key``: the start of the day
+        after, or the end of the night starting on ``period_key``, see ``hr.employee._get_shift_day_bounds``.
+
+        :param employee: ``hr.employee``
+        :param date period_key: last day of the period
+        :return: naive local datetime
+        :rtype: datetime
+        """
+        self.ensure_one()
+        return (self._get_schedule_calendar() or employee)._get_shift_day_bounds(period_key, period_key)[1]
+
     def _apply_output(self, excess, deficit, active_iv=None):
         """Write the result of :meth:`_evaluate_rules` on the source records.
 
@@ -746,17 +771,10 @@ class HrTimeRule(models.Model):
                 for iv_start, iv_end, rule in intervals:
                     if iv_end <= iv_start:
                         continue
-                    if rule.quantity_period == 'week':
-                        ws = int(rule.week_start or '0')
-                        days_to_end = ((ws - 1) % 7 - iv_start.weekday()) % 7
-                        period_key = iv_start.date() + timedelta(days=days_to_end)
-                    else:
-                        period_key = iv_start.date()
-                    by_period[period_key].append((iv_start, iv_end, rule))
+                    by_period[rule._get_deficit_period_key(employee, iv_start)].append((iv_start, iv_end, rule))
                 for period_key, period_ivs in by_period.items():
                     winning_rule = min(period_ivs, key=lambda t: t[2].sequence)[2]
-                    period_end_date = period_key + timedelta(1)
-                    period_end = _to_utc(datetime.combine(period_end_date, time.min), tz)
+                    period_end = _to_utc(winning_rule._get_deficit_period_end(employee, period_key), tz)
                     for iv_start, iv_end, rule in period_ivs:
                         if rule != winning_rule:
                             continue
@@ -1222,26 +1240,23 @@ class HrTimeRule(models.Model):
                 fully_flex = work_intervals['fully_flexible'][employee]
                 period = rule.quantity_period or 'day'
 
+                calendar = rule._get_schedule_calendar()
                 by_period = defaultdict(list)
                 for iv in inside:
-                    day = iv.start.date()
-                    if period == 'week':
-                        week_start_int = int(rule.week_start or '0')
-                        end_weekday = (week_start_int - 1) % 7
-                        days_to_end = (end_weekday - day.weekday()) % 7
-                        period_key = day + relativedelta(days=days_to_end)
-                    else:
-                        period_key = day
-                    by_period[period_key].append((iv.start, iv.end, iv.source))
+                    for day, start, stop in (calendar or employee)._split_by_shift_days(iv.start, iv.end):
+                        if period == 'week':
+                            week_start_int = int(rule.week_start or '0')
+                            end_weekday = (week_start_int - 1) % 7
+                            days_to_end = (end_weekday - day.weekday()) % 7
+                            period_key = day + relativedelta(days=days_to_end)
+                        else:
+                            period_key = day
+                        by_period[period_key].append((start, stop, iv.source))
 
                 all_excess = defaultdict(list)
                 for period_date, period_items in sorted(by_period.items()):
-                    period_stop = datetime.combine(period_date, datetime.max.time())
-                    period_start = (
-                        datetime.combine(period_date, datetime.min.time()) - relativedelta(days=6)
-                        if period == 'week' else
-                        datetime.combine(period_date, datetime.min.time())
-                    )
+                    first_day = period_date - timedelta(days=6) if period == 'week' else period_date
+                    period_start, period_stop = (calendar or employee)._get_shift_day_bounds(first_day, period_date)
                     period_window_iv = Intervals([(period_start, period_stop, self.env['resource.calendar'])])
                     if rule.calendar_source == 'employee' and not (period_window_iv - fully_flex):
                         continue
