@@ -46,6 +46,20 @@
                                           t-on-dblclick="this.columnWidths.resetWidths"/>
                                 </t>
                             </th>
+                            <th t-elif="column.type === 'widget' and column.hasLabel"
+                                class="align-middle cursor-default opacity-trigger-hover w-print-auto"
+                                t-on-pointerup="this.onColumnTitleMouseUp"
+                                t-on-keydown="(ev) => this.onCellKeydown(ev)"
+                                tabindex="-1">
+                                <div class="d-flex align-items-center">
+                                    <span class="d-block min-w-0 text-truncate flex-grow-1 flex-shrink-1" t-out="column.label"/>
+                                    <div class="o_list_header_label_spacer"/>
+                                </div>
+                                <span
+                                      class="o_resize position-absolute top-0 end-0 bottom-0 ps-1 bg-black-25 opacity-0 opacity-50-hover z-1"
+                                      t-on-pointerdown.stop.prevent="this.columnWidths.onStartResize"
+                                      t-on-dblclick="this.columnWidths.resetWidths"/>
+                            </th>
                             <th t-elif="column.type === 'column_group'"
                                 class="align-middle cursor-default opacity-trigger-hover w-print-auto"
                                 t-att-class="{'o_list_number_th': isNumeric}"

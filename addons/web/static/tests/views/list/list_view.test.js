@@ -18822,6 +18822,32 @@ test(`view widget with options in list view`, async () => {
     expect(queryAllTexts`.test_widget`).toEqual(["y", "y", "y", "y"]);
 });
 
+test(`optional view widget column with a label`, async () => {
+    class TestWidget extends Component {
+        static template = xml`<div class="test_widget">Widget Content</div>`;
+        props = useProps();
+    }
+    registry.category("view_widgets").add("test_widget", { component: TestWidget });
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `
+            <list>
+                <field name="foo"/>
+                <widget name="test_widget" string="Checks" optional="hide"/>
+            </list>
+        `,
+    });
+    expect(`.o_data_row .test_widget`).toHaveCount(0);
+
+    await contains(`table .o_optional_columns_dropdown_toggle`).click();
+    expect(`.o-dropdown--menu span.dropdown-item`).toHaveText("Checks");
+    await contains(`.o-dropdown--menu span.dropdown-item input`).click();
+    expect(`.o_data_row .test_widget`).toHaveCount(4);
+    expect(queryAllTexts`thead th:not(.o_list_record_selector)`).toEqual(["Foo", "Checks", ""]);
+});
+
 test(`edit a record then select another record with a throw error when saving`, async () => {
     onRpc("web_save", () => {
         throw makeServerError({ message: "Can't write" });

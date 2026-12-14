@@ -190,11 +190,15 @@ export class ListArchParser {
                     className: node.getAttribute("class") || "",
                     widgetInfo,
                 };
+                const label = node.getAttribute("string") || "";
                 columns.push({
                     ...widgetInfo,
                     props: widgetProps,
                     id: `column_${nextId++}`,
                     type: "widget",
+                    label,
+                    hasLabel: Boolean(label),
+                    optional: node.getAttribute("optional") || false,
                 });
             } else if (node.tagName === "column") {
                 const columnFields = this.parseColumnTagChildren(
