@@ -1185,6 +1185,37 @@ describe("custom operations", () => {
         editor.shared.history.redo();
         expect.verifySteps(["apply"]);
     });
+    test("restore commits replay the restore commits they revert", async () => {
+        const { editor } = await setupEditor(`<p>[]</p>`);
+        const history = editor.shared.history;
+        let value = 0;
+
+        const restoreOuter = history.makeSavePoint();
+        const restoreInner = history.makeSavePoint();
+        // 0 -> 1.
+        history.stageCustomOperation({
+            apply: () => {
+                expect.step("apply A");
+                value = 1;
+            },
+            revert: () => {
+                expect.step("revert A");
+                value = 0;
+            },
+        });
+        history.commit();
+        expect.verifySteps(["apply A"]);
+        undo(editor);
+        expect.verifySteps(["revert A"]);
+        restoreInner(); // Revert the undo, then the commit it undid.
+        expect.verifySteps(["apply A", "revert A"]);
+
+        // Revert the inner restore commit, then the undo and the commit it
+        // undid.
+        restoreOuter();
+        expect.verifySteps(["apply A", "revert A", "apply A", "revert A"]);
+        expect(value).toBe(0);
+    });
 });
 
 describe("same text node mutations", () => {
