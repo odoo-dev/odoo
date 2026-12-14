@@ -97,6 +97,7 @@ class ProductTemplate(models.Model):
         compute="_compute_service_tracking",
         required=True,
         store=True,
+        precompute=True,
         readonly=False,
     )
     categ_id = fields.Many2one(
@@ -258,6 +259,7 @@ class ProductTemplate(models.Model):
         inverse='_set_base_unit_count',
         store=True,
         required=True,
+        precompute=True,
         default=0,
         # Force NUMERIC with unlimited precision, as for `uom.uom.relative_factor`,
         # to support very small ratios, e.g. one unit in a box of 10000.
