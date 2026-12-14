@@ -3,3 +3,4 @@
 from . import test_work_entry
 from . import test_work_entry_type
 from . import test_work_entry_type_data
+from . import test_night_shift_work_entries

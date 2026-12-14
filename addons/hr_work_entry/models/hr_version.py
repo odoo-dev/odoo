@@ -171,10 +171,13 @@ class HrVersion(models.Model):
         domain = Domain([
             ('resource_id', 'in', [False] + self.employee_id.resource_id.ids),
             ('date_from', '<=', end_dt.replace(tzinfo=None)),
-            ('date_to', '>=', start_dt.replace(tzinfo=None)),
             ('company_id', 'in', [False] + self.company_id.ids),
         ])
-        return domain & self._get_sub_leave_domain()
+        start = start_dt.replace(tzinfo=None)
+        overlap_end = Domain('date_to', '>=', start) | (
+            Domain('resource_id', '=', False) & Domain('date_to', '>=', start - timedelta(days=1))
+        )
+        return domain & overlap_end & self._get_sub_leave_domain()
 
     def _get_resource_calendar_leaves(self, start_dt, end_dt):
         """Return the ``resource.calendar.leaves`` to consider between ``start_dt`` and ``end_dt``.
@@ -374,8 +377,7 @@ class HrVersion(models.Model):
                     else:
                         end = end_dt.astimezone(tz)
                         tz_dates[tz, end_dt] = end
-                    dt0 = leave.date_from.astimezone(tz)
-                    dt1 = leave.date_to.astimezone(tz)
+                    dt0, dt1 = leave._get_interval_bounds(calendar, tz)
                     leave_start_dt = max(start, dt0)
                     leave_end_dt = min(end, dt1)
                     leave_interval = (leave_start_dt, leave_end_dt, leave)
@@ -646,8 +648,12 @@ class HrVersion(models.Model):
                     continue
                 if date_start > version_stop or date_stop < version_start:
                     continue
-                date_start_work_entries = max(date_start, version_start)
-                date_stop_work_entries = min(date_stop, version_stop)
+                first_day = max(date_start, version_start).replace(tzinfo=UTC).astimezone(tz).date()
+                last_day = min(date_stop, version_stop).replace(tzinfo=UTC).astimezone(tz).date()
+                shift_start, shift_stop = version.resource_calendar_id._get_shift_day_bounds(first_day, last_day, tz)
+                shift_start = max(shift_start, version.employee_id._get_shift_day_bounds(first_day, first_day, tz)[0])
+                date_start_work_entries = shift_start.astimezone(UTC).replace(tzinfo=None)
+                date_stop_work_entries = shift_stop.astimezone(UTC).replace(tzinfo=None)
                 intervals_to_generate[date_start_work_entries, date_stop_work_entries] |= version
 
         for interval, versions in intervals_to_generate.items():
@@ -867,7 +873,7 @@ class HrVersion(models.Model):
             date_stop = vals['date_stop']
             tz = _get_tz(vals['version_id'])
             if not self._generate_work_entries_postprocess_adapt_to_calendar(vals):
-                vals['date'] = date_start.astimezone(tz).date()
+                vals['date'] = vals['version_id'].resource_calendar_id._get_shift_day(date_start.astimezone(tz))
                 if 'duration' in vals:
                     continue
                 elif (date_start, date_stop) in cached_periods:
@@ -901,7 +907,7 @@ class HrVersion(models.Model):
                 calendar = version.resource_calendar_id
                 employee = version.employee_id
                 tz = _get_tz(version)
-                vals['date'] = date_start.astimezone(tz).date()
+                vals['date'] = calendar._get_shift_day(date_start.astimezone(tz))
                 vals['duration'] = mapped_version_data[date_start, date_stop][calendar][employee.id]['hours']
             vals.pop('date_start', False)
             vals.pop('date_stop', False)

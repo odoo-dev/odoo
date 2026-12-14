@@ -25,6 +25,21 @@ def _to_local_date(employee, value):
     return value.astimezone(ZoneInfo(employee.sudo()._get_tz())).date()
 
 
+def _to_local_shift_day(employee, value):
+    """Return the day of the shift of ``value`` in the timezone of ``employee``, see
+    ``hr.employee._get_shift_day``.
+
+    :param employee: ``hr.employee``
+    :param value: a date (returned as is) or a datetime, naive UTC or aware
+    :rtype: date
+    """
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return employee._get_shift_day(value.astimezone(ZoneInfo(employee.sudo()._get_tz())))
+
+
 class HrTimeRuleSourceMixin(models.AbstractModel):
     """Make a model a source of the time rule pipeline (``hr.time.rule``).
 
@@ -273,14 +288,17 @@ class HrTimeRuleSourceMixin(models.AbstractModel):
         for (date_from, date_to), employees in by_range.items():
             # naive local bounds of the evaluated days, the end excluded
             start_dt = datetime.combine(date_from, time.min)
-            end_dt = datetime.combine(date_to + timedelta(days=1), time.min)
             employee_rs = self.env['hr.employee'].browse([e.id for e in employees])
             sources = self.sudo().browse()
             for tz, tz_employees in employee_rs.grouped(lambda e: e.sudo()._get_tz()).items():
                 tzinfo = ZoneInfo(tz)
+                bounds = [
+                    employee._get_shift_day_bounds(date_from, date_to, tzinfo)
+                    for employee in tz_employees
+                ]
                 sources |= self._get_source_records_for_time_rules(
-                    start_dt.replace(tzinfo=tzinfo).astimezone(UTC),
-                    end_dt.replace(tzinfo=tzinfo).astimezone(UTC),
+                    min(start for start, _stop in bounds).astimezone(UTC),
+                    max(stop for _start, stop in bounds).astimezone(UTC),
                     tz_employees,
                 )
             if not sources:
@@ -390,8 +408,8 @@ class HrTimeRuleSourceMixin(models.AbstractModel):
 
         day_rules_ranges = defaultdict(lambda: [None, None])
         for employee, date_from, date_to in affected:
-            df = _to_local_date(employee, date_from)
-            dt = _to_local_date(employee, date_to)
+            df = _to_local_shift_day(employee, date_from)
+            dt = _to_local_shift_day(employee, date_to)
             r = day_rules_ranges[employee]
             r[0] = df if r[0] is None else min(r[0], df)
             r[1] = dt if r[1] is None else max(r[1], dt)
