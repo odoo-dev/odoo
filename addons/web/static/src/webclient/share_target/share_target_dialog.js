@@ -4,7 +4,6 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { generatePdfThumbnail } from "@web/core/utils/pdfjs";
 import { ShareTargetItem } from "@web/webclient/share_target/share_target_item";
 import { useService } from "@web/core/utils/hooks";
-import { registry } from "@web/core/registry";
 import { SIZES } from "@web/core/ui/ui_utils";
 
 export class ShareTargetDialog extends Component {
@@ -21,10 +20,7 @@ export class ShareTargetDialog extends Component {
         super.setup();
         this.menu = useService("menu");
         this.ui = useService("ui");
-        this.shareTargetItems = registry
-            .category("share_target_items")
-            .getAll()
-            .sort(({ sequence: sequenceA }, { sequence: sequenceB }) => sequenceA - sequenceB);
+        this.shareTargetItems = this.shareTarget.items;
         this.state = proxy({
             selectedShareTargetItemIndex: 0,
             previewFileUrl: URL.createObjectURL(this.props.files[0]),
@@ -75,7 +71,12 @@ export class ShareTargetDialog extends Component {
 
     async save(ev) {
         ev.target.disabled = true;
-        await this.shareTarget.callHook("save");
+        const result = await this.shareTarget.callHook("save");
+        if (result === false) {
+            // the item could not handle the files: let the user pick another one
+            ev.target.disabled = false;
+            return;
+        }
         this.props.close();
     }
 }

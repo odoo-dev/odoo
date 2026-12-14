@@ -41,20 +41,24 @@ export const shareTargetService = {
         /** @type {Record<string, () => void>} */
         const hooks = {};
         const shareTargetItems = registry.category("share_target_items").getAll();
-        const hasShareTargetItems = shareTargetItems.length;
-        if (hasShareTargetItems) {
-            env.bus.addEventListener(
-                "WEB_CLIENT_READY",
-                async () => {
-                    const files = await shareTargetService._getShareTargetFiles();
+        const api = {
+            /** Whether at least one item is available, known once `ready` resolves. */
+            hasShareTargetItems: false,
+            /** The available items, sorted by sequence, known once `ready` resolves. */
+            items: [],
+            ready: Promise.allSettled(shareTargetItems.map((item) => item.isAvailable())).then(
+                (results) => {
+                    api.items = shareTargetItems
+                        .filter((_, i) => results[i].status === "fulfilled" && results[i].value)
+                        .sort((itemA, itemB) => itemA.sequence - itemB.sequence);
+                    api.hasShareTargetItems = api.items.length > 0;
+                }
+            ),
+            display: (files) => {
+                if (api.hasShareTargetItems) {
                     shareTargetService._displayShareTarget(files, services);
-                },
-                { once: true }
-            );
-        }
-        return {
-            hasShareTargetItems,
-            display: (files) => shareTargetService._displayShareTarget(files, services),
+                }
+            },
             setHook(name, fn) {
                 hooks[name] = fn;
                 return () => {
@@ -68,6 +72,21 @@ export const shareTargetService = {
                 return hooks[name]?.();
             },
         };
+        if (shareTargetItems.length) {
+            env.bus.addEventListener(
+                "WEB_CLIENT_READY",
+                async () => {
+                    await api.ready;
+                    if (!api.hasShareTargetItems) {
+                        return;
+                    }
+                    const files = await shareTargetService._getShareTargetFiles();
+                    api.display(files);
+                },
+                { once: true }
+            );
+        }
+        return api;
     },
 };
 

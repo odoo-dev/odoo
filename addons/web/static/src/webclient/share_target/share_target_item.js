@@ -15,6 +15,16 @@ export class ShareTargetItem extends Component {
         files: t.array(t.instanceOf(File)),
     });
 
+    /**
+     * Whether the item is offered to the current user. Evaluated once, in the
+     * background, when the share_target service starts.
+     *
+     * @return {Promise<boolean>}
+     */
+    static async isAvailable() {
+        return true;
+    }
+
     setup() {
         super.setup();
         this.action = useService("action");
@@ -27,7 +37,7 @@ export class ShareTargetItem extends Component {
         onWillDestroy(
             shareTarget.setHook("save", async () => {
                 await this.checkAndActiveIfNeededUserCompany();
-                await this.process();
+                return this.process();
             })
         );
 
@@ -78,6 +88,9 @@ export class ShareTargetItem extends Component {
         return this.allowedCompanies.length > 1;
     }
 
+    /**
+     * @return {Promise<boolean|void>} false to keep the share target dialog open
+     */
     async process() {
         const attachments = await this.uploadAttachments();
         const resId = await this.createRecordWithFile(attachments);

@@ -4,6 +4,7 @@ import { queryAllTexts } from "@odoo/hoot-dom";
 import {
     contains,
     defineModels,
+    getService,
     mountWithCleanup,
     onRpc,
     patchWithCleanup,
@@ -48,8 +49,8 @@ test("Not sharing file should not trigger the share target dialog", async () => 
     expect(".o_dialog").toHaveCount(0);
     expect.verifySteps([
         "start_service_share_target",
-        "ask_for_available_files",
         "web_client_mounted",
+        "ask_for_available_files",
         "ask_to_display_dialog",
     ]);
 });
@@ -408,4 +409,71 @@ test("Creating after switching app should call the newly selected item", async (
     await contains(".modal-body button:eq(1)").click();
     await contains("footer .btn-primary").click();
     expect.verifySteps(["process_2"]); // currently records nothing
+});
+
+test("Unavailable share target items are not displayed", async () => {
+    patchWithCleanup(shareTargetService, { _getShareTargetFiles: async () => [pngFile] });
+    class AvailableItem extends ShareTargetItem {
+        static name = "available";
+    }
+    class UnavailableItem extends ShareTargetItem {
+        static name = "unavailable";
+        static async isAvailable() {
+            return false;
+        }
+    }
+    class FailingItem extends ShareTargetItem {
+        static name = "failing";
+        static async isAvailable() {
+            throw new Error("availability check failed");
+        }
+    }
+    shareTargetRegistry.add("available", AvailableItem);
+    shareTargetRegistry.add("unavailable", UnavailableItem);
+    shareTargetRegistry.add("failing", FailingItem);
+    await mountWithCleanup(WebClient);
+    await animationFrame();
+    expect(queryAllTexts(".o_dialog .modal-body .btn")).toEqual(["available"]);
+});
+
+test("No available share target item: no files are asked and no dialog is displayed", async () => {
+    patchWithCleanup(shareTargetService, {
+        async _getShareTargetFiles() {
+            expect.step("ask_for_available_files");
+            return [pngFile];
+        },
+    });
+    class UnavailableItem extends ShareTargetItem {
+        static name = "unavailable";
+        static async isAvailable() {
+            return false;
+        }
+    }
+    shareTargetRegistry.add("unavailable", UnavailableItem);
+    await mountWithCleanup(WebClient);
+    await animationFrame();
+    const shareTarget = getService("share_target");
+    expect(shareTarget.hasShareTargetItems).toBe(false);
+    shareTarget.display([pngFile]);
+    await animationFrame();
+    expect(".o_dialog").toHaveCount(0);
+    expect.verifySteps([]);
+});
+
+test("Create keeps the dialog open when the item process returns false", async () => {
+    patchWithCleanup(shareTargetService, { _getShareTargetFiles: async () => [pngFile] });
+    class RefusingItem extends ShareTargetItem {
+        static name = "refusing";
+        process() {
+            expect.step("process");
+            return false;
+        }
+    }
+    shareTargetRegistry.add("refusing", RefusingItem);
+    await mountWithCleanup(WebClient);
+    await animationFrame();
+    await contains("footer .btn-primary").click();
+    expect.verifySteps(["process"]);
+    expect(".o_dialog").toHaveCount(1);
+    expect("footer .btn-primary").toBeEnabled();
 });
