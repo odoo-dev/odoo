@@ -19,6 +19,27 @@ from odoo.tools.translate import _, code_translations, TranslationImporter
 
 _logger = logging.getLogger(__name__)
 
+# The tax CSV templates describe the distribution of a tax on a single row, with one column per field of each slot
+# ('<document_type>_<slot>_<field>'), a slot being a repartition line per document type and tax part (the deductible tax
+# taking the slot of the tax). Some flags complete it.
+TAX_DISTRIBUTION_DOCUMENT_TYPES = ('invoice', 'refund')
+TAX_DISTRIBUTION_SLOTS = {
+    'base': ('tag_ids',),
+    'tax': ('account_id', 'tag_ids'),
+    'non_deductible': ('account_id', 'tag_ids'),
+    'reverse': ('account_id', 'tag_ids'),
+}
+TAX_DISTRIBUTION_FLAGS = ('is_deductible', 'has_non_deductible_line', 'has_reverse_line', 'tax_use_in_tax_closing', 'reverse_use_in_tax_closing')
+TAX_DISTRIBUTION_COLUMNS = (
+    *TAX_DISTRIBUTION_FLAGS,
+    *(
+        f'{document_type}_{slot}_{fname}'
+        for document_type in TAX_DISTRIBUTION_DOCUMENT_TYPES
+        for slot, fnames in TAX_DISTRIBUTION_SLOTS.items()
+        for fname in fnames
+    ),
+)
+
 TEMPLATE_MODELS = (
     'account.account',
     'account.fiscal.position',
@@ -1385,12 +1406,21 @@ class AccountChartTemplate(models.AbstractModel):
             return value
 
         res = defaultdict(dict)
+        tax_distributions = defaultdict(dict)
         for template in self._get_parent_template(template_code)[::-1] or ['']:
             try:
                 with file_open(f"{module}/data/template/{model}{f'-{template}' if template else ''}.csv", 'r') as csv_file:
-                    for row in csv.DictReader(csv_file):
+                    reader = csv.DictReader(csv_file)
+                    has_tax_distribution = model == 'account.tax' and not set(TAX_DISTRIBUTION_COLUMNS).isdisjoint(reader.fieldnames)
+                    for row in reader:
                         if row['id']:
                             last_id = row['id']
+                            if has_tax_distribution:
+                                tax_distributions[last_id].update({
+                                    column: ast.literal_eval(value) if column in TAX_DISTRIBUTION_FLAGS else value
+                                    for column in TAX_DISTRIBUTION_COLUMNS
+                                    if (value := row.get(column))
+                                })
                             res[row['id']].update({
                                 key.split('/')[0]: evaluate(key, value, model_fields)
                                 for key, value in row.items()
@@ -1414,7 +1444,38 @@ class AccountChartTemplate(models.AbstractModel):
 
             except FileNotFoundError:
                 _logger.debug("No file %s found for template '%s'", model, module)
+        for xmlid, distribution in tax_distributions.items():
+            res[xmlid]['repartition_line_ids'] = self._get_tax_distribution_commands(distribution)
         return res
+
+    def _get_tax_distribution_commands(self, distribution):
+        """ Turn the distribution of a tax CSV template (see TAX_DISTRIBUTION_COLUMNS) into repartition lines. An empty
+        value is really empty: the distribution of the credit notes is never deduced from the one of the invoices.
+        """
+        repartition_lines = []
+        for document_type in TAX_DISTRIBUTION_DOCUMENT_TYPES:
+            for slot, fnames in TAX_DISTRIBUTION_SLOTS.items():
+                if (
+                    (slot == 'non_deductible' and not distribution.get('has_non_deductible_line'))
+                    or (slot == 'reverse' and not distribution.get('has_reverse_line'))
+                ):
+                    continue
+                if slot == 'tax' and distribution.get('is_deductible'):
+                    tax_part = 'deductible'
+                else:
+                    tax_part = slot
+                line_values = {
+                    'document_type': document_type,
+                    'repartition_type': 'base' if slot == 'base' else 'tax',
+                    'tax_part': tax_part,
+                }
+                for fname in fnames:
+                    if value := distribution.get(f'{document_type}_{slot}_{fname}'):
+                        line_values[fname] = value
+                if f'{slot}_use_in_tax_closing' in distribution:
+                    line_values['use_in_tax_closing'] = distribution[f'{slot}_use_in_tax_closing']
+                repartition_lines.append(Command.create(line_values))
+        return repartition_lines
 
     def _load_pre_defined_data(self, spec):
         available_template_codes = list(self._get_chart_template_mapping())
