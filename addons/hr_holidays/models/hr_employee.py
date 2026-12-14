@@ -825,7 +825,9 @@ class HrEmployee(models.Model):
         From the schedule of the version on ``target_date`` (the company's schedule on an empty
         recordset). A day off borrows the hours of the nearest working day, the day after
         first; a fully flexible schedule returns ``(0, 24)``. Duration-based attendances, flexible
-        schedules and ``count_non_working_days`` give the hours per day centered on noon.
+        schedules and ``count_non_working_days`` give the hours per day centered on noon. A night shift
+        ends after 24 (``28.0`` for 04:00 the next day). A night shift's halves contain equal
+        scheduled working hours, even if its midpoint is not midnight.
 
         :param datetime.date target_date: the day
         :param str day_period: ``'morning'`` or ``'afternoon'`` to get the hours of a half day
@@ -867,8 +869,20 @@ class HrEmployee(models.Model):
             attendances = attendance_ids._filter_by_date(day)
             if duration_based := attendances.filtered('duration_based'):
                 return around_noon(sum(duration_based.mapped('duration_hours')))
+            shifts = [(att.hour_from, att.hour_to + (24.0 if att._is_night_shift() else 0.0)) for att in attendances]
             if not day_period:
-                bounds = [(att.hour_from, att.hour_to) for att in attendances]
+                bounds = shifts
+            elif any(att._is_night_shift() for att in attendances):
+                remaining = sum(hour_to - hour_from for hour_from, hour_to in shifts) / 2
+                midpoint = None
+                for hour_from, hour_to in sorted(shifts):
+                    if remaining <= hour_to - hour_from:
+                        midpoint = hour_from + remaining
+                        break
+                    remaining -= hour_to - hour_from
+                day_start = min(hour_from for hour_from, _hour_to in shifts)
+                day_end = max(hour_to for _hour_from, hour_to in shifts)
+                bounds = [(day_start, midpoint)] if day_period == 'morning' else [(midpoint, day_end)]
             else:
                 # a full day covers the half asked for, up to midday
                 keep_half = min if day_period == 'morning' else max

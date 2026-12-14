@@ -40,7 +40,7 @@ class HrLeaveGenerateMultiWizard(models.TransientModel):
     hour_to = fields.Float(string='Hour to')
     work_entry_type_request_unit = fields.Selection(related='work_entry_type_id.request_unit')
     request_duration = fields.Selection([
-        ('full', 'Full Day'), ('am', 'Morning'), ('pm', 'Afternoon')],
+        ('full', 'Full Day'), ('am', '1st Half'), ('pm', '2nd Half')],
         string="Day Period", default='full')
     valid_work_entry_type_ids = fields.Many2many("hr.work.entry.type", compute="_compute_valid_work_entry_type_ids")
 
