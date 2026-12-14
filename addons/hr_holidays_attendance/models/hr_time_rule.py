@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from odoo import fields, models
@@ -58,15 +58,10 @@ class HrTimeRule(models.Model):
                 for iv_start, iv_end, rule in intervals:
                     if iv_end <= iv_start:
                         continue
-                    if rule.quantity_period == 'week':
-                        days_to_end = ((int(rule.week_start or '0') - 1) % 7 - iv_start.weekday()) % 7
-                        period_key = iv_start.date() + timedelta(days=days_to_end)
-                    else:
-                        period_key = iv_start.date()
-                    by_period[period_key].append((iv_start, iv_end, rule))
+                    by_period[rule._get_deficit_period_key(employee, iv_start)].append((iv_start, iv_end, rule))
                 for period_key, period_ivs in by_period.items():
                     winning_rule = min(period_ivs, key=lambda t: t[2].sequence)[2]
-                    period_end = _to_utc(datetime.combine(period_key + timedelta(1), time.min), tz)
+                    period_end = _to_utc(winning_rule._get_deficit_period_end(employee, period_key), tz)
                     for iv_start, iv_end, rule in period_ivs:
                         if rule != winning_rule:
                             continue
