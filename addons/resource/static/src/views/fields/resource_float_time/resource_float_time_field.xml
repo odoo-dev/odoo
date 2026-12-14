@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="resource.ResourceFloatTimeField" t-inherit="web.FloatTimeField" t-inherit-mode="primary">
+        <xpath expr="//input" position="after">
+            <i t-if="this.isNightShift" class="oi ms-1 text-info" data-icon="dark_mode"
+               title="Night Shift" role="img" aria-label="Night Shift"/>
+        </xpath>
+    </t>
+</templates>

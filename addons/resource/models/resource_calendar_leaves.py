@@ -75,6 +75,17 @@ class ResourceCalendarLeaves(models.Model):
         if self.filtered(lambda leave: leave.date_from > leave.date_to):
             raise ValidationError(_('The start date of the time off must be earlier than the end date.'))
 
+    def _get_interval_bounds(self, calendar, tz):
+        """Return the local leave bounds. Whole-day public holidays follow the calendar's shift days;
+        resource-specific time off already carries its actual start and end instants.
+        """
+        self.ensure_one()
+        start = self.date_from.replace(tzinfo=UTC).astimezone(tz)
+        stop = self.date_to.replace(tzinfo=UTC).astimezone(tz)
+        if not self.resource_id:
+            return calendar._get_shift_days_interval(start, stop)
+        return start, stop
+
     @api.model
     def _get_leave_intervals_domain(self):
         """Return the domain of the leaves that :meth:`resource.calendar._leave_intervals_batch`

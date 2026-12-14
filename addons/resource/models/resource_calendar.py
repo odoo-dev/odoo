@@ -334,7 +334,9 @@ class ResourceCalendar(models.Model):
         resource (attendance hours are local times) and carries its single attendance record
         as payload (``keep_distinct=True``: two adjacent attendances stay two intervals).
         Duration-based attendances (no ``hour_from``/``hour_to``) are placed contiguously,
-        centered on 12:00.
+        centered on 12:00. A night shift attendance (``hour_to`` before ``hour_from``) gives two
+        intervals cut at midnight, as two attendances until and from midnight would, so the day
+        before ``start_dt`` is read too. See :meth:`_get_shift_day` for the day they belong to.
 
         Flexible resources get synthetic intervals instead, based on the calendar returned
         by ``resource._get_calendar_data_at`` (the resource's own calendar, or the employee's
@@ -385,39 +387,31 @@ class ResourceCalendar(models.Model):
 
         domain = Domain(domain or Domain.TRUE)
         if self:
-            attendances_per_day = self._get_attendances_by_date(start.date(), end.date(), domain | Domain('duration_based', '=', True))
+            attendances_per_day = self._get_attendances_by_date(
+                start.date() - timedelta(days=1), end.date(), domain | Domain('duration_based', '=', True),
+            )
         else:
             attendances_per_day = defaultdict(lambda: self.env['resource.calendar.attendance'])
 
         # Generate once with utc as timezone
         base_result = []
         for day, all_attendances in attendances_per_day.items():
-            # If all attendance lines are duration based, compute correct intervals
-            all_duration_based_attendances = all_attendances.filtered('duration_based')
             attendances = all_attendances.filtered(domain)
-            if all(att.duration_based for att in attendances):
-                total_hours = sum(all_duration_based_attendances.mapped('duration_hours'))
-                hours_per_attendance = {}
-                current_hour_from = 12 - total_hours / 2
-                for att in all_duration_based_attendances:
-                    hours_per_attendance[att] = (current_hour_from, current_hour_from + att.duration_hours)
-                    current_hour_from += att.duration_hours
-                for att in attendances:
-                    hour_from, hour_to = hours_per_attendance[att]
-                    day_from = datetime.combine(day, float_to_time(hour_from))
-                    day_to = datetime.combine(day, float_to_time(hour_to))
-                    base_result.append((day_from, day_to, att))
-                continue
-
+            if all(attendances.mapped('duration_based')):
+                hours_per_attendance = all_attendances.filtered('duration_based')._get_hour_ranges()
+            else:
+                hours_per_attendance = attendances._get_hour_ranges()
             for attendance in attendances:
-                if attendance.duration_based:
-                    day_from = datetime.combine(day, float_to_time(12 - attendance.duration_hours / 2))
-                    day_to = datetime.combine(day, float_to_time(12 + attendance.duration_hours / 2))
-                    base_result.append((day_from, day_to, attendance))
+                hour_from, hour_to = hours_per_attendance[attendance]
+                day_from = datetime.combine(day, float_to_time(hour_from))
+                if hour_to > 24:
+                    midnight = datetime.combine(day + timedelta(days=1), time.min)
+                    base_result.append((day_from, midnight, attendance))
+                    day_from = midnight
+                    day_to = midnight + timedelta(hours=hour_to - 24)
                 else:
-                    day_from = datetime.combine(day, float_to_time(attendance.hour_from))
-                    day_to = datetime.combine(day, float_to_time(attendance.hour_to))
-                    base_result.append((day_from, day_to, attendance))
+                    day_to = datetime.combine(day, float_to_time(hour_to))
+                base_result.append((day_from, day_to, attendance))
 
         # Copy the result localized once per necessary timezone
         # Strictly speaking comparing start_dt < time or start_dt.astimezone(tz) < time
@@ -546,6 +540,82 @@ class ResourceCalendar(models.Model):
         dt1 = datetime.combine(dt1.date(), time.max, tzinfo=tz)
         return dt0, dt1
 
+    def _get_night_end(self, day):
+        """Return how long after the midnight ending ``day`` the night shifts starting on ``day`` end
+        (``4.0`` for a night from 20:00 to 04:00), ``0.0`` without night shift.
+
+        This is all the schedule tells about the days: a day goes from the end of the night of the
+        day before to the end of its own night, so that a night shift belongs to the day it starts
+        on. Without night shift, a day goes from midnight to midnight.
+
+        :param date day: the day the night shifts start on
+        :rtype: float
+        """
+        nights = self.attendance_ids._filter_by_date(day, lambda a: a._is_night_shift())
+        return max(nights.mapped('hour_to'), default=0.0)
+
+    def _get_shift_day(self, dt):
+        """Return the day the moment ``dt`` belongs to: its own day, or the day before when it is
+        before the end of the night of the day before (01:00 during the night from 20:00 to 04:00).
+
+        :param datetime dt: the moment, local (naive or aware)
+        :rtype: date
+        """
+        day_before = dt.date() - timedelta(days=1)
+        midnight = datetime.combine(dt.date(), time.min, dt.tzinfo)
+        return day_before if dt < midnight + timedelta(hours=self._get_night_end(day_before)) else dt.date()
+
+    def _get_shift_day_bounds(self, first_day, last_day, tzinfo=None):
+        """Return the start of ``first_day`` and the end of ``last_day``: from the end of the night
+        of the day before ``first_day`` to the end of the night of ``last_day``.
+
+        :param date first_day: the first day
+        :param date last_day: the last day, included
+        :param tzinfo: timezone of the returned datetimes, naive without it
+        :rtype: tuple
+        """
+        return (
+            datetime.combine(first_day, time.min, tzinfo)
+            + timedelta(hours=self._get_night_end(first_day - timedelta(days=1))),
+            datetime.combine(last_day + timedelta(days=1), time.min, tzinfo)
+            + timedelta(hours=self._get_night_end(last_day)),
+        )
+
+    def _get_shift_days_interval(self, dt0, dt1):
+        """Return the bounds of a period of whole days (a day off, a pay period) moved to the days
+        of the shifts, see :meth:`_get_shift_day_bounds`. A bound stays when no night shift moves it.
+
+        :param datetime dt0: start of the period, local
+        :param datetime dt1: end of the period, local, at the end of its last day or at the start
+            of the day after
+        :return: the adapted ``(dt0, dt1)``, unchanged for a period not of whole days
+        :rtype: tuple
+        """
+        end = dt1 + timedelta(seconds=1)
+        if dt0.time() != time.min or end.time() > time(0, 0, 1):
+            return dt0, dt1
+        last_day = end.date() - timedelta(days=1)
+        start, stop = self._get_shift_day_bounds(dt0.date(), last_day, dt0.tzinfo)
+        return start, stop if self._get_night_end(last_day) else dt1
+
+    def _split_by_shift_days(self, start, stop):
+        """Return the parts of the span from ``start`` to ``stop`` on each day it covers, see
+        :meth:`_get_shift_day_bounds`. A span without duration gives one part.
+
+        :param datetime start: local (naive or aware)
+        :param datetime stop: local, in the same timezone
+        :return: ``(day, part_start, part_stop)`` tuples
+        :rtype: list
+        """
+        first_day = self._get_shift_day(start)
+        last_day = self._get_shift_day(max(start, stop - timedelta(microseconds=1)))
+        days = (first_day + timedelta(days=offset) for offset in range((last_day - first_day).days + 1))
+        return [
+            (day, max(start, day_start), min(stop, day_stop))
+            for day in days
+            for day_start, day_stop in [self._get_shift_day_bounds(day, day, start.tzinfo)]
+        ]
+
     def _leave_intervals(self, start_dt, end_dt, resource=None, domain=None, tz=None):
         """ Single-resource shortcut of :meth:`_leave_intervals_batch`.
 
@@ -603,7 +673,7 @@ class ResourceCalendar(models.Model):
         domain = domain + [
             ('resource_id', 'in', [False] + [r.id for r in all_resources]),
             ('date_from', '<=', end_dt.astimezone(UTC).replace(tzinfo=None)),
-            ('date_to', '>=', start_dt.astimezone(UTC).replace(tzinfo=None)),
+            ('date_to', '>=', (start_dt - timedelta(days=1)).astimezone(UTC).replace(tzinfo=None)),
         ]
 
         # retrieve leave intervals in (start_dt, end_dt)
@@ -613,8 +683,6 @@ class ResourceCalendar(models.Model):
         for leave in all_leaves:
             leave_resource = leave.resource_id
             leave_company = leave.company_id
-            leave_date_from = leave.date_from
-            leave_date_to = leave.date_to
             for tz, resources in resources_per_tz.items():
                 for resource in chain(resources, (self.env['resource.resource'],) if self else ()):
                     if leave_resource.id not in [False, resource.id]:
@@ -632,8 +700,7 @@ class ResourceCalendar(models.Model):
                     else:
                         end = end_dt.astimezone(tz)
                         tz_dates[tz, end_dt] = end
-                    dt0 = leave_date_from.astimezone(tz)
-                    dt1 = leave_date_to.astimezone(tz)
+                    dt0, dt1 = leave._get_interval_bounds(self or resource.calendar_id, tz)
                     if leave_resource and leave_resource._is_flexible():
                         dt0, dt1 = self._handle_flexible_leave_interval(dt0, dt1, leave)
                     result[resource.id].append((max(start, dt0), min(end, dt1), leave))
@@ -751,7 +818,7 @@ class ResourceCalendar(models.Model):
         """ Convert work intervals (typically the output of :meth:`_work_intervals_batch`
         for one resource) into a duration in days and hours.
 
-        Intervals are split per calendar day (in their own timezone). For each day:
+        Intervals are split per shift day in their own timezone. For each day:
 
         - if this calendar has duration-based attendances on that day, the day counts for
           ``hours / sum(their duration_hours)`` (proportional);
@@ -771,17 +838,10 @@ class ResourceCalendar(models.Model):
         day_hours = defaultdict(float)
         day_days = defaultdict(float)
         for start, stop, _ in attendance_intervals:
-            # If the interval covers only a part of the original attendance, we
-            # take durations in days proportionally to what is left of the interval.
-            # an interval synthesized for a fully flexible calendar can span several
-            # calendar days at once: split it at midnight so each day gets its own
-            # bucket (no empty bucket for an interval ending at midnight)
-            day_start = start
-            while day_start < stop:
-                next_day_start = datetime.combine(day_start.date() + timedelta(days=1), time.min, tzinfo=day_start.tzinfo)
-                day_end = min(stop, next_day_start)
-                day_hours[day_start.date()] += (day_end - day_start).total_seconds() / 3600
-                day_start = day_end
+            if start >= stop:
+                continue
+            for day, part_start, part_stop in self._split_by_shift_days(start, stop):
+                day_hours[day] += (part_stop - part_start).total_seconds() / 3600
 
         duration_based_attendances = self.attendance_ids.filtered('duration_based')
         for day, hours in day_hours.items():
@@ -892,7 +952,7 @@ class ResourceCalendar(models.Model):
             for start_int, end_int, _ in leave_intervals:
                 works.update(start_int.date() + timedelta(days=i) for i in range((end_int.date() - start_int.date()).days + 1))
             return {fields.Date.to_string(day.date()): (day.date() in works) for day in rrule(DAILY, start_dt, until=end_dt)}
-        works = {d[0].date() for d in self._work_intervals_batch(start_dt, end_dt, domain=domain)[False]}
+        works = {self._get_shift_day(d[0]) for d in self._work_intervals_batch(start_dt, end_dt, domain=domain)[False]}
         return {fields.Date.to_string(day.date()): (day.date() not in works) for day in rrule(DAILY, start_dt, until=end_dt)}
 
     def _get_default_attendance_ids(self, company_id=None):
@@ -1051,7 +1111,8 @@ class ResourceCalendar(models.Model):
         ``abs(days)``-th work day counted backwards. ``days=0`` returns ``day_dt``.
 
         Beware: with several attendances per day (e.g. a lunch break), the result is the end
-        of the morning attendance of the last day, not the end of that day.
+        of the morning attendance of the last day, not the end of that day. A night shift counts
+        on the day it starts on, see :meth:`_get_shift_day`.
 
         Calendar-level only (no resource, only global leaves), computed in the company
         timezone by windows of 14 days, for at most 100 windows.
@@ -1079,7 +1140,7 @@ class ResourceCalendar(models.Model):
             for n in range(100):
                 dt = day_dt + delta * n
                 for start, stop, _meta in get_intervals(dt, dt + delta)[False]:
-                    found.add(start.date())
+                    found.add(self._get_shift_day(start))
                     if len(found) == days:
                         return revert(stop)
             return False
@@ -1091,7 +1152,7 @@ class ResourceCalendar(models.Model):
             for n in range(100):
                 dt = day_dt - delta * n
                 for start, _stop, _meta in reversed(get_intervals(dt - delta, dt)[False]):
-                    found.add(start.date())
+                    found.add(self._get_shift_day(start))
                     if len(found) == days:
                         return revert(start)
             return False
@@ -1174,7 +1235,9 @@ class ResourceCalendar(models.Model):
         """
         date_from = fields.Date.from_string(date_from)
         date_to = fields.Date.from_string(date_to)
-        attendances_per_date = self._get_attendances_by_date(date_from, date_to, domain)
+        day_before = date_from - timedelta(days=1)
+        attendances_per_date = self._get_attendances_by_date(day_before, date_to, domain)
+        attendances_per_date[day_before] = attendances_per_date[day_before].filtered(lambda a: a._is_night_shift())
         formatted_attendances = defaultdict(self.env["resource.calendar.attendance"].browse)
         for att_date, attendances in attendances_per_date.items():
             new_formatted_attendances = attendances._read_format(fnames=fields_to_fetch)

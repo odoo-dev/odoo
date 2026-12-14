@@ -22,7 +22,8 @@ class ResourceCalendarAttendance(models.Model):
     hour_from = fields.Float(string='Work from', compute="_compute_hours", store=True, default=0,
         readonly=False, required=True, index=True, precompute=True,
         help="Start and End time of working.\n"
-             "A specific value of 24:00 is interpreted as 23:59:59.999999.")
+             "A specific value of 24:00 is interpreted as 23:59:59.999999.\n"
+             "An end before the start ends on the next day: a night shift, part of the day it starts on.")
     hour_to = fields.Float(string='Work to', compute="_compute_hours", store=True, default=0,
         readonly=False, required=True, precompute=True)
     # For the hour duration, the compute function is used to compute the value
@@ -33,8 +34,8 @@ class ResourceCalendarAttendance(models.Model):
     calendar_type = fields.Selection(related='calendar_id.calendar_type', readonly=True)
     duration_based = fields.Boolean(compute='_compute_duration_based', store=True, precompute=True)
     day_period = fields.Selection([
-        ('morning', 'Morning'),
-        ('afternoon', 'Afternoon'),
+        ('morning', '1st Half'),
+        ('afternoon', '2nd Half'),
         ('full_day', 'Full Day')], store=True, compute='_compute_day_period')
     sequence = fields.Integer(default=10,
         help="Gives the sequence of this line when displaying the resource calendar.")
@@ -96,16 +97,66 @@ class ResourceCalendarAttendance(models.Model):
             'date': self.date,
             'excluded_ocurrences': set(self.recurrency_excluded_occurences or []),
             'until': self.recurrency_until,
-            'max_id': self.id,
+            'max_id': (self.id, 0),
+            'tails': set(),
         }
 
-    def _check_attendance_for_date(self, check_date=None):
+    def _format_night_tail(self):
+        """Return the end of this night shift on the next day (from 00:00 to ``hour_to``) as a
+        recurrence of its own, see :meth:`_format_attendance`: the same one, a day later.
+
+        :rtype: dict
+        """
+        self.ensure_one()
+        attendance = self._format_attendance()
+        return {
+            **attendance,
+            'ids': set(),
+            'tails': {self.id},
+            'date': self.date + timedelta(days=1),
+            'excluded_ocurrences': {
+                str(fields.Date.to_date(excluded) + timedelta(days=1)) for excluded in attendance['excluded_ocurrences']
+            },
+            'until': self.recurrency_until
+                and min(self.recurrency_until, date.max - timedelta(days=1)) + timedelta(days=1),
+            'max_id': (self.id, 1),
+        }
+
+    def _get_hour_ranges(self):
+        """Return each attendance's local hour range on its starting day.
+
+        Duration-based attendances are placed contiguously around noon. Night shifts end
+        after hour 24, which lets callers split their range at midnight when needed.
+        """
+        if all(self.mapped('duration_based')):
+            hour_from = 12 - sum(self.mapped('duration_hours')) / 2
+            ranges = {}
+            for attendance in self:
+                hour_to = hour_from + attendance.duration_hours
+                ranges[attendance] = (hour_from, hour_to)
+                hour_from = hour_to
+            return ranges
+        return {
+            attendance: (12 - attendance.duration_hours / 2, 12 + attendance.duration_hours / 2)
+            if attendance.duration_based else
+            (attendance.hour_from, attendance.hour_to + (24 if attendance._is_night_shift() else 0))
+            for attendance in self
+        }
+
+    def _check_attendance_for_date(self, check_date=None, tails=None):
+        """Raise if the attendances of a day exceed 24 hours, mix duration based and time based
+        attendances, or overlap. ``tails`` are the night shifts of the day before: their end on
+        this day, from 00:00 to their ``hour_to``, must not overlap the attendances either."""
+        tails = tails or self.browse()
         issue = ""
         if sum(self.mapped('duration_hours')) > 24:
             issue = self.env._("Total duration of attendances cannot exceed 24 hours")
         elif len(set(self.mapped('duration_based'))) > 1:
             issue = self.env._("You can't have duration based and time based attendances on the same day")
-        elif not self[0].duration_based and len(self) != len(Intervals([(att.hour_from, att.hour_to, att) for att in self], keep_distinct=True)):
+        elif len(self) + len(tails) != len(Intervals([
+            (hour_from, min(hour_to, 24), attendance)
+            for attendance, (hour_from, hour_to) in self._get_hour_ranges().items()
+        ] + [(0, tail.hour_to, tail) for tail in tails], keep_distinct=True)):
             issue = self.env._("Overlap of attendances")
         if not issue:
             return
@@ -143,11 +194,17 @@ class ResourceCalendarAttendance(models.Model):
         #    the single-date ones are grouped by their date for the last step
         recurrent_attendance_leaves = []
         ad_hoc_attendances = defaultdict(lambda: self.env['resource.calendar.attendance'])
+        ad_hoc_tails = defaultdict(lambda: self.env['resource.calendar.attendance'])
+        nights = self.filtered(lambda a: not a.duration_based and a._is_night_shift())
         for attendance in self:
             if attendance.recurrency:
                 recurrent_attendance_leaves.append(attendance._format_attendance())
+                if attendance in nights:
+                    recurrent_attendance_leaves.append(attendance._format_night_tail())
             else:
                 ad_hoc_attendances[attendance.date] |= attendance
+                if attendance in nights:
+                    ad_hoc_tails[attendance.date + timedelta(days=1)] |= attendance
         # 2. BUILD THE COLLISION TREE - we compare each recurring attendance with the others.
         #    When two of them overlap, that overlap becomes a new node of the tree, which we
         #    then compare again with the leaves. We keep going level by level until no new
@@ -169,12 +226,14 @@ class ResourceCalendarAttendance(models.Model):
                         continue
                     new_period, new_date, new_excluded, new_until = collision
                     new_ids = node_reccurency['ids'] | leaf_reccurency['ids']
+                    new_tails = node_reccurency['tails'] | leaf_reccurency['tails']
                     # 2c. only raise an error if one of the attendances we are saving is part of this overlap
-                    if not ids_to_check.isdisjoint(new_ids):
+                    if new_ids and not ids_to_check.isdisjoint(new_ids | new_tails):
                         attendances = self.browse(new_ids)
-                        attendances._check_attendance_for_date(new_date)
+                        attendances._check_attendance_for_date(new_date, self.browse(new_tails))
                     next_level_recurrent_attendance_nodes.append({
                         'ids': new_ids,
+                        'tails': new_tails,
                         'period': new_period,
                         'date': new_date,
                         'excluded_ocurrences': new_excluded,
@@ -186,26 +245,33 @@ class ResourceCalendarAttendance(models.Model):
 
         # 3. CHECK THE AD-HOCS ATTENDANCES - for each one, go through the collision tree to
         #    find every node that falls on that day, and check all those attendances together
-        for attendance_date, attendances in ad_hoc_attendances.items():
-            ids_in_conflict = set()
+        for attendance_date in set(ad_hoc_attendances) | set(ad_hoc_tails):
+            attendances = ad_hoc_attendances[attendance_date]
+            ids_in_conflict, tails_in_conflict = set(), set()
             for node in collision_tree:
                 days_diff = (attendance_date - node['date']).days
-                if days_diff >= 0 and days_diff % node['period'] == 0:
+                on_occurrence = days_diff >= 0 and days_diff % node['period'] == 0
+                if on_occurrence and attendance_date <= (node['until'] or date.max):
                     if str(attendance_date) not in node['excluded_ocurrences']:
                         ids_in_conflict.update(node['ids'])
-            if ids_in_conflict or attendances:
-                attendances_to_validate = attendances | self.browse(ids_in_conflict)
-                if len(attendances_to_validate) > 1:
-                    attendances_to_validate._check_attendance_for_date(attendance_date)
+                        tails_in_conflict.update(node['tails'])
+            attendances_to_validate = attendances | self.browse(ids_in_conflict)
+            tails = ad_hoc_tails[attendance_date] | self.browse(tails_in_conflict)
+            if attendances_to_validate and len(attendances_to_validate) + len(tails) > 1:
+                attendances_to_validate._check_attendance_for_date(attendance_date, tails)
 
     def _check_attendances_fixed_for_calendar(self, ids_to_check):
         dayofweek_labels = dict(self._fields['dayofweek'].get_description(self.env)['selection'])
-        for dayofweek, attendances in self.grouped('dayofweek').items():
-            if ids_to_check.isdisjoint(attendances.ids):
+        attendances_by_day = self.grouped('dayofweek')
+        for dayofweek, attendances in attendances_by_day.items():
+            day_before = str((int(dayofweek) - 1) % 7)
+            tails = attendances_by_day.get(day_before, self.browse()).filtered(
+                lambda a: not a.duration_based and a._is_night_shift())
+            if ids_to_check.isdisjoint((attendances | tails).ids):
                 continue
             formated_date = dayofweek_labels[dayofweek]
-            if len(attendances) > 1:
-                attendances._check_attendance_for_date(formated_date)
+            if len(attendances) + len(tails) > 1:
+                attendances._check_attendance_for_date(formated_date, tails)
 
     @api.constrains('hour_from', 'hour_to', 'duration_hours', 'duration_based', 'date', 'dayofweek',
                     'recurrency', 'recurrency_interval', 'recurrency_type', 'recurrency_until', 'recurrency_excluded_occurences')
@@ -222,9 +288,9 @@ class ResourceCalendarAttendance(models.Model):
                 # - every single-date attendance (ad-hocs) on the same dates
                 # - every recurring attendance still active inside the dates we check
                 all_dates = attendances.mapped('date')
-                min_date = min(all_dates)
+                min_date = max(min(all_dates), date.min + timedelta(days=1)) - timedelta(days=1)
                 max_date_list = all_dates + [a.recurrency_until for a in attendances if a.recurrency]
-                max_date = max(max_date_list)
+                max_date = min(max(max_date_list), date.max - timedelta(days=1)) + timedelta(days=1)
                 domain |= Domain.AND([
                     Domain('calendar_id', '=', calendar.id),
                     Domain.OR([
@@ -245,9 +311,10 @@ class ResourceCalendarAttendance(models.Model):
                 ])
             else:
                 # for a fixed calendar we want every attendance on the same day of the week
+                days = {int(day) + offset for day in attendances.mapped('dayofweek') for offset in (-1, 0, 1)}
                 domain |= Domain.AND([
                     Domain('calendar_id', '=', calendar.id),
-                    Domain('dayofweek', 'in', attendances.mapped('dayofweek')),
+                    Domain('dayofweek', 'in', [str(day % 7) for day in days]),
                     Domain('date', '=', False),
                 ])
         # 3. FETCH THE ATTENDANCES - grouped by calendar, then run the right check on each group
@@ -284,18 +351,23 @@ class ResourceCalendarAttendance(models.Model):
         if self.hour_from and not self.hour_to:
             self.hour_from = 0.0
 
-        # avoid wrong order
-        self.hour_to = max(self.hour_to, self.hour_from)
-
     @api.onchange('duration_hours')
     def _onchange_duration_hours(self):
         self.duration_hours = min(self.duration_hours, 24)
-        if self.hour_from or self.hour_to:
-            if self.hour_from + self.duration_hours > 24:
-                self.hour_from = 24 - self.duration_hours
-                self.hour_to = 24
-            else:
-                self.hour_to = self.hour_from + self.duration_hours
+        if self.duration_hours == 24:
+            self.hour_from, self.hour_to = 0, 24
+        elif self.hour_from or self.hour_to:
+            hour_to = self.hour_from + self.duration_hours
+            self.hour_to = hour_to - 24 if hour_to > 24 else hour_to
+
+    def _is_night_shift(self):
+        """Return whether this attendance ends on the next day: its end is before its start,
+        e.g. from 20:00 to 04:00. It belongs to the day it starts on.
+
+        :rtype: bool
+        """
+        self.ensure_one()
+        return 0 < self.hour_to < self.hour_from
 
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_based(self):
@@ -327,7 +399,9 @@ class ResourceCalendarAttendance(models.Model):
     def _compute_duration_hours(self):
         for attendance in self:
             if not attendance.duration_based:
-                attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
+                attendance.duration_hours = (
+                    attendance.hour_to - attendance.hour_from + (24 if attendance._is_night_shift() else 0)
+                )
 
     @api.depends('duration_based')
     def _compute_hours(self):

@@ -247,6 +247,7 @@ class ResourceMixin(models.AbstractModel):
                 intervals = all_intervals[record.resource_id.id]
                 record_result = defaultdict(float)
                 for start, stop, _meta in intervals:
-                    record_result[start.date()] += (stop - start).total_seconds() / 3600
+                    for day, part_start, part_stop in calendar._split_by_shift_days(start, stop):
+                        record_result[day] += (part_stop - part_start).total_seconds() / 3600
                 result[record.id] = sorted(record_result.items())
         return result
