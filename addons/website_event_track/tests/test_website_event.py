@@ -64,7 +64,7 @@ class TestWebsiteEvent(TransactionCase):
             })
 
             # Call the method to compute app_icon
-            website._compute_app_icon()
+            website.mark_to_compute(['app_icon'])
 
             if expected_type in ['jpeg', 'png', 'jpg']:
                 # Check if app_icon is set

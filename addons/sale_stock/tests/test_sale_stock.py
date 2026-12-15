@@ -145,10 +145,10 @@ class TestSaleStock(TestSaleStockCommon, ValuationReconciliationTestCommon):
             'picking_policy': 'direct',
         })
         # confirm our standard so, check the picking
-        self.so.order_line._compute_product_updatable()
+        self.so.order_line.mark_to_compute(['product_updatable'])
         self.assertTrue(self.so.order_line.sorted()[0].product_updatable)
         self.so.action_confirm()
-        self.so.order_line._compute_product_updatable()
+        self.so.order_line.mark_to_compute(['product_updatable'])
         self.assertFalse(self.so.order_line.sorted()[0].product_updatable)
         self.assertTrue(self.so.picking_ids, 'Sale Stock: no picking created for "invoice on order" storable products')
         # let's do an invoice for a deposit of 5%

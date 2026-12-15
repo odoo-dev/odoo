@@ -235,5 +235,5 @@ class ProjectTaskType(models.Model):
         ])
         for stage in stages:
             stage.project_ids.task_ids._send_task_rating_mail()
-            stage._compute_rating_request_deadline()
+            stage.mark_to_compute(['rating_request_deadline'])
             self.env.cr.commit()

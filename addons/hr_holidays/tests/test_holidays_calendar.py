@@ -31,7 +31,7 @@ class TestHolidaysCalendar(HttpCase, TestHrHolidaysCommon):
             'request_date_from': first_thursday_of_year,
             'request_date_to': first_thursday_of_year,
         })
-        leave._compute_date_from_to()
+        leave.mark_to_compute(['date_from', 'date_to'])
         expected_leave_start = leave.date_from.hour
         expected_leave_end = leave.date_to.hour
 

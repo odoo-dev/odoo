@@ -371,7 +371,8 @@ class HrEmployee(models.Model):
                     ('date_from', '>', fields.Datetime.now())])
                 leaves.write({'resource_calendar_id': values['resource_calendar_id']})
                 non_hourly_leaves = leaves.filtered(lambda l: l.leave_type_request_unit != 'hour')
-                non_hourly_leaves.with_context(leave_skip_date_check=True, leave_skip_state_check=True)._compute_date_from_to()
+                non_hourly_leaves.mark_to_compute(['date_from', 'date_to'])
+                non_hourly_leaves.with_context(leave_skip_date_check=True, leave_skip_state_check=True).mapped('date_from')
                 non_hourly_leaves.filtered(lambda l: l.state == 'validate')._validate_leave_request()
             except ValidationError:
                 raise ValidationError(_("Changing this working schedule results in the affected employee(s) not having enough "

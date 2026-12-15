@@ -453,7 +453,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'date_from': date(2020, 1, 1),
             'date_to': date(2020, 1, 1),
         })
-        leave_wizard._compute_valid_work_entry_type_ids()
+        leave_wizard.mark_to_compute(['valid_work_entry_type_ids'])
         valid_ids = leave_wizard.valid_work_entry_type_ids.ids
         self.assertIn(self.holidays_type_1.id, valid_ids,
         "No-allocation type should always be in valid types")
@@ -474,7 +474,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'date_from': date(2020, 1, 2),
             'date_to': date(2020, 1, 2),
         })
-        wizard2._compute_valid_work_entry_type_ids()
+        wizard2.mark_to_compute(['valid_work_entry_type_ids'])
 
         valid_ids2 = wizard2.valid_work_entry_type_ids.ids
         self.assertNotIn(self.holidays_type_2.id, valid_ids2,
@@ -494,7 +494,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'date_from': date(2020, 1, 2),
             'date_to': date(2020, 1, 2),
         })
-        wizard3._compute_valid_work_entry_type_ids()
+        wizard3.mark_to_compute(['valid_work_entry_type_ids'])
 
         valid_ids3 = wizard3.valid_work_entry_type_ids.ids
         self.assertIn(self.holidays_type_2.id, valid_ids3,

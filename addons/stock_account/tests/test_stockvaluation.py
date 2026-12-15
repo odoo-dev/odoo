@@ -3547,7 +3547,8 @@ class TestStockValuation(TestStockValuationCommon):
         self._make_in_move(prod_avco, 1, 10)
         recs = self.env['stock.avco.report'].search([('product_id', '=', prod_avco.id)]).sorted('date, id')
         self.assertEqual(len(recs), 4)
-        recs[-2:].sudo()._compute_cumulative_fields()
+        recs[-2:].mark_to_compute(['added_value', 'avco_value', 'total_quantity', 'total_value'])
+        recs[-2:].sudo().mapped('added_value')
         self.assertEqual(recs[-1].total_quantity, 3)
         self.assertEqual(recs[-1].total_value, 30)
 

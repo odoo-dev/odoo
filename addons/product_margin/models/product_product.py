@@ -100,7 +100,7 @@ class ProductProduct(models.Model):
         all_records = self + self.browse().concat(item[-1] for row in base_result for item in row)
         # This line will compute all fields having _compute_product_margin_fields_values
         # as compute method.
-        all_records._compute_product_margin_fields_values()
+        all_records.mark_to_compute(['date_from', 'date_to', 'expected_margin', 'expected_margin_rate', 'invoice_state', 'normal_cost', 'purchase_avg_price', 'purchase_gap', 'purchase_num_invoiced', 'sale_avg_price', 'sale_expected', 'sale_num_invoiced', 'sales_gap', 'total_cost', 'total_margin', 'total_margin_rate', 'turnover'])
 
         # base_result = [[(a1, b1, records), (a2, b2, records), ...], [(a1, b1, c1, records), (a2, b2, c2, records), ...] ...]
         result = []

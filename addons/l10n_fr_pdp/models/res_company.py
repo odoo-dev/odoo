@@ -197,8 +197,8 @@ class ResCompany(models.Model):
             self._l10n_fr_pdp_get_f10_moves_query(tuple(account_ids), date_company_conditions),
         )
         moves = self.env['account.move'].browse(move_id for move_id, in res)
-        moves._compute_l10n_fr_pdp_flow_10_operation_type()
-        moves._compute_l10n_fr_pdp_flow_10_report_type()
+        moves.mark_to_compute(['l10n_fr_pdp_flow_10_operation_type'])
+        moves.mark_to_compute(['l10n_fr_pdp_flow_10_report_type'])
 
     def _l10n_fr_pdp_get_f10_moves_query(self, account_ids, date_company_conditions):
         return SQL('''

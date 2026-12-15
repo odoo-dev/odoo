@@ -455,9 +455,9 @@ class TestAccountAnalyticAccount(AccountTestInvoicingCommon, AnalyticCommon):
         }])
         in_invoice.action_post()
 
-        self.analytic_account_3._compute_invoice_count()
+        self.analytic_account_3.mark_to_compute(['invoice_count'])
         self.assertEqual(self.analytic_account_3.invoice_count, 1)
-        self.analytic_account_3._compute_vendor_bill_count()
+        self.analytic_account_3.mark_to_compute(['vendor_bill_count'])
         self.assertEqual(self.analytic_account_3.vendor_bill_count, 1)
 
     def _create_analytic_applicability(self, business_domain, analytic_plan, applicability=None, company_id=False, **kwargs):

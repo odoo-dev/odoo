@@ -86,7 +86,7 @@ class TestSaleOrder(SaleCommon):
 
     def test_sale_order_standard_flow(self):
         self.assertEqual(self.sale_order.amount_total, 725.0, "Sale: total amount is wrong")
-        self.sale_order.order_line._compute_product_updatable()
+        self.sale_order.order_line.mark_to_compute(["product_updatable"])
         self.assertTrue(self.sale_order.order_line[0].product_updatable)
 
         # send quotation
@@ -97,7 +97,7 @@ class TestSaleOrder(SaleCommon):
             subtype_xmlid="mail.mt_comment",
         )
         self.assertTrue(self.sale_order.state == "sent", "Sale: state after sending is wrong")
-        self.sale_order.order_line._compute_product_updatable()
+        self.sale_order.order_line.mark_to_compute(["product_updatable"])
         self.assertTrue(self.sale_order.order_line[0].product_updatable)
 
         # confirm quotation

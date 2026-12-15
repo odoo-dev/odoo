@@ -495,7 +495,7 @@ class TestProjectSubtasks(TestProjectCommon):
         view.arch = etree.tostring(tree)
         with Form(task) as task_form:
             task_form.parent_id = Task
-        task._compute_display_in_project()
+        task.mark_to_compute(['display_in_project'])
         self.assertEqual(task.project_id, self.task_1.project_id, "project_id should be affected")
         self.assertTrue(task.display_in_project, "display_in_project should be True when there is no parent task")
 

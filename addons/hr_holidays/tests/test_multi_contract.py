@@ -433,7 +433,7 @@ class TestHolidaysMultiContract(TestHolidayContract):
         leave1.action_approve()
         leave2.action_approve()
 
-        employee._compute_leave_status()
+        employee.mark_to_compute(['current_leave_state', 'is_absent', 'leave_date_from', 'leave_date_to'])
         self.assertEqual(employee.leave_date_to, date(2024, 3, 4))
 
     def test_multi_contracts_with_different_work_schedules(self):

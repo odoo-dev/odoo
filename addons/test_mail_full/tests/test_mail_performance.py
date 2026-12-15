@@ -445,7 +445,7 @@ class TestRatingPerformance(FullBaseMailPerformance):
             self.apply_ratings(5)
 
         with self.assertQueryCount(employee=1):
-            self.record_ratings._compute_rating_last_value()
+            self.record_ratings.mark_to_compute(['rating_last_value'])
             vals = (val == 5 for val in self.record_ratings.mapped('rating_last_value'))
             self.assertTrue(all(vals), "The last rating is kept.")
 

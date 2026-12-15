@@ -707,7 +707,7 @@ class TestAllocations(TestHrHolidaysCommon):
         self.assertEqual(employee.allocation_display, '10')
 
         holidays_type_1.active = False
-        employee._compute_allocation_remaining_display()
+        employee.mark_to_compute(['allocation_display', 'allocation_remaining_display'])
 
         self.assertEqual(employee.allocation_display, '0')
 

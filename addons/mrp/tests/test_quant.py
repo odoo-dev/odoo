@@ -43,7 +43,7 @@ class TestMrpQuant(TestMrpCommon):
         })
 
         # Force recomputation of is_kits, since it's currently not recomputed automatically when BOM is created
-        product_kit._compute_is_kits()
+        product_kit.mark_to_compute(['is_kits'])
         delivery.move_ids.quantity = 1
         product_normal = self.env['product.product'].create({
             'name': 'Normal Product Test',

@@ -47,7 +47,7 @@ class TestHrAttendanceSelfEdit(TransactionCase):
             'check_out': datetime(2023, 1, 1, 16, 0),
         })
 
-        attendance._compute_can_edit()
+        attendance.mark_to_compute(['can_edit'])
         self.assertTrue(attendance.can_edit, "User should be able to edit their own pending attendance")
 
         attendance.write({'check_out': datetime(2023, 1, 1, 17, 0)})

@@ -734,7 +734,7 @@ class TestPeppolMessage(TestAccountMoveSendCommon, MailCommon):
             {'name': 'Partner A'},
             {'name': 'Partner B'},
         ])
-        partners._compute_available_routing_schemes()
+        partners.mark_to_compute(['available_routing_schemes'])
         for partner in partners:
             self.assertFalse('odemo' in partner.available_routing_schemes)
 

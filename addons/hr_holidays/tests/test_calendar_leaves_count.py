@@ -35,7 +35,7 @@ class TestResourceCalendarLeaves(TestHrHolidaysCommon):
         })
 
         # 1. Initial check: calendar_a (1 specific + 1 global = 2), calendar_b (1 specific + 1 global = 2)
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 2, "Calendar A should have 1 specific + 1 global leave.")
         self.assertEqual(calendar_b.associated_leaves_count, 2, "Calendar B should have 1 specific + 1 global leave.")
 
@@ -47,7 +47,7 @@ class TestResourceCalendarLeaves(TestHrHolidaysCommon):
         })
 
         # 2. Test updated counts: calendar_a (1 specific + 2 global = 3), calendar_b (1 specific + 2 global = 3)
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 3, "Calendar A should have 1 specific + 2 global leaves.")
         self.assertEqual(calendar_b.associated_leaves_count, 3, "Calendar B should have 1 specific + 2 global leaves.")
 
@@ -59,25 +59,25 @@ class TestResourceCalendarLeaves(TestHrHolidaysCommon):
         })
 
         # 3. Test updated counts: calendar_a (2 specific + 2 global = 4), calendar_b (1 specific + 2 global = 3)
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 4, "Calendar A should have 2 specific + 2 global leaves.")
         self.assertEqual(calendar_b.associated_leaves_count, 3, "Calendar B should have 1 specific + 2 global leaves.")
 
         # 4. Test Remove a global leave: calendar_a (2 specific + 1 global = 3), calendar_b (1 specific + 1 global = 2)
         global_leave_1.unlink()
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 3, "Calendar A should have 2 specific + 1 remaining global leave.")
         self.assertEqual(calendar_b.associated_leaves_count, 2, "Calendar B should have 1 specific + 1 remaining global leave.")
 
         # 5. Test Remove a specific leave to have no leaves specific to calendar_b:
         # calendar_a (2 specific + 1 global = 3), calendar_b (0 specific + 1 global = 1)
         leave_b_1.unlink()
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 3, "Calendar A should still have 2 specific + 1 global leave.")
         self.assertEqual(calendar_b.associated_leaves_count, 1, "Calendar B should have 0 specific + 1 global leave.")
 
         # 6. Test Remove a specific leave calendar_a: calendar_a (1 specific + 1 global = 2), calendar_b (0 specific + 1 global = 1)
         leave_a_1.unlink()
-        (calendar_a | calendar_b)._compute_associated_leaves_count()
+        (calendar_a | calendar_b).mark_to_compute(['associated_leaves_count'])
         self.assertEqual(calendar_a.associated_leaves_count, 2, "Calendar A should still have 2 specific + 1 global leave.")
         self.assertEqual(calendar_b.associated_leaves_count, 1, "Calendar B should have 0 specific + 1 global leave.")

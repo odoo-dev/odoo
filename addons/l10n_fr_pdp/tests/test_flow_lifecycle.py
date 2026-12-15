@@ -38,8 +38,8 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
             'account_peppol_edi_user',
             'l10n_fr_f10_enable_reporting',
         ])
-        cls.company._compute_account_peppol_edi_user()
-        cls.company._compute_l10n_fr_f10_enable_reporting()
+        cls.company.mark_to_compute(['account_peppol_edi_user'])
+        cls.company.mark_to_compute(['l10n_fr_f10_enable_reporting'])
         cls.env.flush_all()
 
         cls.b2c_customer = cls.env['res.partner'].create({
@@ -231,10 +231,10 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
     def _refresh_pdp_fields(self, move):
         self.env.flush_all()
-        move.company_id._compute_account_peppol_edi_user()
-        move.company_id._compute_l10n_fr_f10_enable_reporting()
-        move._compute_l10n_fr_pdp_has_error()
-        move._compute_l10n_fr_pdp_status()
+        move.company_id.mark_to_compute(['account_peppol_edi_user'])
+        move.company_id.mark_to_compute(['l10n_fr_f10_enable_reporting'])
+        move.mark_to_compute(['l10n_fr_pdp_has_error'])
+        move.mark_to_compute(['l10n_fr_pdp_status'])
 
     def _correct_partner(self, invoice):
         invoice.partner_id.street = 'Mainstreet'
@@ -1914,8 +1914,8 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         # Reconciliation can recompute these moves after their report types have been cleared.
         # A second pass must keep the existing RE flows instead of creating flows without a type.
-        invoice._compute_l10n_fr_pdp_flow_10_report_type()
-        payment_move._compute_l10n_fr_pdp_flow_10_report_type()
+        invoice.mark_to_compute(['l10n_fr_pdp_flow_10_report_type'])
+        payment_move.mark_to_compute(['l10n_fr_pdp_flow_10_report_type'])
         self.env.flush_all()
         (transaction_flow | payment_flow).invalidate_recordset(['rectificative_flow_ids'])
         self.assertFalse(invoice.l10n_fr_pdp_flow_10_report_type)
@@ -1948,7 +1948,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         initial_flow.invalidate_recordset(['state'])
         self.assertRecordValues(initial_flow, [{'state': 'sent'}])
         payment = self._register_payment(invoice, '2025-09-25')
-        (invoice + payment.move_id)._compute_l10n_fr_pdp_last_flow_id()
+        (invoice + payment.move_id).mark_to_compute(['l10n_fr_pdp_last_flow_id'])
         flows = self.env['l10n.fr.pdp.reports.flow'].search([
             ('company_id', '=', self.company.id),
             ('report_type', '=', 'transaction'),
@@ -1995,7 +1995,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
         # The customer gets a French VAT number after the B2C report was sent: the invoices are now
         # domestic B2B and leave the Flow 10 scope, while they stay linked to the sent flow.
         self.b2c_customer.with_context(no_vat_validation=True).vat = 'FR40303265045'
-        invoices._compute_l10n_fr_pdp_flow_10_report_type()
+        invoices.mark_to_compute(['l10n_fr_pdp_flow_10_report_type'])
         self.env.flush_all()
         self.assertRecordValues(invoices, [
             {'l10n_fr_pdp_flow_10_report_type': False, 'l10n_fr_pdp_sent_in_flow_ids': initial_flow.ids},
@@ -2086,7 +2086,7 @@ class TestPdpReportsFlowLifecycle(TestL10nFrPdpCommon):
 
         self._correct_partner(invalid_invoice)
         self._refresh_pdp_fields(invalid_invoice)
-        invalid_invoice._compute_l10n_fr_pdp_status()
+        invalid_invoice.mark_to_compute(['l10n_fr_pdp_status'])
         self.assertEqual(invalid_invoice.l10n_fr_pdp_status, 'pending')
         self.assertEqual(rectificative_flow.error_moves_count, 0)
 

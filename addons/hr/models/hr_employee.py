@@ -1100,7 +1100,7 @@ class HrEmployee(models.Model):
         """
         employees = self.search([])
         previous_versions = {employee: employee.current_version_id for employee in employees}
-        employees._compute_current_version_id()
+        employees.mark_to_compute(['current_version_id'])
         employees.filtered(lambda e: e.current_version_id != previous_versions[e])._grant_approver_groups()
 
     def _search_version_id(self, operator, value):

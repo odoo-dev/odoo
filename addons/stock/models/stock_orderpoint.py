@@ -566,8 +566,8 @@ class StockWarehouseOrderpoint(models.Model):
         self.env['stock.warehouse.orderpoint']._unlink_processed_orderpoints()
         if self.env.context.get('force_orderpoint_recompute', False):
             orderpoints = self.env['stock.warehouse.orderpoint'].with_context(active_test=False).search([])
-            orderpoints._compute_qty_to_order_computed()
-            orderpoints._compute_deadline_date()
+            orderpoints.mark_to_compute(['qty_to_order_computed'])
+            orderpoints.mark_to_compute(['deadline_date'])
         to_refill = defaultdict(float)
         all_product_ids = self._get_orderpoint_products()
         all_replenish_location_ids = self._get_orderpoint_locations()

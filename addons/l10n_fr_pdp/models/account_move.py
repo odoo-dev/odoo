@@ -330,11 +330,11 @@ class AccountMove(models.Model):
         # The e-reporting chatter message must use the final values in the same transaction.
         # Recompute the chained fields in dependency order before logging it.
         pdp_moves = pdp_moves.with_context(skip_is_manually_modified=True)
-        pdp_moves._compute_l10n_fr_pdp_flow_10_operation_type()
-        pdp_moves._compute_l10n_fr_pdp_flow_10_report_type()
-        pdp_moves._compute_l10n_fr_pdp_has_error()
-        pdp_moves._compute_l10n_fr_pdp_last_flow_id()
-        pdp_moves._compute_l10n_fr_pdp_status()
+        pdp_moves.mark_to_compute(['l10n_fr_pdp_flow_10_operation_type'])
+        pdp_moves.mark_to_compute(['l10n_fr_pdp_flow_10_report_type'])
+        pdp_moves.mark_to_compute(['l10n_fr_pdp_has_error'])
+        pdp_moves.mark_to_compute(['l10n_fr_pdp_last_flow_id'])
+        pdp_moves.mark_to_compute(['l10n_fr_pdp_status'])
         for company, moves in self.filtered('pdp_can_send_response').grouped('company_id').items():
             company.account_peppol_edi_user._pdp_send_response(moves, 'AP')
         res._l10n_fr_pdp_set_late_payment_penalties_rate()

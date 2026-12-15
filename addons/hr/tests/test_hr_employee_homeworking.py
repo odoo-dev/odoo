@@ -63,7 +63,7 @@ class TestHrEmployeeHomeworking(common.TransactionCase):
             'employee_id': self.employee_1.id,
             'date': '2025-07-09'
         })
-        self.employee_1._compute_exceptional_location_id()
+        self.employee_1.mark_to_compute(['exceptional_location_id'])
         self.assertEqual(self.employee_1.work_location_name, "Office 1")
         self.assertEqual(self.employee_1.work_location_type, "office")
         self.assertEqual(self.employee_1.hr_icon_display, 'presence_office')

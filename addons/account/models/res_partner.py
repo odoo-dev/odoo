@@ -511,7 +511,7 @@ class ResPartner(models.Model):
 
         if parent_write:
             for partner, move_lines in partner2move_lines.items():
-                partner._compute_commercial_partner()
+                partner.mark_to_compute(['commercial_partner_id'])
                 # Make sure to write on all the lines at the same time to avoid breaking the reconciliation check
                 move_lines.with_context(bypass_lock_check=BYPASS_LOCK_CHECK).partner_id = partner.commercial_partner_id
 

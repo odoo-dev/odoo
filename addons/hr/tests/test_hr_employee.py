@@ -69,14 +69,11 @@ class TestHrEmployee(TestHrCommon):
             'company_id': company_B.id
         })
 
-        partner.with_context(allowed_company_ids=[company_A.id])._compute_employees_count()
-        self.assertEqual(partner.employees_count, 1)
-        partner.with_context(allowed_company_ids=[company_B.id])._compute_employees_count()
-        self.assertEqual(partner.employees_count, 1)
+        self.assertEqual(partner.with_context(allowed_company_ids=[company_A.id]).employees_count, 1)
+        self.assertEqual(partner.with_context(allowed_company_ids=[company_B.id]).employees_count, 1)
         single_company_action = partner.with_context(allowed_company_ids=[company_B.id]).action_open_employees()
         self.assertEqual(single_company_action.get('view_mode'), 'form')
-        partner.with_context(allowed_company_ids=[company_A.id, company_B.id])._compute_employees_count()
-        self.assertEqual(partner.employees_count, 2)
+        self.assertEqual(partner.with_context(allowed_company_ids=[company_A.id, company_B.id]).employees_count, 2)
         multi_company_action = partner.with_context(allowed_company_ids=[company_A.id, company_B.id]).action_open_employees()
         self.assertEqual(multi_company_action.get('view_mode'), 'kanban')
 
@@ -486,7 +483,7 @@ class TestHrEmployee(TestHrCommon):
         self.assertEqual(employee.work_contact_id, user.partner_id)
         self.assertFalse(employee.user_id)
         # create new employee from user
-        user._compute_company_employee()
+        user.mark_to_compute(['employee_id'])
         user.action_create_employee()
         self.assertTrue(len(user.employee_ids) == 1, "Test user should have exactly one employee associated with it")
         # previous employee shouldn't have a work_contact_id anymore, as the partner is reassigned
@@ -543,15 +540,14 @@ class TestHrEmployee(TestHrCommon):
         self.assertEqual(user.with_company(company_A).employee_id, employee_A)
         self.assertEqual(user.with_company(company_B).employee_id, employee_B)
         # Partner is linked to both employees
-        partner.with_company(company_A).with_company(company_B)._compute_employees_count()
-        self.assertEqual(partner.employees_count, 2)
+        self.assertEqual(partner.with_company(company_A).with_company(company_B).employees_count, 2)
         # Remove user from employee in one company does not affect link user-employee in the other company
         employee_A.user_id = None
         self.assertEqual(user.with_company(company_A).employee_id.ids, [])
         self.assertEqual(user.with_company(company_B).employee_id, employee_B)
         # Partner still linked to both employees
-        partner.with_company(company_A).with_company(company_B)._compute_employees_count()
-        self.assertEqual(partner.employees_count, 2)
+        partner.mark_to_compute(['employees_count'])
+        self.assertEqual(partner.with_company(company_A).with_company(company_B).employees_count, 2)
         # Creating a new employee for a user in company A does not affect link user-employee in the other company
         new_employee_A = self.env['hr.employee'].create({
             'name': 'new_employee_A',

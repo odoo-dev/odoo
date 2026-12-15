@@ -1228,7 +1228,7 @@ class TestSaleToInvoice(TestSaleCommon):
         self.sale_order.order_line.fetch(["name", "price_unit", "product_uom_qty", "price_total"])
 
         self.assertEqual(self.sale_order.amount_total, 1240.0, "Sale: total amount is wrong")
-        self.sale_order.order_line._compute_product_updatable()
+        self.sale_order.order_line.mark_to_compute(["product_updatable"])
         self.assertTrue(self.sale_order.order_line[0].product_updatable)
         # send quotation
         email_act = self.sale_order.action_quotation_send()
@@ -1238,7 +1238,7 @@ class TestSaleToInvoice(TestSaleCommon):
             subtype_xmlid="mail.mt_comment",
         )
         self.assertTrue(self.sale_order.state == "sent", "Sale: state after sending is wrong")
-        self.sale_order.order_line._compute_product_updatable()
+        self.sale_order.order_line.mark_to_compute(["product_updatable"])
         self.assertTrue(self.sale_order.order_line[0].product_updatable)
 
         # confirm quotation
@@ -1255,7 +1255,7 @@ class TestSaleToInvoice(TestSaleCommon):
             'Sale: SO status after invoicing should be "nothing to invoice"',
         )
         self.assertTrue(len(self.sale_order.invoice_ids) == 1, "Sale: invoice is missing")
-        self.sale_order.order_line._compute_product_updatable()
+        self.sale_order.order_line.mark_to_compute(["product_updatable"])
         self.assertFalse(self.sale_order.order_line[0].product_updatable)
 
         # deliver lines except 'time and material' then invoice again

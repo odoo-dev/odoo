@@ -22,7 +22,7 @@ class TestHrDepartment(TestMultiCompany):
         employee_count = self.department.with_context(allowed_company_ids=self.company_a.ids).total_employee  # should only count the 2 employees in company_a
         self.assertEqual(employee_count, 2)
 
-        self.department._compute_total_employee()
+        self.department.mark_to_compute(['total_employee'])
         employee_count = self.department.total_employee  # should count all 3 employees
         self.assertEqual(employee_count, 3)
 

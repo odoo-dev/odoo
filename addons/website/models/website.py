@@ -377,7 +377,7 @@ class Website(models.CachedModel):
 
         # invalidate cache for `company.website_id` to be recomputed
         if 'sequence' in values or 'company_id' in values:
-            (original_company | self.company_id)._compute_website_id()
+            (original_company | self.company_id).mark_to_compute(['website_id'])
 
         if 'sequence' in values:
             self._ensure_default_website_consistency()
@@ -524,7 +524,7 @@ class Website(models.CachedModel):
 
         def recompute_companies():
             companies.env.transaction.invalidate_ormcache()
-            companies._compute_website_id()
+            companies.mark_to_compute(['website_id'])
         return recompute_companies
 
     @api.ondelete(at_uninstall=False)

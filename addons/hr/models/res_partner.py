@@ -15,6 +15,7 @@ class ResPartner(models.Model):
     employees_count = fields.Integer(compute='_compute_employees_count', groups="hr.group_hr_user")
     employee = fields.Boolean(help="Whether this contact is an Employee.", compute='_compute_employee', store=True, readonly=False, copy=False)
 
+    @api.depends_context('company')
     def _compute_employees_count(self):
         for partner in self:
             partner.employees_count = len(partner.sudo().employee_ids.filtered(lambda e: e.company_id in self.env.companies))

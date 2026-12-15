@@ -98,14 +98,14 @@ class TestMailTemplateTools(TestMailTemplateCommon):
         self.env.ref('mail.test_layout').arch_db = self.default_arch_db_layout
         test_template.email_layout_xmlid = 'mail.test_layout'
 
-        preview._compute_mail_template_fields()
+        preview.mark_to_compute(['attachment_ids', 'body_html', 'email_cc', 'email_from', 'email_to', 'error_msg', 'partner_cc_ids', 'partner_ids', 'recipient_cc_names', 'recipient_names', 'reply_to', 'scheduled_date', 'subject'])
         # Test that header is shown in the body
         self.assertIn('HEADER', preview.body_html)
         self.assertIn("<p>EnglishBody for %s</p>" % test_record.name, preview.body_html)
         self.assertNotIn(f'Sent by {self.env.company.name}', preview.body_html)
 
         test_template.email_layout_force_footer = True
-        preview._compute_mail_template_fields()
+        preview.mark_to_compute(['attachment_ids', 'body_html', 'email_cc', 'email_from', 'email_to', 'error_msg', 'partner_cc_ids', 'partner_ids', 'recipient_cc_names', 'recipient_names', 'reply_to', 'scheduled_date', 'subject'])
         self.assertIn('HEADER', preview.body_html)
         self.assertIn("<p>EnglishBody for %s</p>" % test_record.name, preview.body_html)
         self.assertIn(f'Sent by {self.env.company.name}', preview.body_html)

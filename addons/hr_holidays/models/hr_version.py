@@ -251,11 +251,12 @@ class HrVersion(models.Model):
             return
         leave.resource_calendar_id = first_contract.resource_calendar_id
         if leave.work_entry_type_request_unit != 'hour':
+            leave.mark_to_compute(['date_from', 'date_to'])
             leave.with_context(
                 leave_fast_create=True,
                 leave_skip_date_check=True,
                 leave_skip_state_check=True,
-            )._compute_date_from_to()
+            ).mapped('date_from')
             if leave.state == 'validate':
                 leave._validate_leave_request()
 
@@ -295,7 +296,7 @@ class HrVersion(models.Model):
                 'state': leaves_state[leave.id] if overlapping_contract.id != last_version.id else 'confirm',
             })[0]
             new_leave = self.env['hr.leave'].new(new_leave_vals)
-            new_leave._compute_date_from_to()
+            new_leave.mark_to_compute(['date_from', 'date_to'])
             new_leave._compute_duration()
             # Could happen for part-time contract, that time off is not necessary
             # anymore.

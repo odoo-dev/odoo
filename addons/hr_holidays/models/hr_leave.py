@@ -2373,7 +2373,7 @@ class HrLeave(models.Model):
             # For those two new leaves, only create them if they actually have a non-zero duration.
             for leave_vals in new_leave_vals:
                 new_leave = self.env['hr.leave'].new(leave_vals)
-                new_leave._compute_date_from_to()
+                new_leave.mark_to_compute(['date_from', 'date_to'])
                 if new_leave.date_from < new_leave.date_to:
                     target_leave_vals.append(new_leave._convert_to_write(new_leave._cache))
 

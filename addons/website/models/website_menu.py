@@ -257,6 +257,7 @@ class WebsiteMenu(models.Model):
         if main_menu and main_menu in self:
             raise UserError(_("You cannot delete this website menu as this serves as the default parent menu for new websites (e.g., /shop, /event, ...)."))
 
+    @api.depends_context('uid')
     def _compute_visible(self):
         for menu in self:
             visible = True

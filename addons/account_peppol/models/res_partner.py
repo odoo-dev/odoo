@@ -43,7 +43,7 @@ class ResPartner(models.Model):
     def _onchange_verify_peppol_status(self):
         if not self.commercial_partner_id:
             # avoid issue when commercial_partner_id is on the view
-            self._compute_commercial_partner()
+            self.mark_to_compute(['commercial_partner_id'])
         self.button_account_peppol_check_partner_endpoint()
 
     # -------------------------------------------------------------------------

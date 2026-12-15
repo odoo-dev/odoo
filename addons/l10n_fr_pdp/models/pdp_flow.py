@@ -216,7 +216,7 @@ class PdpFlow(models.Model):
                 'due_period_end': period_data['due_period_end'],
                 'initial_flow_id': existing_flows[0].id if is_rectificative else None,
             })
-            existing_flows[-1]._get_moves()._compute_l10n_fr_pdp_last_flow_id()  # update last flow of moves
+            existing_flows[-1]._get_moves().mark_to_compute(['l10n_fr_pdp_last_flow_id'])  # update last flow of moves
 
         return existing_flows[-1]
 
@@ -527,7 +527,7 @@ class PdpFlow(models.Model):
         # To prevent computing all moves linked to a partner when a change is made to a partner,
         # the l10n_fr_pdp_has_error compute does not depends on all fields that might influance it's value.
         # This triggers a compute on moves that matter.
-        moves._compute_l10n_fr_pdp_has_error()
+        moves.mark_to_compute(['l10n_fr_pdp_has_error'])
         return moves
 
     # -------------------------------------------------------------------------

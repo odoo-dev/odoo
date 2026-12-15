@@ -446,7 +446,7 @@ class SequenceMixin(models.AbstractModel):
                 for field in registry.field_inverses[inverse_field[0]] if inverse_field else [None]:
                     (self[field.name] if field else self).mark_to_compute([triggered_field.name])
 
-        self._compute_split_sequence()
+        self.mark_to_compute(['sequence_number', 'sequence_prefix'])
 
     def _get_next_sequence_format(self):
         """Get the next sequence format and its values.

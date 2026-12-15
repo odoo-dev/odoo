@@ -53,7 +53,7 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
         })
         cls.currency_pricelist.currency_id = cls.company.currency_id
 
-        cls.company._compute_l10n_fr_f10_enable_reporting()
+        cls.company.mark_to_compute(['l10n_fr_f10_enable_reporting'])
 
         tax_group = cls.env['account.tax.group'].search([
             ('country_id', '=', cls.env.ref('base.fr').id),

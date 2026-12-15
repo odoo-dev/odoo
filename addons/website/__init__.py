@@ -30,7 +30,7 @@ def post_init_hook(env):
 
     for website in websites:
         website.language_ids = lang_ids
-        website.company_id._compute_website_id()
+        website.company_id.mark_to_compute(['website_id'])
         website._bootstrap_homepage()
 
     if not env.user.has_group('website.group_multi_website') and len(websites) > 1:

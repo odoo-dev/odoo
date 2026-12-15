@@ -309,7 +309,7 @@ class TestPosAccounting(AccountTestInvoicingCommon):
     def test_cash_statement_opening_and_closing_consistency(self):
         def open_and_close_session_with_cash_amounts(init, start, end):
             cash_pm = self.pos_config._get_cash_payment_method()
-            cash_pm.journal_id._compute_current_statement_balance()     # Force recompute in tests.
+            cash_pm.journal_id.mark_to_compute(['current_statement_balance', 'has_statement_lines'])     # Force recompute in tests.
             opening_balance = self.pos_config._get_opening_balance()
             self.assertEqual(opening_balance, init)
             session = self.open_pos_session(start)
@@ -2170,7 +2170,7 @@ class TestPosAccounting(AccountTestInvoicingCommon):
         ).closing_balance
 
         cash_pm = self.pos_config._get_cash_payment_method()
-        cash_pm.journal_id._compute_current_statement_balance()         # Force recompute in tests.
+        cash_pm.journal_id.mark_to_compute(['current_statement_balance', 'has_statement_lines'])         # Force recompute in tests.
         session = self.open_pos_session(last_closing - 10)
         order = self.create_pos_order(
             payment_method=[[self.cash_pm, {'amount': 11.2}]],

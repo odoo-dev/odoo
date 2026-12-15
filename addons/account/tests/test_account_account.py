@@ -348,24 +348,24 @@ class TestAccountAccount(TestAccountMergeCommon):
         self.assertEqual(account_payable.current_balance, 0)
 
         self.env['account.move'].create(payable_debit_move).action_post()
-        account_payable._compute_current_balance()
+        account_payable.mark_to_compute(['current_balance'])
         self.assertEqual(account_payable.current_balance, 100)
 
         self.env['account.move'].create(payable_credit_move).action_post()
-        account_payable._compute_current_balance()
+        account_payable.mark_to_compute(['current_balance'])
         self.assertEqual(account_payable.current_balance, 0)
 
         self.env['account.move'].create(payable_credit_move).action_post()
-        account_payable._compute_current_balance()
+        account_payable.mark_to_compute(['current_balance'])
         self.assertEqual(account_payable.current_balance, -100)
 
         self.env['account.move'].create(payable_credit_move).button_cancel()
-        account_payable._compute_current_balance()
+        account_payable.mark_to_compute(['current_balance'])
         self.assertEqual(account_payable.current_balance, -100, 'Canceled invoices/bills should not be used when computing the balance')
 
         # draft invoice
         self.env['account.move'].create(payable_credit_move)
-        account_payable._compute_current_balance()
+        account_payable.mark_to_compute(['current_balance'])
         self.assertEqual(account_payable.current_balance, -100, 'Draft invoices/bills should not be used when computing the balance')
 
     def test_name_create_account_code_only(self):

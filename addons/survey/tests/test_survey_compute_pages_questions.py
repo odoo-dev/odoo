@@ -69,5 +69,5 @@ class TestSurveyComputePagesQuestions(common.TestSurveyCommon):
 
         # move 1 question from page 1 to page 2
         page0_q2.write({'sequence': 12})
-        page0_q2._compute_page_id()
+        page0_q2.mark_to_compute(['page_id'])
         self.assertEqual(page0_q2.page_id, page_1, "Question 3 should now belong to page 2")

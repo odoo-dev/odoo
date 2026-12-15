@@ -84,7 +84,7 @@ class TestMarketingCardMail(MailCase, MarketingCardCommon):
 
         # modifying the domain such that there are missing cards prevents sending again
         mailing.mailing_domain = [('id', 'in', partners.ids[1:6])]
-        mailing._compute_card_requires_sync_count()
+        mailing.mark_to_compute(['card_requires_sync_count'])
         self.assertTrue(mailing.card_requires_sync_count)
         with self.assertRaises(exceptions.UserError, msg="You should update all the cards before scheduling a mailing."):
             mailing.action_launch()
@@ -98,13 +98,13 @@ class TestMarketingCardMail(MailCase, MarketingCardCommon):
 
         # modifying the campaign should lead to all cards relevant being re-rendered
         campaign.content_header = f"{campaign.content_header} (modified)"
-        mailing._compute_card_requires_sync_count()
+        mailing.mark_to_compute(['card_requires_sync_count'])
         self.assertTrue(mailing.card_requires_sync_count)
         with self.mock_image_renderer():
             mailing.action_update_cards()
         self.assertEqual(len(self._wkhtmltoimage_bodies), 5)
         self.assertIn("Mon Titre Francais", self._wkhtmltoimage_bodies[0])
-        mailing._compute_card_requires_sync_count()
+        mailing.mark_to_compute(['card_requires_sync_count'])
         self.assertFalse(mailing.card_requires_sync_count)
 
         # modifying the language should lead to all cards being re-rendered

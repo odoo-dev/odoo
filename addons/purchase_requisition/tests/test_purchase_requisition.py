@@ -263,7 +263,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         self.assertEqual(po.requisition_ids, requisition_2)
         po.button_confirm()
         self.assertEqual(po.state, 'purchase')
-        (self.bo_requisition.line_ids | requisition_2.line_ids)._compute_ordered_qty()
+        (self.bo_requisition.line_ids | requisition_2.line_ids).mark_to_compute(['qty_ordered'])
         self.assertEqual(self.bo_requisition.line_ids.qty_ordered, 0)
         self.assertEqual(requisition_2.line_ids.qty_ordered, 10)
 

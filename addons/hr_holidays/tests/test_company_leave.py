@@ -113,7 +113,7 @@ class TestCompanyLeave(TransactionCase):
             'request_date_from': date(2020, 1, 7),
             'request_date_to': date(2020, 1, 9),
         })
-        leave._compute_date_from_to()
+        leave.mark_to_compute(['date_from', 'date_to'])
 
         company_leave = self.env['hr.leave.generate.multi.wizard'].create({
             'name': 'Bank Holiday',
@@ -157,7 +157,7 @@ class TestCompanyLeave(TransactionCase):
             'request_date_from': date(2020, 1, 7),
             'request_date_to': date(2020, 1, 7),
         })
-        leave._compute_date_from_to()
+        leave.mark_to_compute(['date_from', 'date_to'])
 
         company_leave = self.env['hr.leave.generate.multi.wizard'].create({
             'name': 'Bank Holiday',
@@ -193,7 +193,7 @@ class TestCompanyLeave(TransactionCase):
             'request_date_to': date(2020, 1, 9),
 
         })
-        leave._compute_date_from_to()
+        leave.mark_to_compute(['date_from', 'date_to'])
 
         company_leave = self.env['hr.leave.generate.multi.wizard'].create({
             'name': 'Bank Holiday',
@@ -237,7 +237,7 @@ class TestCompanyLeave(TransactionCase):
             'request_date_from': date(2020, 1, 6),
             'request_date_to': date(2020, 1, 10),
         })
-        leave._compute_date_from_to()
+        leave.mark_to_compute(['date_from', 'date_to'])
 
         company_leave = self.env['hr.leave.generate.multi.wizard'].create({
             'name': 'Bank Holiday',
@@ -279,7 +279,7 @@ class TestCompanyLeave(TransactionCase):
             'request_date_from': date(2020, 3, 29),
             'request_date_to': date(2020, 4, 1),
         } for employee in employees[0:15]])
-        leaves._compute_date_from_to()
+        leaves.mark_to_compute(['date_from', 'date_to'])
 
         company_leave = self.env['hr.leave.generate.multi.wizard'].create({
             'name': 'Bank Holiday',

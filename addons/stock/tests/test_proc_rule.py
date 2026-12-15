@@ -244,7 +244,7 @@ class TestProcRule(TransactionCase):
             'location_dest_id': self.ref('stock.stock_location_customers'),
         })
         delivery_move._action_confirm()
-        orderpoint._compute_qty()
+        orderpoint.mark_to_compute(['qty_forecast', 'qty_on_hand'])
         self.env['stock.rule'].run_scheduler()
 
         receipt_move = self.env['stock.move'].search([
@@ -392,7 +392,7 @@ class TestProcRule(TransactionCase):
         self.assertEqual(orderpoint.qty_to_order_manual, 10.0)
         orderpoint.action_replenish()
         self.assertEqual(orderpoint.qty_to_order, 0)
-        orderpoint._compute_qty_to_order_to_max()   # force recompute because replenishing triggers a window refresh
+        orderpoint.mark_to_compute(['qty_to_order_to_max'])   # force recompute because replenishing triggers a window refresh
         self.assertEqual(orderpoint.qty_to_order_to_max, 5.5)
 
         orderpoint.replenishment_uom_id = pack_of_10
@@ -615,14 +615,14 @@ class TestProcRule(TransactionCase):
         self.assertEqual(orderpoint.qty_forecast, 10.0)
         self.assertEqual(orderpoint.qty_to_order_to_max, 190)
         orderpoint.action_replenish()
-        orderpoint._compute_qty_to_order_to_max()   # force recompute because replenishing triggers a window refresh
+        orderpoint.mark_to_compute(['qty_to_order_to_max'])   # force recompute because replenishing triggers a window refresh
         self.assertEqual(orderpoint.qty_forecast, 200.0)
         self.assertEqual(orderpoint.qty_to_order_to_max, 0)
         # Test that changing the replenishment UoM does not cause issues when replenishing to max
         orderpoint.replenishment_uom_id = self.env.ref('uom.product_uom_dozen')
         orderpoint.product_max_qty = 240
         orderpoint.action_replenish()
-        orderpoint._compute_qty_to_order_to_max()
+        orderpoint.mark_to_compute(['qty_to_order_to_max'])
         self.assertEqual(orderpoint.qty_forecast, 248.0, "qty to order should be 4 dozens converted to the product UoM (48) and added to the current forecasted quantity")
         self.assertEqual(orderpoint.qty_to_order_to_max, 0)
 
@@ -992,7 +992,7 @@ class TestProcRule(TransactionCase):
         orderpoints = (orderpoint_a | orderpoint_b).with_context(
             allowed_company_ids=[company_a.id, company_b.id],
         )
-        orderpoints._compute_deadline_date()
+        orderpoints.mark_to_compute(['deadline_date'])
         self.assertFalse(orderpoint_a.deadline_date)
 
     def test_orderpoint_wizard_warehouse_option_lead_time(self):

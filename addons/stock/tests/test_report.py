@@ -1269,7 +1269,7 @@ class TestReports(TestReportsCommon):
         receipt2.action_confirm()
 
         # Check forecast_information of delivery1
-        delivery1.move_ids._compute_forecast_information()  # Because depends not "complete"
+        delivery1.move_ids.mark_to_compute(['forecast_availability', 'forecast_expected_date'])  # Because depends not "complete"
         self.assertEqual(delivery1.move_ids.forecast_availability, 200)
         self.assertEqual(delivery1.move_ids.forecast_expected_date, scheduled_date2)
 
@@ -1277,7 +1277,7 @@ class TestReports(TestReportsCommon):
         receipt2.move_ids.picked = True
         receipt2.button_validate()
         # Check forecast_information of delivery1, because the receipt2 as been validate the forecast_expected_date == receipt1.scheduled_date
-        delivery1.move_ids._compute_forecast_information()
+        delivery1.move_ids.mark_to_compute(['forecast_availability', 'forecast_expected_date'])
         self.assertEqual(delivery1.move_ids.forecast_availability, 200)
         self.assertEqual(delivery1.move_ids.forecast_expected_date, scheduled_date1)
 

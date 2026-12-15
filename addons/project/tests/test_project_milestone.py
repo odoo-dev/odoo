@@ -371,7 +371,7 @@ class TestProjectMilestone(TestProjectCommon):
         })
         self.milestone_goats.write({'deadline': fields.Date.today() + relativedelta(days=-1)})
 
-        (self.project_pigs | self.project_goats)._compute_next_milestone_id()
+        (self.project_pigs | self.project_goats).mark_to_compute(['can_mark_milestone_as_done', 'is_milestone_deadline_exceeded', 'next_milestone_id'])
 
         self.assertTrue(self.project_goats.is_milestone_deadline_exceeded, "Expected project_goats to have exceeded the milestone deadline.")
         self.assertFalse(self.project_pigs.is_milestone_deadline_exceeded, "Expected project_pigs to not have exceeded the milestone deadline.")

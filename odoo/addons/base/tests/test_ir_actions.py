@@ -670,7 +670,7 @@ ZeroDivisionError: division by zero""" % self.test_server_action.id
         # Bypass the JSON field's own json.dumps validation by mocking read(),
         # Such values cannot be stored through normal ORM field types, but can
         with patch.object(ResPartner, 'read', return_value=[{'x_payload': fake_payload}]):
-            action._compute_webhook_sample_payload()
+            action.mark_to_compute(['webhook_sample_payload'])
 
         self.assertTrue(action.webhook_sample_payload)
         self.assertIn('move_id', action.webhook_sample_payload)

@@ -132,7 +132,7 @@ class TestWarnUnwantedReplenish(common.TransactionCase):
         #Update Orderpoint A
         self.env.company.horizon_days = 20
         self.orderpoint_A.invalidate_recordset(fnames=['lead_horizon_date'])
-        self.orderpoint_A._compute_qty_to_order_computed()
+        self.orderpoint_A.mark_to_compute(['qty_to_order_computed'])
         self.assertFalse(self.orderpoint_A.unwanted_replenish, 'Orderpoint A shall not be set to unwanted_replenish')
 
     def test_rfq_grouping_for_dropshipping(self):

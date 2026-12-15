@@ -85,7 +85,7 @@ class TestHrOrgChart(TestHrCommon, HttpCase):
         self.assertFalse(_filtered_is_subordinate(False))
 
         self.employee_paul.parent_id = False
-        employees._compute_is_subordinate()
+        employees.mark_to_compute(['is_subordinate'])
 
         self.assertFalse(
             self.employee_paul.is_subordinate,
