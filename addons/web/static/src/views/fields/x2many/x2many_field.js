@@ -4,7 +4,7 @@ import { Pager } from "@web/core/pager/pager";
 import { evaluateBooleanExpr } from "@web/core/py_js/py";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { getFieldDomain } from "@web/model/relational_model/utils";
+import { getFieldContext, getFieldDomain } from "@web/model/relational_model/utils";
 import {
     useActiveActions,
     useAddInlineRecord,
@@ -282,7 +282,7 @@ export class X2ManyField extends Component {
     }
 
     getFormActionContext() {
-        return this.props.context;
+        return getFieldContext(this.props.record, this.props.name);
     }
 
     async onAdd({ context, editable } = {}) {
