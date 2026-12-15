@@ -92,6 +92,28 @@
         (0, 0, {'view_mode': 'form', 'view_id': ref('stock.stock_package_type_form')})]"/>
 </record>
 
+<record id="action_print_package_type_label_pdf" model="ir.actions.server">
+    <field name="name">Package Type Barcode (PDF)</field>
+    <field name="model_id" ref="stock.model_stock_package_type"/>
+    <field name="binding_model_id" ref="stock.model_stock_package_type"/>
+    <field name="binding_view_types">list,form</field>
+    <field name="binding_type">report</field>
+    <field name="state">code</field>
+    <field name="code">action = env['stock.barcode.label.layout']._process_labels(records, 'pdf')</field>
+    <field name="group_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+</record>
+
+<record id="action_print_package_type_label_zpl" model="ir.actions.server">
+    <field name="name">Package Type Barcode (ZPL)</field>
+    <field name="model_id" ref="stock.model_stock_package_type"/>
+    <field name="binding_model_id" ref="stock.model_stock_package_type"/>
+    <field name="binding_view_types">list,form</field>
+    <field name="binding_type">report</field>
+    <field name="state">code</field>
+    <field name="code">action = env['stock.barcode.label.layout']._process_labels(records, 'zpl')</field>
+    <field name="group_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+</record>
+
 <menuitem id="menu_delivery" name="Delivery" parent="stock.menu_stock_config_settings" groups="stock.group_stock_manager" sequence="50"/>
 <menuitem id="menu_packaging_types" name="Package Types" parent="menu_delivery" action="action_package_type_view" groups="stock.group_tracking_lot"/>
 

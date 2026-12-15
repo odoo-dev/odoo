@@ -4,6 +4,7 @@ from . import product_label_layout
 from . import product_replenish
 from . import stock_add_to_wave
 from . import stock_backorder_confirmation
+from . import stock_barcode_label_layout
 from . import stock_inventory_adjustment_name
 from . import stock_inventory_conflict
 from . import stock_inventory_warning

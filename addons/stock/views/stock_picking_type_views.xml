@@ -348,4 +348,25 @@
             </kanban>
         </field>
     </record>
+    <record id="action_print_picking_type_label_pdf" model="ir.actions.server">
+        <field name="name">Operation type (PDF)</field>
+        <field name="model_id" ref="stock.model_stock_picking_type"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking_type"/>
+        <field name="binding_view_types">list,kanban,form</field>
+        <field name="binding_type">report</field>
+        <field name="state">code</field>
+        <field name="code">action = env['stock.barcode.label.layout']._process_labels(records, 'pdf')</field>
+        <field name="group_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+    </record>
+
+    <record id="action_print_picking_type_label_zpl" model="ir.actions.server">
+        <field name="name">Operation type (ZPL)</field>
+        <field name="model_id" ref="stock.model_stock_picking_type"/>
+        <field name="binding_model_id" ref="stock.model_stock_picking_type"/>
+        <field name="binding_view_types">list,kanban,form</field>
+        <field name="binding_type">report</field>
+        <field name="state">code</field>
+        <field name="code">action = env['stock.barcode.label.layout']._process_labels(records, 'zpl')</field>
+        <field name="group_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+    </record>
 </odoo>
