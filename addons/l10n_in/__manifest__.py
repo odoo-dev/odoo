@@ -4,7 +4,7 @@
     'website': 'https://www.odoo.com/documentation/latest/applications/finance/fiscal_localizations/india.html',
     'icon': '/account/static/description/l10n.png',
     'countries': ['in'],
-    'version': '2.2',
+    'version': '2.3',
     'description': """
 Indian Accounting: Chart of Account.
 ====================================
@@ -66,6 +66,10 @@ Sheet, now only Vertical format has been permitted Which is Supported By Odoo.
         'demo/demo_company.xml',
     ],
     'post_init_hook': 'post_init',
+    'uninstall_hook': 'uninstall_hook',
+    'other_files': [
+        'data/l10n_in.hsn.code.csv',
+    ],
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
     'iap_paid_service': True,

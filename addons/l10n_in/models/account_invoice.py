@@ -219,6 +219,7 @@ class AccountMove(models.Model):
         indian_invoice = self.filtered(lambda m: m.country_code == 'IN' and m.move_type != 'entry')
         line_filter_func = lambda line: line.display_type == 'product' and line.tax_ids and line._origin
         _xmlid_to_res_id = self.env['ir.model.data']._xmlid_to_res_id
+        HsnCode = self.env['l10n_in.hsn.code']
         for move in indian_invoice:
             warnings = {}
             company = move.company_id
@@ -261,13 +262,7 @@ class AccountMove(models.Model):
                 lines = self.env['account.move.line']
                 for line in filtered_lines:
                     hsn_code = line.l10n_in_hsn_code
-                    if (
-                        not hsn_code
-                        or (
-                            not re.match(r'^\d{4}$|^\d{6}$|^\d{8}$', hsn_code)
-                            or len(hsn_code) < int(company.l10n_in_hsn_code_digit)
-                        )
-                    ):
+                    if not hsn_code or HsnCode._l10n_in_has_invalid_digits(hsn_code, company.l10n_in_hsn_code_digit):
                         lines |= line._origin
 
                 if lines:

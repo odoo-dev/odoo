@@ -2,6 +2,14 @@ import re
 from datetime import date
 
 from odoo import _, api, fields, models
+from odoo.fields import Domain
+from odoo.tools import SQL
+
+from odoo.addons.l10n_in.models.l10n_in_hsn_code import (
+    HSN_CODE_FORMAT_SQL_REGEX,
+    SAC_MAX_MIN_DIGITS,
+    SAC_PREFIX,
+)
 
 
 class AccountMoveLine(models.Model):
@@ -50,12 +58,86 @@ class AccountMoveLine(models.Model):
         string="GSTR Section",
         index="btree_not_null",
     )
+    l10n_in_hsn_issue = fields.Selection(
+        selection=[
+            ('missing', "Missing"),
+            ('invalid', "Invalid"),
+        ],
+        string="HSN/SAC Issue",
+        compute='_compute_l10n_in_hsn_issue',
+        search='_search_l10n_in_hsn_issue',
+    )
 
     @api.depends('product_id', 'product_id.l10n_in_hsn_code')
     def _compute_l10n_in_hsn_code(self):
         for line in self:
             if line.move_id.country_code == 'IN' and line.parent_state == 'draft':
                 line.l10n_in_hsn_code = line.product_id.l10n_in_hsn_code
+
+    @api.depends('l10n_in_hsn_code', 'company_id.l10n_in_hsn_code_digit')
+    def _compute_l10n_in_hsn_issue(self):
+        issues = self.env['l10n_in.hsn.code']._l10n_in_get_hsn_issues(
+            {line: line.l10n_in_hsn_code for line in self},
+            {line: line.company_id.l10n_in_hsn_code_digit for line in self},
+        )
+        for line in self:
+            line.l10n_in_hsn_issue = issues[line]
+
+    def _search_l10n_in_hsn_issue(self, operator, value):
+        if operator != 'in':
+            return NotImplemented
+        domains = []
+        for issue in value:
+            if issue == 'missing':
+                domains.append(Domain('l10n_in_hsn_code', '=', False))
+            elif issue in ('invalid', False):
+                domains.append(Domain('id', 'in', self._l10n_in_get_hsn_issue_query(issue)))
+        return Domain.OR(domains)
+
+    @api.model
+    def _l10n_in_get_hsn_issue_query(self, issue):
+        """Return the SQL query selecting the ids of the lines with a non-empty HSN/SAC code
+        whose issue is `issue` ('invalid' or False for a valid code).
+
+        Mirrors l10n_in.hsn.code._l10n_in_get_hsn_issues, which classifies the lines in Python.
+        """
+        min_digits = SQL(
+            "COALESCE(NULLIF(company.l10n_in_hsn_code_digit, '')::int, 0)"
+        )
+        invalid_digits = SQL(
+            """(
+                aml.l10n_in_hsn_code !~ %(regex)s
+                OR length(aml.l10n_in_hsn_code) < CASE
+                    WHEN aml.l10n_in_hsn_code LIKE %(sac_pattern)s THEN LEAST(%(min_digits)s, %(sac_max)s)
+                    ELSE %(min_digits)s
+                END
+            )""",
+            regex=HSN_CODE_FORMAT_SQL_REGEX,
+            sac_pattern=f'{SAC_PREFIX}%',
+            min_digits=min_digits,
+            sac_max=SAC_MAX_MIN_DIGITS,
+        )
+        in_master = SQL("""
+            EXISTS (
+                SELECT 1
+                  FROM l10n_in_hsn_code hsn_code
+                 WHERE hsn_code.code = aml.l10n_in_hsn_code
+                   AND hsn_code.active
+            )
+        """)
+        valid = SQL("NOT %s AND %s", invalid_digits, in_master)
+        condition = SQL("NOT (%s)", valid) if issue == 'invalid' else valid
+        return SQL(
+            """(
+                SELECT aml.id
+                  FROM account_move_line aml
+                  JOIN res_company company ON company.id = aml.company_id
+                 WHERE aml.l10n_in_hsn_code IS NOT NULL
+                   AND aml.l10n_in_hsn_code != ''
+                   AND %s
+            )""",
+            condition,
+        )
 
     def _l10n_in_check_invalid_hsn_code(self):
         self.ensure_one()
