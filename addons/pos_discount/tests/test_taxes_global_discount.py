@@ -1,3 +1,5 @@
+# Part of Odoo. See LICENSE file for full copyright and licensing details.
+
 from odoo import Command
 from odoo.addons.account.tests.test_taxes_global_discount import TestTaxesGlobalDiscount
 from odoo.addons.point_of_sale.tests.test_frontend import TestTaxCommonPOS

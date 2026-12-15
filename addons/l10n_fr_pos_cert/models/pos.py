@@ -1,11 +1,10 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from hashlib import sha256
-from json import dumps, loads
 import logging
 from collections import defaultdict
+from hashlib import sha256
+from json import dumps, loads
 
-from odoo import models, api, fields, release, _
+from odoo import _, api, fields, models, release
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)

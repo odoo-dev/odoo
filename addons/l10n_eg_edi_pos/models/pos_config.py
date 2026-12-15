@@ -1,8 +1,10 @@
-import json
+# Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import json
 from datetime import datetime, timedelta
 
 from odoo import _, api, fields, models
+
 from odoo.addons.l10n_eg_edi_eta.lib.eta_client import ETAClient
 
 

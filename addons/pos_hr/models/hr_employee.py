@@ -1,11 +1,11 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import hashlib
 
-from odoo import api, models, Command, _
+from odoo import Command, _, api, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
+
 from odoo.addons.pos_hr.models.pos_config import _POS_ROLE_FIELDS
 
 
@@ -37,7 +37,8 @@ class HrEmployee(models.Model):
         # the access right.
         fields = self._load_pos_data_fields(config)
         read_records = records.read(fields, load=False)
-        manager_ids = records.filtered(lambda emp: self.env.ref('point_of_sale.group_pos_manager').id in emp.user_id.all_group_ids.ids).ids
+        manager_group = self.env.ref('point_of_sale.group_pos_manager')
+        manager_ids = records.filtered(lambda emp: manager_group in emp.user_id.all_group_ids).ids
 
         employees_barcode_pin = records.get_barcodes_and_pin_hashed()
         bp_per_employee_id = {bp_e['id']: bp_e for bp_e in employees_barcode_pin}

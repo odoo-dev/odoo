@@ -32,7 +32,7 @@ class PosConfig(models.Model):
     def write(self, vals):
         if 'module_pos_restaurant' in vals and vals['module_pos_restaurant'] is False:
             vals['floor_ids'] = [Command.clear()]
-        if vals.get('module_pos_restaurant') and 'floor_ids' not in vals:
+        if vals.get('module_pos_restaurant'):
             self._setup_default_floor()
         return super().write(vals)
 
@@ -97,7 +97,7 @@ class PosConfig(models.Model):
 
     @api.model
     def load_onboarding_restaurant_scenario(self, with_demo_data=True):
-        journal, payment_methods = self._create_journal_and_payment_methods(cash_journal_vals={'name': _('Cash Restaurant'), 'show_on_dashboard': False})
+        journal, payment_methods = self._create_journal_and_payment_methods(cash_journal_vals={'name': self.env._('Cash Restaurant'), 'show_on_dashboard': False})
         presets = self.get_record_by_ref([
             'pos_restaurant.pos_takein_preset',
             'pos_restaurant.pos_takeout_preset',

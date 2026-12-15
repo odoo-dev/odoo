@@ -1,7 +1,6 @@
-# -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import Command, _, api, models
+from odoo import Command, api, models
 from odoo.exceptions import ValidationError
 
 
@@ -14,9 +13,9 @@ class PosConfig(models.Model):
         for config in self:
             online_pms = config.payment_method_ids.filtered(lambda pm: pm.type == 'online')
             if len(online_pms) > 1:
-                raise ValidationError(_("A POS config cannot have more than one online payment method."))
+                raise ValidationError(self.env._("A POS config cannot have more than one online payment method."))
             if online_pms and not online_pms._get_online_payment_providers(config.id, error_if_invalid=True):
-                raise ValidationError(_("To use an online payment method in a POS config, it must have at least one published payment provider supporting the currency of that POS config."))
+                raise ValidationError(self.env._("To use an online payment method in a POS config, it must have at least one published payment provider supporting the currency of that POS config."))
 
     def _get_cashier_online_payment_method(self):
         self.ensure_one()

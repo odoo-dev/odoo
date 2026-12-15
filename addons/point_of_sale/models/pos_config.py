@@ -558,7 +558,7 @@ class PosConfig(models.Model):
             pm.type == 'cash' and not (pm.journal_id.loss_account_id and pm.journal_id.profit_account_id)
             for pm in self.payment_method_ids
         ):
-            raise ValidationError(_("You need a profit and loss account on your cash journal."))
+            raise ValidationError(self.env._("You need a profit and loss account on your cash journal."))
 
     @api.constrains('pricelist_id', 'use_pricelist', 'available_pricelist_ids', 'journal_id', 'payment_method_ids')
     def _check_currencies(self):
@@ -589,7 +589,7 @@ class PosConfig(models.Model):
         for config in self.sudo():
             if config.pricelist_id.company_id and config.pricelist_id.company_id != config.company_id:
                 raise ValidationError(
-                    _("The default pricelist must belong to no company or the company of the point of sale."))
+                    self.env._("The default pricelist must belong to no company or the company of the point of sale."))
 
     @api.constrains('company_id', 'available_pricelist_ids')
     def _check_companies(self):
@@ -680,25 +680,25 @@ class PosConfig(models.Model):
             # Create sequences for all orders
             pos_config.order_seq_id = self.env['ir.sequence'].sudo().create({
                 **sequence_vals,
-                'name': _('PoS Order from Config #%s', pos_config.id),
+                'name': self.env._('PoS Order from Config #%s', pos_config.id),
             })
 
             # Create sequences for orders that are created from self or backend
             pos_config.order_backend_seq_id = self.env['ir.sequence'].sudo().create({
                 **sequence_vals,
-                'name': _('PoS Order Backend from Config #%s', pos_config.id),
+                'name': self.env._('PoS Order Backend from Config #%s', pos_config.id),
             })
 
             # Create sequences for all order lines
             pos_config.order_line_seq_id = self.env['ir.sequence'].sudo().create({
                 **sequence_vals,
-                'name': _('PoS Order Line from Config #%s', pos_config.id),
+                'name': self.env._('PoS Order Line from Config #%s', pos_config.id),
             })
 
             # Create sequences for devices
             pos_config.device_seq_id = self.env['ir.sequence'].sudo().create({
                 **sequence_vals,
-                'name': _('PoS Device from Config #%s', pos_config.id),
+                'name': self.env._('PoS Device from Config #%s', pos_config.id),
                 'padding': 0,
             })
 
@@ -740,7 +740,9 @@ class PosConfig(models.Model):
         vals = self._keep_new_vals(vals)
 
         if 'payment_method_ids' in vals:
-            for config in self.filtered('current_session_id'):
+            for config in self:
+                if not config.current_session_id:
+                    continue
                 new_ids = set(config._fields['payment_method_ids'].convert_to_cache(vals['payment_method_ids'], config))
                 removed_pms = config.payment_method_ids.filtered(lambda pm: pm.id not in new_ids)
                 if removed_pms:
@@ -1026,7 +1028,7 @@ class PosConfig(models.Model):
 
     def action_pos_config_modal_edit(self):
         return {
-            'name': _('Edit Point of Sale'),
+            'name': self.env._('Edit Point of Sale'),
             'view_mode': 'form',
             'res_model': 'pos.config',
             'type': 'ir.actions.act_window',

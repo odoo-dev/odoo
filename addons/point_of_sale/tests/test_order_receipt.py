@@ -651,6 +651,28 @@ class TestPosOrderReceipt(TestPointOfSaleHttpCommon, CommonPosTest):
             **vals,
         })
 
+    def test_receipt_info_falls_back_to_company(self):
+        company = self.main_pos_config.company_id
+        company.write({
+            'email': 'company@example.com',
+            'logo': BinaryBytes(b"<svg xmlns='http://www.w3.org/2000/svg'/>"),
+        })
+        self.main_pos_config.write({
+            'use_custom_receipt_info': True,
+            'phone': '+32 555 00 00 00',
+            'email': False,
+            'logo': False,
+        })
+        order, _ = self.create_backend_pos_order({
+            'pos_config': self.main_pos_config,
+            'line_data': [{'product_id': self.example_simple_product.product_variant_id.id, 'qty': 1}],
+        })
+
+        receipt_data = order.order_receipt_generate_data()
+        self.assertEqual(receipt_data['config']['phone'], '+32 555 00 00 00')
+        self.assertEqual(receipt_data['config']['email'], 'company@example.com')
+        self.assertTrue(receipt_data['image']['logo'].startswith('data:image/svg+xml;base64,'))
+
     def test_receipt_print_data_without_printer(self):
         """
         Without a receipt printer, the backend can only use the browser printing flow.
