@@ -533,6 +533,79 @@ class TestMassMailValues(MassMailCommon):
         self.assertSetEqual(set(mail_thread_attachments.ids), {png_duplicate_of_svg_attachment.id, original_png_attachment.id})
 
     @users('user_marketing')
+    def test_mailing_send_body_out_of_sync(self):
+        """ Sending or scheduling a mailing whose content to send ('body_html')
+        is not synchronized with the edited content ('body_arch') is refused,
+        e.g. 'body_arch' was saved but 'body_html' was not computed because
+        the page was closed during the conversion. """
+        partner = self.env['res.partner'].create({'name': 'Test Partner', 'email': 'test.partner@example.com'})
+        mailing_values = {
+            'subject': 'some subject',
+            'mailing_model_id': self.env['ir.model']._get('res.partner').id,
+            'mailing_domain': [('id', '=', partner.id)],
+            'schedule_date': datetime(2023, 2, 17, 11, 0),
+        }
+        out_of_sync_mailings = self.env['mailing.mailing'].create([{
+            **mailing_values,
+            'body_arch': '<p>Hello</p>',
+            'body_html': body_html,
+        } for body_html in (False, '')])
+        for mailing in out_of_sync_mailings:
+            for action in ('action_launch', 'action_schedule', 'action_put_in_queue', 'action_send_mail'):
+                with self.subTest(body_html=mailing.body_html, action=action):
+                    with self.assertRaisesRegex(UserError, 'has not been fully processed'):
+                        getattr(mailing, action)()
+                    self.assertEqual(mailing.state, 'draft')
+
+        out_of_sync_mailings.body_html = '<p>Hello</p>'
+        out_of_sync_mailings.action_put_in_queue()
+        self.assertEqual(out_of_sync_mailings.mapped('state'), ['in_queue', 'in_queue'])
+
+        # contents that are not out of sync, even if they look empty
+        in_sync_mailings = self.env['mailing.mailing'].create([{
+            **mailing_values,
+            'body_arch': body_arch,
+            'body_html': body_html,
+        } for body_arch, body_html in [
+            (False, False),  # no content at all
+            ('<p><br></p>', '<p><br></p>'),  # empty looking converted content
+            (False, '<p>Hello</p>'),  # content to send set without the editor
+        ]])
+        in_sync_mailings.action_put_in_queue()
+        self.assertEqual(in_sync_mailings.mapped('state'), ['in_queue', 'in_queue', 'in_queue'])
+
+    @users('user_marketing')
+    @mute_logger('odoo.addons.mail.models.mail_mail', 'odoo.addons.mass_mailing.models.mailing')
+    def test_process_mailing_queue_body_out_of_sync(self):
+        """ Mailings in queue whose content to send ('body_html') is not
+        synchronized with the edited content ('body_arch') are not sent by the
+        cron, they are put back in draft instead. """
+        partner = self.env['res.partner'].create({'name': 'Test Partner', 'email': 'test.partner@example.com'})
+        mailings = self.env['mailing.mailing'].create([{
+            'subject': 'some subject',
+            'mailing_model_id': self.env['ir.model']._get('res.partner').id,
+            'mailing_domain': [('id', '=', partner.id)],
+            'body_arch': '<p>Hello</p>',
+            'body_html': body_html,
+            'schedule_date': datetime(2023, 2, 17, 11, 0),
+        } for body_html in (False, '', '<p>Hello</p>')])
+        # bypass the checks done when scheduling (e.g. content saved out of
+        # sync after the mailing was scheduled)
+        mailings.write({'state': 'in_queue'})
+        with self.mock_mail_gateway(mail_unlink_sent=False), self.enter_registry_test_mode():
+            self.env.ref('mass_mailing.ir_cron_mass_mailing_queue').sudo().method_direct_trigger()
+        self.env.invalidate_all()
+
+        out_of_sync_mailings, valid_mailing = mailings[:2], mailings[2]
+        for mailing in out_of_sync_mailings:
+            self.assertEqual(mailing.state, 'draft')
+            self.assertFalse(mailing.mailing_trace_ids)
+            self.assertTrue(mailing.message_ids.filtered(lambda message: 'was not fully processed' in message.body))
+        self.assertEqual(valid_mailing.state, 'done')
+        self.assertEqual(len(valid_mailing.mailing_trace_ids), 1)
+        self.assertEqual(len(self._mails), 1)
+
+    @users('user_marketing')
     @mute_logger('odoo.addons.mail.models.mail_mail')
     def test_process_mailing_queue_without_html_body(self):
         """ Test mailing with past schedule date and without any html body """

@@ -22,6 +22,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Datetime, Domain
 from odoo.tools import SQL
 from odoo.tools.float_utils import float_round
+from odoo.tools.func import deprecated
 from odoo.tools.image import ImageProcess
 from odoo.tools.misc import clean_context
 
@@ -503,6 +504,7 @@ class MailingMailing(models.Model):
             else:
                 mailing.calendar_date = False
 
+    @deprecated("Removed after saas-20.1")
     @api.depends('body_arch')
     def _compute_is_body_empty(self):
         for mailing in self:
@@ -681,6 +683,7 @@ class MailingMailing(models.Model):
 
     def action_schedule(self):
         self.ensure_one()
+        self._check_body_in_sync()
         if self.schedule_date and self.schedule_date > fields.Datetime.now():
             return self.action_put_in_queue()
         action = self.env["ir.actions.actions"]._for_xml_id("mass_mailing.mailing_mailing_schedule_date_action")
@@ -688,6 +691,7 @@ class MailingMailing(models.Model):
         return action
 
     def action_put_in_queue(self):
+        self._check_body_in_sync()
         self.write({'state': 'in_queue'})
         cron = self.env.ref('mass_mailing.ir_cron_mass_mailing_queue')
         cron._trigger(
@@ -962,6 +966,30 @@ class MailingMailing(models.Model):
     # Email Sending
     # ------------------------------------------------------
 
+    def _filter_body_out_of_sync(self):
+        """ Return the email mailings whose content to send (``body_html``) is
+        not synchronized with the edited content (``body_arch``).
+
+        ``body_html`` is computed from ``body_arch`` by the editor: when
+        ``body_arch`` is updated, ``body_html`` is reset to an empty string
+        until its new value is computed. If that computation is interrupted
+        (e.g. the page is closed while it is ongoing), ``body_arch`` may be
+        saved while ``body_html`` stays empty. A converted content is never an
+        empty string, even if the edited content looks empty. """
+        return self.filtered(
+            lambda mailing: mailing.mailing_type == 'mail' and mailing.body_arch and not mailing.body_html
+        )
+
+    def _check_body_in_sync(self):
+        """ Prevent email mailings from being sent while their content to send
+        is not synchronized with the edited content. """
+        if out_of_sync_mailings := self._filter_body_out_of_sync():
+            raise UserError(_(
+                "The content of the following mailings has not been fully processed yet, they cannot be sent: %(mailing_names)s\n"
+                "Open the mailing and wait for its content to be fully loaded, then try again.",
+                mailing_names=", ".join(out_of_sync_mailings.mapped('display_name')),
+            ))
+
     def _get_opt_out_list(self):
         """ Give list of opt-outed emails, depending on specific model-based
         computation if available.
@@ -1114,6 +1142,7 @@ class MailingMailing(models.Model):
         return self._action_send_mail(res_ids)
 
     def _action_send_mail(self, res_ids=None):
+        self._check_body_in_sync()
         odoobot = self.env.ref('base.partner_root')
         user_partner = self.env.user.partner_id
 
@@ -1201,7 +1230,20 @@ class MailingMailing(models.Model):
             mass_mailing = mass_mailing.with_context(
                 **self.env['res.users'].with_user(context_user).context_get()
             )
-            if len(mass_mailing._get_remaining_recipients()) > 0:
+            if mass_mailing._filter_body_out_of_sync():
+                # Never send a content that is not synchronized with the edited
+                # one: put the mailing back in draft so that its content can be
+                # processed again (by opening it) before scheduling it again.
+                _logger.warning(
+                    "Mass Mailing: mailing %s was not sent because its content was not fully processed, it has been reset to draft.",
+                    mass_mailing.id,
+                )
+                mass_mailing.action_cancel()
+                mass_mailing._message_log(body=_(
+                    "This mailing was not sent because its content was not fully processed. "
+                    "Open it and wait for its content to be fully loaded, then schedule it again."
+                ))
+            elif len(mass_mailing._get_remaining_recipients()) > 0:
                 mass_mailing.state = 'sending'
                 mass_mailing._action_send_mail()
             else:

@@ -85,8 +85,8 @@
                         <button name="action_retry_failed" type="object" invisible="is_template or state != 'done' or failed == 0" string="Retry" data-hotkey="y"/>
                         <button name="action_duplicate" type="object" class="btn-secondary" string="Duplicate"
                             data-hotkey="d" invisible="not is_template and state != 'done'"/>
-                        <button name="action_preview" type="object" class="btn-secondary" string="Preview" data-hotkey="k" invisible="is_template or not body_html or is_body_empty or state == 'done'"/>
-                        <button name="action_test" type="object" class="btn-secondary" string="Test" data-hotkey="t" invisible="is_template or not body_html or is_body_empty or state == 'done'"/>
+                        <button name="action_preview" type="object" class="btn-secondary" string="Preview" data-hotkey="k" invisible="is_template or not body_arch or state == 'done'"/>
+                        <button name="action_test" type="object" class="btn-secondary" string="Test" data-hotkey="t" invisible="is_template or not body_arch or state == 'done'"/>
                         <button name="action_cancel" type="object" invisible="is_template or state != 'in_queue'" class="btn-secondary" string="Cancel" data-hotkey="x"/>
                         <div class="alert alert-info o_mass_mailing_alert_message mb-0 ms-2 py-1" role="alert"
                             invisible="is_template or state != 'in_queue' and scheduled == 0 and not warning_message">
@@ -268,8 +268,7 @@
                                             'dynamic_placeholder_model_reference_field': 'mailing_model_real',
                                             'filterTemplates': true,
                                         }" readonly="state in ('sending', 'done')"/>
-                                    <field name="body_html" invisible="1" required="body_arch"/>
-                                    <field name="is_body_empty" invisible="1"/>
+                                    <field name="body_html" invisible="1"/>
                                 </div>
                             </page>
                             <page string="Settings" name="settings" invisible="is_template">
@@ -571,7 +570,7 @@
                 <kanban highlight_color="color" quick_create="false" js_class="mailing_template_kanban_view">
                     <field name='active'/>
                     <field name="attachment_ids" invisible="1"/>
-                    <field name="body_html" invisible="1" required="body_arch"/>
+                    <field name="body_html" invisible="1"/>
                     <field name="is_template" invisible="1"/>
                     <field name="mailing_model_real" invisible="1"/>
                     <field name="preview" invisible="1"/>
