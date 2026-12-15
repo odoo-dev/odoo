@@ -946,6 +946,28 @@ describe("Convert classes to inline styles", () => {
         styleSheet.deleteRule(0);
     });
 
+    test("convert the nested rules of a stylesheet to inline styles", async () => {
+        const style = document.createElement("style");
+        style.textContent = `
+            .o_nested {
+                th, td {
+                    > *:last-child {
+                        margin-bottom: 0;
+                    }
+                }
+                color: rgb(1, 2, 3);
+            }`;
+        const fixture = getFixture();
+        fixture.append(style);
+        editable.innerHTML = `<div class="o_nested"><table><tbody><tr><td><p>a</p><p>b</p></td></tr></tbody></table></div>`;
+        fixture.append(editable);
+
+        classToStyle(editable, getCSSRules(editable.ownerDocument));
+
+        expect(editable.querySelector("p:last-child").style.marginBottom).toBe("0px");
+        expect(editable.querySelector(".o_nested").style.color).toBe("rgb(1, 2, 3)");
+    });
+
     test("strip theme color classes after inlining their styles", async () => {
         const bgColor = "rgb(17, 24, 39)";
         const style = document.createElement("style");
@@ -1450,7 +1472,7 @@ describe("Convert classes to inline styles", () => {
         iframeEditable.innerHTML = `<div class="o_layout" style="padding: 50px;">Test</div>`;
         classToStyle(iframeEditable, getCSSRules(iframeEditable.ownerDocument));
         expect(iframeEditable).toHaveInnerHTML(
-            `<div class="o_layout" style="border-radius:0px;border-style:none;margin:0px;box-sizing:border-box;border-left-color:${borderColor};border-bottom-color:${borderColor};border-right-color:${borderColor};border-top-color:${borderColor};border-left-width:0px;border-bottom-width:0px;border-right-width:0px;border-top-width:0px;font-size:50px;direction:rtl;color:white;background-color:red;padding: 50px;">Test</div>`,
+            `<div class="o_layout" style="border-radius:0px;border-style:none;margin:0px;box-sizing:border-box;border-left-width:0px;border-bottom-width:0px;border-right-width:0px;border-top-width:0px;font-size:50px;direction:rtl;color:white;background-color:red;border-left-color:${borderColor};border-bottom-color:${borderColor};border-right-color:${borderColor};border-top-color:${borderColor};padding: 50px;">Test</div>`,
             { message: "should have given all styles of body to .o_layout" }
         );
         styleSheet.deleteRule(0);

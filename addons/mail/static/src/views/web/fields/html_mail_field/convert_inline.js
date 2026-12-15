@@ -1348,44 +1348,76 @@ export function getCSSRules(doc) {
             continue;
         }
         for (const rule of rules || []) {
-            const subRules = [rule];
-            const conditionText = rule.conditionText;
-            const minWidthMatch = conditionText && conditionText.match(/\(min-width *: *(\d+)/);
-            const minWidth = minWidthMatch && +(minWidthMatch[1] || "0");
-            if (minWidth && minWidth >= 768) {
-                // Large min-width media queries should be included.
-                // eg., .container has a default max-width for all screens.
-                let mediaRules;
-                try {
-                    mediaRules = rule.rules || rule.cssRules;
-                    subRules.push(...mediaRules);
-                } catch (e) {
-                    console.log(`Can't read the css rules of: ${sheet.href} (${conditionText})`, e);
-                }
-            }
-            for (const subRule of subRules) {
-                const selectorText = subRule.selectorText || "";
-                // Split selectors, making sure not to split at commas in parentheses.
-                for (const selector of splitSelectorAroundCommasOutsideParentheses(selectorText)) {
-                    if (selector && !SELECTORS_IGNORE.test(selector)) {
-                        cssRules.push({ selector: selector.trim(), rawRule: subRule });
-                        if (selector === "body") {
-                            // The top element of a mailing has the class
-                            // 'o_layout'. Give it the body's styles so they can
-                            // trickle down.
-                            cssRules.push({
-                                selector: ".o_layout",
-                                rawRule: subRule,
-                                specificity: 1,
-                            });
-                        }
-                    }
-                }
-            }
+            _pushCSSRules(rule, null, cssRules, sheet.href);
         }
     }
 
     return cssRules;
+}
+// Add the style rules of a CSS rule and of its nested rules to `cssRules`. A
+// nested rule gets the full selector that Sass gives it: each `&` takes each
+// selector of the parent rule. Browsers write the `&` of a nested selector, but
+// a selector without one is a descendant of the parent. The declarations next
+// to nested rules get the selectors of the parent rule.
+function _pushCSSRules(rule, parentSelectors, cssRules, href) {
+    const conditionText = rule.conditionText;
+    if (conditionText) {
+        const minWidthMatch = conditionText.match(/\(min-width *: *(\d+)/);
+        const minWidth = minWidthMatch && +(minWidthMatch[1] || "0");
+        if (minWidth && minWidth >= 768) {
+            // Large min-width media queries should be included.
+            // eg., .container has a default max-width for all screens.
+            let mediaRules;
+            try {
+                mediaRules = rule.rules || rule.cssRules;
+            } catch (e) {
+                console.log(`Can't read the css rules of: ${href} (${conditionText})`, e);
+            }
+            for (const mediaRule of mediaRules || []) {
+                _pushCSSRules(mediaRule, parentSelectors, cssRules, href);
+            }
+        }
+        return;
+    }
+    let selectors = parentSelectors;
+    if (rule.selectorText !== undefined) {
+        // Split selectors, making sure not to split at commas in parentheses.
+        const ownSelectors = splitSelectorAroundCommasOutsideParentheses(rule.selectorText).map(
+            (selector) => selector.trim()
+        );
+        selectors = parentSelectors
+            ? parentSelectors.flatMap((parent) =>
+                  ownSelectors.map((selector) =>
+                      selector.includes("&")
+                          ? selector.replaceAll("&", parent)
+                          : `${parent} ${selector}`
+                  )
+              )
+            : ownSelectors;
+    }
+    if (!selectors) {
+        return;
+    }
+    for (const selector of selectors) {
+        if (selector && !SELECTORS_IGNORE.test(selector)) {
+            cssRules.push({ selector, rawRule: rule });
+            if (selector === "body") {
+                // The top element of a mailing has the class
+                // 'o_layout'. Give it the body's styles so they can
+                // trickle down.
+                cssRules.push({
+                    selector: ".o_layout",
+                    rawRule: rule,
+                    specificity: 1,
+                });
+            }
+        }
+    }
+    if (rule.selectorText !== undefined) {
+        for (const nestedRule of rule.cssRules || []) {
+            _pushCSSRules(nestedRule, selectors, cssRules, href);
+        }
+    }
 }
 /**
  * Convert Bootstrap list groups and their items to table structures.
