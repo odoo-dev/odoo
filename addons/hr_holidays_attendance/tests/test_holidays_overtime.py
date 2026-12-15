@@ -570,14 +570,14 @@ class TestHolidaysOvertime(HttpCase):
             self.env['hr.attendance']._cron_absence_detection()
         self.assertEqual(self.env['hr.attendance'].search_count([
             ('employee_id', '=', self.employee.id),
-            ('check_in', '=', '2026-01-13'),
+            ('check_in', '=', '2026-01-13 00:00:00'),
         ]), 0)
 
         with freeze_time('2026-01-15'):
             self.env['hr.attendance']._cron_absence_detection()
         self.assertEqual(self.env['hr.attendance'].search_count([
             ('employee_id', '=', self.employee.id),
-            ('check_in', '=', '2026-01-14'),
+            ('check_in', '=', '2026-01-14 00:00:00'),
         ]), 1)
 
     def test_timeoff_after_absence_management(self):
