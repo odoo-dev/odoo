@@ -122,26 +122,47 @@
 
     <t t-name="point_of_sale.MultiProductAttribute">
         <div class="d-flex gap-2 flex-wrap">
-            <div t-foreach="this.props.attribute.values()" t-as="value" t-key="value.id">
+            <div
+                t-foreach="this.props.attribute.values()"
+                t-as="value"
+                t-key="value.id"
+                t-att-class="{
+                    'selected': this.getValueQty(value) > 0,
+                    'opacity-50': this.getMaxSelectable(value) === 0,
+                }"
+                class="multi-attribute-card position-relative d-flex flex-column justify-content-between rounded-3 bg-light border overflow-hidden">
+                <t t-set="qty" t-value="this.getValueQty(value)"/>
+                <t t-set="maxQty" t-value="this.getMaxSelectable(value)"/>
+                <t t-set="minQty" t-value="this.getMinSelectable(value)"/>
                 <input
                     class="form-check-input d-none"
                     type="checkbox"
+                    t-att-checked="qty > 0"
+                    t-att-disabled="maxQty === 0"
                     t-attf-id="multi-{{value.id}}"
                     t-attf-name="multi-{{value.id}}"
                     t-on-change="() => this.onChange(value)"
                     />
                 <label
                     role="button"
-                    t-attf-class="form-check-label btn btn-secondary btn-lg lh-lg d-flex {{ this.state.is_value_selected[value.id] === true ? 'active' : '' }}"
+                    t-attf-class="form-check-label d-flex flex-column align-items-center justify-content-center flex-grow-1 text-center px-3 py-2 cursor-pointer {{ qty > 0 ? 'active' : '' }} {{ maxQty === 0 ? 'disabled' : '' }}"
                     t-attf-name="multi-{{value.id}}"
                     t-attf-for="multi-{{value.id}}">
-                    <span t-att-class="{ 'text-muted': this.pos.doHaveConflictWith(value, this.props.allSelectedValues) }" t-out="value.name"/>
-                    <div t-if="this.props.showExtraPrice(value)" class="price-extra-cell d-inline-block ms-2">
-                        <span class="price_extra px-2 py-1 rounded-pill text-bg-info">
-                            <t t-out="this.getFormatPriceExtra(value.price_extra)"/>
+                    <div t-if="this.props.showExtraPrice(value)" class="price-extra-cell position-absolute top-0 end-0 m-1">
+                        <span class="price_extra px-1 py-0 rounded-1 text-bg-info">
+                            <t t-out="this.getExtraPriceLabel(value)"/>
                         </span>
                     </div>
+                    <span class="fw-medium" t-att-class="{ 'text-muted': this.pos.doHaveConflictWith(value, this.props.allSelectedValues) }" t-out="value.name"/>
                 </label>
+                <QuantityButtons
+                    t-if="maxQty > 1 and qty > 0"
+                    quantity="qty"
+                    setQuantity="(newQty) => this.setValueQty(value, newQty)"
+                    isMinusButtonDisabled="qty &lt;= minQty"
+                    isPlusButtonDisabled="qty &gt;= maxQty"
+                    btnClasses="'d-inline-block w-auto'"
+                />
             </div>
         </div>
     </t>
@@ -222,7 +243,7 @@
                         customValue="this.state.attributes[attribute.id].custom_value" setCustomValue="this.setCustomValue(attribute)"
                         allSelectedValues="this.selectedValues" showExtraPrice="this.showExtraPrice"/>
                     <MultiProductAttribute t-elif="attribute.attribute_id.display_type === 'multi'" attribute="attribute" 
-                        selected="this.state.attributes[attribute.id]?.selected" setSelected="this.setSelected(attribute)" 
+                        selected="this.state.attributes[attribute.id]?.selected" quantities="this.state.attributes[attribute.id]?.quantities" setSelected="this.setSelected(attribute)"
                         customValue="this.state.attributes[attribute.id]?.custom_value" setCustomValue="this.setCustomValue(attribute)"
                         allSelectedValues="this.selectedValues" showExtraPrice="this.showExtraPrice"/>
                     <ImageProductAttribute t-elif="attribute.attribute_id.display_type === 'image'" attribute="attribute"

@@ -24,6 +24,8 @@ access_product_attribute_value,product.attribute value,product.attribute.value,b
 access_product_attribute_value_manager,product.attribute value manager,product.attribute.value,product.group_product_manager,crud,
 access_product_attribute_custom_value_user,product.attribute.custom value manager,product.attribute.custom.value,base.group_user,r,"[('create_uid', '=', user.id)]"
 access_product_attribute_custom_value_manager,product.attribute.custom value manager,product.attribute.custom.value,product.group_product_manager,crud,
+access_product_attribute_value_quantity_user,product.attribute.value.quantity.user,product.attribute.value.quantity,base.group_user,r,"[('create_uid', '=', user.id)]"
+access_product_attribute_value_quantity_manager,product.attribute.value.quantity.manager,product.attribute.value.quantity,product.group_product_manager,crud,
 access_product_product_attribute,product.template.attribute value,product.template.attribute.value,base.group_user,r,
 access_product_product_attribute_manager,product.template.attribute value manager,product.template.attribute.value,product.group_product_manager,crud,
 access_product_template_attribute_line,product.template.attribute line,product.template.attribute.line,base.group_user,r,

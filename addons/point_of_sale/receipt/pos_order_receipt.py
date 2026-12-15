@@ -636,11 +636,18 @@ class PosOrderReceipt(models.AbstractModel):
         elif self.config_id.iface_group_by_categ:
             group = self._get_line_category_group(line)
 
+        qty_by_ptav = {
+            q.product_template_attribute_value_id.id: q.quantity
+            for q in line.attribute_value_quantity_ids
+        }
         return {
             "uuid": line.uuid,
             "basic_name": product.name if is_restaurant else product.display_name,
             "product_id": product.id,
-            "attribute_value_names": attributes.mapped("name"),
+            "attribute_value_names": [
+                f"{qty_by_ptav[attr.id]}x {attr.name}" if qty_by_ptav.get(attr.id, 1) > 1 else attr.name
+                for attr in attributes
+            ],
             "quantity": int(quantity) if float(quantity).is_integer() else quantity,
             "note": _get_str_notes(line.note),
             "customer_note": _get_str_notes(line.customer_note),

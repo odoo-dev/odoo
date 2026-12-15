@@ -122,6 +122,18 @@ export class OrderSummary extends Component {
                 "product.attribute.custom.value"
             ].createMany(createManyCustomAttributeValues);
         }
+        if (values.attribute_value_quantity_ids !== undefined) {
+            for (const existingQty of orderline.attribute_value_quantity_ids) {
+                existingQty.delete({ backend: true });
+            }
+            const createManyQuantities = values.attribute_value_quantity_ids.map((a) => a[1]);
+            orderline.attribute_value_quantity_ids =
+                this.pos.models[
+                    this.pos.models["product.attribute.value.quantity"].createMany(
+                        createManyQuantities
+                    )
+                ];
+        }
         orderline.price_extra = values.price_extra;
         orderline.qty = values.qty;
         if (values.product_id) {

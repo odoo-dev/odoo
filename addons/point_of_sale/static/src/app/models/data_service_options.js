@@ -23,6 +23,12 @@ export class DataServiceOptions {
                 getRecordsBasedOnLines: (orderlines) =>
                     orderlines.flatMap((line) => line.custom_attribute_value_ids),
             },
+            "product.attribute.value.quantity": {
+                key: "id",
+                condition: (record) => record.pos_order_id?.canBeRemovedFromIndexedDB,
+                getRecordsBasedOnLines: (orderlines) =>
+                    orderlines.flatMap((line) => line.attribute_value_quantity_ids),
+            },
             "pos.prep.order": {
                 key: "uuid",
                 condition: (record) => !record.pos_order_id,
@@ -48,6 +54,7 @@ export class DataServiceOptions {
             "pos.order.line",
             "pos.payment",
             "product.attribute.custom.value",
+            "product.attribute.value.quantity",
             "pos.prep.order",
             "pos.prep.line",
         ];
@@ -60,6 +67,7 @@ export class DataServiceOptions {
             "pos.order.line": ["uuid"],
             "pos.payment": ["uuid"],
             "product.attribute.custom.value": ["uuid"],
+            "product.attribute.value.quantity": ["uuid"],
             "product.template": ["pos_categ_ids", "write_date"],
             "product.product": ["pos_categ_ids", "barcode"],
             "account.fiscal.position": ["tax_ids"],
@@ -96,7 +104,12 @@ export class DataServiceOptions {
     }
 
     get cascadeDeleteModels() {
-        return ["pos.order.line", "pos.payment", "product.attribute.custom.value"];
+        return [
+            "pos.order.line",
+            "pos.payment",
+            "product.attribute.custom.value",
+            "product.attribute.value.quantity",
+        ];
     }
 
     get uniqueModels() {

@@ -10,6 +10,7 @@ from . import product_product
 from . import ir_attachment
 from . import product_attribute
 from . import product_attribute_custom_value
+from . import product_attribute_value_quantity
 from . import product_attribute_value
 from . import product_base_unit
 from . import product_catalog_mixin

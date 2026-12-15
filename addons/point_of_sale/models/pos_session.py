@@ -165,7 +165,7 @@ class PosSession(models.Model):
             'pos.order.line', 'pos.payment', 'pos.payment.method', 'pos.printer',
             'pos.category', 'pos.bill', 'res.company', 'account.tax', 'account.tax.group',
             'product.template', 'product.product', 'product.attribute', 'product.attribute.custom.value',
-            'product.template.attribute.line', 'product.template.attribute.value',
+            'product.attribute.value.quantity', 'product.template.attribute.line', 'product.template.attribute.value',
             'product.combo', 'product.combo.item', 'res.users', 'res.partner',
             'product.uom', 'decimal.precision', 'uom.uom', 'res.country', 'res.country.state',
             'res.lang', 'product.category', 'product.pricelist', 'product.pricelist.item',

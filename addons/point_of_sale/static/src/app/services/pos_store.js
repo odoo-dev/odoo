@@ -1059,6 +1059,7 @@ export class PosStore extends WithLazyGetterTrap {
         return {
             attribute_value_ids: attributeLinesValues.map((values) => values[0].id),
             attribute_custom_values: [],
+            attribute_value_quantities: {},
             // Only no_variant extras have to be carried by the line: the extras of
             // variant-creating attributes are already part of the variant lst_price.
             price_extra: attributeLinesValues
@@ -1366,6 +1367,18 @@ export class PosStore extends WithLazyGetterTrap {
                             custom_value: cus,
                         },
                     ]),
+                    ...(this.models["pos.order.line"].fields.attribute_value_quantity_ids && {
+                        attribute_value_quantity_ids: Object.entries(
+                            comboItem.attribute_value_quantities || {}
+                        ).map(([id, qty]) => [
+                            "create",
+                            {
+                                product_template_attribute_value_id:
+                                    this.data.models["product.template.attribute.value"].get(id),
+                                quantity: qty,
+                            },
+                        ]),
+                    }),
                 },
             ]);
         };
@@ -1457,6 +1470,18 @@ export class PosStore extends WithLazyGetterTrap {
                             },
                         ]
                     ),
+                    ...(this.models["pos.order.line"].fields.attribute_value_quantity_ids && {
+                        attribute_value_quantity_ids: Object.entries(
+                            payload.attribute_value_quantities || {}
+                        ).map(([id, qty]) => [
+                            "create",
+                            {
+                                product_template_attribute_value_id:
+                                    this.models["product.template.attribute.value"].get(id),
+                                quantity: qty,
+                            },
+                        ]),
+                    }),
                     price_extra: values.price_extra + payload.price_extra,
                     qty: payload.qty || values.qty,
                     product_id: candidate || productTemplate.product_variant_ids[0],

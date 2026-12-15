@@ -34,3 +34,16 @@ option.ptav-not-available {
 .price-extra-cell {
     width: max-content;
 }
+.multi-attribute-card {
+    min-width: 9rem;
+    min-height: 5.5rem;
+    transition: box-shadow 0.15s ease-in-out;
+
+    &.selected {
+        box-shadow: 0 0 0 calc(var(--o-bs-border-width) * 2) var(--o-action);
+    }
+
+    .price_extra {
+        font-size: 0.7rem;
+    }
+}

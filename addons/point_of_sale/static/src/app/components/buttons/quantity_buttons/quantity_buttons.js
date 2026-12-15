@@ -5,12 +5,15 @@ export class QuantityButtons extends Component {
     props = useProps({
         quantity: t.number(),
         setQuantity: t.function(),
+        isMinusButtonDisabled: t.boolean().optional(),
         isPlusButtonDisabled: t.boolean().optional(),
         btnClasses: t.string().optional(),
     });
 
     changeQuantity(increment) {
-        const isDisabled = increment == 1 && this.props.isPlusButtonDisabled;
+        const isDisabled =
+            (increment == 1 && this.props.isPlusButtonDisabled) ||
+            (increment == -1 && this.props.isMinusButtonDisabled);
         if (!isDisabled) {
             this.props.setQuantity(this.props.quantity + increment);
         }

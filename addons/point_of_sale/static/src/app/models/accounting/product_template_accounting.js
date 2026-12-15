@@ -303,10 +303,14 @@ export class ProductTemplateAccounting extends Base {
             return acc + originalPrice;
         }, 0);
 
-        const getAttributesPriceExtra = (attributeValueIds) =>
+        const getAttributesPriceExtra = (attributeValueIds, attributeValueQuantities = {}) =>
             (attributeValueIds ?? [])
                 .filter((attr) => attr?.attribute_id?.create_variant !== "always")
-                .map((attr) => attr?.price_extra || 0)
+                .map((attr) =>
+                    attr?.attribute_id?.display_type === "multi"
+                        ? attr.getExtraPrice(attributeValueQuantities[attr.id] ?? 1)
+                        : attr?.price_extra || 0
+                )
                 .reduce((acc, price) => acc + price, 0);
 
         let sequenceCounter = 0;
@@ -343,8 +347,11 @@ export class ProductTemplateAccounting extends Base {
                 (id) => productTemplateAttributeValueById[id]
             );
 
+            const attributeValueQuantities = conf.configuration?.attribute_value_quantities || {};
             const totalPriceExtra =
-                priceUnit + getAttributesPriceExtra(attribute_value_ids) + comboItem.extra_price;
+                priceUnit +
+                getAttributesPriceExtra(attribute_value_ids, attributeValueQuantities) +
+                comboItem.extra_price;
             comboItems.push({
                 combo_item_id: comboItem,
                 price_unit: totalPriceExtra,
@@ -352,6 +359,7 @@ export class ProductTemplateAccounting extends Base {
                     attribute_value_ids ||
                     comboItem.product_id?.product_template_attribute_value_ids,
                 attribute_custom_values: conf.configuration?.attribute_custom_values || {},
+                attribute_value_quantities: attributeValueQuantities,
                 qty: conf.qty,
             });
         }
@@ -383,8 +391,11 @@ export class ProductTemplateAccounting extends Base {
                 (id) => productTemplateAttributeValueById[id]
             );
 
+            const attributeValueQuantities = extra.configuration?.attribute_value_quantities || {};
             const totalPriceExtra =
-                priceUnit + getAttributesPriceExtra(attribute_value_ids) + comboItem.extra_price;
+                priceUnit +
+                getAttributesPriceExtra(attribute_value_ids, attributeValueQuantities) +
+                comboItem.extra_price;
             comboItems.push({
                 combo_item_id: comboItem,
                 price_unit: totalPriceExtra,
@@ -392,6 +403,7 @@ export class ProductTemplateAccounting extends Base {
                     attribute_value_ids ||
                     comboItem.product_id?.product_template_attribute_value_ids,
                 attribute_custom_values: extra.configuration?.attribute_custom_values || {},
+                attribute_value_quantities: attributeValueQuantities,
                 qty: extra.qty,
             });
         }

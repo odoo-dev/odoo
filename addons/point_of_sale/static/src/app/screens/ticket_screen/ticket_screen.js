@@ -486,6 +486,18 @@ export class TicketScreen extends Component {
             refunded_orderline_id: refundLine,
             price_type: "automatic",
             attribute_value_ids: refundLine.attribute_value_ids.map((attr) => ["link", attr]),
+            ...(this.pos.models["pos.order.line"].fields.attribute_value_quantity_ids && {
+                attribute_value_quantity_ids: (refundLine.attribute_value_quantity_ids || []).map(
+                    (qtyRec) => [
+                        "create",
+                        {
+                            product_template_attribute_value_id:
+                                qtyRec.product_template_attribute_value_id,
+                            quantity: qtyRec.quantity,
+                        },
+                    ]
+                ),
+            }),
         };
     }
 

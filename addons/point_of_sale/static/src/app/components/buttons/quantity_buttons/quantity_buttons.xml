@@ -6,6 +6,7 @@
                 t-attf-class="px-2-5 btn btn-secondary btn-sm {{ this.props.btnClasses or 'd-md-inline-block' }}"
                 name="pos_quantity_button_minus"
                 aria-label="Remove one"
+                t-att-disabled="this.props.isMinusButtonDisabled"
                 t-on-click.stop="() => this.changeQuantity(-1)">
                 <i class="oi" data-icon="remove"/>
             </button>

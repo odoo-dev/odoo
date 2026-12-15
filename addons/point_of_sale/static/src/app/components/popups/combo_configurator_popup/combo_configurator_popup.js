@@ -52,6 +52,12 @@ export class ComboConfiguratorPopup extends Component {
                         acc[val.custom_product_template_attribute_value_id.id] = val.custom_value;
                         return acc;
                     }, {}),
+                    attribute_value_quantities: Object.fromEntries(
+                        (line.attribute_value_quantity_ids || []).map((q) => [
+                            q.product_template_attribute_value_id.id,
+                            q.quantity,
+                        ])
+                    ),
                 };
                 return acc;
             }, {});
@@ -135,6 +141,12 @@ export class ComboConfiguratorPopup extends Component {
                         line.custom_attribute_value_ids.map((c) => [
                             c.custom_product_template_attribute_value_id.id,
                             c.custom_value,
+                        ])
+                    ),
+                    attribute_value_quantities: Object.fromEntries(
+                        (line.attribute_value_quantity_ids || []).map((q) => [
+                            q.product_template_attribute_value_id.id,
+                            q.quantity,
                         ])
                     ),
                     price_extra: line.price_extra,

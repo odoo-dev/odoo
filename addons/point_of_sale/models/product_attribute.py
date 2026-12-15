@@ -31,6 +31,26 @@ class ProductAttributeCustomValue(models.Model):
         return ['custom_value', 'custom_product_template_attribute_value_id', 'pos_order_line_id', 'write_date', 'uuid']
 
 
+class ProductAttributeValueQuantity(models.Model):
+    _name = 'product.attribute.value.quantity'
+    _inherit = ['product.attribute.value.quantity', 'pos.load.mixin']
+
+    uuid = fields.Char(string='Uuid', readonly=True, default=lambda self: str(uuid4()), copy=False)
+    pos_order_line_id = fields.Many2one('pos.order.line', string="PoS Order Line", ondelete='cascade', index='btree_not_null')
+
+    @api.model
+    def _load_pos_data_domain(self, data):
+        return [('pos_order_line_id', 'in', data['pos.order.line'].ids)]
+
+    @api.model
+    def _load_pos_data_dependencies(self):
+        return ['pos.order.line']
+
+    @api.model
+    def _load_pos_data_fields(self, config):
+        return ['quantity', 'product_template_attribute_value_id', 'pos_order_line_id', 'write_date', 'uuid']
+
+
 class ProductTemplateAttributeLine(models.Model):
     _name = 'product.template.attribute.line'
     _inherit = ['product.template.attribute.line', 'pos.load.mixin']
@@ -68,4 +88,8 @@ class ProductTemplateAttributeValue(models.Model):
 
     @api.model
     def _load_pos_data_fields(self, config):
-        return ['attribute_id', 'attribute_line_id', 'product_attribute_value_id', 'price_extra', 'name', 'is_custom', 'html_color', 'image', 'excluded_value_ids']
+        return [
+            'attribute_id', 'attribute_line_id', 'product_attribute_value_id', 'price_extra',
+            'name', 'is_custom', 'html_color', 'image', 'excluded_value_ids',
+            'min_selectable', 'max_selectable', 'free_qty', 'extra_price_after_free',
+        ]

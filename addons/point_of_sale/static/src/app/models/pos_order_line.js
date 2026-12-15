@@ -29,6 +29,13 @@ export class PosOrderline extends PosOrderlineAccounting {
         };
     }
 
+    getAttributeValueQuantity(attrValue) {
+        const qtyRecord = this.attribute_value_quantity_ids?.find(
+            (q) => q.product_template_attribute_value_id?.id === attrValue.id
+        );
+        return qtyRecord ? qtyRecord.quantity : 1;
+    }
+
     constructAttributeString() {
         let attributeString = "";
         // Values auto-selected because every line has a single value were never
@@ -51,7 +58,11 @@ export class PosOrderline extends PosOrderlineAccounting {
                         attributeString += `${value.attribute_id.name}: ${value.name}: ${customValue.custom_value}, `;
                     }
                 } else {
-                    attributeString += `${value.name}, `;
+                    const qty =
+                        value.attribute_id.display_type === "multi"
+                            ? this.getAttributeValueQuantity(value)
+                            : 1;
+                    attributeString += qty > 1 ? `${qty}x ${value.name}, ` : `${value.name}, `;
                 }
             }
 
@@ -181,10 +192,13 @@ export class PosOrderline extends PosOrderlineAccounting {
                 if (!acc[attrValue.attribute_line_id.id]) {
                     acc[attrValue.attribute_line_id.id] = {
                         selected: [],
+                        quantities: {},
                         custom_value: customValue,
                     };
                 }
                 acc[attrValue.attribute_line_id.id].selected.push(attrValue);
+                acc[attrValue.attribute_line_id.id].quantities[attrValue.id] =
+                    this.getAttributeValueQuantity(attrValue);
             } else {
                 acc[attrValue.attribute_line_id.id] = {
                     selected: attrValue,

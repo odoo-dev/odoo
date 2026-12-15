@@ -42,6 +42,28 @@ class ProductTemplateAttributeValue(models.Model):
             " eg. 200 price extra, 1000 + 200 = 1200.")
     currency_id = fields.Many2one(related='attribute_line_id.product_tmpl_id.currency_id')
 
+    free_qty = fields.Integer(
+        string="Free Quantity",
+        default=0,
+        help="Number of units of this attribute value that are free when there is no extra price.",
+    )
+    extra_price_after_free = fields.Float(
+        string="Extra Price After Free",
+        default=0.0,
+        min_display_digits='Product Price',
+        help="Extra price per unit applied after the free quantity is exceeded when there is no extra price.",
+    )
+    min_selectable = fields.Integer(
+        string="Min Selectable",
+        default=0,
+        help="Minimum quantity that must be selected for this attribute value when using multi-checkbox display type.",
+    )
+    max_selectable = fields.Integer(
+        string="Max Selectable",
+        default=1,
+        help="Maximum quantity that can be selected for this attribute value when using multi-checkbox display type.",
+    )
+
     show_price_extra = fields.Boolean(
         string="Show Extra Price",
         help="Show separately the extra price for this attribute value."
@@ -76,6 +98,18 @@ class ProductTemplateAttributeValue(models.Model):
         'unique(attribute_line_id, product_attribute_value_id)',
         'Each value should be defined only once per attribute per product.',
     )
+
+    @api.constrains('min_selectable', 'max_selectable', 'free_qty')
+    def _check_selectable_quantities(self):
+        for ptav in self:
+            if ptav.min_selectable < 0:
+                raise ValidationError(_("Minimum selectable quantity cannot be negative."))
+            if ptav.max_selectable < 0:
+                raise ValidationError(_("Maximum selectable quantity cannot be negative."))
+            if ptav.min_selectable > ptav.max_selectable:
+                raise ValidationError(_("Minimum selectable quantity cannot be greater than maximum selectable quantity."))
+            if ptav.free_qty < 0:
+                raise ValidationError(_("Free quantity cannot be negative."))
 
     @api.constrains('attribute_line_id', 'product_attribute_value_id')
     def _check_valid_values(self):
@@ -242,6 +276,14 @@ class ProductTemplateAttributeValue(models.Model):
             active_values = (v for v in all_values if v.ptav_active)
             return len(list(islice(active_values, 2))) == 1
         return len(all_values) == 1
+
+    def _get_multi_extra_price(self, quantity):
+        self.ensure_one()
+        if quantity <= 0:
+            return 0.0
+        if self.price_extra:
+            return self.price_extra * quantity
+        return max(0, quantity - self.free_qty) * self.extra_price_after_free
 
     @api.readonly
     def action_edit_product_attribute_value(self):

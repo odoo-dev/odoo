@@ -354,7 +354,15 @@ export class PosOrder extends PosOrderAccounting {
             const baseData = { combo_item_id: cLine.combo_item_id };
 
             if (cLine.attribute_value_ids) {
-                baseData.configuration = { attribute_value_ids: cLine.attribute_value_ids };
+                baseData.configuration = {
+                    attribute_value_ids: cLine.attribute_value_ids,
+                    attribute_value_quantities: Object.fromEntries(
+                        (cLine.attribute_value_quantity_ids || []).map((q) => [
+                            q.product_template_attribute_value_id.id,
+                            q.quantity,
+                        ])
+                    ),
+                };
             }
 
             if (newQty >= 0) {
@@ -745,7 +753,13 @@ export class PosOrder extends PosOrderAccounting {
                     ? line.product_id.name
                     : line.product_id.display_name,
                 product_id: product.id,
-                attribute_value_names: attributes.map((a) => a.name),
+                attribute_value_names: attributes.map((a) => {
+                    const qty =
+                        a.attribute_id?.display_type === "multi" && line.getAttributeValueQuantity
+                            ? line.getAttributeValueQuantity(a)
+                            : 1;
+                    return qty > 1 ? `${qty}x ${a.name}` : a.name;
+                }),
                 quantity: quantity,
                 note: getStrNotes(line?.getNote?.() || false),
                 customer_note: getStrNotes(line?.getCustomerNote?.() || false),

@@ -26,6 +26,10 @@ class PosOrderLine(models.Model):
         comodel_name='product.attribute.custom.value', inverse_name='pos_order_line_id',
         string="Custom Values",
         store=True, readonly=False)
+    attribute_value_quantity_ids = fields.One2many(
+        comodel_name='product.attribute.value.quantity', inverse_name='pos_order_line_id',
+        string="Selected Attribute Quantities",
+        store=True, readonly=False)
     price_unit = fields.Float(string='Unit Price', digits=0)
     qty = fields.Float('Quantity', digits='Product Unit', default=1)
     price_subtotal = fields.Monetary(string='Tax Excl.',
@@ -86,7 +90,7 @@ class PosOrderLine(models.Model):
     @api.model
     def _load_pos_data_fields(self, config):
         return [
-            'id', 'qty', 'attribute_value_ids', 'custom_attribute_value_ids', 'price_unit',
+            'id', 'qty', 'attribute_value_ids', 'custom_attribute_value_ids', 'attribute_value_quantity_ids', 'price_unit',
             'uuid', 'price_subtotal', 'price_subtotal_incl', 'order_id', 'note', 'price_type',
             'product_id', 'discount', 'tax_ids', 'customer_note',
             'refunded_qty', 'price_extra', 'full_product_name', 'refunded_orderline_id',
