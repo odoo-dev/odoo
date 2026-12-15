@@ -357,3 +357,34 @@ class TestPermissions(TransactionCaseWithUserDemo):
         # even from a record with write permissions
         with self.assertRaises(AccessError):
             copied.copy({'res_model': unwritable._name, 'res_id': unwritable.id})
+
+    def test_create_with_context_defaults(self):
+        Attachments = self.Attachments.with_context(
+            default_res_model=self.vals['res_model'],
+            default_res_id=self.vals['res_id'],
+        )
+        with self.assertRaises(AccessError):
+            Attachments.create({'name': 'attach'})
+
+    def test_cross_record_moves(self):
+        writable = self.Attachments.create({'name': 'yes'})
+        on_writable = self.Attachments.create({
+            'name': 'on writable',
+            'res_id': writable.id,
+            'res_model': writable._name,
+        })
+        with self.assertRaises(AccessError):
+            on_writable.write({'res_id': self.vals['res_id']})
+        without_model = self.Attachments.create({'name': 'without model', 'res_id': self.vals['res_id']})
+        with self.assertRaises(AccessError):
+            without_model.write({'res_model': self.vals['res_model']})
+
+    def test_res_id_not_integer(self):
+        res_id = self.vals['res_id']
+        for value in (str(res_id), res_id + 0.5):
+            with self.subTest(res_id=value):
+                writable = self.Attachments.create({'name': 'yes'})
+                with self.assertRaises(AccessError):
+                    self.Attachments.create({**self.vals, 'res_id': value})
+                with self.assertRaises(AccessError):
+                    writable.write({'res_id': value, 'res_model': self.vals['res_model']})

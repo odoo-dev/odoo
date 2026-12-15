@@ -1332,6 +1332,20 @@ class TestMailgateway(MailGatewayCommon):
         self.assertEqual(self.fake_email.child_ids, self.test_record.message_ids[0])
 
     @mute_logger('odoo.addons.mail.models.mail_thread', 'odoo.models')
+    def test_message_process_in_reply_to_user_notification(self):
+        """ Incoming email replying to a user notification goes into the record of the notification """
+        notification = self.test_record.message_notify(
+            body='Notification',
+            partner_ids=self.partner_1.ids,
+        )
+        self.format_and_process(
+            MAIL_TEMPLATE, self.partner_1.email_formatted, f'erroneous@{self.alias_domain}',
+            subject='Re: Notification', extra=f'In-Reply-To:\r\n\t{notification.message_id}\n')
+
+        self.assertEqual(notification.child_ids, self.test_record.message_ids[0])
+        self.assertEqual(notification.child_ids.author_id, self.partner_1)
+
+    @mute_logger('odoo.addons.mail.models.mail_thread', 'odoo.models')
     def test_message_process_references(self):
         """ Incoming email using references should go into the right destination even with a wrong destination """
         init_msg_count = len(self.test_record.message_ids)

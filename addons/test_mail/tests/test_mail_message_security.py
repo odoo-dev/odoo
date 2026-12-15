@@ -144,6 +144,10 @@ class TestMailMessageAccess(MessageAccessCommon):
         # prepare 'notified of parent' condition
         admin_msg = self.record_admin.message_ids[0]
         admin_msg.write({'partner_ids': [(4, self.user_employee.partner_id.id)]})
+        admin_notification = self.record_admin.message_notify(
+            body='Notification',
+            partner_ids=self.user_employee.partner_id.ids,
+        )
 
         # prepare 'followers' condition
         record_admin_fol = self.env['mail.test.access'].create({
@@ -169,6 +173,9 @@ class TestMailMessageAccess(MessageAccessCommon):
             (self.record_internal_ro, {
                 'parent_id': admin_msg.id,
             }, True, 'Notified parent is on another record'),
+            (self.record_admin, {
+                'parent_id': admin_notification.id,
+            }, True, 'Notified parent is a user notification'),
         ]:
             with self.subTest(record=record, msg_vals=msg_vals, reason=reason):
                 if should_crash:
@@ -204,6 +211,26 @@ class TestMailMessageAccess(MessageAccessCommon):
                             subtype_id=self.env.ref('mail.mt_comment').id,
                             **msg_vals,
                         )
+
+    def test_access_create_inbox_reply(self):
+        """ A reply without parent, as from the inbox or the portal chatter, posts on the record """
+        Access = self.env['mail.test.access'].with_context(mail_create_nolog=True)
+        for user, record in [
+            (self.user_employee, Access.create({'access': 'internal', 'name': 'Fresh'})),
+            (self.user_portal, Access.create({'access': 'logged', 'name': 'Fresh'})),
+        ]:
+            with self.subTest(user=user.name):
+                record.message_notify(
+                    body='Notification',
+                    partner_ids=user.partner_id.ids,
+                )
+                reply = record.with_user(user).message_post(
+                    body='Reply',
+                    message_type='comment',
+                    subtype_xmlid='mail.mt_comment',
+                )
+                self.assertEqual((reply.model, reply.res_id), (record._name, record.id))
+                self.assertFalse(reply.parent_id)
 
     def test_access_create_customized(self):
         """ Test '_get_mail_message_access' support """
@@ -251,6 +278,10 @@ class TestMailMessageAccess(MessageAccessCommon):
         # prepare 'notified of parent' condition
         admin_msg = self.record_admin.message_ids[-1]
         admin_msg.write({'partner_ids': [(4, self.user_portal.partner_id.id)]})
+        admin_notification = self.record_admin.message_notify(
+            body='Notification',
+            partner_ids=self.user_portal.partner_id.ids,
+        )
 
         # prepare 'followers' condition
         record_admin_fol = self.env['mail.test.access'].create({
@@ -276,6 +307,9 @@ class TestMailMessageAccess(MessageAccessCommon):
             (self.record_internal, {
                 'parent_id': admin_msg.id,
             }, True, 'Notified parent is on another record'),
+            (self.record_admin, {
+                'parent_id': admin_notification.id,
+            }, True, 'Notified parent is a user notification'),
         ]:
             with self.subTest(record=record, msg_vals=msg_vals, reason=reason):
                 if should_crash:
