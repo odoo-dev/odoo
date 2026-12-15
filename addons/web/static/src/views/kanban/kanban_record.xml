@@ -18,6 +18,7 @@
                 t-if="this.props.selectionAvailable or this.props.hasSelectedRecords"
                 type="button"
                 class="o_record_selection_btn btn position-absolute d-flex align-items-start justify-content-end border-0 p-0 z-1 overflow-hidden"
+                tabindex="-1"
                 t-att-aria-pressed="this.props.record.selected ? 'true' : 'false'"
                 aria-label="Select"
                 title="Select"

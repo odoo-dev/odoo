@@ -41,7 +41,7 @@
             --Card-border-color: var(--o-action);
         }
 
-        &.o_record_selected, &:hover, &:focus-visible, &:has(:focus-visible) {
+        &.o_record_selected, &:hover, &:focus-visible {
             --KanbanRecord-opacity: 1;
             --Card-border-style: solid;
             --Card-border-color: var(--o-action);
