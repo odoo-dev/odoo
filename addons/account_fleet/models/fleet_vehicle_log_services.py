@@ -33,14 +33,14 @@ class FleetVehicleLogServices(models.Model):
                 continue
             service.vehicle_id = service.account_move_line_ids.vehicle_id
 
-    @api.depends('account_move_line_ids.name')
+    @api.depends('account_move_line_ids.label')
     def _compute_description(self):
         for service in self:
             # We keep the description of the services that are not linked to a bill
             if not service.account_move_line_ids:
                 continue
             lines = service.account_move_line_ids.sorted('id')
-            service.description = ', '.join(line.name for line in lines if line.name)
+            service.description = ', '.join(line.label for line in lines if line.label)
 
     def _inverse_amount(self):
         # sudo: the user may not have access to the bill
