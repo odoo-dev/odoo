@@ -3523,6 +3523,48 @@ class HrEmployee(models.Model):
         employee_attendance_intervals = self._get_expected_attendances(date_start, date_stop)
         return [{'start': i[0], 'stop': i[1], 'attendance': i[2].read()} for i in employee_attendance_intervals]
 
+    def _get_shift_day(self, dt):
+        """Return the day the moment ``dt`` belongs to, with the schedule of the employee on the
+        day before, see ``resource.calendar._get_shift_day``.
+
+        :param datetime.datetime dt: the moment, local to the employee (naive or aware)
+        :rtype: datetime.date
+        """
+        self.ensure_one()
+        return self.sudo()._get_version(dt.date() - timedelta(days=1)).resource_calendar_id._get_shift_day(dt)
+
+    def _get_shift_day_bounds(self, first_day, last_day, tzinfo=None):
+        """Return the boundaries of the selected shift days using the calendar in effect on each night."""
+        self.ensure_one()
+        previous_day = first_day - timedelta(days=1)
+        version_on = self.sudo()._get_version
+        first_calendar = version_on(previous_day).resource_calendar_id
+        last_calendar = version_on(last_day).resource_calendar_id
+        if first_calendar == last_calendar:
+            return first_calendar._get_shift_day_bounds(first_day, last_day, tzinfo)
+        return (
+            first_calendar._get_shift_day_bounds(first_day, first_day, tzinfo)[0],
+            last_calendar._get_shift_day_bounds(last_day, last_day, tzinfo)[1],
+        )
+
+    def _split_by_shift_days(self, start, stop):
+        """Return the parts of the span from ``start`` to ``stop`` on each day it covers,
+        using the employee's version at each shift-day boundary.
+
+        :param datetime.datetime start: local to the employee (naive or aware)
+        :param datetime.datetime stop: local, in the same timezone
+        :rtype: list
+        """
+        self.ensure_one()
+        first_day = self._get_shift_day(start)
+        last_day = self._get_shift_day(max(start, stop - timedelta(microseconds=1)))
+        days = (first_day + timedelta(days=offset) for offset in range((last_day - first_day).days + 1))
+        return [
+            (day, max(start, day_start), min(stop, day_stop))
+            for day in days
+            for day_start, day_stop in [self._get_shift_day_bounds(day, day, start.tzinfo)]
+        ]
+
     def _get_expected_attendances(self, date_from, date_to):
         """Return the work intervals the employee is expected to attend between two datetimes.
 
@@ -3568,8 +3610,13 @@ class HrEmployee(models.Model):
                 continue
             for version in versions:
                 tz = ZoneInfo(version._get_tz())
-                start = datetime.combine(version.contract_date_start if version == versions[0] else version.date_start, time.min, tz)
-                stop = datetime.combine(version.date_end or date.max, time.max, tz)
+                first_day = version.contract_date_start if version == versions[0] else version.date_start
+                calendar = version.resource_calendar_id
+                start = max(
+                    calendar._get_shift_day_bounds(first_day, first_day, tz)[0],
+                    employee._get_shift_day_bounds(first_day, first_day, tz)[0],
+                )
+                stop = calendar._get_shift_day_bounds(version.date_end, version.date_end, tz)[1] if version.date_end else date_to
                 start, stop = max(date_from, start), min(date_to, stop)
                 if start < stop:
                     periods_per_key[version.resource_calendar_id, tz].append((employee, start, stop))
