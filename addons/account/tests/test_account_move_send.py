@@ -580,6 +580,109 @@ class TestAccountMoveSendCommon(AccountTestInvoicingCommon):
     def _get_mail_message(self, move, limit=1):
         return self.env['mail.message'].search([('model', '=', move._name), ('res_id', '=', move.id)], limit=limit)
 
+    def _assert_invoice_pdf_report_file_is_set(self, invoice):
+        self.assertTrue(invoice.invoice_pdf_report_file)
+
+    def _assert_invoice_pdf_report_file_is_not_set(self, invoice):
+        self.assertFalse(invoice.invoice_pdf_report_file)
+
+    def _assert_action_send_and_print(
+        self,
+        invoice,
+        raise_user_error=False,
+        before_hook_func=None,
+        before_web_service_func=None,
+        after_hook_func=None,
+        after_web_service_func=None,
+        before_hook_func_called=None,
+        before_web_service_func_called=None,
+        after_hook_func_called=None,
+        after_web_service_func_called=None,
+        **kwargs,
+    ):
+        def default_flag(called_param, hook_param):
+            if called_param is not None:
+                return called_param
+            if hook_param is not None:
+                return True
+            return not raise_user_error
+
+        expected_before_hook_func_called = default_flag(before_hook_func_called, before_hook_func)
+        expected_before_web_service_func_called = default_flag(before_web_service_func_called, before_web_service_func)
+        expected_after_hook_func_called = default_flag(after_hook_func_called, after_hook_func)
+        expected_after_web_service_func_called = default_flag(after_web_service_func_called, after_web_service_func)
+
+        current_before_hook_func_called = False
+        current_before_web_service_func_called = False
+        current_after_hook_func_called = False
+        current_after_web_service_func_called = False
+
+        def sub_before_hook_func(caller, invoice, invoice_data):
+            nonlocal current_before_hook_func_called
+            current_before_hook_func_called = True
+            if before_hook_func:
+                before_hook_func(caller, invoice, invoice_data)
+
+        def sub_before_web_service_func(caller, invoices_data):
+            nonlocal current_before_web_service_func_called
+            current_before_web_service_func_called = True
+            if before_web_service_func:
+                before_web_service_func(caller, invoices_data)
+
+        def sub_after_hook_func(caller, invoice, invoice_data):
+            nonlocal current_after_hook_func_called
+            current_after_hook_func_called = True
+            if after_hook_func:
+                after_hook_func(caller, invoice, invoice_data)
+
+        def sub_after_web_service_func(caller, invoices_data):
+            nonlocal current_after_web_service_func_called
+            current_after_web_service_func_called = True
+            if after_web_service_func:
+                after_web_service_func(caller, invoices_data)
+
+        with patch(
+            'odoo.addons.account.models.account_move_send.AccountMoveSend._hook_invoice_document_before_pdf_report_render',
+            sub_before_hook_func
+        ), patch(
+            'odoo.addons.account.models.account_move_send.AccountMoveSend._call_web_service_before_invoice_pdf_render',
+            sub_before_web_service_func
+        ), patch(
+            'odoo.addons.account.models.account_move_send.AccountMoveSend._hook_invoice_document_after_pdf_report_render',
+            sub_after_hook_func
+        ), patch(
+            'odoo.addons.account.models.account_move_send.AccountMoveSend._call_web_service_after_invoice_pdf_render',
+            sub_after_web_service_func
+        ):
+            wizard = self.create_send_and_print(invoice)
+            if raise_user_error:
+                # Catch the error here, so that the calls of the hooks are checked below.
+                with self.assertRaises(UserError):
+                    wizard.action_send_and_print(**kwargs)
+                results = None
+            else:
+                results = wizard.action_send_and_print(**kwargs)
+
+        (self.assertTrue if expected_before_hook_func_called else self.assertFalse)(current_before_hook_func_called)
+        (self.assertTrue if expected_before_web_service_func_called else self.assertFalse)(current_before_web_service_func_called)
+        (self.assertTrue if expected_after_hook_func_called else self.assertFalse)(current_after_hook_func_called)
+        (self.assertTrue if expected_after_web_service_func_called else self.assertFalse)(current_after_web_service_func_called)
+
+        return results
+
+    def _assert_action_send_and_print_success(self, invoice, **kwargs):
+        return self._assert_action_send_and_print(invoice, **kwargs)
+
+    def _assert_action_send_and_print_raise(self, invoice, **kwargs):
+        self._assert_action_send_and_print(invoice, raise_user_error=True, **kwargs)
+
+    def _assert_proforma_generated(self, invoice, flag=True):
+        attachments = self.env['ir.attachment'].search([
+            ('res_model', '=', invoice._name),
+            ('res_id', '=', invoice.id),
+            ('name', 'ilike', '%_proforma.pdf'),
+        ])
+        self.assertEqual(len(attachments), 1 if flag else 0)
 
 @tagged('post_install_l10n', 'post_install', '-at_install', 'mail_template')
 class TestAccountMoveSend(TestAccountMoveSendCommon):
@@ -1068,73 +1171,183 @@ class TestAccountMoveSend(TestAccountMoveSendCommon):
             },
         ])
 
-    def test_invoice_web_service_after_pdf_rendering(self):
-        """ Test the ir.attachment for the PDF is not generated when the web service
-        is called after the PDF generation but performing a cr.commit even in case of error.
-        """
-        invoice = self.init_invoice("out_invoice", amounts=[1000], post=True)
-        wizard = self.create_send_and_print(invoice)
+    def test_hooks_flow_with_errors(self):
+        # Error in before_hook_func.
 
-        def call_web_service_after_invoice_pdf_render(record, invoices_data):
+        def before_hook_func(caller, invoice, invoice_data):
+            invoice_data['error'] = {'error_title': "turlututu"}
+
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_raise(
+            invoice,
+            before_hook_func=before_hook_func,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_hook_func=before_hook_func,
+            before_web_service_func_called=False,
+            after_web_service_func_called=False,
+            allow_fallback_pdf=True,
+        )
+        self._assert_proforma_generated(invoice)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
+
+        # Error in before_web_service_func.
+
+        def before_web_service_func(caller, invoices_data):
             for invoice_data in invoices_data.values():
                 invoice_data['error'] = {'error_title': "turlututu"}
 
-        with patch(
-                'odoo.addons.account.models.account_move_send.AccountMoveSend._call_web_service_after_invoice_pdf_render',
-                call_web_service_after_invoice_pdf_render
-        ):
-            try:
-                wizard.action_send_and_print(allow_fallback_pdf=False)
-            except UserError:
-                # Prevent a rollback in case of UserError because we can't commit in this test.
-                # Instead, ignore the raised error.
-                pass
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_raise(
+            invoice,
+            before_web_service_func=before_web_service_func,
+            before_hook_func_called=True,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_web_service_func=before_web_service_func,
+            after_web_service_func_called=False,
+            allow_fallback_pdf=True,
+        )
+        self._assert_proforma_generated(invoice)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
 
-        # The PDF is not generated in case of error.
-        self.assertFalse(invoice.invoice_pdf_report_file)
+        # Error in after_hook_func: the PDF is rendered but not linked to the invoice.
 
-    def test_proforma_pdf(self):
-        invoice = self.init_invoice("out_invoice", amounts=[1000], post=True)
-        wizard = self.create_send_and_print(invoice, sending_methods=['email'])
+        def after_hook_func(caller, invoice, invoice_data):
+            invoice_data['error'] = {'error_title': "turlututu"}
 
-        def _hook_invoice_document_before_pdf_report_render(self, invoice, invoice_data):
-            invoice_data['error'] = {'error_title': 'test_proforma_pdf'}
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_raise(
+            invoice,
+            after_hook_func=after_hook_func,
+            before_hook_func_called=True,
+            before_web_service_func_called=True,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
+        self._assert_action_send_and_print_success(
+            invoice,
+            after_hook_func=after_hook_func,
+            after_web_service_func_called=False,
+            allow_fallback_pdf=True,
+        )
+        self._assert_proforma_generated(invoice)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
 
-        # Process.
-        with patch(
-                'odoo.addons.account.models.account_move_send.AccountMoveSend._hook_invoice_document_before_pdf_report_render',
-                _hook_invoice_document_before_pdf_report_render
-        ):
-            results = wizard.action_send_and_print(allow_fallback_pdf=True)
+        # Error in after_web_service_func: the PDF is rendered but not linked to the invoice.
 
-        self.assertEqual(results['type'], 'ir.actions.act_window_close')
-        self.assertFalse(invoice.sending_data)
+        def after_web_service_func(caller, invoices_data):
+            for invoice_data in invoices_data.values():
+                invoice_data['error'] = {'error_title': "turlututu"}
 
-        # The PDF is not generated but a proforma.
-        self.assertFalse(invoice.invoice_pdf_report_file)
-        self.assertEqual(invoice.message_main_attachment_id.name, 'INV_2019_00001_proforma.pdf')
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_raise(
+            invoice,
+            after_web_service_func=after_web_service_func,
+            before_hook_func_called=True,
+            before_web_service_func_called=True,
+            after_hook_func_called=True,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_not_set(invoice)
+        self._assert_action_send_and_print_success(
+            invoice,
+            after_web_service_func=after_web_service_func,
+            allow_fallback_pdf=True,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_set(invoice)
 
     def test_error_but_continue(self):
-        invoice = self.init_invoice("out_invoice", amounts=[1000], post=True)
-        wizard = self.create_send_and_print(invoice, sending_methods=['email'])
+        def before_hook_func(caller, invoice, invoice_data):
+            invoice_data['error_but_continue'] = {'error_title': "turlututu"}
 
-        def _hook_invoice_document_before_pdf_report_render(self, invoice, invoice_data):
-            invoice_data['error'] = {'error_title': 'prout'}
-            invoice_data['error_but_continue'] = True
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_hook_func=before_hook_func,
+        )
+        self._assert_proforma_generated(invoice, flag=False)
+        self._assert_invoice_pdf_report_file_is_set(invoice)
 
-        # Process.
-        with patch(
-                'odoo.addons.account.models.account_move_send.AccountMoveSend._hook_invoice_document_before_pdf_report_render',
-                _hook_invoice_document_before_pdf_report_render
-        ):
-            results = wizard.action_send_and_print(allow_fallback_pdf=True)
+    def test_web_service_before_pdf_render_like_l10n_mx(self):
+        """ Test web service before pdf render like the Mexican CFDI. """
 
-        self.assertEqual(results['type'], 'ir.actions.act_window_close')
-        self.assertFalse(invoice.sending_data)
+        def before_hook_func(caller, invoice, invoice_data):
+            invoice_data['cfdi_values'] = {'tralala': 'pouet pouet'}
 
-        # The PDF is generated even in case of error, but invoice_pdf_report_file is not set
-        self.assertFalse(invoice.invoice_pdf_report_file)
-        self.assertEqual(invoice.message_main_attachment_id.name, 'INV_2019_00001_proforma.pdf')
+        def before_web_service_func(caller, invoices_data):
+            # Sending to the SAT (MX government) here.
+            for invoice_data in invoices_data.values():
+                cfdi_values = invoice_data.get('cfdi_values')
+                self.assertTrue(cfdi_values)
+
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_hook_func=before_hook_func,
+            before_web_service_func=before_web_service_func,
+        )
+        self._assert_invoice_pdf_report_file_is_set(invoice)
+
+    def test_web_service_after_pdf_render_like_ubl_cii(self):
+        """ Test web service after pdf render like UBL. """
+
+        def before_hook_func(caller, invoice, invoice_data):
+            invoice_data['ubl_values'] = {'tralala': 'pouet pouet'}
+
+        def after_hook_func(caller, invoice, invoice_data):
+            pdf_values = invoice_data.get('pdf_attachment_values')
+            self.assertTrue(pdf_values)
+
+            ubl_values = invoice_data.get('ubl_values')
+            self.assertTrue(ubl_values)
+
+            # Embedding of the PDF inside the XML can be done here for UBL.
+            # Embedding of the XML inside the PDF can be done here for Facturx.
+
+        def after_web_service_func(caller, invoices_data):
+            # Sending to Peppol here.
+            pass
+
+        # UBL + PDF at the same time.
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_hook_func=before_hook_func,
+            after_hook_func=after_hook_func,
+            after_web_service_func=after_web_service_func,
+        )
+        self._assert_invoice_pdf_report_file_is_set(invoice)
+
+        # PDF generated before the XML.
+
+        def after_hook_func(caller, invoice, invoice_data):
+            self.assertTrue(invoice.invoice_pdf_report_file)
+
+            ubl_values = invoice_data.get('ubl_values')
+            self.assertTrue(ubl_values)
+
+            # Embedding of the PDF inside the XML can be done here for UBL.
+            # Embedding of the XML inside the PDF can be done here for Facturx.
+
+        invoice = self._create_invoice_one_line(price_unit=1000.0, post=True)
+        self._assert_action_send_and_print_success(invoice)
+        self._assert_invoice_pdf_report_file_is_set(invoice)
+
+        self._assert_action_send_and_print_success(
+            invoice,
+            before_hook_func=before_hook_func,
+            after_hook_func=after_hook_func,
+            after_web_service_func=after_web_service_func,
+        )
+        self._assert_invoice_pdf_report_file_is_set(invoice)
 
     def test_with_empty_mail_template_single(self):
         """ Test you can use the send & print wizard without any mail template if and only if you are in single mode. """
