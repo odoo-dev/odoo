@@ -1,4 +1,5 @@
-import { onWillStart, useProps, proxy } from "@odoo/owl";
+import { onWillStart, useProps, proxy, t } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { usePopover } from "@web/core/popover/popover_hook";
 import { FloatTimeSelectionPopover } from "./float_time_selection_popover";
@@ -24,6 +25,7 @@ export class FloatTimeSelectionField extends FloatTimeField {
     static template = "hr.FloatTimeSelectionField";
     props = useProps({
         ...floatTimeFieldProps,
+        maxHour: t.number().optional(23),
     });
 
     setup() {
@@ -50,10 +52,12 @@ export class FloatTimeSelectionField extends FloatTimeField {
         const floatValue = this.props.record.data[this.props.name];
         const { hours, minutes } = floatToHoursMinutes(floatValue);
 
-        return DateTime.fromObject(
-            { hour: hours, minute: minutes },
+        const nextDay = Number(hours) >= 24;
+        const time = DateTime.fromObject(
+            { hour: Number(hours) % 24, minute: Number(minutes) },
             { numberingSystem: "latn", zone: "default" }
         ).toFormat("h:mm a");
+        return nextDay ? `${time} (${_t("next day")})` : time;
     }
 
     onCharHoursClick(ev) {
@@ -61,6 +65,7 @@ export class FloatTimeSelectionField extends FloatTimeField {
         this.popover.open(ev.currentTarget, {
             timeValues: this.timeValues,
             onTimeChange: this.onTimeChange.bind(this),
+            maxHour: this.props.maxHour,
         });
         setTimeout(() => {
             this.inputFloatTimeRef()?.focus(); // focus on the input rather than the popover
@@ -101,6 +106,14 @@ export class FloatTimeSelectionField extends FloatTimeField {
 export const charHours = {
     ...floatTimeField,
     component: FloatTimeSelectionField,
+    supportedOptions: [
+        ...floatTimeField.supportedOptions,
+        { label: _t("Maximum hour"), name: "max_hour", type: "integer" },
+    ],
+    extractProps: ({ options }) => ({
+        ...floatTimeField.extractProps({ options }),
+        maxHour: Number(options.max_hour ?? 23),
+    }),
 };
 
 registry.category("fields").add("float_time_selection", charHours);
