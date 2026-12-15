@@ -1,4 +1,3 @@
-import { CalendarEventQuickCreateFormViewDialog } from "@calendar/views/calendar_form/calendar_event_quick_create";
 import { findDatetimes } from "@calendar/core/web/message_datetime/message_datetime_parser";
 import { Message } from "@mail/core/common/message";
 import { isBlock } from "@html_editor/utils/blocks";
@@ -47,7 +46,8 @@ function collectTextRuns(node, runs = [[]]) {
     return runs;
 }
 
-async function openEventDialog(env, message, { start, stop, allDay }) {
+/** Opens the calendar on the day of the slot, with the quick create of the meeting. */
+async function openCalendar(env, message, { start, stop, allDay }) {
     if (!stop && !allDay) {
         // the server defaults the stop on now, not on the start
         const hours = await env.services.orm.call("calendar.event", "get_default_duration");
@@ -60,21 +60,21 @@ async function openEventDialog(env, message, { start, stop, allDay }) {
     // checks the recipients of a posted message, not those of an incoming email
     const recipients = message.message_type === "comment" ? message.partner_ids : [];
     const partnerIds = [user.partnerId, message.author_id?.id, ...recipients.map(({ id }) => id)];
-    env.services.dialog.add(CalendarEventQuickCreateFormViewDialog, {
-        resModel: "calendar.event",
-        title: _t("New Event"),
-        size: "md",
-        context: {
-            form_view_ref: "calendar.view_calendar_event_form_quick_create",
-            default_name: thread.displayName,
-            default_allday: allDay,
-            default_start: serialize(start),
-            default_stop: serialize(stop ?? start),
-            default_partner_ids: [...new Set(partnerIds.filter(Boolean))],
-            ...(isRecord && { default_res_model: thread.model, default_res_id: thread.id }),
-        },
-        // shows the meeting activity the event created on the record
-        onRecordSaved: () => isRecord && thread.fetchThreadData(["activities"]),
+    const quickCreateContext = {
+        default_name: thread.displayName,
+        default_allday: allDay,
+        default_start: serialize(start),
+        default_stop: serialize(stop ?? start),
+        default_partner_ids: [...new Set(partnerIds.filter(Boolean))],
+        ...(isRecord && { default_res_model: thread.model, default_res_id: thread.id }),
+        // saving brings the user back to the message
+        return_to_parent_breadcrumb: true,
+    };
+    // the calendar is in the reader's timezone, where an all day event keeps its day
+    const date = start.setZone("default", { keepLocalTime: allDay }).startOf("day");
+    // in the state, not the action context: it applies once, not to the next events created
+    await env.services.action.doAction("calendar.action_calendar_event", {
+        props: { state: { date, quickCreateContext } },
     });
 }
 
@@ -110,7 +110,7 @@ function wrapDatetimes(bodyEl, env, message) {
             // the author's timezone is fetched on the first hover, so the tooltip and dialog use it
             const getZonedSlot = () => (slot.zoned ??= authorSlot(message, slot));
             wrapSlot(textNodes, slot, slotTitle(slot), {
-                onClick: async () => openEventDialog(env, message, await getZonedSlot()),
+                onClick: async () => openCalendar(env, message, await getZonedSlot()),
                 onMouseenter: async (el) => (el.title = slotTitle(await getZonedSlot())),
             });
         }
@@ -134,7 +134,7 @@ function wrapSlot(textNodes, { index, length }, title, { onClick, onMouseenter }
         // Inline styles also apply inside email bodies' shadow DOM.
         buttonEl.style.cssText =
             "padding: 0; border: 0; background: none; color: inherit; font: inherit;" +
-            "text-decoration: underline; cursor: pointer;";
+            "text-decoration: underline var(--link-color); text-underline-offset: 3px; cursor: pointer;";
         buttonEl.title = title;
         textNode.splitText(offset + trimmed.length);
         buttonEl.append(textNode.splitText(offset));

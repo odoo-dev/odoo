@@ -61,8 +61,6 @@ export class CalendarEventQuickCreateFormController extends CalendarEventFormCon
                 additionalContext: {
                     ...this.props.context,
                     ...this.getFullEventContext(),
-                    // the quick create form may have been opened by its ref, not the full form
-                    form_view_ref: undefined,
                 },
             }
         );

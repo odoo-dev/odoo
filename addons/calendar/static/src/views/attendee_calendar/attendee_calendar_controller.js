@@ -6,7 +6,7 @@ import { useArchiveOrUnlinkCalendarEvent } from "@calendar/views/hooks";
 import { useSetupAction } from "@web/search/action_hook";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
-import { onWillStart } from "@odoo/owl";
+import { onMounted, onWillStart } from "@odoo/owl";
 import { CalendarEventQuickCreateFormViewDialog } from "@calendar/views/calendar_form/calendar_event_quick_create";
 
 const { DateTime } = luxon;
@@ -29,6 +29,21 @@ export class AttendeeCalendarController extends CalendarController {
         });
         onWillStart(async () => {
             this.isSystemUser = await user.hasGroup("base.group_system");
+        });
+        onMounted(() => {
+            const { quickCreateContext } = this.props.state ?? {};
+            if (quickCreateContext && this.model.canCreate) {
+                this.openQuickCreate(quickCreateContext);
+            }
+        });
+    }
+
+    /** Opens the quick create with the given default values, e.g. from a date in a message. */
+    openQuickCreate(context) {
+        const props = this.getQuickCreateFormViewProps({ start: this.date });
+        this.displayDialog(this.constructor.components.QuickCreateFormView, {
+            ...props,
+            context: { ...props.context, ...context },
         });
     }
 
