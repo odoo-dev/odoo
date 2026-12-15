@@ -90,7 +90,7 @@ test("test_click_all_orders_keep_customer: all orders keeps the selected custome
     await Utils.checkSelectedCustomer(partner.name);
     await Utils.clickPartnerButton();
     await contains(
-        `.partner-info:contains("${partner.name}") button:has([data-icon='menu'])`
+        `.partner-info:contains("${partner.name}") button:has([data-icon='more_vert'])`
     ).click();
     await animationFrame();
     await contains('.dropdown-item:contains("All Orders")').click();
@@ -325,7 +325,7 @@ test("customer_display_shows_qr_popup: customer display QR code popup", async ()
     await setupAndMountPosApp();
 
     await contains(
-        ".pos-leftheader button:has([data-icon='menu']), .pos-topheader button:has([data-icon='menu'])"
+        ".pos-leftheader button:has([data-icon='more_vert']), .pos-topheader button:has([data-icon='menu'])"
     ).click();
     await animationFrame();
 

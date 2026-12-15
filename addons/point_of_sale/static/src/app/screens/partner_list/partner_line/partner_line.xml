@@ -1,93 +1,85 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
 
+    <t t-name="point_of_sale.PartnerLineText">
+        <t t-foreach="this.splitMatch(text)" t-as="part" t-key="part_index">
+            <mark t-if="part.match" t-out="part.text"/>
+            <t t-else="" t-out="part.text"/>
+        </t>
+    </t>
+
     <t t-name="point_of_sale.PartnerLine">
-        <t t-if="this.ui.isSmall()">
-            <div class="partner-info d-flex flex-column p-1 border-bottom" role="button" t-att-class="{'selected': this.props.isSelected}" t-att-data-id="this.props.partner.id"
-                t-on-click="() => this.props.onClickPartner(this.props.partner)">
-                <div class="d-flex justify-content-between align-items-center p-1">
-                    <div>
-                        <b t-out="this.props.partner.name or ''" />
-                        <div class="company-field text-bg-muted" t-out="this.props.partner.parent_name or ''" />
-                    </div>
-                    <div t-if="this.pos.accessRight.canEditDetails" class="d-flex justify-content-between align-items-center">
-                        <div class="partner-line-balance-mobile" t-if="this.props.isBalanceDisplayed" />
-                        <Dropdown t-if="this.dropdown.isOpen" state="this.dropdown">
-                            <button aria-label="More options" class="btn btn-ligth oi" data-icon="menu"/>
-                            <t t-set-slot="content">
-                                <DropdownItem onSelected="() => this.props.onClickEdit(this.props.partner)">
-                                    Edit Details
-                                </DropdownItem>
-                                <DropdownItem onSelected="() => this.props.onClickOrders(this.props.partner)">
-                                    All Orders
-                                </DropdownItem>
-                            </t>
-                        </Dropdown>
-                        <button aria-label="More options" t-else="" class="btn btn-ligth oi dropdown o-dropdown dropdown-toggle" data-icon="menu" t-on-click.stop="() => this.dropdown.open()"/>
-                    </div>
+        <t t-set="partner" t-value="this.props.partner"/>
+        <t t-set="color" t-value="this.getAvatarColor()"/>
+        <div class="partner-line partner-info" role="button" tabindex="0"
+            t-att-class="{'selected': this.props.isSelected}" t-att-data-id="partner.id" t-att-aria-pressed="this.props.isSelected ? 'true' : 'false'"
+            t-on-click="() => this.props.onClickPartner(partner)" t-on-keydown="(ev) => this.onKeydown(ev)">
+            <div class="partner-line-avatar position-relative d-flex align-items-center justify-content-center fw-bold"
+                t-att-class="partner.is_company ? 'rounded-3' : 'rounded-circle'"
+                t-attf-style="background-color: var(--o-colors-bg-subtle-{{color}}); color: var(--o-colors-text-emphasis-{{color}});">
+                <i t-if="partner.is_company" class="oi" data-icon="business" role="img" aria-hidden="true"/>
+                <span t-else="" t-out="this.getInitials()"/>
+                <span t-if="this.props.isSelected" class="partner-line-check position-absolute d-flex align-items-center justify-content-center rounded-circle">
+                    <i class="oi" data-icon="check" role="img" aria-hidden="true"/>
+                </span>
+            </div>
+            <div class="partner-line-name min-w-0">
+                <b class="d-block text-truncate"><t t-set="text" t-value="partner.name or ''"/><t t-call="point_of_sale.PartnerLineText"/></b>
+                <div class="company-field small text-muted text-truncate">
+                    <t t-if="partner.parent_name" t-out="partner.parent_name"/>
+                    <t t-elif="partner.is_company">Company</t>
+                    <t t-else="">Individual</t>
                 </div>
-                <div class="partner-line-adress p-1" t-if="this.props.partner.address" t-out="this.props.partner.address" />
-                <div class="partner-line-email p-1">
-                    <div class="mb-1" t-if="this.props.partner.phone">
-                        <i class="oi oi-fw oi-filled me-2" data-icon="phone" /><t t-out="this.props.partner.phone" />
-                    </div>
-                    <div t-if="this.props.partner.email" class="email-field mb-1 d-flex align-items-start">
-                        <i class="oi oi-fw me-2 lh-base flex-shrink-0" data-icon="send" /><t t-out="this.props.partner.email" />
-                    </div>
-                </div>
-                <div class="p-1">
-                    <button t-if="this.props.isSelected" t-on-click.stop="this.props.onClickUnselect" class="unselect-tag-mobile d-inline-block d-lg-none btn btn-light border">
-                        <i class="oi me-1" data-icon="close"></i>
-                        <span>UNSELECT</span>
-                    </button>
+                <div t-if="partner.phone" class="partner-line-phone small text-muted text-truncate d-lg-none">
+                    <t t-set="text" t-value="partner.phone"/><t t-call="point_of_sale.PartnerLineText"/>
                 </div>
             </div>
-        </t>
-        <t t-else="">
-            <tr class="partner-line partner-info" role="button" t-att-class="{'selected': this.props.isSelected}" t-att-data-id="this.props.partner.id"
-                t-on-click="() => this.props.onClickPartner(this.props.partner)">
-                <td class="text-break w-25">
-                    <b t-out="this.props.partner.name or ''" />
-                    <div class="company-field text-bg-muted" t-out="this.props.partner.parent_name or ''" />
-                </td>
-                <td class="text-break w-25">
-                    <div class="partner-line-adress" t-if="this.props.partner.address" t-out="this.props.partner.address" />
-                </td>
-                <td class="partner-line-email w-100">
-                    <div t-if="this.props.partner.phone">
-                        <i class="oi oi-fw oi-filled me-2" data-icon="phone"/><t t-out="this.props.partner.phone"/>
-                    </div>
-                    <div t-if="this.props.partner.email" class="email-field d-flex align-items-start">
-                        <i class="oi oi-fw me-2 lh-base flex-shrink-0" data-icon="send"/><span class="text-break" t-out="this.props.partner.email" />
-                    </div>
-                </td>
-                <td class="partner-line-balance" t-if="this.props.isBalanceDisplayed"></td>
-                <td class="edit-partner-button-cell align-middle pe-0">
-                    <button t-if="this.props.isSelected" t-on-click.stop="this.props.onClickUnselect" class="unselect-tag fs-5 btn btn-light lh-lg border d-inline-flex align-items-center">
-                        <i class="oi me-1" data-icon="close"></i>
-                        <span>UNSELECT</span>
+            <div class="partner-line-email small text-muted min-w-0 d-none d-lg-block">
+                <div t-if="partner.phone" class="text-truncate">
+                    <t t-set="text" t-value="partner.phone"/><t t-call="point_of_sale.PartnerLineText"/>
+                </div>
+                <div t-if="partner.email" class="email-field text-truncate" t-att-title="partner.email">
+                    <t t-set="text" t-value="partner.email"/><t t-call="point_of_sale.PartnerLineText"/>
+                </div>
+            </div>
+            <div class="small text-muted min-w-0 d-none d-lg-block">
+                <div t-if="partner.address" class="partner-line-adress partner-line-clamp" t-att-title="partner.address" t-out="partner.address"/>
+            </div>
+            <div t-if="this.props.isBalanceDisplayed" class="partner-line-balance d-flex flex-wrap gap-1"/>
+            <div class="edit-partner-button-cell d-flex align-items-center justify-content-end gap-1">
+                <t t-if="this.pos.accessRight.canEditDetails">
+                    <button class="partner-line-quick btn btn-link text-body d-none d-lg-inline-flex" title="Edit Details" aria-label="Edit Details"
+                        t-on-click.stop="() => this.props.onClickEdit(partner)">
+                        <i class="oi oi-fw" data-icon="edit" role="img" aria-hidden="true"/>
                     </button>
-                </td>
-                <td t-if="this.pos.accessRight.canEditDetails" class="edit-partner-button-cell align-middle">
+                    <button class="partner-line-quick btn btn-link text-body d-none d-lg-inline-flex" title="All Orders" aria-label="All Orders"
+                        t-on-click.stop="() => this.props.onClickOrders(partner)">
+                        <i class="oi oi-fw" data-icon="shopping_bag" role="img" aria-hidden="true"/>
+                    </button>
+                </t>
+                <button t-if="this.props.isSelected" t-on-click.stop="this.props.onClickUnselect" class="unselect-tag btn btn-link text-body" title="Unselect" aria-label="Unselect">
+                    <i class="oi oi-fw" data-icon="close" role="img" aria-hidden="true"/>
+                </button>
+                <t t-if="this.pos.accessRight.canEditDetails">
                     <Dropdown t-if="this.dropdown.isOpen" state="this.dropdown">
-                        <button aria-label="More options" class="btn btn-light btn-lg lh-lg border float-end">
-                            <i class="oi oi-fw" data-icon="menu"/>
+                        <button aria-label="More options" title="More options" class="btn btn-link text-body">
+                            <i class="oi oi-fw" data-icon="more_vert" role="img" aria-hidden="true"/>
                         </button>
                         <t t-set-slot="content">
-                            <DropdownItem onSelected="() => this.props.onClickEdit(this.props.partner)">
+                            <DropdownItem onSelected="() => this.props.onClickEdit(partner)">
                                 Edit Details
                             </DropdownItem>
-                            <DropdownItem onSelected="() => this.props.onClickOrders(this.props.partner)">
+                            <DropdownItem onSelected="() => this.props.onClickOrders(partner)">
                                 All Orders
                             </DropdownItem>
                         </t>
                     </Dropdown>
-                    <button aria-label="More options" t-else="" class="btn btn-light btn-lg lh-lg border float-end dropdown o-dropdown dropdown-toggle" t-on-click.stop="() => this.dropdown.open()">
-                        <i class="oi oi-fw" data-icon="menu"/>
+                    <button t-else="" aria-label="More options" title="More options" class="btn btn-link text-body dropdown o-dropdown dropdown-toggle" t-on-click.stop="() => this.dropdown.open()">
+                        <i class="oi oi-fw" data-icon="more_vert" role="img" aria-hidden="true"/>
                     </button>
-                </td>
-            </tr>
-        </t>
+                </t>
+            </div>
+        </div>
     </t>
 
 </templates>

@@ -66,7 +66,7 @@ export function settleCustomerAccount(
 ) {
     const steps = [
         {
-            trigger: `tr:contains(${partner}) .partner-due:contains(${dueAmount})`,
+            trigger: `.partner-line:contains(${partner}) .partner-due:contains(${dueAmount})`,
         },
         clickPartnerOptions(`${partner}`),
     ];

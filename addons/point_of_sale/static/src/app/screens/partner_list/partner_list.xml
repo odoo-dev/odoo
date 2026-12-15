@@ -4,70 +4,97 @@
     <t t-name="point_of_sale.PartnerList">
         <Dialog bodyClass="'partner-list'" modalRef="this.modalRef" contentClass="'h-100'">
             <t t-set-slot="header">
-                <button t-if="!this.ui.isSmall() and this.pos.accessRight.canEditDetails" class="btn btn-primary btn-lg lh-lg me-2" role="img" aria-label="Add a customer"
-                        t-on-click="() => this.editPartner()"
-                        title="Add a customer">
-                Create 
-                </button>
-                <h4 class="modal-title fs-4">Choose Customer</h4>
+                <h4 class="modal-title fs-4 me-3">Choose Customer</h4>
                 <Input tModel="[this.state, 'query']"
-                    class="'ms-auto'"
+                    class="'partner-list-search ms-auto'"
                     isSmall="this.ui.isSmall()"
-                    placeholder.translate="Search Customers..."
+                    placeholder.translate="Name, phone, email or VAT"
                     icon="'search'"
                     t-on-enter="() => this.searchPartner()"
                     autofocus="true"
                     debounceMillis="300"
                     getRef.bind="(ref) => this.searchInputRef = ref" />
+                <button t-if="!this.ui.isSmall() and this.pos.accessRight.canEditDetails" class="btn btn-primary btn-lg lh-lg ms-2" aria-label="Add a customer"
+                        t-on-click="() => this.editPartner()"
+                        title="Add a customer">
+                    <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Create
+                </button>
             </t>
             <t t-set="initialPartners" t-value="this.getPartners(this.initialPartners, this.state.displayLimit)"/>
             <t t-set="loadedPartners" t-value="this.getPartners(this.state.loadedPartners)"/>
             <t t-set="nbrPartners" t-value="initialPartners.length + loadedPartners.length"/>
+            <t t-set="selectedId" t-value="this.props.partner?.id"/>
+            <t t-set="currentPartner" t-value="selectedId and (initialPartners.find((p) => p.id === selectedId) or loadedPartners.find((p) => p.id === selectedId))"/>
             <div class="h-100" t-att-class="{'d-flex justify-content-center align-items-center text-center': !nbrPartners}">
-                <table t-if="nbrPartners" class="table table-hover">
-                    <tbody class="h-100">
+                <div t-if="nbrPartners" class="partner-list-content" t-att-class="{'partner-list-with-balance': this.isBalanceDisplayed}">
+                    <div class="partner-list-columns d-none d-lg-grid">
+                        <span/>
+                        <span>Customer</span>
+                        <span>Contact</span>
+                        <span>Address</span>
+                        <span><t t-if="this.isBalanceDisplayed">Balance</t></span>
+                    </div>
+                    <t t-if="currentPartner">
+                        <div class="partner-list-section">Current customer</div>
+                        <div class="partner-list-group">
+                            <t t-set="partner" t-value="currentPartner"/>
+                            <t t-call="point_of_sale.PartnerListLine"/>
+                        </div>
+                    </t>
+                    <div t-if="nbrPartners gt (currentPartner ? 1 : 0)" class="partner-list-section">
+                        <t t-if="this.state.query">Matches</t>
+                        <t t-else="">All customers</t>
+                    </div>
+                    <div class="partner-list-group">
                         <t t-foreach="initialPartners" t-as="partner" t-key="partner.id">
-                            <PartnerLine
-                                close="this.props.close"
-                                partner="partner"
-                                isSelected="this.props.partner?.id === partner.id"
-                                isBalanceDisplayed="this.isBalanceDisplayed"
-                                onClickEdit.bind="(p) => this.editPartner(p)"
-                                onClickUnselect.bind="() => this.clickPartner()"
-                                onClickOrders.bind="(p) => this.goToOrders(p)"
-                                onClickPartner.bind="this.clickPartner"/>
+                            <t t-if="partner.id !== selectedId" t-call="point_of_sale.PartnerListLine"/>
                         </t>
                         <t t-foreach="loadedPartners" t-as="partner" t-key="partner.id">
-                            <PartnerLine
-                                close="this.props.close"
-                                partner="partner"
-                                isSelected="this.props.partner?.id === partner.id"
-                                isBalanceDisplayed="this.isBalanceDisplayed"
-                                onClickEdit.bind="(p) => this.editPartner(p)"
-                                onClickUnselect.bind="() => this.clickPartner()"
-                                onClickOrders.bind="(p) => this.goToOrders(p)"
-                                onClickPartner.bind="this.clickPartner"/>
+                            <t t-if="partner.id !== selectedId" t-call="point_of_sale.PartnerListLine"/>
                         </t>
-                    </tbody>
-                </table>
-                <div t-else="" t-att-class="{'p-4': this.ui.isSmall()}">
-                    <div class="text-muted">
-                        <i class="oi oi-filled oi-3x" data-icon="group"></i>
-                        <p class="mt-3 fs-4 text-dark">No customers found, press <strong>Enter</strong> to load more.</p>
                     </div>
+                </div>
+                <div t-else="" class="d-flex flex-column align-items-center gap-3 p-4">
+                    <div class="partner-list-empty-icon d-flex align-items-center justify-content-center rounded-circle bg-view text-muted">
+                        <i class="oi oi-filled oi-2x" data-icon="group" role="img" aria-hidden="true"/>
+                    </div>
+                    <div>
+                        <p class="mb-1 fs-4 fw-bold">No customers found</p>
+                        <p class="mb-0 text-muted">Press <kbd>Enter</kbd> to search all customers.</p>
+                    </div>
+                    <button t-if="this.state.query and this.pos.accessRight.canEditDetails" class="btn btn-primary" t-on-click="() => this.editPartner()">
+                        <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>
+                        Create "<t t-out="this.state.query"/>"
+                    </button>
                 </div>
             </div>
             <t t-set-slot="footer">
-                <div class="d-flex flex-row gap-2 w-100">
+                <div class="d-flex flex-row align-items-center gap-2 w-100">
+                    <span t-if="!this.ui.isSmall() and nbrPartners" class="partner-list-count text-muted me-auto">
+                        Showing <b t-out="nbrPartners"/> customers. Press <kbd>Enter</kbd> to search all customers.
+                    </span>
                     <button t-if="this.ui.isSmall() and this.pos.accessRight.canEditDetails" class="btn btn-primary flex-fill" role="img" aria-label="Add a customer"
                         t-on-click="() => this.editPartner()"
                         title="Add a customer">
                     New 
                     </button>
-                    <button class="btn btn-secondary flex-fill" t-on-click="() => this.clickPartner(this.props.partner)">Discard</button>
+                    <button class="btn btn-secondary" t-att-class="{'flex-fill': this.ui.isSmall() or !nbrPartners}" t-on-click="() => this.clickPartner(this.props.partner)">Discard</button>
                 </div>
             </t>
         </Dialog>
+    </t>
+
+    <t t-name="point_of_sale.PartnerListLine">
+        <PartnerLine
+            close="this.props.close"
+            partner="partner"
+            isSelected="selectedId === partner.id"
+            isBalanceDisplayed="this.isBalanceDisplayed"
+            highlight="this.state.query"
+            onClickEdit.bind="(p) => this.editPartner(p)"
+            onClickUnselect.bind="() => this.clickPartner()"
+            onClickOrders.bind="(p) => this.goToOrders(p)"
+            onClickPartner.bind="this.clickPartner"/>
     </t>
 
 </templates>
