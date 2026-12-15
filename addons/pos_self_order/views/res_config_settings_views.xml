@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <block id="restaurant_section" position="after">
                 <block title="Mobile self-order &amp; Kiosk" id="self_ordering_section">
-                    <setting string="QR menu &amp; Kiosk activation" help="Let your customers order using their mobile or a kiosk.">a
+                    <setting string="QR menu &amp; Kiosk activation" help="Let your customers order using their mobile or a kiosk.">
                         <div class="content-group row">
                             <label for="pos_self_ordering_mode" class="col-lg-4" string="Self Ordering"/>
                             <field name="pos_self_ordering_mode" invisible="not pos_config_id"/>

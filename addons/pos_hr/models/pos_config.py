@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import models, fields, api
+from odoo import Command, api, fields, models
 from odoo.fields import Domain
 
 _POS_ROLE_FIELDS = (
@@ -39,29 +39,26 @@ class PosConfig(models.Model):
     )
 
     def write(self, vals):
-        sudo_fields = ('restrictive_employee_ids', 'cashier_employee_ids', 'manager_employee_ids', 'supervised_employee_ids')
         res = True
-
-        preserve_current_advanced = 'manager_employee_ids' not in vals
+        preserve_current_managers = 'manager_employee_ids' not in vals
         pos_manager_group = self.env.ref('point_of_sale.group_pos_manager').sudo()
         for config in self:
-            config_vals = dict(vals, manager_employee_ids=list(vals.get('manager_employee_ids', [])))
             group_users = pos_manager_group.with_company(config.company_id).user_ids.filtered(
                 lambda u: config.company_id in u.company_ids
             )
-            allowed_employees = group_users.employee_id
-            if not allowed_employees and group_users:
-                target_user = group_users.with_company(config.company_id).filtered(lambda user: not user.employee_id).sorted()[0]
-                target_user.action_create_employee()
-                allowed_employees = target_user.employee_id
+            manager_employees = group_users.employee_id
+            if not manager_employees and group_users:
+                manager_employees = group_users.sorted()[0].action_create_employee()
+            if preserve_current_managers:
+                manager_employees |= config.manager_employee_ids
 
-            if preserve_current_advanced:
-                allowed_employees |= config.manager_employee_ids
-            config_vals['manager_employee_ids'] += [(4, emp.id) for emp in allowed_employees]
-            sudo_vals = {
+            config_vals = dict(vals, manager_employee_ids=[
+                *vals.get('manager_employee_ids', []),
+                *(Command.link(employee.id) for employee in manager_employees),
+            ])
+            sudo_vals = {} if self.env.su else {
                 field_name: config_vals.pop(field_name)
-                for field_name in sudo_fields
-                if not config.env.su
+                for field_name in _POS_ROLE_FIELDS
                 if isinstance(config_vals.get(field_name), list)
                 if all(isinstance(cmd, (list, tuple)) for cmd in config_vals[field_name])
             }

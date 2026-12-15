@@ -42,9 +42,8 @@ class PosConfig(models.Model):
 
     def _get_special_products(self):
         res = super()._get_special_products()
-        return res | self.env['pos.config'].search([]).mapped(
-            lambda config: config.down_payment_product_id | config.default_product_id
-        )
+        configs = self.env['pos.config'].search([])
+        return res | configs.down_payment_product_id | configs.default_product_id
 
     def _init_column_default_products(self):
         category_id = (self.env.ref('product.product_category_services', raise_if_not_found=False) or self.env['product.category']).id
@@ -66,7 +65,7 @@ class PosConfig(models.Model):
             })
             xmlids_needed.append('default_downpayment_product')
 
-        if not self.env.ref('pos_sale.default_sol_product', raise_if_not_found=False):
+        if not self._get_default_sol_product():
             to_create.append({
                 'name': 'Default Product (POS)',
                 'available_in_pos': False,

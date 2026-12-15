@@ -17,8 +17,6 @@ class ResConfigSettings(models.TransientModel):
     pos_self_ordering_available_language_ids = fields.Many2many(related="pos_config_id.self_ordering_available_language_ids", readonly=False)
     pos_self_ordering_image_home_ids = fields.Many2many(related="pos_config_id.self_ordering_image_home_ids", readonly=False)
     pos_self_ordering_image_background_ids = fields.Many2many(related="pos_config_id.self_ordering_image_background_ids", readonly=False)
-    pos_self_ordering_image_brand = fields.Image(related="pos_config_id.self_ordering_image_brand", readonly=False)
-    pos_self_ordering_image_brand_name = fields.Char(related="pos_config_id.self_ordering_image_brand_name", readonly=False)
     pos_self_ordering_pay_after = fields.Selection(related="pos_config_id.self_ordering_pay_after", readonly=False, required=True)
     pos_self_ordering_default_user_id = fields.Many2one(related="pos_config_id.self_ordering_default_user_id", readonly=False)
     pos_self_ordering_primary_color = fields.Char(related="pos_config_id.self_ordering_primary_color", readonly=False)
@@ -26,10 +24,9 @@ class ResConfigSettings(models.TransientModel):
     @api.onchange("pos_self_ordering_default_user_id")
     def _onchange_default_user(self):
         self.ensure_one()
-        if self.pos_self_ordering_default_user_id and self.pos_self_ordering_mode == 'mobile':
-            user = self.pos_self_ordering_default_user_id
-            if not (user.has_group("point_of_sale.group_pos_user")
-                    or user.has_group("point_of_sale.group_pos_manager")):
+        user = self.pos_self_ordering_default_user_id
+        if user and self.pos_self_ordering_mode == 'mobile':
+            if not user.has_group("point_of_sale.group_pos_user"):
                 raise ValidationError(_("The user must be a POS user"))
 
     @api.onchange("pos_self_ordering_service_mode")
@@ -105,7 +102,8 @@ class ResConfigSettings(models.TransientModel):
         }
 
     def generate_qr_codes_zip(self):
-        if not self.pos_self_ordering_mode in ['mobile', 'consultation']:
+        self.ensure_one()
+        if self.pos_self_ordering_mode not in ['mobile', 'consultation']:
             raise ValidationError(_("QR codes can only be generated in mobile or consultation mode."))
 
         qr_images = []
@@ -152,6 +150,7 @@ class ResConfigSettings(models.TransientModel):
         # Delete previous attachments
         self.env["ir.attachment"].search([
             ("name", "=", "self_order_qr_code.zip"),
+            ("res_model", "=", self._name),
         ]).unlink()
 
         # Create an attachment with the zip
@@ -173,6 +172,7 @@ class ResConfigSettings(models.TransientModel):
         """
         Generate the data needed to print the QR codes page
         """
+        self.ensure_one()
         name = ""
         url = unquote(self.pos_config_id._get_self_order_url())
         if self.pos_self_ordering_mode == 'mobile' and self.pos_module_pos_restaurant:
@@ -221,6 +221,6 @@ class ResConfigSettings(models.TransientModel):
         super()._compute_pos_pricelist_id()
         for res_config in self:
             if res_config.pos_self_ordering_mode == 'kiosk':
-                currency_id = res_config.pos_journal_id.currency_id.id if res_config.pos_journal_id.currency_id else res_config.pos_config_id.company_id.currency_id.id
-                domain = Domain.AND([self.env['product.pricelist']._check_company_domain(res_config.pos_config_id.company_id), [('currency_id', '=', currency_id)]])
+                currency = res_config.pos_journal_id.currency_id or res_config.pos_config_id.company_id.currency_id
+                domain = Domain.AND([self.env['product.pricelist']._check_company_domain(res_config.pos_config_id.company_id), [('currency_id', '=', currency.id)]])
                 res_config.pos_available_pricelist_ids = self.env['product.pricelist'].search(domain)

@@ -18,6 +18,7 @@ class PosConfig(models.Model):
     )
     l10n_pk_edi_pos_token = fields.Char(
         string="Shop Token",
+        groups='base.group_system',
         help="Shop Token provided by the FBR when registering your point of sale.",
     )
     l10n_pk_edi_pos_charge_service_fee = fields.Boolean(
@@ -40,7 +41,7 @@ class PosConfig(models.Model):
     def _l10n_pk_edi_pos_credentials(self):
         self.ensure_one()
         if not self.l10n_pk_edi_pos_sandbox:
-            return self.l10n_pk_edi_pos_identifier, self.l10n_pk_edi_pos_token
+            return self.l10n_pk_edi_pos_identifier, self.sudo().l10n_pk_edi_pos_token
         token = self.env['ir.config_parameter'].sudo().get_str('l10n_pk_edi_pos.sandbox_token')
         return self.l10n_pk_edi_pos_test_identifier, token
 
@@ -58,5 +59,5 @@ class PosConfig(models.Model):
         default_fee_product = self.env.ref('l10n_pk_edi_pos.product_product_fbr_service_fee', raise_if_not_found=False)
         if default_fee_product:
             products |= default_fee_product
-        configs = self.env['pos.config'].search([])
+        configs = self.env['pos.config'].search([('l10n_pk_edi_pos_service_fee_product_id', '!=', False)])
         return products | configs.l10n_pk_edi_pos_service_fee_product_id

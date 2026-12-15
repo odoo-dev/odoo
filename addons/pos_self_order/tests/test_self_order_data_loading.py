@@ -126,17 +126,6 @@ class TestSelfOrderDataLoading(SelfOrderCommonTest):
         self.assertIsInstance(config_record['_self_ordering_image_home_ids'], list,
             "'_self_ordering_image_home_ids' should be a list of IDs")
 
-    def test_load_self_data_config_self_order_pos_flag(self):
-        """_load_pos_self_data_read must inject '_self_order_pos': True into pos.config."""
-        config = self._open_self_order_config()
-        data = config.load_self_data()
-
-        config_record = data['pos.config']['records'][0]
-        self.assertIn('_self_order_pos', config_record,
-            "pos.config record should have '_self_order_pos' flag")
-        self.assertTrue(config_record['_self_order_pos'],
-            "'_self_order_pos' should be True")
-
     # -------------------------------------------------------------------------
     # _load_pos_self_data_domain: scopes pos.session to current config
     # -------------------------------------------------------------------------

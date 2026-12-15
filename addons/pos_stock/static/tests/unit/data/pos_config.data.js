@@ -6,5 +6,4 @@ PosConfig._records = PosConfig._records.map((record) => ({
     ship_later: false,
     warehouse_id: false,
     route_id: false,
-    picking_policy: "direct",
 }));

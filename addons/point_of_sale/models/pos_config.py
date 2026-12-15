@@ -169,7 +169,6 @@ class PosConfig(models.Model):
         bypass_search_access=True,
         default=lambda self: self._default_payment_methods(),
         check_company=True,
-        ondelete='restrict',
         copy=False,
     )
     company_has_template = fields.Boolean(string="Company has chart of accounts", compute="_compute_company_has_template")
@@ -215,11 +214,12 @@ class PosConfig(models.Model):
         year_2_digits = datetime.now().strftime('%y')
         return f"{year_2_digits}{device_identifier}-{self.id}-{next_number}", False
 
-    def notify_synchronisation(self, session_id, device_identifier, records={}):
+    def notify_synchronisation(self, session_id, device_identifier, records=None):
         self._notify_synchronisation(session_id, device_identifier, records)
 
-    def _notify_synchronisation(self, session_id, device_identifier, records={}, deleted_record_ids=None):
+    def _notify_synchronisation(self, session_id, device_identifier, records=None, deleted_record_ids=None):
         self.ensure_one()
+        records = records or {}
         models = []
         search_params = {}
 
@@ -267,7 +267,8 @@ class PosConfig(models.Model):
         self.ensure_one()
         return Domain('config_id', 'in', (self | self.trusted_config_ids).ids)
 
-    def read_config_open_orders(self, domain, record_ids=[]):
+    def read_config_open_orders(self, domain, record_ids=None):
+        record_ids = record_ids or {}
         delete_record_ids = {}
         dynamic_records = {}
 
@@ -338,7 +339,7 @@ class PosConfig(models.Model):
 
         if not record['use_pricelist']:
             record['pricelist_id'] = False
-        record['_IS_VAT'] = self.env.company.country_id.id in self.env.ref("base.europe").country_ids.ids
+        record['_IS_VAT'] = self.env.company.country_id in self.env.ref("base.europe").country_ids
         return read_records
 
     @api.depends('company_id', 'use_custom_receipt_info', 'company_id.logo', 'company_id.phone', 'company_id.street', 'company_id.city',
@@ -355,7 +356,7 @@ class PosConfig(models.Model):
     @api.depends('payment_method_ids')
     def _compute_fast_payment_method_ids(self):
         for config in self:
-            config.fast_payment_method_ids = config.fast_payment_method_ids.filtered(lambda pm: pm.id in config.payment_method_ids.ids)
+            config.fast_payment_method_ids &= config.payment_method_ids
             if not config.fast_payment_method_ids:
                 config.use_fast_payment = False
 
@@ -388,10 +389,12 @@ class PosConfig(models.Model):
         """
         If there is an open session, store it to current_session_id / current_session_state / current_user_id / pos_session_duration / has_active_session.
         """
-        self.session_ids.fetch(["state"])
+        opened_sessions_by_config = self.env['pos.session'].search_fetch(
+            [('config_id', 'in', self._origin.ids), ('state', '!=', 'closed')],
+            ['config_id', 'state', 'user_id', 'start_at'],
+        ).grouped('config_id')
         for pos_config in self:
-            opened_sessions = pos_config.session_ids.filtered(lambda s: s.state != 'closed')
-            # sessions ordered by id desc
+            opened_sessions = opened_sessions_by_config.get(pos_config._origin, self.env['pos.session'])
             session = opened_sessions[:1]
             pos_config.has_active_session = bool(opened_sessions.filtered(lambda s: s.state != 'opening_control'))
             pos_config.current_session_id = session
@@ -509,32 +512,16 @@ class PosConfig(models.Model):
 
         return statistics
 
-    @api.depends('session_ids', 'session_ids.stop_at')
+    @api.depends('session_ids', 'session_ids.state', 'session_ids.stop_at')
     def _compute_last_session(self):
-        PosSession = self.env['pos.session']
+        last_closing_by_config = dict(self.env['pos.session']._read_group(
+            [('config_id', 'in', self._origin.ids), ('state', '=', 'closed')],
+            ['config_id'],
+            ['stop_at:max'],
+        ))
         for pos_config in self:
-            session = PosSession.search(
-                [('config_id', '=', pos_config.id), ('state', '=', 'closed')],
-                order="stop_at desc", limit=1)
-            if session:
-                pos_config.last_session_closing_date = session.stop_at.astimezone(self.env.tz).date()
-            else:
-                pos_config.last_session_closing_date = False
-
-    # def action_cash_bank_statement(self):
-    #     self.ensure_one()
-    #     cash_method = self._get_cash_payment_method()
-    #     statement = cash_method.account_bank_statement_id
-    #     if not statement:
-    #         raise UserError(_("The cash payment method must have a linked bank statement to open the cash control."))
-    #     return {
-    #         'name': _('Cash Control - %s', self.name),
-    #         'type': 'ir.actions.act_window',
-    #         'res_model': 'account.bank.statement',
-    #         'view_mode': 'form',
-    #         'res_id': statement.id,
-    #         'target': 'current',
-    #     }
+            stop_at = last_closing_by_config.get(pos_config._origin)
+            pos_config.last_session_closing_date = stop_at.astimezone(self.env.tz).date() if stop_at else False
 
     @api.constrains('payment_method_ids')
     def _check_payment_methods(self):
@@ -567,10 +554,11 @@ class PosConfig(models.Model):
                 ))
 
     def _check_profit_loss_cash_journal(self):
-        if self.cash_control and self.payment_method_ids:
-            for method in self.payment_method_ids:
-                if method.type == 'cash' and (not method.journal_id.loss_account_id or not method.journal_id.profit_account_id):
-                    raise ValidationError(_("You need a loss and profit account on your cash journal."))
+        if any(
+            pm.type == 'cash' and not (pm.journal_id.loss_account_id and pm.journal_id.profit_account_id)
+            for pm in self.payment_method_ids
+        ):
+            raise ValidationError(_("You need a profit and loss account on your cash journal."))
 
     @api.constrains('pricelist_id', 'use_pricelist', 'available_pricelist_ids', 'journal_id', 'payment_method_ids')
     def _check_currencies(self):
@@ -583,7 +571,7 @@ class PosConfig(models.Model):
                 if pm.journal_id and pm.journal_id.currency_id and pm.journal_id.currency_id != config.currency_id:
                     raise ValidationError(_("All payment methods must be in the same currency as the Sales Journal or the company currency if that is not set."))
 
-            if config.use_pricelist and any(config.available_pricelist_ids.mapped(lambda pricelist: pricelist.currency_id != config.currency_id)):
+            if config.use_pricelist and any(pricelist.currency_id != config.currency_id for pricelist in config.available_pricelist_ids):
                 raise ValidationError(_("All available pricelists must be in the same currency as the company or"
                                         " as the Sales Journal set on this point of sale if you use"
                                         " the Accounting application."))
@@ -606,7 +594,7 @@ class PosConfig(models.Model):
     @api.constrains('company_id', 'available_pricelist_ids')
     def _check_companies(self):
         for config in self:
-            if any(pricelist.company_id.id not in [False, config.company_id.id] for pricelist in config.available_pricelist_ids):
+            if any(pricelist.company_id and pricelist.company_id != config.company_id for pricelist in config.available_pricelist_ids):
                 raise ValidationError(_("The selected pricelists must belong to no company or the company of the point of sale."))
 
     def _check_company_has_template(self):
@@ -676,7 +664,7 @@ class PosConfig(models.Model):
         pos_configs = super().create(vals_list)
         pos_configs._create_sequences()
         pos_configs._check_modules_to_install()
-        # pos_configs._check_groups_implied()
+        pos_configs._check_groups_implied()
         # If you plan to add something after this, use a new environment. The one above is no longer valid after the modules install.
         return pos_configs
 
@@ -752,10 +740,7 @@ class PosConfig(models.Model):
         vals = self._keep_new_vals(vals)
 
         if 'payment_method_ids' in vals:
-            for config in self:
-                opened_session = config.session_ids.filtered(lambda s: s.state != 'closed')
-                if not opened_session:
-                    continue
+            for config in self.filtered('current_session_id'):
                 new_ids = set(config._fields['payment_method_ids'].convert_to_cache(vals['payment_method_ids'], config))
                 removed_pms = config.payment_method_ids.filtered(lambda pm: pm.id not in new_ids)
                 if removed_pms:
@@ -765,8 +750,7 @@ class PosConfig(models.Model):
                         config=config.name,
                     ))
 
-        opened_session = self.session_ids.filtered(lambda s: s.state != 'closed')
-        if opened_session:
+        if self.current_session_id:
             forbidden_fields = []
             for key in self._get_forbidden_change_fields():
                 if key in vals:
@@ -790,7 +774,7 @@ class PosConfig(models.Model):
 
         self._set_fiscal_position()
         self._check_modules_to_install()
-        # self._check_groups_implied()
+        self._check_groups_implied()
         return result
 
     def link_category_form_pos(self, category):
@@ -820,25 +804,16 @@ class PosConfig(models.Model):
         # Only ensure one when write is from settings view.
         self.ensure_one()
 
-        fields_to_preprocess = []
-        for f in self.fields_get([]).values():
-            if f['type'] in ['many2many', 'one2many']:
-                fields_to_preprocess.append(f['name'])
+        for x2many_field in vals.keys() & self._fields.keys():
+            if self._fields[x2many_field].type not in ('many2many', 'one2many'):
+                continue
+            linked_ids = set(self[x2many_field].ids)
+            for command in vals[x2many_field]:
+                if command[0] == Command.LINK:
+                    linked_ids.discard(command[1])
 
-        for x2many_field in fields_to_preprocess:
-            if x2many_field in vals:
-                linked_ids = set(self[x2many_field].ids)
-
-                for command in vals[x2many_field]:
-                    if command[0] == 4:
-                        id = command[1]
-                        if id in linked_ids:
-                            linked_ids.remove(id)
-
-                # Remaining items in linked_ids should be unlinked.
-                unlink_commands = [Command.unlink(id) for id in linked_ids]
-
-                vals[x2many_field] = unlink_commands + vals[x2many_field]
+            # Remaining items in linked_ids should be unlinked.
+            vals[x2many_field] = [Command.unlink(id_) for id_ in linked_ids] + vals[x2many_field]
 
     def _keep_new_vals(self, vals):
         """ Keep values in vals that are different than
@@ -899,24 +874,18 @@ class PosConfig(models.Model):
                 return True
         return False
 
-    # def _check_groups_implied(self):
-    #     for pos_config in self:
-    #         for field_name in [f for f in pos_config._fields if f.startswith('group_')]:
-    #             field = pos_config._fields[field_name]
-    #             if field.type in ('boolean', 'selection') and hasattr(field, 'implied_group'):
-    #                 field_group_xmlids = getattr(field, 'group', 'base.group_user').split(',')
-    #                 field_groups = self.env['res.groups'].concat(self.env.ref(it) for it in field_group_xmlids)
-    #                 implied_group = self.env.ref(field.implied_group)
-    #                 field_groups = field_groups.filtered(lambda group: implied_group not in group.implied_ids)
-    #                 if field_groups:
-    #                     self._check_pos_manager_access()
-    #                     field_groups.sudo().write({'implied_ids': [(4, implied_group.id)]})
-
-    # def execute(self):
-    #     return {
-    #          'type': 'ir.actions.client',
-    #          'tag': 'reload',
-    #      }
+    def _check_groups_implied(self):
+        for pos_config in self:
+            for field_name in [f for f in pos_config._fields if f.startswith('group_')]:
+                field = pos_config._fields[field_name]
+                if field.type in ('boolean', 'selection') and hasattr(field, 'implied_group'):
+                    field_group_xmlids = getattr(field, 'group', 'base.group_user').split(',')
+                    field_groups = self.env['res.groups'].concat(self.env.ref(it) for it in field_group_xmlids)
+                    implied_group = self.env.ref(field.implied_group)
+                    field_groups = field_groups.filtered(lambda group: implied_group not in group.implied_ids)
+                    if field_groups:
+                        self._check_pos_manager_access()
+                        field_groups.sudo().write({'implied_ids': [(4, implied_group.id)]})
 
     # Methods to open the POS
     def _action_to_open_ui(self):
@@ -941,7 +910,7 @@ class PosConfig(models.Model):
 
     def action_open_ui(self):
         self.ensure_one()
-        if self.company_id.root_id._existing_accounting() or self.env["pos.session"].search_count([('company_id', '=', self.company_id.id)], limit=1) > 0:
+        if self.company_id.root_id._existing_accounting() or self.env["pos.session"].search_count([('company_id', '=', self.company_id.id)], limit=1):
             return self.open_ui()
         return {
             "type": "ir.actions.act_window",
@@ -1196,7 +1165,7 @@ class PosConfig(models.Model):
 
     def get_record_by_ref(self, recordRefs):
         # filters out unavailable external id
-        return [self.env.ref(record).id for record in recordRefs if self.env.ref(record, raise_if_not_found=False)]
+        return [record.id for ref in recordRefs if (record := self.env.ref(ref, raise_if_not_found=False))]
 
     def _load_product_demo_data(self, files):
         """Load the given (file, check_xmlid) product demo data pairs, skipping
@@ -1357,23 +1326,17 @@ class PosConfig(models.Model):
 
     def _get_suffixed_ref_name(self, ref_name):
         """Suffix the given ref_name with the id of the current company if it's not the main company."""
-        main_company = self.env.ref('base.main_company', raise_if_not_found=False)
-        if main_company and self.env.company.id == main_company.id:
+        if self.env.company == self.env.ref('base.main_company', raise_if_not_found=False):
             return ref_name
         return f"{ref_name}_{self.env.company.id}"
 
     @api.model
     def get_pos_kanban_view_state(self):
-        has_pos_config = bool(self.env['pos.config'].search_count(
-            self._check_company_domain(self.env.company),
-        ))
-        has_chart_template = bool(self.env.company.chart_template)
-        main_company = self.env.ref('base.main_company', raise_if_not_found=False)
         return {
-            "has_pos_config": has_pos_config,
-            "has_chart_template": has_chart_template,
-            "is_restaurant_installed": bool(self.env['ir.module.module'].search_count([('name', '=', 'pos_restaurant'), ('state', '=', 'installed')])),
-            "is_main_company": (main_company and self.env.company.id == main_company.id) or False,
+            "has_pos_config": bool(self.env['pos.config'].search_count(self._check_company_domain(self.env.company), limit=1)),
+            "has_chart_template": bool(self.env.company.chart_template),
+            "is_restaurant_installed": bool(self.env['ir.module.module'].search_count([('name', '=', 'pos_restaurant'), ('state', '=', 'installed')], limit=1)),
+            "is_main_company": self.env.company == self.env.ref('base.main_company', raise_if_not_found=False),
         }
 
     @api.model
@@ -1413,10 +1376,7 @@ class PosConfig(models.Model):
 
     def _get_cash_payment_method(self):
         self.ensure_one()
-        cash_pm = self.payment_method_ids.filtered(
-            lambda pm: pm.type == 'cash',
-        )
-        return cash_pm
+        return self.payment_method_ids.filtered(lambda pm: pm.type == 'cash')
 
     def _get_rounding_method_for_invoice(self, orders):
         self.ensure_one()

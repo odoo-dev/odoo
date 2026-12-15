@@ -353,9 +353,7 @@ test("point_of_sale.test_receipt_custom_logo_tour: custom logo and phone display
     const customLogo = {
         content: data,
     };
-    store.config.custom_logo = customLogo;
     store.config.logo = customLogo;
-    store.config.custom_phone = "555-999";
     store.config.phone = "555-999";
     await store.addLineToOrder({ product_tmpl_id: product, qty: 1 }, order);
 

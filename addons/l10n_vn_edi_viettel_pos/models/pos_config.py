@@ -27,7 +27,7 @@ class PosConfig(models.Model):
     @api.model
     def _load_pos_data_read(self, records, config):
         data = super()._load_pos_data_read(records, config)
-        company_id = self.env.company
-        if data and company_id.country_id.code == 'VN':
-            data[0]['_is_vn_edi_pos_applicable'] = bool(data[0].get('l10n_vn_pos_symbol') or company_id.l10n_vn_pos_default_symbol)
+        company = self.env.company
+        if data and company.country_id.code == 'VN':
+            data[0]['_is_vn_edi_pos_applicable'] = bool(config.sudo().l10n_vn_pos_symbol or company.l10n_vn_pos_default_symbol)
         return data

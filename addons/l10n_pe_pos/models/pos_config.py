@@ -6,8 +6,9 @@ class PosConfig(models.Model):
 
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
-        if (self.env.ref('l10n_pe_pos.partner_pe_cf').id,) not in partner_ids:
-            partner_ids.append((self.env.ref('l10n_pe_pos.partner_pe_cf').id,))
+        cf_partner_id_tuple = (self.env.ref('l10n_pe_pos.partner_pe_cf').id,)
+        if cf_partner_id_tuple not in partner_ids:
+            partner_ids.append(cf_partner_id_tuple)
         return partner_ids
 
     @api.model

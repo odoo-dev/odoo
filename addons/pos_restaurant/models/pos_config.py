@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import _, api, fields, models
+from odoo.fields import Command
 from odoo.tools import convert
 
 
@@ -22,37 +23,42 @@ class PosConfig(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
-            is_restaurant = 'module_pos_restaurant' in vals and vals['module_pos_restaurant']
-            if is_restaurant:
-                if 'iface_printbill' not in vals:
-                    vals['iface_printbill'] = True
+            if vals.get('module_pos_restaurant'):
+                vals.setdefault('iface_printbill', True)
         pos_configs = super().create(vals_list)
-        for config in pos_configs:
-            if config.module_pos_restaurant:
-                self._setup_default_floor(config)
+        pos_configs.filtered('module_pos_restaurant')._setup_default_floor()
         return pos_configs
 
     def write(self, vals):
-        if ('module_pos_restaurant' in vals and vals['module_pos_restaurant'] is False):
-            vals['floor_ids'] = [(5, 0, 0)]
-
-        if vals.get('module_pos_restaurant'):
-            self._setup_default_floor(self)
-
+        if 'module_pos_restaurant' in vals and vals['module_pos_restaurant'] is False:
+            vals['floor_ids'] = [Command.clear()]
+        if vals.get('module_pos_restaurant') and 'floor_ids' not in vals:
+            self._setup_default_floor()
         return super().write(vals)
 
-    def _setup_default_floor(self, pos_config):
-        if not pos_config.floor_ids:
-            main_floor = self.env['restaurant.floor'].create({
-                'name': pos_config.company_id.name,
-                'pos_config_ids': [(4, pos_config.id)],
-            })
-            self.env['restaurant.table'].create({
-                'table_number': 1,
-                'floor_id': main_floor.id,
-                'seats': 1,
-                'floor_plan_layout': {'top': 100, 'left': 100, 'width': 130, 'height': 130, 'color': 'green', 'shape': 'square'},
-            })
+    def _setup_default_floor(self):
+        configs_without_floor = self.filtered(lambda config: not config.floor_ids)
+        if not configs_without_floor:
+            return
+        floors = self.env['restaurant.floor'].create([{
+            'name': config.company_id.name,
+            'pos_config_ids': [Command.link(config.id)],
+        } for config in configs_without_floor])
+        self.env['restaurant.table'].create([{
+            'table_number': 1,
+            'floor_id': floor.id,
+            'seats': 1,
+            'floor_plan_layout': {'top': 100, 'left': 100, 'width': 130, 'height': 130, 'color': 'green', 'shape': 'square'},
+        } for floor in floors])
+
+    def _set_scenario_floors(self):
+        self.ensure_one()
+        if not self.env.ref('pos_restaurant.floor_main', raise_if_not_found=False):
+            convert.convert_file(self._env_with_clean_context(), 'pos_restaurant', 'data/scenarios/restaurant_floor.xml', idref=None, mode='init', noupdate=True)
+        self.floor_ids = [Command.set(self.get_record_by_ref([
+            'pos_restaurant.floor_main',
+            'pos_restaurant.floor_patio',
+        ]))]
 
     @api.model
     def load_onboarding_bar_scenario(self, with_demo_data=True):
@@ -70,14 +76,7 @@ class PosConfig(models.Model):
             'record': config,
             'noupdate': True,
         }])
-        if not self.env.ref('pos_restaurant.floor_main', raise_if_not_found=False):
-            convert.convert_file(self._env_with_clean_context(), 'pos_restaurant', 'data/scenarios/restaurant_floor.xml', idref=None, mode='init', noupdate=True)
-        config_floors = [(5, 0)]
-        if (floor_main := self.env.ref('pos_restaurant.floor_main', raise_if_not_found=False)):
-            config_floors += [(4, floor_main.id)]
-        if (floor_patio := self.env.ref('pos_restaurant.floor_patio', raise_if_not_found=False)):
-            config_floors += [(4, floor_patio.id)]
-        config.update({'floor_ids': config_floors})
+        config._set_scenario_floors()
         config._load_bar_demo_data(with_demo_data)
         return {'config_id': config.id}
 
@@ -91,8 +90,10 @@ class PosConfig(models.Model):
             'pos_restaurant.pos_category_soft_drinks',
         ])
         if bar_categories:
-            self.limit_categories = True
-            self.iface_available_categ_ids = bar_categories
+            self.write({
+                'limit_categories': True,
+                'iface_available_categ_ids': [Command.set(bar_categories)],
+            })
 
     @api.model
     def load_onboarding_restaurant_scenario(self, with_demo_data=True):
@@ -110,24 +111,17 @@ class PosConfig(models.Model):
             'module_pos_restaurant': True,
             'use_presets': bool(presets),
             'default_preset_id': presets[0] if presets else False,
-            'available_preset_ids': [(6, 0, presets)],
+            'available_preset_ids': [Command.set(presets)],
         })
         self.env['ir.model.data']._update_xmlids([{
             'xml_id': self._get_suffixed_ref_name('pos_restaurant.pos_config_main_restaurant'),
             'record': config,
             'noupdate': True,
         }])
-        if not self.env.ref('pos_restaurant.floor_main', raise_if_not_found=False):
-            convert.convert_file(self._env_with_clean_context(), 'pos_restaurant', 'data/scenarios/restaurant_floor.xml', idref=None, mode='init', noupdate=True)
-        config_floors = [(5, 0)]
-        if (floor_main := self.env.ref('pos_restaurant.floor_main', raise_if_not_found=False)):
-            config_floors += [(4, floor_main.id)]
-        if (floor_patio := self.env.ref('pos_restaurant.floor_patio', raise_if_not_found=False)):
-            config_floors += [(4, floor_patio.id)]
-        config.update({'floor_ids': config_floors})
+        config._set_scenario_floors()
         config._load_restaurant_demo_data(with_demo_data)
         existing_session = self.env.ref('pos_restaurant.pos_closed_session_3', raise_if_not_found=False)
-        if with_demo_data and self.env.company.id == self.env.ref('base.main_company').id and not existing_session:
+        if with_demo_data and self.env.company == self.env.ref('base.main_company') and not existing_session:
             convert.convert_file(self._env_with_clean_context(), 'pos_restaurant', 'data/scenarios/restaurant_demo_session.xml', idref=None, mode='init', noupdate=True)
         return {'config_id': config.id}
 
@@ -149,8 +143,10 @@ class PosConfig(models.Model):
             'pos_restaurant.drinks',
         ])
         if restaurant_categories:
-            self.limit_categories = True
-            self.iface_available_categ_ids = restaurant_categories
+            self.write({
+                'limit_categories': True,
+                'iface_available_categ_ids': [Command.set(restaurant_categories)],
+            })
 
     def _get_demo_data_loader_methods(self):
         mapping = super()._get_demo_data_loader_methods()
@@ -165,6 +161,14 @@ class PosConfig(models.Model):
             return 'pos_restaurant.pos_config_main_restaurant'
         return super()._get_default_demo_data_xml_id()
 
+    @api.depends(
+        'module_pos_restaurant',
+        'floor_plan_settings',
+        'floor_ids.active',
+        'floor_ids.floor_plan_layout',
+        'floor_ids.table_ids.active',
+        'floor_ids.table_ids.floor_plan_layout',
+    )
     def _compute_floor_plan(self):
         for record in self:
             if not record.module_pos_restaurant:
@@ -224,14 +228,12 @@ class PosConfig(models.Model):
             if floor_id not in seen_floor_ids:
                 floor.deactivate_floor(session_id)
 
-        for table_id, table in existing_tables.items():
-            if table_id not in seen_table_ids:
-                table.are_orders_still_in_draft()
-                table.active = False
+        removed_tables = self.env['restaurant.table'].browse(existing_tables.keys() - seen_table_ids)
+        if removed_tables:
+            removed_tables.are_orders_still_in_draft()
+            removed_tables.active = False
 
-        config_ids = self.floor_ids.pos_config_ids
-
-        for config in config_ids:
+        for config in self.floor_ids.pos_config_ids:
             config._notify("FLOOR_PLAN_UPD", {
                 'device_identifier': self.env.context.get('device_identifier', False),
                 'session_id': session_id
@@ -247,19 +249,15 @@ class PosConfig(models.Model):
             floor = existing_floors.get(floor_id)
             if not floor:
                 return None
-            floor.write({**model_data})
+            floor.write(model_data)
         else:
             floor = self.env['restaurant.floor'].create({
                 **model_data,
-                "pos_config_ids": [(4, self.id)],
+                "pos_config_ids": [Command.link(self.id)],
             })
 
         def is_valid_floor_image(att):
-            return (
-                    att.exists()
-                    and att.res_model == 'restaurant.floor'
-                    and not att.res_field
-            )
+            return att.res_model == 'restaurant.floor' and not att.res_field
 
         IrAttachment = self.env['ir.attachment']
         floor_image_ids = set(IrAttachment.search([
@@ -268,12 +266,12 @@ class PosConfig(models.Model):
         ]).ids)
 
         # Create new attachment for newly uploaded images and link them to the floor
-        new_image_ids = floor_data.get("newImages", [])
-        attachments = IrAttachment.browse(new_image_ids)
-        for attachment in attachments:
-            if is_valid_floor_image(attachment) and not attachment.res_id:
-                attachment.res_id = floor.id
-                floor_image_ids.add(attachment.id)
+        new_attachments = IrAttachment.browse(floor_data.get("newImages", [])).exists().filtered(
+            lambda att: is_valid_floor_image(att) and not att.res_id,
+        )
+        if new_attachments:
+            new_attachments.res_id = floor.id
+            floor_image_ids.update(new_attachments.ids)
 
         # Decoration images
         decoration_images = []
@@ -292,8 +290,8 @@ class PosConfig(models.Model):
             if image_id in floor_image_ids:
                 continue
 
-            attachment = IrAttachment.browse(image_id)
-            if is_valid_floor_image(attachment):
+            attachment = IrAttachment.browse(image_id).exists()
+            if attachment and is_valid_floor_image(attachment):
                 new_attachment = attachment.copy({"res_id": floor.id})
                 floor_image_ids.add(new_attachment.id)
                 image["id"] = new_attachment.id

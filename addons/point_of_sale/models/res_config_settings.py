@@ -75,10 +75,8 @@ class ResConfigSettings(models.TransientModel):
     pos_allowed_pricelist_ids = fields.Many2many('product.pricelist', compute='_compute_pos_allowed_pricelist_ids')
     pos_amount_authorized_diff = fields.Float(related='pos_config_id.amount_authorized_diff', readonly=False)
     pos_available_pricelist_ids = fields.Many2many('product.pricelist', string='Available Pricelists', compute='_compute_pos_pricelist_id', readonly=False, store=True)
-    pos_cash_control = fields.Boolean(related='pos_config_id.cash_control')
     pos_cash_rounding = fields.Boolean(related='pos_config_id.cash_rounding', readonly=False, string="Total Rounding (PoS)")
     pos_company_has_template = fields.Boolean(related='pos_config_id.company_has_template')
-    # pos_default_bill_ids = fields.Many2many(related='pos_config_id.default_bill_ids', readonly=False)
     pos_default_fiscal_position_id = fields.Many2one('account.fiscal.position', string='Default Fiscal Position', compute='_compute_pos_fiscal_positions', readonly=False, store=True, check_company=True)
     pos_fiscal_position_ids = fields.Many2many('account.fiscal.position', string='Fiscal Positions', compute='_compute_pos_fiscal_positions', readonly=False, store=True, check_company=True)
     pos_has_active_session = fields.Boolean(related='pos_config_id.has_active_session')
@@ -101,7 +99,6 @@ class ResConfigSettings(models.TransientModel):
     pos_receipt_header = fields.Text(string='Receipt Header', compute='_compute_pos_receipt_header_footer', readonly=False, store=True)
     pos_restrict_price_control = fields.Boolean(related='pos_config_id.restrict_price_control', readonly=False)
     pos_rounding_method = fields.Many2one(related='pos_config_id.rounding_method', readonly=False)
-    pos_selectable_categ_ids = fields.Many2many('pos.category', compute='_compute_pos_selectable_categ_ids')
     pos_set_maximum_difference = fields.Boolean(related='pos_config_id.set_maximum_difference', readonly=False)
     pos_tax_regime_selection = fields.Boolean(related='pos_config_id.tax_regime_selection', readonly=False)
     pos_tip_product_id = fields.Many2one(related='pos_config_id.tip_product_id', readonly=False, store=True)
@@ -139,10 +136,10 @@ class ResConfigSettings(models.TransientModel):
             'views': [(False, 'form')],
             'target': 'current',
             'context': {
-                'default_config_ids': self.env.context.get('config_ids', False) or False,
+                'default_config_ids': self.env.context.get('config_ids') or False,
                 'default_payment_method_type': 'terminal',
                 'default_payment_provider': self.env.context.get('selection', False),
-                'default_journal_id': bank_journal.id if bank_journal else False,
+                'default_journal_id': bank_journal.id,
                 'default_name': f"Bank {self.env.context.get('provider_name', False)}",
             }
         }
@@ -176,37 +173,32 @@ class ResConfigSettings(models.TransientModel):
         # STEP: Remove the 'pos' fields from each vals.
         #   They will be written atomically to `pos_config_id` after the super call.
         pos_config_id_to_fields_vals_map = {}
+        pos_config_fields = self.env['pos.config']._fields
 
         for vals in vals_list:
             pos_config_id = vals.get('pos_config_id')
-            if pos_config_id:
-                pos_fields_vals = {}
+            if not pos_config_id:
+                continue
 
-                if vals.get('pos_cash_rounding'):
-                    vals['group_cash_rounding'] = True
+            if vals.get('pos_cash_rounding'):
+                vals['group_cash_rounding'] = True
 
-                if vals.get('pos_use_pricelist'):
-                    vals['group_product_pricelist'] = True
+            if vals.get('pos_use_pricelist'):
+                vals['group_product_pricelist'] = True
 
-                for field in self._fields.values():
-                    if field.name == 'pos_config_id':
-                        continue
+            pos_fields_vals = {}
+            # Only the 'pos_' fields of this model that are in vals (i.e. in the view) are moved to pos_fields_vals.
+            for field_name in [fname for fname in vals if fname.startswith('pos_') and fname != 'pos_config_id' and fname in self._fields]:
+                if vals[field_name] is None:
+                    continue
+                pos_config_field_name = field_name[4:]
+                if pos_config_field_name not in pos_config_fields:
+                    _logger.warning("The value of '%s' is not properly saved to the pos_config_id field because the destination"
+                        " field '%s' is not a valid field in the pos.config model.", field_name, pos_config_field_name)
+                    continue
+                pos_fields_vals[pos_config_field_name] = vals.pop(field_name)
 
-                    val = vals.get(field.name)
-
-                    # Add only to pos_fields_vals if
-                    #   1. _field is in vals -- meaning, the _field is in view.
-                    #   2. _field starts with 'pos_' -- meaning, the _field is a pos field.
-                    if field.name.startswith('pos_') and val is not None:
-                        pos_config_field_name = field.name[4:]
-                        if not pos_config_field_name in self.env['pos.config']._fields:
-                            _logger.warning("The value of '%s' is not properly saved to the pos_config_id field because the destination"
-                                " field '%s' is not a valid field in the pos.config model.", field.name, pos_config_field_name)
-                        else:
-                            pos_fields_vals[pos_config_field_name] = val
-                            del vals[field.name]
-
-                pos_config_id_to_fields_vals_map[pos_config_id] = pos_fields_vals
+            pos_config_id_to_fields_vals_map[pos_config_id] = pos_fields_vals
 
         # STEP: Call super on the modified vals_list.
         # NOTE: When creating `res.config.settings` records, it doesn't write on *unmodified* related fields.
@@ -220,7 +212,7 @@ class ResConfigSettings(models.TransientModel):
         return result
 
     def set_values(self):
-        super(ResConfigSettings, self).set_values()
+        super().set_values()
         if not self.group_product_pricelist:
             self.env['pos.config'].search([
                 ('use_pricelist', '=', True)
@@ -242,13 +234,8 @@ class ResConfigSettings(models.TransientModel):
         }
 
     def pos_close_ui(self):
-        return self.pos_open_ui()
-
-    def pos_open_ui(self):
-        if self.env.context.get('pos_config_id'):
-            pos_config_id = self.env.context['pos_config_id']
-            pos_config = self.env['pos.config'].browse(pos_config_id)
-            return pos_config.open_ui()
+        if pos_config_id := self.env.context.get('pos_config_id'):
+            return self.env['pos.config'].browse(pos_config_id).open_ui()
 
     @api.depends('pos_limit_categories', 'pos_config_id')
     def _compute_pos_iface_available_categ_ids(self):
@@ -257,14 +244,6 @@ class ResConfigSettings(models.TransientModel):
                 res_config.pos_iface_available_categ_ids = False
             else:
                 res_config.pos_iface_available_categ_ids = res_config.pos_config_id.iface_available_categ_ids
-
-    @api.depends('pos_iface_available_categ_ids')
-    def _compute_pos_selectable_categ_ids(self):
-        for res_config in self:
-            if res_config.pos_iface_available_categ_ids:
-                res_config.pos_selectable_categ_ids = res_config.pos_iface_available_categ_ids
-            else:
-                res_config.pos_selectable_categ_ids = self.env['pos.category'].search([])
 
     @api.depends('pos_use_header_or_footer', 'pos_config_id')
     def _compute_pos_receipt_header_footer(self):
@@ -284,41 +263,41 @@ class ResConfigSettings(models.TransientModel):
                 res_config.pos_fiscal_position_ids = res_config.pos_config_id.fiscal_position_ids
             else:
                 res_config.pos_default_fiscal_position_id = False
-                res_config.pos_fiscal_position_ids = [(5, 0, 0)]
+                res_config.pos_fiscal_position_ids = False
 
     @api.depends('pos_use_pricelist', 'pos_config_id', 'pos_journal_id')
     def _compute_pos_pricelist_id(self):
         for res_config in self:
-            currency_id = res_config.pos_journal_id.currency_id.id if res_config.pos_journal_id.currency_id else res_config.pos_config_id.company_id.currency_id.id
-            pricelists_in_current_currency = self.env['product.pricelist'].search([
-                *self.env['product.pricelist']._check_company_domain(res_config.pos_config_id.company_id),
-                ('currency_id', '=', currency_id),
-            ])
             if not res_config.pos_use_pricelist:
                 res_config.pos_pricelist_id = False
                 res_config.pos_available_pricelist_ids = res_config.pos_config_id.available_pricelist_ids
+                continue
+            currency = res_config.pos_journal_id.currency_id or res_config.pos_config_id.company_id.currency_id
+            if any(pricelist.currency_id != currency for pricelist in res_config.pos_available_pricelist_ids):
+                pricelists_in_current_currency = self.env['product.pricelist'].search([
+                    *self.env['product.pricelist']._check_company_domain(res_config.pos_config_id.company_id),
+                    ('currency_id', '=', currency.id),
+                ])
+                res_config.pos_available_pricelist_ids = pricelists_in_current_currency
+                res_config.pos_pricelist_id = pricelists_in_current_currency[:1]
             else:
-                if any([p.currency_id.id != currency_id for p in res_config.pos_available_pricelist_ids]):
-                    res_config.pos_available_pricelist_ids = pricelists_in_current_currency
-                    res_config.pos_pricelist_id = pricelists_in_current_currency[:1]
-                else:
-                    res_config.pos_available_pricelist_ids = res_config.pos_config_id.available_pricelist_ids
-                    res_config.pos_pricelist_id = res_config.pos_config_id.pricelist_id
+                res_config.pos_available_pricelist_ids = res_config.pos_config_id.available_pricelist_ids
+                res_config.pos_pricelist_id = res_config.pos_config_id.pricelist_id
 
     @api.depends('pos_available_pricelist_ids', 'pos_use_pricelist')
     def _compute_pos_allowed_pricelist_ids(self):
         for res_config in self:
             if res_config.pos_use_pricelist:
-                res_config.pos_allowed_pricelist_ids = res_config.pos_available_pricelist_ids.ids
+                res_config.pos_allowed_pricelist_ids = res_config.pos_available_pricelist_ids
             else:
-                res_config.pos_allowed_pricelist_ids = self.env['product.pricelist'].search([]).ids
+                res_config.pos_allowed_pricelist_ids = self.env['product.pricelist'].search([])
 
     @api.onchange('pos_trusted_config_ids')
     def _onchange_trusted_config_ids(self):
         for config in self:
-            removed_trusted_configs = set(config.pos_config_id.trusted_config_ids.ids) - set(config.pos_trusted_config_ids.ids)
+            removed_trusted_configs = config.pos_config_id.trusted_config_ids - config.pos_trusted_config_ids
             for old in config.pos_config_id.trusted_config_ids:
-                if config.pos_config_id.id not in old.trusted_config_ids.ids:
+                if config.pos_config_id not in old.trusted_config_ids:
                     old._add_trusted_config_id(config.pos_config_id)
-                if old.id in removed_trusted_configs:
+                if old in removed_trusted_configs:
                     old._remove_trusted_config_id(config.pos_config_id)

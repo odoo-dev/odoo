@@ -2,7 +2,7 @@ import json
 
 from datetime import datetime, timedelta
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.addons.l10n_eg_edi_eta.lib.eta_client import ETAClient
 
 
@@ -18,6 +18,7 @@ class PosConfig(models.Model):
     l10n_eg_edi_pos_token_expiry = fields.Datetime(groups='base.group_system', readonly=True)
     l10n_eg_edi_pos_last_uuid = fields.Char(groups='base.group_system', readonly=True)
 
+    @api.model
     def _load_pos_data_read(self, records, config):
         read_records = super()._load_pos_data_read(records, config)
         if read_records and self.env.company.country_id.code == 'EG':
@@ -92,18 +93,3 @@ class PosConfig(models.Model):
         })
 
         return data['access_token'], ""
-
-    def _l10n_eg_edi_pos_check_credentials(self):
-        """
-            returns an error string based on the missing credential values.
-        """
-        self.ensure_one()
-        self_sudo = self.sudo()
-        errors = []
-        if not self_sudo.l10n_eg_edi_pos_client_id:
-            errors.append(_("ETA Client ID is missing."))
-        if not self_sudo.l10n_eg_edi_pos_client_secret:
-            errors.append(_("ETA Client Secret is missing."))
-        if not self_sudo.l10n_eg_edi_pos_serial_number:
-            errors.append(_("POS Serial Number is missing."))
-        return errors

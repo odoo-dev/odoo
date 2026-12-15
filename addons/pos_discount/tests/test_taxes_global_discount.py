@@ -12,7 +12,6 @@ class TestTaxesGlobalDiscountPOS(TestTaxCommonPOS, TestTaxesGlobalDiscount):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.iface_discount = True
         cls.main_pos_config.module_pos_discount = True
         cls.main_pos_config.discount_product_id = cls.env['product.product'].create({
             'name': 'discount',

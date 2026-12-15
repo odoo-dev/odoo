@@ -22,10 +22,6 @@
                                 <label for="pos_route_id" string="Specific route" class="col-lg-3 o_light_label"/>
                                 <field name="pos_route_id"/>
                             </div>
-                            <div class="row">
-                                <label for="pos_picking_policy" class="col-lg-3 o_light_label"/>
-                                <field name="pos_picking_policy" required="pos_ship_later"/>
-                            </div>
                         </div>
                     </setting>
                     <setting id="update_quantities_stock_setting" groups="base.group_no_one" string="Inventory Management" company_dependent="1" help="Update quantities in stock">

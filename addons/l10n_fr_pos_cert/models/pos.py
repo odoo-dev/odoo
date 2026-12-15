@@ -18,9 +18,8 @@ class PosConfig(models.Model):
         for config in self:
             if not config.company_id.country_id:
                 raise UserError(_("You have to set a country in your company setting."))
-            if config.company_id._is_accounting_unalterable():
-                if config.current_session_id:
-                    config.current_session_id._check_session_timing()
+            if config.current_session_id and config.company_id._is_accounting_unalterable():
+                config.current_session_id._check_session_timing()
         return super().open_ui()
 
 

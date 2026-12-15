@@ -9,7 +9,7 @@ import qrcode.image.svg
 
 from odoo import _, api, fields, models, release
 from odoo.exceptions import AccessError, UserError
-from odoo.fields import Domain
+from odoo.fields import Command, Domain
 
 
 class PosConfig(models.Model):
@@ -19,11 +19,10 @@ class PosConfig(models.Model):
         return self.sudo().env["res.lang"]._get_active_langs().sorted('name')
 
     def _self_order_default_user(self):
-        users = self.env["res.users"].search(['|', ('company_ids', 'in', self.env.company.id), ('company_id', '=', False)])
-        for user in users:
-            if user.sudo().has_group("point_of_sale.group_pos_manager"):
-                return user
-        return False
+        return self.env["res.users"].search([
+            '|', ('company_ids', 'in', self.env.company.id), ('company_id', '=', False),
+            ('all_group_ids', 'in', self.env.ref('point_of_sale.group_pos_manager').id),
+        ], limit=1)
 
     status = fields.Selection(
         [("inactive", "Inactive"), ("active", "Active")],
@@ -86,16 +85,6 @@ class PosConfig(models.Model):
         help="Choose when the customer will pay",
         required=True,
     )
-    self_ordering_image_brand = fields.Image(
-        string="Self Order Kiosk Image Brand",
-        help="Image to display on the self order screen",
-        max_width=1200,
-        max_height=250,
-    )
-    self_ordering_image_brand_name = fields.Char(
-        string="Self Order Kiosk Image Brand Name",
-        help="Name of the image to display on the self order screen",
-    )
     has_paper = fields.Boolean("Has paper", default=True)
     self_ordering_primary_color = fields.Char(string="Color", default=lambda self: self.env.company.email_secondary_color)
 
@@ -104,13 +93,12 @@ class PosConfig(models.Model):
         return ['id', 'name', 'company_id', 'journal_id', 'payment_method_ids', 'limit_categories',
             'iface_available_categ_ids', 'module_pos_restaurant', 'self_ordering_mode',
             'self_ordering_service_mode', 'self_ordering_default_language_id', 'self_ordering_available_language_ids',
-            'self_ordering_image_home_ids', 'self_ordering_default_user_id', 'self_ordering_pay_after',
-            'self_ordering_image_brand', 'self_ordering_image_brand_name', 'currency_id', 'has_paper',
+            'self_ordering_image_home_ids', 'self_ordering_pay_after', 'currency_id', 'has_paper',
             'floor_ids', 'fiscal_position_ids', 'receipt_header', 'receipt_footer', 'current_session_id',
-            'pricelist_id', 'available_pricelist_ids', 'default_fiscal_position_id', 'use_pricelist', 'module_pos_restaurant',
+            'pricelist_id', 'available_pricelist_ids', 'default_fiscal_position_id', 'use_pricelist',
             'rounding_method', 'cash_rounding', 'only_round_cash_method',
             'available_preset_ids', 'default_preset_id', 'use_presets', 'iface_tax_included',
-            'status', 'self_ordering_image_background_ids', 'preparation_printer_ids',
+            'self_ordering_image_background_ids', 'preparation_printer_ids',
             'receipt_printer_ids', 'pos_snooze_ids', 'self_ordering_primary_color',
             'logo', 'receipt_address', 'phone', 'email', 'website', 'tip_product_id', 'module_pos_discount',
             'iface_group_by_categ',
@@ -128,10 +116,10 @@ class PosConfig(models.Model):
     def _prepare_self_order_splash_screen(self, vals_list, is_new=False):
         for vals in vals_list:
             if not vals.get('self_ordering_mode'):
-                return True
+                continue
 
             if not vals.get('self_ordering_image_home_ids'):
-                vals['self_ordering_image_home_ids'] = [(0, 0, {
+                vals['self_ordering_image_home_ids'] = [Command.create({
                     'name': image_name,
                     'type': 'url',
                     'url': f'/pos_self_order/static/img/{image_name}',
@@ -139,7 +127,7 @@ class PosConfig(models.Model):
                 }) for image_name in ['landing_01.jpg', 'landing_02.jpg', 'landing_03.jpg']]
 
             if is_new and not vals.get('self_ordering_image_background_ids'):
-                vals['self_ordering_image_background_ids'] = [(0, 0, {
+                vals['self_ordering_image_background_ids'] = [Command.create({
                     'name': "background.jpg",
                     'type': 'url',
                     'url': '/pos_self_order/static/img/kiosk_background.jpg',
@@ -163,19 +151,16 @@ class PosConfig(models.Model):
                 })
 
     def write(self, vals):
-        self._prepare_self_order_splash_screen([vals])
-        product_delivery_template = self.env.ref('pos_self_order.product_delivery_template', raise_if_not_found=False)
-        if (
-            vals.get('self_ordering_mode') in ('kiosk', 'mobile')
-            and product_delivery_template
-            and not product_delivery_template.active
-        ):
-            product_delivery_template.active = True
+        if vals.get('self_ordering_mode') and not self.self_ordering_image_home_ids:
+            self._prepare_self_order_splash_screen([vals])
+        if vals.get('self_ordering_mode') in ('kiosk', 'mobile'):
+            product_delivery_template = self.env.ref('pos_self_order.product_delivery_template', raise_if_not_found=False)
+            if product_delivery_template and not product_delivery_template.active:
+                product_delivery_template.active = True
+        if vals.get('self_ordering_mode') == 'kiosk':
+            vals['self_ordering_pay_after'] = 'each'
         for record in self:
             mode = vals.get('self_ordering_mode', record.self_ordering_mode)
-
-            if vals.get('self_ordering_mode') == 'kiosk' or (vals.get('pos_self_ordering_mode') == 'mobile' and vals.get('pos_self_ordering_service_mode') == 'counter'):
-                vals['self_ordering_pay_after'] = 'each'
 
             if (not vals.get('module_pos_restaurant') and not record.module_pos_restaurant) and vals.get('self_ordering_mode') == 'mobile':
                 vals['self_ordering_pay_after'] = 'each'
@@ -202,8 +187,10 @@ class PosConfig(models.Model):
                 vals['self_ordering_service_mode'] = 'table'
 
         res = super().write(vals)
-        self._ensure_public_attachments()
-        self._prepare_self_order_custom_btn()
+        if vals.keys() & {'self_ordering_image_home_ids', 'self_ordering_image_background_ids'}:
+            self._ensure_public_attachments()
+        if 'self_ordering_mode' in vals:
+            self._prepare_self_order_custom_btn()
         if vals.keys() & self._get_kiosk_reload_fields():
             for config in self.filtered(lambda c: c.self_ordering_mode == 'kiosk' and c.has_active_session):
                 config._notify('CONFIG_UPDATED', {'write_date': config.write_date})
@@ -215,7 +202,6 @@ class PosConfig(models.Model):
             'self_ordering_mode', 'self_ordering_service_mode', 'self_ordering_pay_after',
             'self_ordering_default_language_id', 'self_ordering_available_language_ids',
             'self_ordering_image_home_ids', 'self_ordering_image_background_ids',
-            'self_ordering_image_brand', 'self_ordering_image_brand_name',
             'limit_categories', 'iface_available_categ_ids', 'payment_method_ids',
             'use_presets', 'available_preset_ids', 'default_preset_id',
             'use_pricelist', 'pricelist_id', 'available_pricelist_ids', 'iface_tax_included',
@@ -240,13 +226,8 @@ class PosConfig(models.Model):
     @api.constrains('self_ordering_default_user_id')
     def _check_default_user(self):
         for record in self:
-            if (
-                record.self_ordering_mode != 'nothing' and (
-                not record.self_ordering_default_user_id or (
-                record.self_ordering_default_user_id
-                and not record.self_ordering_default_user_id.sudo().has_group("point_of_sale.group_pos_user")
-                and not record.self_ordering_default_user_id.sudo().has_group("point_of_sale.group_pos_manager")))
-            ):
+            default_user = record.self_ordering_default_user_id.sudo()
+            if record.self_ordering_mode != 'nothing' and not (default_user and default_user.has_group("point_of_sale.group_pos_user")):
                 raise UserError(_("The Self-Order default user must be a POS user"))
 
     def _get_qr_code_data(self):
@@ -354,7 +335,6 @@ class PosConfig(models.Model):
         record = read_records[0]
         record['_self_ordering_image_home_ids'] = config.self_ordering_image_home_ids.read(['mimetype'])
         record['_self_ordering_image_background_ids'] = config.self_ordering_image_background_ids.ids
-        record['_self_order_pos'] = True
         record['_default_user_lang'] = config.self_ordering_default_user_id.lang
         google_places_api_key = self.env['ir.config_parameter'].sudo().get_str('google_address_autocomplete.google_places_api_key')
         record['_has_google_places_api_key'] = bool(google_places_api_key)
@@ -386,6 +366,7 @@ class PosConfig(models.Model):
                 }
         return records
 
+    @api.depends('self_ordering_mode', 'access_token')
     def _compute_self_ordering_url(self):
         for record in self:
             record.self_ordering_url = record.get_base_url() + record._get_self_order_route()
@@ -407,12 +388,17 @@ class PosConfig(models.Model):
         return super().close_ui()
 
     def action_close_kiosk_session(self):
-        if self.current_session_id and self.current_session_id.order_ids:
-            self.current_session_id.order_ids.filtered(lambda o: o.state == 'draft').unlink()
+        self.ensure_one()
+        if self.current_session_id:
+            self.env['pos.order'].search([
+                ('session_id', '=', self.current_session_id.id),
+                ('state', '=', 'draft'),
+            ]).unlink()
 
         self._notify('STATUS', {'status': 'closed'})
         return self.current_session_id.close_session_from_ui()
 
+    @api.depends('current_session_id')
     def _compute_status(self):
         for record in self:
             record.status = 'active' if record.current_session_id else 'inactive'
@@ -446,7 +432,7 @@ class PosConfig(models.Model):
 
     @api.model
     def load_onboarding_kiosk_scenario(self):
-        if not bool(self.env.company.chart_template):
+        if not self.env.company.chart_template:
             return
 
         journal, payment_methods = self._create_journal_and_payment_methods()
@@ -490,6 +476,7 @@ class PosConfig(models.Model):
         }
 
     def get_pos_qr_order_data(self):
+        self.ensure_one()
         url_form = "https://www.odoo.com/app/point-of-sale-restaurant-qr-code"
         table_data = []
         if self.self_ordering_mode not in ['mobile', 'consultation']:

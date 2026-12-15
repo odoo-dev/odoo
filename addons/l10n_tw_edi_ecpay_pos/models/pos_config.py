@@ -8,7 +8,7 @@ class PosConfig(models.Model):
 
     is_ecpay_enabled = fields.Boolean(string="Is Ecpay Enabled", compute="_compute_is_ecpay_enabled")
 
-    @api.depends('company_id')
+    @api.depends('company_id.l10n_tw_edi_ecpay_merchant_id', 'company_id.l10n_tw_edi_ecpay_hashkey', 'company_id.l10n_tw_edi_ecpay_hashIV')
     def _compute_is_ecpay_enabled(self):
         for config in self:
             config.is_ecpay_enabled = config.company_id._is_ecpay_enabled()

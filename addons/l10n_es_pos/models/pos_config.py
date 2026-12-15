@@ -16,14 +16,13 @@ class PosConfig(models.Model):
         compute="_compute_simplified_partner_id",
     )
 
-    @api.depends("company_id")
+    @api.depends("company_id.country_code", "l10n_es_simplified_invoice_journal_id")
     def _compute_is_spanish(self):
         for pos in self:
-            pos.is_spanish = pos.company_id.country_code == "ES" and pos.l10n_es_simplified_invoice_journal_id
+            pos.is_spanish = pos.company_id.country_code == "ES" and bool(pos.l10n_es_simplified_invoice_journal_id)
 
     def _compute_simplified_partner_id(self):
-        for config in self:
-            config.simplified_partner_id = self.env.ref("l10n_es.partner_simplified").id
+        self.simplified_partner_id = self.env.ref("l10n_es.partner_simplified")
 
     def get_limited_partners_loading(self, offset=0):
         # this function normally returns 100 partners, but we have to make sure that
