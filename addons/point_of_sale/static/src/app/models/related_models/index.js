@@ -19,7 +19,7 @@ import { processModelDefs } from "./model_defs";
 import { createExtraField, processModelClasses } from "./model_classes";
 import { ormSerialization } from "./serialization";
 import { markup, toRaw, proxy } from "@odoo/owl";
-const AVAILABLE_EVENT = ["create", "update", "delete"];
+const AVAILABLE_EVENT = ["create", "update", "delete", "unload"];
 
 export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
     const database = opts.databaseTable || {};
@@ -64,6 +64,11 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
 
         exists(id) {
             return !!this[STORE_SYMBOL].getById(this.name, id);
+        }
+
+        /** Whether the record is in memory. */
+        isLoaded(id) {
+            return this[STORE_SYMBOL].getRecordsMap(this.name, "id").has(id);
         }
 
         create(vals) {
@@ -517,7 +522,8 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                         const value = vals[name];
                         if (value) {
                             const id = value.id || value;
-                            const exist = coModel.exists(id);
+                            // An unloaded record is brought back, not created again.
+                            const exist = coModel.exists(id) || models.revive(value);
                             if (exist) {
                                 models._connect(field, record, id, aggregatedUpdates);
                             } else if (this.models[field.relation] && typeof value === "object") {
@@ -654,7 +660,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                 };
 
                 const relationModel = record.models[relation];
-                for (const operation of ["update", "create", "delete"]) {
+                for (const operation of ["update", "create", "delete", "unload"]) {
                     unsubscribers.push(relationModel.addEventListener(operation, cleanup));
                 }
             }
@@ -692,6 +698,50 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
 
         get commands() {
             return commands;
+        }
+
+        /**
+         * Removes records from memory only, unlike delete: no "delete" event (the local
+         * database keeps them), no command for the server, nothing marked dirty.
+         *
+         * The raw data of the records kept is left untouched: they keep the ids of the
+         * unloaded records, so nothing changes in what is sent to the server. Their
+         * getters skip ids that aren't in memory, and find the records again once they
+         * are loaded again.
+         *
+         * @param {Base[]} records
+         * @returns {number} records unloaded
+         */
+        unload(records) {
+            const toUnload = new Set(records);
+            for (const record of toUnload) {
+                this[STORE_SYMBOL].remove(record);
+            }
+            // Drops the caches built on these records (ex: backLink indexes).
+            for (const record of toUnload) {
+                record.model.triggerEvents("unload", { id: record.id });
+            }
+            return toUnload.size;
+        }
+
+        /**
+         * Puts back in memory a record unloaded by unload() that is still used, ex: a
+         * partner shown by a list opened before and now set on an order. Its raw data
+         * is intact; it comes back as is, like a loaded record ("create" event).
+         *
+         * @param {Base} record
+         * @returns {boolean} whether the record was revived
+         */
+        revive(record) {
+            if (
+                !(record instanceof Base) ||
+                this[STORE_SYMBOL].getById(record.model.name, record.id)
+            ) {
+                return false;
+            }
+            this[STORE_SYMBOL].add(toRaw(record)); // the store holds raw records
+            record.model.triggerEvents("create", { ids: [record.id] });
+            return true;
         }
 
         /**
@@ -887,6 +937,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                 throw new Error(`Record '${model}' is undefined`);
             }
             if (recordOrId instanceof Base) {
+                this.revive(recordOrId); // linking an unloaded record brings it back
                 return recordOrId;
             }
             return this[STORE_SYMBOL].getById(model, recordOrId);

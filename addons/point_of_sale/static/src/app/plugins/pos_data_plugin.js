@@ -4,6 +4,7 @@ import { ORM } from "@web/core/orm_plugin";
 import { Mutex } from "@web/core/utils/concurrency";
 import { debounce } from "@web/core/utils/timing";
 import IndexedDB from "../models/utils/indexed_db";
+import { WorkingSet } from "@point_of_sale/app/utils/working_set";
 import { DataServiceOptions } from "../models/data_service_options";
 import { getOnNotified, uuidv4 } from "@point_of_sale/utils";
 import {
@@ -717,6 +718,7 @@ export class PosDataPlugin extends Plugin {
         await this.initData();
         await this.getLocalDataFromIndexedDB();
         this.initListeners();
+        this.startWorkingSets();
 
         if (this.debugMode.isActive("assets")) {
             window.performance.mark("pos_data_service_init_end");
@@ -1085,7 +1087,9 @@ export class PosDataPlugin extends Plugin {
                 (model) => !data.search_params[model]?.domain?.length
             );
             data.records = modelsWithoutDomain.length
-                ? await this.getCachedServerIdsFromIndexedDB(modelsWithoutDomain)
+                ? this.onlyLoadedRecords(
+                      await this.getCachedServerIdsFromIndexedDB(modelsWithoutDomain)
+                  )
                 : {};
             await this.callRelated(
                 "pos.session",
@@ -1099,10 +1103,53 @@ export class PosDataPlugin extends Plugin {
         return acc;
     }
 
+    /**
+     * Keeps the products and partners in memory under the limits of the records loaded
+     * at startup (see WorkingSet): the least recently used ones are unloaded, unless
+     * something still uses them.
+     */
+    startWorkingSets() {
+        const config = this.models["pos.config"].getFirst();
+        this.workingSets = {
+            product: new WorkingSet(this, {
+                model: "product.template",
+                limit: config?._limited_product_count || 5000,
+            }),
+            partner: new WorkingSet(this, {
+                model: "res.partner",
+                limit: config?._limited_partner_count || 100,
+            }),
+        };
+        for (const workingSet of Object.values(this.workingSets)) {
+            workingSet.start();
+        }
+    }
+
+    /**
+     * The server skips the records the client says it has (cached write dates). The
+     * records unloaded from memory (see WorkingSet) are still cached: don't
+     * report them, or a reloaded product would come back without its variants,
+     * attributes or price rules.
+     *
+     * @param {Record<string, Record<number, number>>} records model -> id -> write date
+     */
+    onlyLoadedRecords(records) {
+        for (const [model, byId] of Object.entries(records)) {
+            if (this.models[model]) {
+                records[model] = Object.fromEntries(
+                    Object.entries(byId).filter(([id]) => this.models[model].isLoaded(Number(id)))
+                );
+            }
+        }
+        return records;
+    }
+
     async loadRecordsFromPos(models, domain = {}, offset = {}, limit = {}, context = {}) {
         const modelsWithoutDomain = models.filter((model) => !domain[model]?.length);
         const localData = modelsWithoutDomain.length
-            ? await this.getCachedServerIdsFromIndexedDB(modelsWithoutDomain)
+            ? this.onlyLoadedRecords(
+                  await this.getCachedServerIdsFromIndexedDB(modelsWithoutDomain)
+              )
             : {};
         const search_params = {};
         for (const model of models) {

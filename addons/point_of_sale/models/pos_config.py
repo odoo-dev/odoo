@@ -341,6 +341,7 @@ class PosConfig(models.Model):
         record['_has_cash_delete_perm'] = self.env.user._has_cash_delete_permission()
         record["_unit_uom_id"] = self.env.ref('uom.product_uom_unit').id
         record['_limited_partner_count'] = config._get_limited_partner_count()
+        record['_limited_product_count'] = config._get_limited_product_count()
 
         session = config.current_session_id
         last_opening = config._get_opening_balance() if session else 0.0

@@ -2691,7 +2691,9 @@ export class PosStore extends WithLazyGetterTrap {
             return [];
         }
 
-        return this.orderProductBySequenceAndFav(filteredList);
+        const products = this.orderProductBySequenceAndFav(filteredList);
+        this.data.workingSets.product.touchMany(products);
+        return products;
     }
 
     filterExcludedProducts(products) {

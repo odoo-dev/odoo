@@ -145,6 +145,11 @@ export class PartnerList extends Component {
             );
     }
     getPartners(partners, limit = MAX_DISPLAY_LIMIT) {
+        const displayed = this.filterPartners(partners, limit);
+        this.pos.data.workingSets.partner.touchMany(displayed);
+        return displayed;
+    }
+    filterPartners(partners, limit = MAX_DISPLAY_LIMIT) {
         const searchWord = normalize(this.state.query?.trim() ?? "");
         if (!searchWord) {
             if (partners === this.initialPartners) {
