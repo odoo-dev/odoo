@@ -190,12 +190,13 @@ class SaleOrderLine(models.Model):
                 # No related credit note: invoice exactly what is
                 # calculated for this period
                 qty_to_invoice = mapping.get(line.id, 0.0)
-            if qty_to_invoice:
-                line.qty_to_invoice = qty_to_invoice
-            elif start_date or end_date:
-                prev_inv_status = line.invoice_status
-                line.qty_to_invoice = qty_to_invoice
-                line.invoice_status = prev_inv_status
+            with self.env.protecting([line._fields['qty_to_invoice']], line):
+                if qty_to_invoice:
+                    line.qty_to_invoice = qty_to_invoice
+                elif start_date or end_date:
+                    prev_inv_status = line.invoice_status
+                    line.qty_to_invoice = qty_to_invoice
+                    line.invoice_status = prev_inv_status
 
     @api.model
     def _get_product_service_policy(self):

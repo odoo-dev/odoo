@@ -2372,7 +2372,8 @@ class SaleOrder(models.Model):
         for line in self.order_line:
             if line.state == "sale":
                 # No need to set 0 as it is already the standard logic in the compute method.
-                line.qty_to_invoice = line.product_uom_qty - line.qty_invoiced
+                with self.env.protecting([line._fields['qty_to_invoice']], line):
+                    line.qty_to_invoice = line.product_uom_qty - line.qty_invoiced
 
     def payment_action_capture(self):
         """Capture all transactions linked to this sale order."""

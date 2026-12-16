@@ -568,14 +568,14 @@ class TestCrmPls(CrmPlsCommon):
 
         # check probabilities: won edge case
         freqs.write({'won_count': 10000000, 'lost_count': 1})
-        leads._compute_probabilities()
+        leads.mark_to_compute(['probability'])
         self.assertEqual(tools.float_compare(leads[2].probability, 100, 2), 0)
         self.assertEqual(tools.float_compare(leads[1].probability, 0, 2), 0)
         self.assertEqual(tools.float_compare(leads[0].probability, 99.99, 2), 0)
 
         # check probabilities: lost edge case
         freqs.write({'won_count': 1, 'lost_count': 10000000})
-        leads._compute_probabilities()
+        leads.mark_to_compute(['probability'])
         self.assertEqual(tools.float_compare(leads[2].probability, 100, 2), 0)
         self.assertEqual(tools.float_compare(leads[1].probability, 0, 2), 0)
         self.assertEqual(tools.float_compare(leads[0].probability, 0.01, 2), 0)

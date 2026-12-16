@@ -223,10 +223,10 @@ class TestProjectSubtasks(TestProjectCommon):
 
         task_count_with_subtasks_including_archived = 6
         task_count_in_project_pigs = self.project_pigs.task_count
-        self.project_goats._compute_task_count()  # recompute without archived tasks and subtasks
+        self.project_goats.mark_to_compute(['task_count'])  # recompute without archived tasks and subtasks
         task_count_in_project_goats = self.project_goats.task_count
         project_goats_duplicated = self.project_goats.copy()
-        self.project_pigs._compute_task_count()  # retrigger since a new task should be added in the project after the duplication of Project Goats
+        self.project_pigs.mark_to_compute(['task_count'])  # retrigger since a new task should be added in the project after the duplication of Project Goats
 
         def dfs(task):
             # ABGH: i used dfs to avoid visiting a task 2 times as it can be a direct task for the project and a subtask for another task like child 6

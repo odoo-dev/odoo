@@ -187,7 +187,7 @@ class CalendarEvent(models.Model):
         'res.partner', string='Scheduled by', related='user_id.partner_id', readonly=True)
     location = fields.Char('Location', tracking=True)
     notes = fields.Html('Notes')  # Unlike description, internal use only
-    videocall_location = fields.Char('Meeting URL', compute='_compute_videocall_location', store=True, copy=True)
+    videocall_location = fields.Char('Meeting URL', compute='_compute_videocall_location', store=True, copy=True, readonly=False, ui_readonly=True)
     access_token = fields.Char('Invitation Token', default=lambda self: str(uuid.uuid4()), copy=False, readonly=True)
     google_calendar_url = fields.Char('Google Calendar URL', compute="_compute_google_calendar_url",
         help="Link to manually add the meeting to Google Calendar")

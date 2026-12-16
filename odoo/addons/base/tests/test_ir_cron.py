@@ -55,7 +55,6 @@ class CronMixinCase:
             'state': 'code',
             'code': '',
             'model_id': env.ref('base.model_res_partner').id,
-            'model_name': 'res.partner',
             'user_id': env.uid,
             'active': True,
             'interval_number': 1,

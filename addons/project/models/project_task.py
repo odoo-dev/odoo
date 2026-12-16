@@ -190,7 +190,7 @@ class ProjectTask(models.Model):
 
     project_id = fields.Many2one('project.project', string='Project', ui_domain="['|', ('company_id', '=', False), ('company_id', '=?',  company_id)]",
                                  compute="_compute_project_id", store=True, precompute=True, recursive=True, readonly=False, index=True, tracking=4, change_default=True)
-    display_in_project = fields.Boolean(compute='_compute_display_in_project', store=True, export_string_translation=False)
+    display_in_project = fields.Boolean(compute='_compute_display_in_project', store=True, export_string_translation=False, readonly=False, ui_readonly=True)
     task_properties = fields.Properties('Properties', definition='project_id.task_properties_definition', copy=True)
     allocated_hours = fields.Float("Allocated Time", tracking=8)
     subtask_allocated_hours = fields.Float("Sub-tasks Allocated Time", compute='_compute_subtask_allocated_hours', export_string_translation=False,

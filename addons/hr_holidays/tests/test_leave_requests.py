@@ -669,7 +669,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
         user_employee_leave.sudo().write({
             'state': 'validate',
         })
-        (self.employee_emp | self.employee_hrmanager)._compute_leave_status()
+        (self.employee_emp | self.employee_hrmanager).mark_to_compute(['current_leave_state', 'is_absent', 'leave_date_from', 'leave_date_to'])
         self.assertTrue(self.employee_emp.is_absent, "He should be considered absent")
         self.assertFalse(self.employee_hrmanager.is_absent, "He should not be considered absent")
 

@@ -43,6 +43,8 @@ def _create_pickings_for_open_sale_orders(env):
         lambda l: l._is_product_line() and l.product_uom_id.is_zero(l.qty_delivered)
     )
     if empty_lines:
-        empty_lines._compute_qty_delivered_method()
+        empty_lines.mark_to_compute(['qty_delivered_method'])
+        empty_lines.mapped('qty_delivered_method')
         empty_lines._action_launch_stock_rule()
-    partial_orders.delivery_status = 'partial'  # because the delivery_status is recomputed based on pickings state
+    with partial_orders.env.protecting([partial_orders._fields['delivery_status']], partial_orders):
+        partial_orders.delivery_status = 'partial'  # because the delivery_status is recomputed based on pickings state

@@ -156,7 +156,7 @@ class CrmLead(models.Model):
     date_closed = fields.Datetime('Closed Date', readonly=True, copy=False)
     date_automation_last = fields.Datetime('Last Action', readonly=True)
     date_open = fields.Datetime(
-        'Assignment Date', compute='_compute_date_open', readonly=True, store=True)
+        'Assignment Date', compute='_compute_date_open', readonly=False, ui_readonly=True, store=True)
     day_open = fields.Float('Days to Assign', compute='_compute_day_open', store=True)
     day_close = fields.Float('Days to Close', compute='_compute_day_close', store=True)
     date_last_stage_update = fields.Datetime(
@@ -1035,7 +1035,8 @@ class CrmLead(models.Model):
         res = super().action_unarchive()
         if activated:
             activated.write({'lost_reason_id': False})
-            activated._compute_probabilities()
+            activated.mark_to_compute(['automated_probability', 'probability'])
+            activated.mapped('automated_probability')
         return res
 
     def action_restore(self):
@@ -1082,7 +1083,7 @@ class CrmLead(models.Model):
     def action_set_automated_probability(self):
         """ Update the automated probability and align probability to that value """
         self.ensure_one()
-        self._compute_probabilities()
+        self.mark_to_compute(['automated_probability'])
         self.write({'probability': self.automated_probability})
 
     def action_set_won_rainbowman(self):

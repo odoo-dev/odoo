@@ -81,5 +81,6 @@ class CrmStage(models.Model):
             if won_leads and vals.get('is_won'):
                 won_leads.write({'probability': 100, 'automated_probability': 100})
             elif won_leads and not vals.get('is_won'):
-                won_leads._compute_probabilities()
+                won_leads.mark_to_compute(['automated_probability', 'probability'])
+                won_leads.mapped('probability')
         return res

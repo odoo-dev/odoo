@@ -237,5 +237,5 @@ class TestOnboarding(TestOnboardingCommon):
 
         # group_erp_manager has no access to onboardng, compute_current_progress is the focus of this test
         self.company_2.with_user(user).unlink()
-        self.onboarding_1._compute_current_progress()
+        self.onboarding_1.mark_to_compute(['current_onboarding_state', 'current_progress_id', 'is_onboarding_closed'])
         self.assertEqual(len(self.onboarding_1.progress_ids), 1)
