@@ -13,7 +13,6 @@ from datetime import date
 class TestHrHolidaysTour(HttpCase):
     @freeze_time('01/17/2022')
     def test_hr_holidays_tour_onboarding(self):
-        self.skipTest("Onboarding bug reintroduced for new users")
         admin_user = self.env.ref('base.user_admin')
         admin_user.company_id.country_id = self.env.ref('base.us')
         admin_user.write({
