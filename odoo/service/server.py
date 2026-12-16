@@ -68,6 +68,7 @@ _logger = logging.getLogger(__name__)
 
 SLEEP_INTERVAL = 60     # 1 min
 GEVENT_STOP_TIMEOUT = 60
+HTTP_COLLECT_FACTOR = 1.1  # collect if memory grows by 10%
 
 
 def set_limit_memory_hard():
@@ -1169,6 +1170,7 @@ class Worker:
         self.watchdog_timeout = multi.timeout
         self.ppid = os.getpid()
         self.pid = None
+        self.process = None
         self.alive = True
         # should we rename into lifetime ?
         self.request_max = multi.limit_request
@@ -1214,7 +1216,7 @@ class Worker:
             self.logger.info("Max request (%s) reached.", self.request_count)
             self.alive = False
         # Reset the worker if it consumes too much memory (e.g. caused by a memory leak).
-        memory = memory_info(psutil.Process(os.getpid()))  # TODO: optimize this line
+        memory = memory_info(self.process)
         if config['limit_memory_soft'] and memory > config['limit_memory_soft']:
             self.logger.info("Virtual memory limit (%s) reached.", memory)
             self.alive = False      # Commit suicide after the request.
@@ -1231,7 +1233,8 @@ class Worker:
         pass
 
     def start(self):
-        self.pid = os.getpid()
+        self.process = psutil.Process(self.pid)
+        self.pid = self.process.pid
         self.setproctitle()
         self.logger.info("Alive")
         # Reseed the random number generator
@@ -1300,6 +1303,7 @@ class WorkerHTTP(Worker):
         # DoS due to idle HTTP connections.
         sock_timeout = os.environ.get("ODOO_HTTP_SOCKET_TIMEOUT")
         self.sock_timeout = float(sock_timeout) if sock_timeout else 2
+        self.last_memory = 2 << 63
 
     def process_request(self, client, addr):
         client.setblocking(1)
@@ -1312,6 +1316,17 @@ class WorkerHTTP(Worker):
         http_socket.process_request()
 
         self.request_count += 1
+
+    def check_limits(self):
+        super().check_limits()
+
+        memory = memory_info(self.process)
+        if memory < self.last_memory / HTTP_COLLECT_FACTOR:
+            self.last_memory = memory
+        elif memory > self.last_memory * HTTP_COLLECT_FACTOR:
+            gc.gc.collect()
+            self.last_memory = memory_info(self.process)
+            _logger.info("gc.collect() between requests freed %.2f%%", 100 * (memory / self.last_memory) - 100)
 
     def process_work(self):
         try:
