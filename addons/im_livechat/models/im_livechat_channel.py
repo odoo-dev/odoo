@@ -87,6 +87,51 @@ class Im_LivechatChannel(models.Model):
         "CHECK(max_sessions > 0)", "Concurrent session number should be greater than zero."
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        channels = super().create(vals_list)
+        channels._bus_send_membership({channel: channel.user_ids for channel in channels})
+        return channels
+
+    def write(self, vals):
+        if "user_ids" not in vals:
+            return super().write(vals)
+        old_users_by_channel = {channel: channel.user_ids for channel in self}
+        result = super().write(vals)
+        self._bus_send_membership(
+            {channel: channel.user_ids - old_users for channel, old_users in old_users_by_channel.items()},
+            {channel: old_users - channel.user_ids for channel, old_users in old_users_by_channel.items()},
+        )
+        return result
+
+    def unlink(self):
+        channels_by_user = {user: self.filtered(lambda c: user in c.user_ids) for user in self.user_ids}
+        result = super().unlink()
+        for user, channels in channels_by_user.items():
+            Store(bus_channel=user).delete(channels)
+        return result
+
+    def _bus_send_membership(self, added_users_by_channel, removed_users_by_channel=None):
+        """Send each added or removed user its channels in one notification. The compute of
+        ``are_you_inside`` uses the current user, so the value is given here."""
+        removed_users_by_channel = removed_users_by_channel or {}
+        users = self.env["res.users"].union(
+            *added_users_by_channel.values(), *removed_users_by_channel.values()
+        )
+        for user in users:
+            store = Store(bus_channel=user)
+            for users_by_channel, are_you_inside in (
+                (added_users_by_channel, True),
+                (removed_users_by_channel, False),
+            ):
+                store.add(
+                    self.browse([c.id for c, c_users in users_by_channel.items() if user in c_users]),
+                    lambda res, are_you_inside=are_you_inside: (
+                        res.attr("are_you_inside", are_you_inside, version=False),
+                        res.attr("name"),
+                    ),
+                )
+
     def web_read(self, specification: dict[str, dict]) -> list[dict]:
         user_context = specification.get("user_ids", {}).get("context", {})
         if len(self) == 1 and user_context.pop("add_livechat_channel_ctx", None):
@@ -292,17 +337,11 @@ class Im_LivechatChannel(models.Model):
             raise AccessError(_("Only Live Chat operators can join Live Chat channels"))
         # sudo: im_livechat.channel - operators can join channels
         self.sudo().user_ids = [Command.link(self.env.user.id)]
-        Store(bus_channel=self.env.user).add(
-            self, lambda res: (res.attr("are_you_inside", version=False), res.attr("name")),
-        )
 
     def action_quit(self):
         self.ensure_one()
         # sudo: im_livechat.channel - users can leave channels
         self.sudo().user_ids = [Command.unlink(self.env.user.id)]
-        Store(bus_channel=self.env.user).add(
-            self.sudo(), lambda res: (res.attr("are_you_inside", version=False), res.attr("name")),
-        )
 
     def action_view_rating(self):
         """ Action to display the rating relative to the channel, so all rating of the

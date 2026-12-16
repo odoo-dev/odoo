@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from odoo.tests import new_test_user
 from odoo.exceptions import AccessError, ValidationError
+from odoo.addons.bus.tests.common import BusResult
 from odoo.addons.im_livechat.tests.common import TestImLivechatCommon
 from odoo.addons.im_livechat.tests.test_get_operator import TestGetOperator
 from odoo.fields import Command, Datetime
@@ -24,6 +25,48 @@ class TestImLivechatChannel(TestImLivechatCommon, TestGetOperator):
         self.assertIn(bob_operator, self.livechat_channel.user_ids)
         self.livechat_channel.with_user(bob_operator).action_quit()
         self.assertNotIn(bob_operator, self.livechat_channel.user_ids)
+
+    def test_membership_sent_to_added_and_removed_users(self):
+        bob, alice = (
+            new_test_user(self.env, login, groups="base.group_user,im_livechat.im_livechat_group_user")
+            for login in ("bob_user", "alice_user")
+        )
+        channel_model = self.env["im_livechat.channel"]
+        with self.assertBus(
+            lambda: [
+                BusResult(
+                    bob,
+                    "mail.record/insert",
+                    {"im_livechat.channel": [{"id": channel.id, "are_you_inside": True, "name": "Support"}]},
+                ),
+            ],
+        ):
+            channel = channel_model.create({"name": "Support", "user_ids": [Command.link(bob.id)]})
+        with self.assertBus(
+            [
+                BusResult(
+                    alice,
+                    "mail.record/insert",
+                    {"im_livechat.channel": [{"id": channel.id, "are_you_inside": True, "name": "Support"}]},
+                ),
+                BusResult(
+                    bob,
+                    "mail.record/insert",
+                    {"im_livechat.channel": [{"id": channel.id, "are_you_inside": False, "name": "Support"}]},
+                ),
+            ],
+        ):
+            channel.user_ids = [Command.link(alice.id), Command.unlink(bob.id)]
+        with self.assertBus(
+            [
+                BusResult(
+                    alice,
+                    "mail.record/insert",
+                    {"im_livechat.channel": [{"id": channel.id, "_DELETE": True}]},
+                ),
+            ],
+        ):
+            channel.unlink()
 
     def test_leave_livechat_channels_when_operator_access_revoked(self):
         bob_operator = new_test_user(
