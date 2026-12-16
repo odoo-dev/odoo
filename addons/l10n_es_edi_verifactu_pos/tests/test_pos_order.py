@@ -318,3 +318,45 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
 
                 self.assertEqual(order_submission_invoice_number, order_cancellation_invoice_number)
                 self.assertNotEqual(order_cancellation_invoice_number, invoice_invoice_number)
+
+    def test_order_numbered_when_paid(self):
+        with self.with_pos_session() as session:
+            # An order saved before being paid (e.g. a restaurant table) takes no number yet.
+            draft_order = self.env['pos.order'].create({
+                'session_id': session.id,
+                'amount_tax': 0.0,
+                'amount_total': 0.0,
+                'amount_paid': 0.0,
+                'amount_return': 0.0,
+            })
+            self.assertFalse(draft_order.sequence_number)
+
+            with self._mock_zeep_registration_operation_certificate_issue():
+                order = self._create_order({
+                    'pos_order_lines_ui_args': [
+                        (self.product, 1.0),
+                    ],
+                    'payments': [(self.bank_pm1, 121.0)],
+                })
+            # The paid order takes the first number: the draft order leaves no gap.
+            self.assertEqual(order.sequence_number, 1)
+            draft_order.unlink()
+
+    def test_invoiced_order_takes_no_number(self):
+        with self.with_pos_session():
+            with self._mock_zeep_registration_operation_certificate_issue():
+                order = self._create_order({
+                    'is_invoiced': True,
+                    'customer': self.partner_b,
+                    'pos_order_lines_ui_args': [
+                        (self.product, 1.0),
+                    ],
+                    'payments': [(self.bank_pm1, 121.0)],
+                })
+        self.assertFalse(order.sequence_number)
+
+    def test_refund_reasons_sent_to_pos(self):
+        # The popup is only shown when refunding an invoiced order: R5 is only for simplified invoices.
+        data = self.env['pos.config']._load_pos_data_read(self.basic_config, self.basic_config)
+        refund_reasons = [reason['value'] for reason in data[0]['_verifactu_refund_reasons']]
+        self.assertEqual(refund_reasons, ['R1', 'R2', 'R3', 'R4'])

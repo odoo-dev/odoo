@@ -18,6 +18,7 @@ class PosConfig(models.Model):
             data[0]['_verifactu_refund_reasons'] = [
                 {'value': refund_reason.value, 'name': refund_reason.name}
                 for refund_reason in verifactu_refund_reason_field.selection_ids
+                if refund_reason.value != 'R5'
             ]
 
         return data

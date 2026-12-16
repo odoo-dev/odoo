@@ -242,9 +242,20 @@ class PosOrder(models.Model):
         res = super().action_pos_order_paid()
 
         if self.l10n_es_edi_verifactu_required and not self.to_invoice:
+            self._l10n_es_edi_verifactu_assign_sequence_number()
             self._l10n_es_edi_verifactu_mark_for_next_batch()
 
         return res
+
+    def _l10n_es_edi_verifactu_assign_sequence_number(self):
+        # Assign simplified invoice number once the order is paid.
+
+        self.ensure_one()
+        if self.sequence_number:
+            return
+        values = {}
+        super()._update_sequence_number(self.session_id, values)
+        self.sequence_number = values['sequence_number']
 
     def _generate_pos_order_invoice(self):
         # Extend 'point_of_sale'
@@ -299,5 +310,5 @@ class PosOrder(models.Model):
 
     def _update_sequence_number(self, session, values):
         """ Override: do not allow updating the sequence number for Spanish pos orders"""
-        if not session.config_id.l10n_es_edi_verifactu_required or not values.get('to_invoice'):
+        if not session.config_id.l10n_es_edi_verifactu_required:
             super()._update_sequence_number(session, values)
