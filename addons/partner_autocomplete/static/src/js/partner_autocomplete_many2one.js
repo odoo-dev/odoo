@@ -8,6 +8,7 @@ import {
 } from "@web/views/fields/many2one/many2one_field";
 import { Component, useProps } from "@odoo/owl";
 import { Many2XAutocomplete, useOpenMany2XRecord } from "@web/views/fields/relational_utils";
+import { formatMany2one } from "@web/views/fields/formatters";
 
 import { usePartnerAutocomplete } from "@partner_autocomplete/js/partner_autocomplete_core";
 import { PartnerAutoComplete } from "@partner_autocomplete/js/partner_autocomplete_component";
@@ -120,3 +121,4 @@ export const PartnerAutoCompleteMany2oneField = {
 };
 
 registry.category("fields").add("res_partner_many2one", PartnerAutoCompleteMany2oneField);
+registry.category("formatters").add("res_partner_many2one", formatMany2one);

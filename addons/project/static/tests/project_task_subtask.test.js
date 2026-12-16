@@ -19,10 +19,22 @@ import {
     onRpc,
 } from "@web/../tests/web_test_helpers";
 import { WebClient } from "@web/webclient/webclient";
+import { formatProjectTaskNameWithSubtaskCount } from "@project/components/project_task_name_with_subtask_count_char_field/project_task_name_with_subtask_count_char_field";
 
 import { defineProjectModels, ProjectTask } from "./project_models";
 
 defineProjectModels();
+
+test("name_with_subtask_count formatter includes the subtask count", () => {
+    expect(
+        formatProjectTaskNameWithSubtaskCount("Task", {
+            data: { closed_subtask_count: 1, subtask_count: 4 },
+        })
+    ).toBe("Task (1/4 sub-tasks)");
+    expect(formatProjectTaskNameWithSubtaskCount("Task", { data: { subtask_count: 0 } })).toBe(
+        "Task"
+    );
+});
 
 describe.current.tags("desktop");
 

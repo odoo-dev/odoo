@@ -8250,6 +8250,30 @@ test(`display a tooltip on a field`, async () => {
 });
 
 test.tags("desktop");
+test("cells have their formatted value as tooltip", async function () {
+    await mountView({
+        type: "list",
+        resModel: "foo",
+        arch: `
+            <list editable="bottom">
+                <field name="int_field" widget="handle"/>
+                <field name="foo"/>
+                <field name="qux" invisible="not bar"/>
+                <field name="m2o"/>
+                <field name="bar"/>
+            </list>`,
+    });
+    expect(".o_data_row:eq(2) .o_data_cell[data-tooltip]").toHaveCount(3);
+    expect(".o_data_row:eq(2) [name=foo]").toHaveAttribute("data-tooltip", "yop");
+    expect(".o_data_row:eq(2) [name=qux]").toHaveAttribute("data-tooltip", "0.40");
+    expect(".o_data_row:eq(2) [name=m2o]").toHaveAttribute("data-tooltip", "Value 1");
+
+    // no tooltip on a row in edition, as its cells display inputs
+    await contains(".o_data_row:eq(2) [name=foo]").click();
+    expect(".o_data_row:eq(2) .o_data_cell[data-tooltip]").toHaveCount(0);
+});
+
+test.tags("desktop");
 test("field (with help) tooltip in non debug mode", async function () {
     Foo._fields.foo.help = "This is a foo field";
     await mountView({

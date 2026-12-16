@@ -98,6 +98,9 @@ function containsActiveElement(parent) {
     return parent !== activeElement && parent.contains(activeElement);
 }
 
+// numeric, char and many2one fields only
+const TOOLTIP_TYPES = ["integer", "float", "monetary", "char", "many2one"];
+
 const READONLY_COLUMN_GROUP_FIELD =
     ".o_column_group_field.o_readonly_modifier, .o_readonly_modifier > .o_column_group_field";
 
@@ -2599,6 +2602,34 @@ export class ListRenderer extends Component {
         });
     }
 
+    /**
+     * As the column sizes are frozen, a value may be truncated: the cell gets
+     * it as tooltip, which is only displayed when the value is truncated or
+     * innertext mis-matches
+     *
+     * @param {Column} column
+     * @param {RelationalRecord} record
+     */
+    getCellTooltip(column, record) {
+        const field = record.fields[column.name];
+        if (
+            !TOOLTIP_TYPES.includes(field.type) ||
+            (record.isInEdition && (record.model.multiEdit || this.isInlineEditable(record)))
+        ) {
+            return "";
+        }
+        if (column.options.enable_formatting === false) {
+            const value = record.data[column.name];
+            return typeof value === "string" ? value : "";
+        }
+        const formatter = formatters.get(column.widget || field.type, null);
+        if (!formatter) {
+            return ""; // widget without a formatter: no tooltip
+        }
+        const options = formatter.extractOptions?.(column) || {};
+        return formatter(record.data[column.name], { ...options, field, data: record.data });
+    }
+
     onColumnTitleMouseUp() {
         if (this.columnWidths.resizing) {
             this.preventReorder = true;
@@ -2620,9 +2651,8 @@ export class ListRenderer extends Component {
         if (!this.props.allowSelectors) {
             return;
         }
-        if (this.props.list.selection.length) {
-            ev.stopPropagation(); // This is done in order to prevent the tooltip from showing up
-        }
+        // a long touch selects the row: prevent the tooltips from showing up
+        ev.stopPropagation();
         this.touchStartMs = Date.now();
         if (this.longTouchTimer === null) {
             this.longTouchTimer = browser.setTimeout(() => {
