@@ -140,7 +140,7 @@ class StockPicking(models.Model):
         ])
         picking_vals = attachments.grouped('res_id')
         for picking in self:
-            picking[attachment_field] = picking_vals.get(picking._origin.id, False)
+            picking[attachment_field] = picking_vals.get(picking._origin.id, self.env['ir.attachment'])[:1]
 
     def write(self, vals):
         if 'l10n_tr_nilvera_edispatch_xml_id' not in vals:
