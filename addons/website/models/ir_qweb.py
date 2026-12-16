@@ -51,6 +51,34 @@ class IrQweb(models.AbstractModel):
         """ Return the list of context keys to use for caching ``_compile``. """
         return super()._get_template_cache_keys() + ['website_id', 'cookies_allowed']
 
+    def _get_template_render_cache(self, name):
+        # the pages are cached: their content is not up to date, at most an hour
+        if request and self.env.context.get('website_id') and name in self.env['website.page']._get_page_view_keys():
+            return True
+        return super()._get_template_render_cache(name)
+
+    def _get_render_cache_key(self, name, values):
+        key = super()._get_render_cache_key(name, values)
+        if not key or not request:
+            return key
+        # not for the editors, nor in debug mode
+        if values.get('editable') or values.get('translatable') or request.session.debug:
+            return None
+        # the website and the language are in the context keys; the host
+        # changes the page (e.g. its indexability)
+        return (*key, request.httprequest.host, request.httprequest.path)
+
+    def _get_public_render_cache_key(self, key):
+        """ ``key`` for the pages cached for the public user only: a GET
+        request without query string (no search, filter nor sorting). """
+        if (
+            key is None or not request or not self.env.user._is_public()
+            or request.httprequest.method != 'GET' or request.httprequest.query_string
+        ):
+            return None
+        # the dates, in the timezone of the visitor (from the geoip)
+        return (*key, self.env.context.get('tz') or False)
+
     def _pre_processing_att(self, attrib):
         self._copy_translate_attributes(attrib)
         super()._pre_processing_att(attrib)

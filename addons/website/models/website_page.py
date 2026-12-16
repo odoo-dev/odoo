@@ -406,6 +406,15 @@ class WebsitePage(models.Model):
 
         return None
 
+    @api.model
+    @api.ormcache(cache='templates')
+    def _get_page_view_keys(self) -> frozenset[str]:
+        """ The keys of the views of the pages: their rendering is cached, see ir.qweb. """
+        rows = self.env.execute_query(SQL(
+            "SELECT DISTINCT v.key FROM website_page p JOIN ir_ui_view v ON v.id = p.view_id WHERE v.key IS NOT NULL",
+        ))
+        return frozenset(key for key, in rows)
+
     @tools.conditional(
         'xml' not in tools.config['dev_mode'],
         api.ormcache(

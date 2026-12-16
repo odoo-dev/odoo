@@ -793,6 +793,14 @@ class Website(models.CachedModel):
         if not self.env.user.has_group('website.group_website_designer'):
             raise AccessError(_("You don't have the necessary access rights to use the website configurator."))
 
+    @api.model
+    def action_clear_rendered_cache(self):
+        """ Clear the cache of the rendered pages (see ir.qweb), for the editors
+        to see the changes of the data without waiting for its expiration. """
+        if not self.env.user.has_group('website.group_website_restricted_editor'):
+            raise AccessError(_("Access Denied"))
+        self.env.transaction.invalidate_ormcache('templates')
+
     @api.private
     def configurator_set_menu_links(self, menu_company, module_data):
         menus = self.env['website.menu'].search([('url', 'in', list(module_data.keys())), ('website_id', '=', self.id)])
@@ -1763,6 +1771,21 @@ class Website(models.CachedModel):
 
         return self.env['ir.ui.view'].sudo().with_context(active_test=False)._get_template_view(view_id, raise_if_not_found=raise_if_not_found)
 
+    def _render_from_cache(self, template):
+        """ The response of ``template`` rendered from the cache of the rendered
+        templates (see ir.qweb), without its values: for the controllers to not
+        compute them; ``None`` if it is not in the cache. The controller checks
+        the access and redirects before. """
+        self.ensure_one()
+        view = self.env['ir.ui.view'].with_context(website_id=self.id)._get_template_view(template)
+        IrQweb = self.env['ir.qweb'].with_context(  # the context of _render_template
+            website_id=self.id, cookies_allowed=self.env['ir.http']._is_allowed_cookie('optional'),
+        )
+        cache_key = IrQweb._get_render_cache_key(template, {})
+        if cache_key is None or not IrQweb._get_rendered_cache.__cache__.get_value(IrQweb, view.id, cache_key):
+            return None
+        return request.render(template, {})
+
     @api.model
     def _render_template(self, template, values=None):
         """ Render the template. If website is enabled on request, then extend rendering context with website values. """
@@ -1772,9 +1795,10 @@ class Website(models.CachedModel):
         IrUiView = self.env['ir.ui.view'].with_context(website_id=self.id)
         IrHttp = self.env['ir.http'].with_context(website_id=self.id)
 
+        # the view of the website for the key of the view (from the cache)
+        if isinstance(template, int) and (key := IrUiView._get_cached_template_info(template)['key']):
+            template = key
         view = IrUiView._get_template_view(template).sudo()
-        if isinstance(template, int) and view.key:
-            view = IrUiView._get_template_view(view.key).sudo()
         view._handle_visibility(do_raise=True)
 
         if values is None:

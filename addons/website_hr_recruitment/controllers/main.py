@@ -30,6 +30,10 @@ class WebsiteHrRecruitment(WebsiteForm):
         It's filtering the jobs by the given parameters and compute the display values for the filters
         by contaminating the jobs with the other filters.
         """
+        # cached for the public user, see website_hr_recruitment.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_hr_recruitment.index'):
+            return response
+
         def job_filtering_condition(job, filter_to_disable=False):
             country_filter = country if (country and filter_to_disable != 'country_id') else None
             field_filters = {
@@ -183,6 +187,9 @@ class WebsiteHrRecruitment(WebsiteForm):
 
     @http.route('''/jobs/<model("hr.job"):job>''', type='http', auth="public", website=True, sitemap=True)
     def job(self, job, **kwargs):
+        # cached for the public user, see website_hr_recruitment.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_hr_recruitment.detail'):
+            return response
         return request.render("website_hr_recruitment.detail", {
             'structured_data': job._render_jsonld(is_detail_page=True),
             'job': job,
@@ -196,6 +203,9 @@ class WebsiteHrRecruitment(WebsiteForm):
         if 'website_hr_recruitment_error' in request.session:
             error = request.session.pop('website_hr_recruitment_error')
             default = request.session.pop('website_hr_recruitment_default')
+        # cached for the public user, see website_hr_recruitment.models.ir_qweb
+        elif response := self.env.website._render_from_cache('website_hr_recruitment.apply'):
+            return response
         return request.render("website_hr_recruitment.apply", {
             'job': job,
             'error': error,

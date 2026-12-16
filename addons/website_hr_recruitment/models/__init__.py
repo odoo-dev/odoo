@@ -5,5 +5,6 @@ from . import hr_job
 from . import hr_applicant
 from . import hr_recruitment_source
 from . import ir_model
+from . import ir_qweb
 from . import website
 from . import website_published_multi_mixin

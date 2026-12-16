@@ -490,7 +490,7 @@
             <form t-if="event.event_registrations_open and (not event.event_ticket_ids or any(not ticket.is_expired for ticket in event.event_ticket_ids))"
                 id="registration_form"
                 t-attf-action="/event/#{slug(event)}/registration/new" method="post">
-                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <t t-call="web.csrf_token_input"/>
                 <input t-if="event_slot" type="hidden" name="event_slot_id" t-att-value="event_slot.id"/>
                 <div id="o_wevent_tickets" class="shadow-sm o_wevent_js_ticket_details">
                     <div t-if="registration_error_code == 'insufficient_seats'" class="alert alert-danger" role="alert">
@@ -677,7 +677,7 @@
         tabindex="-1" aria-labelledby="staticBackdropLabelSlot" aria-hidden="true">
         <div class="modal-dialog modal-lg o_wevent_js_slot_details">
             <form id="slot_registration_form" t-attf-action="/event/#{slug(event)}/registration/slot/slot_id/tickets" method="post">
-                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <t t-call="web.csrf_token_input"/>
                 <div class="modal-content">
                 <div class="modal-header">
                     <div class="o_wevent_registration_title modal-title fs-5" id="staticBackdropLabelSlot">Slots</div>

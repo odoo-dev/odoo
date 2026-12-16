@@ -1,5 +1,6 @@
 import { Component, onWillStart, useProps, t } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { ClearRenderedCacheSystrayItem } from "./clear_rendered_cache_systray_item";
 import { EditInBackendSystrayItem } from "./edit_in_backend";
 import { EditWebsiteSystrayItem } from "./edit_website_systray_item";
 import { MobilePreviewSystrayItem } from "./mobile_preview_systray";
@@ -22,6 +23,7 @@ export class WebsiteSystrayItem extends Component {
         NewContentSystrayItem,
         EditWebsiteSystrayItem,
         PublishSystrayItem,
+        ClearRenderedCacheSystrayItem,
     };
 
     setup() {

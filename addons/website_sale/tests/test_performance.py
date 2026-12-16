@@ -177,7 +177,7 @@ class TestWebsiteSalePerformanceWithPricelistNoRules(TestWebsiteSalePerformanceN
 
     def _get_shop_page_queries(self):
         res = super()._get_shop_page_queries()
-        res["product_pricelist"] += 2
+        res["product_pricelist"] += 1
         res["product_category"] += 1
         res["product_pricelist_item"] += 1
         res["res_users"] += 1
@@ -191,7 +191,7 @@ class TestWebsiteSalePerformanceWithPricelistNoRules(TestWebsiteSalePerformanceN
 
     def _get_product_page_queries(self):
         res = super()._get_product_page_queries()
-        res["product_pricelist"] += 2
+        res["product_pricelist"] += 1
         res["product_category"] += 1
         res["product_pricelist_item"] += 2
         return res

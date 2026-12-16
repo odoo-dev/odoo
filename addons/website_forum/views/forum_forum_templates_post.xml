@@ -137,7 +137,7 @@
         <p class="alert alert-danger" role="alert">You cannot post an empty answer</p>
     </t>
     <form t-attf-action="/forum/#{ slug(forum) }/#{slug(question)}/reply" method="post" class="js_website_submit_form js_wforum_submit_form d-flex flex-column" role="form">
-        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+        <t t-call="web.csrf_token_input"/>
         <input type="hidden" name="karma" t-att-value="user.karma" id="karma"/>
         <textarea name="content" t-attf-id="content-#{str(question.id)}" class="form-control o_wysiwyg_loader" required="required" minlength="50" t-att-data-karma="forum.karma_editor"/>
         <p class="mt-2 mb-1 small">
@@ -520,7 +520,7 @@
         <div class="css_editable_mode_hidden o_wforum_readable">
             <form t-att-id="_collapse_uid" class="oe_comment_grey js_website_submit_form js_wforum_submit_form collapse rounded o_cc2 p-2"
                 t-attf-action="/forum/#{slug(forum)}/post/#{slug(object)}/comment" method="POST">
-                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <t t-call="web.csrf_token_input"/>
                     <div class="d-flex gap-1 w-100">
                         <img class="o_wforum_avatar d-none d-md-inline-block align-self-baseline rounded-circle me-1" t-att-src="website.image_url(user, 'avatar_128', '36x36')" alt="Avatar"/>
                         <div class="w-100">
