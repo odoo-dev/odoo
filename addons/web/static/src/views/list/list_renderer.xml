@@ -336,6 +336,7 @@
                         t-att-name="column.name"
                         t-att-data-column-id="column.id"
                         t-att-colspan="column.colspan"
+                        t-att-data-tooltip="!isInvisible and this.getCellTooltip(column, record)"
                         t-custom-click="(ev, isMiddleClick) => this.onCellClicked(record, column, ev, isMiddleClick)"
                         tabindex="-1">
                         <t t-if="!isInvisible">

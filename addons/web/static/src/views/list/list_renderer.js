@@ -98,6 +98,46 @@ function containsActiveElement(parent) {
     return parent !== activeElement && parent.contains(activeElement);
 }
 
+// types and widgets of the fields whose cell doesn't display their formatted
+// value as text: giving it as tooltip would show it even when not truncated
+const NO_CELL_TOOLTIP_FIELD_TYPES = [
+    "boolean",
+    "html",
+    "binary",
+    "many2many",
+    "one2many",
+    "json",
+    "properties",
+    "properties_definition",
+];
+const NO_CELL_TOOLTIP_WIDGETS = [
+    "handle",
+    "priority",
+    "float_time",
+    "percentage",
+    "percentpie",
+    "progressbar",
+    "project_task_progressbar",
+    "goal_progressbar",
+    "account_audit_progressbar",
+    "timesheet_uom",
+    "timesheet_uom_no_toggle",
+    "timesheet_duration_uom",
+    "daterange",
+    "image",
+    "image_url",
+    "color",
+    "color_picker",
+    "statusbar",
+    "state_selection",
+    "password",
+    "activity_exception",
+    "float_factor",
+    "float_toggle",
+    "domain",
+    "field_selector",
+];
+
 const READONLY_COLUMN_GROUP_FIELD =
     ".o_column_group_field.o_readonly_modifier, .o_readonly_modifier > .o_column_group_field";
 
@@ -2599,6 +2639,26 @@ export class ListRenderer extends Component {
         });
     }
 
+    /**
+     * As the column sizes are frozen, a value may be truncated: the cell gets
+     * it as tooltip, which is only displayed when the value is truncated or
+     * innertext mis-matches
+     *
+     * @param {Column} column
+     * @param {RelationalRecord} record
+     */
+    getCellTooltip(column, record) {
+        if (
+            NO_CELL_TOOLTIP_FIELD_TYPES.includes(this.fields[column.name].type) ||
+            NO_CELL_TOOLTIP_WIDGETS.includes(column.widget) ||
+            (record.isInEdition && (record.model.multiEdit || this.isInlineEditable(record)))
+        ) {
+            return false;
+        }
+        const value = this.getFormattedValue(column, record);
+        return (typeof value === "string" && value) || false;
+    }
+
     onColumnTitleMouseUp() {
         if (this.columnWidths.resizing) {
             this.preventReorder = true;
@@ -2620,9 +2680,8 @@ export class ListRenderer extends Component {
         if (!this.props.allowSelectors) {
             return;
         }
-        if (this.props.list.selection.length) {
-            ev.stopPropagation(); // This is done in order to prevent the tooltip from showing up
-        }
+        // a long touch selects the row: prevent the tooltips from showing up
+        ev.stopPropagation();
         this.touchStartMs = Date.now();
         if (this.longTouchTimer === null) {
             this.longTouchTimer = browser.setTimeout(() => {
