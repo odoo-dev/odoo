@@ -17,7 +17,7 @@ from lxml import etree, html
 from textwrap import shorten
 
 from odoo import api, fields, models, _, SUPERUSER_ID, modules
-from odoo.addons.account.tools import MoveLineNameField, format_structured_reference_iso
+from odoo.addons.account.tools import format_structured_reference_iso
 from odoo.exceptions import UserError, ValidationError, AccessError, RedirectWarning
 from odoo.fields import Command, Domain
 from odoo.tools.misc import clean_context
@@ -46,7 +46,7 @@ from odoo.tools.safe_eval import safe_eval
 _logger = logging.getLogger(__name__)
 
 
-MAX_HASH_VERSION = 4
+MAX_HASH_VERSION = 5
 
 PAYMENT_STATE_SELECTION = [
         ('not_paid', 'Not Paid'),
@@ -4871,7 +4871,7 @@ class AccountMove(models.Model):
         hash_version = self.env.context.get('hash_version', MAX_HASH_VERSION)
         if hash_version == 1:
             return ['date', 'journal_id', 'company_id']
-        elif hash_version in (2, 3, 4):
+        elif hash_version in (2, 3, 4, 5):
             return ['name', 'date', 'journal_id', 'company_id']
         raise NotImplementedError(f"hash_version={hash_version} doesn't exist")
 
@@ -5057,10 +5057,8 @@ class AccountMove(models.Model):
         hash_version = self.env.context.get('hash_version', MAX_HASH_VERSION)
 
         def _getattrstring(obj, field_name):
-            field = obj._fields[field_name]
-            if isinstance(field, MoveLineNameField):
-                # Secure the product label as well, not only the description.
-                field_value = field.get_column_value(obj)
+            if obj._name == 'account.move.line' and field_name == 'name' and hash_version <= 4:
+                field_value = obj._get_integrity_hash_name_v4()
             else:
                 field_value = obj[field_name]
             if obj._fields[field_name].type == 'many2one':

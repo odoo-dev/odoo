@@ -180,21 +180,37 @@ class TestAccountMoveInalterableHash(AccountTestInvoicingCommon):
         self.assertRecordValues(invoice.invoice_line_ids, [{'name': False, 'label': 'product_a'}])
         self._verify_integrity(invoice, "Entries are correctly hashed", invoice, invoice)
 
-        self.env['account.move.line']._fields['name'].set_product_label(invoice.invoice_line_ids, 'fake_product')
+        self.env.cr.execute(
+            "UPDATE account_move_line SET product_label = 'fake_product' WHERE id IN %s",
+            [tuple(invoice.invoice_line_ids.ids)],
+        )
+        self.env.invalidate_all()
         self.assertRecordValues(invoice.invoice_line_ids, [{'name': False, 'label': 'fake_product'}])
         self._verify_integrity(invoice, f'Corrupted data on journal entry with id {invoice.id}.*')
 
-    def test_account_move_hash_without_product_label(self):
-        """The lines without stored product label keep the hash they had before it was stored."""
-        class NotMoveLineNameField:
-            pass
+    def test_account_move_hash_versioning_v4_product_label(self):
+        """Up to v4, the hash secured the column of the description, which also held the product
+        label in 20.0. The lines without product label were hashed before it was stored.
+        """
+        self.company_data['default_journal_sale'].restrict_mode_hash_table = True
+        self.product_a.default_code = 'PA'
+        invoice = self.init_invoice('out_invoice', products=self.product_a + self.product_b)
+        invoice.invoice_line_ids[0].name = 'Description'
+        invoice.invoice_line_ids[1].name = False
+        legacy_invoice = self.init_invoice('out_invoice', products=self.product_a + self.product_b)
+        legacy_invoice.invoice_line_ids.write({'product_label': False, 'product_name': False})
+        legacy_invoice.invoice_line_ids[0].name = ''
+        legacy_invoice.invoice_line_ids[1].name = False
+        self.assertEqual(
+            [line._get_integrity_hash_name_v4() for line in (invoice + legacy_invoice).invoice_line_ids],
+            ['[PA] \u2060product_a\n\u2063Description', 'product_b\n\u2063\u2064', '', False],
+        )
 
-        move = self.init_invoice('out_invoice', amounts=[100.0, 200.0])
-        move.invoice_line_ids[0].name = ''
-        move.invoice_line_ids[1].name = False
-        hashes = move._calculate_hashes('')
-        with patch('odoo.addons.account.models.account_move.MoveLineNameField', NotMoveLineNameField):
-            self.assertEqual(move._calculate_hashes(''), hashes)
+        moves = (invoice + legacy_invoice).with_context(hash_version=4)
+        moves.action_post()
+        self.assertTrue(all(move.inalterable_hash.startswith('$4$') for move in moves))
+        self.product_a.name = 'renamed_product_a'
+        self._verify_integrity(moves, "Entries are correctly hashed", invoice, legacy_invoice)
 
     def test_account_move_hash_versioning_1(self):
         """We are updating the hash algorithm. We want to make sure that we do not break the integrity report.

@@ -3,7 +3,6 @@ from urllib3.util.ssl_ import create_urllib3_context
 
 from .after_commit import after_commit
 from .dict_to_xml import dict_to_xml
-from .move_line_name import MoveLineNameField
 from .structured_reference import *
 
 

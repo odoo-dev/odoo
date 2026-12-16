@@ -5320,24 +5320,19 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
         invoice = self.init_invoice('out_invoice', products=self.product_a + self.product_b)
         lines = invoice.invoice_line_ids
         self.assertRecordValues(lines, [
-            {'name': 'Sale description', 'label': '[PA] product_a\nSale description'},
-            {'name': False, 'label': 'product_b'},
+            {
+                'name': 'Sale description',
+                'product_label': '[PA] product_a',
+                'product_name': 'product_a',
+                'label': '[PA] product_a\nSale description',
+            },
+            {
+                'name': False,
+                'product_label': 'product_b',
+                'product_name': 'product_b',
+                'label': 'product_b',
+            },
         ])
-        self.env.flush_all()
-        self.env.cr.execute(
-            "SELECT name FROM account_move_line WHERE id IN %s ORDER BY id",
-            [tuple(lines.ids)],
-        )
-        self.assertEqual(
-            [name for (name,) in self.env.cr.fetchall()],
-            ['[PA] \u2060product_a\n\u2063Sale description', 'product_b\n\u2063\u2064'],
-        )
-
-        # An empty description is told apart from a missing one
-        lines[1].name = ''
-        lines.invalidate_recordset(['name'])
-        self.assertRecordValues(lines[1], [{'name': '', 'label': 'product_b'}])
-        lines[1].name = False
 
         self.product_a.write({'name': 'renamed_product_a', 'default_code': 'PA2'})
         self.env.invalidate_all()
@@ -5397,26 +5392,18 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
         ])
 
     def test_line_label_sql(self):
-        """The label computed in SQL matches the one computed in Python, including for the lines
-        created before the product label was stored with them.
-        """
+        """The label computed in SQL matches the one computed in Python."""
         self.product_a.write({'default_code': 'PA', 'description_sale': 'Sale description'})
         self.product_b.description_sale = False
         invoice = self.init_invoice('out_invoice', products=self.product_a + self.product_b)
         invoice.write({'invoice_line_ids': [
             Command.create({'product_id': self.product_b.id, 'name': 'product_b\nDetails', 'price_unit': 10.0}),
             Command.create({'name': 'Free text', 'price_unit': 10.0}),
-            Command.create({'product_id': self.product_a.id, 'price_unit': 10.0}),
-            Command.create({'product_id': self.product_a.id, 'price_unit': 10.0}),
-            Command.create({'product_id': self.product_a.id, 'price_unit': 10.0}),
+            Command.create({'product_id': self.product_a.id, 'name': '[PA] product_a\nOld style', 'price_unit': 10.0}),
+            Command.create({'product_id': self.product_a.id, 'name': 'Hashed without product label', 'price_unit': 10.0}),
         ]})
         lines = invoice.invoice_line_ids.sorted('id')
-
-        # Lines without stored product label, as created before it was stored
-        self.env.flush_all()
-        for line, name in zip(lines[-3:], ['Legacy description', '[PA] product_a\nOld style', None]):
-            self.env.cr.execute("UPDATE account_move_line SET name = %s WHERE id = %s", [name, line.id])
-        self.env.invalidate_all()
+        lines[-1].write({'product_label': False, 'product_name': False})
 
         def get_sql_labels(lines):
             # As the reports do: the label only needs the alias of the lines, no query.
@@ -5433,18 +5420,16 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
                 'product_b',
                 'product_b\nDetails',
                 'Free text',
-                '[PA] product_a\nLegacy description',
                 '[PA] product_a\nOld style',
-                '[PA] product_a',
+                'Hashed without product label',
             ],
             False: [
                 'product_a\nSale description',
                 'product_b',
                 'product_b\nDetails',
                 'Free text',
-                'product_a\nLegacy description',
                 'product_a\n[PA] product_a\nOld style',
-                'product_a',
+                'Hashed without product label',
             ],
         }
         for display_default_code, labels in expected_labels.items():
