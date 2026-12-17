@@ -110,8 +110,12 @@ export const uploadService = {
                 onUploaded,
                 setAbortCallback
             ) => {
+                // Files are sent in base64, which is 4/3 of their size.
+                const maxUploadSize = getMaxUploadFileSize() * 0.75;
                 // Upload the smallest file first to block the user the least possible.
-                const sortedFiles = Array.from(files).sort((a, b) => a.size - b.size);
+                const sortedFiles = Array.from(files)
+                    .filter((file) => checkFileSize(file.size, notification, maxUploadSize))
+                    .sort((a, b) => a.size - b.size);
 
                 const controller = new AbortController();
                 const { signal } = controller;
@@ -125,17 +129,12 @@ export const uploadService = {
                     currentXHR?.abort?.();
                 });
 
-                // Files are sent in base64, which is 4/3 of their size.
-                const maxUploadSize = getMaxUploadFileSize() * 0.75;
                 for (const file of sortedFiles) {
                     if (signal.aborted) {
                         return;
                     }
 
                     let fileSize = file.size;
-                    if (!checkFileSize(fileSize, notification, maxUploadSize)) {
-                        return null;
-                    }
                     if (!fileSize) {
                         fileSize = "";
                     } else {

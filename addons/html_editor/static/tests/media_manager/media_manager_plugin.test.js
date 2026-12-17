@@ -380,7 +380,7 @@ test("the media command is not proposed for the icons, which the media manager d
     const { keywords } = editor
         .getResource("powerbox_items")
         .find(({ commandId }) => commandId === "insertMedia");
-    expect(keywords.map(String)).toEqual(["Images", "Videos"]);
+    expect(keywords.map(String)).toEqual(["Images", "Videos", "Documents"]);
 });
 
 test("the command of the old media dialog still offers the icons", async () => {

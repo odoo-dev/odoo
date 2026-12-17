@@ -149,7 +149,8 @@ export const LOOM_URL = "https://www.loom.com/share/1234abcd";
 
 /**
  * The attachments of the database: the media manager of the edited partner
- * only shows the first four images (see PARTNER_IMAGES) and the videos.
+ * only shows the first four images (see PARTNER_IMAGES), the videos and the
+ * documents (see PARTNER_DOCUMENTS).
  */
 export function getAttachmentRecords() {
     return [
@@ -183,9 +184,15 @@ export function getAttachmentRecords() {
             url: LOOM_URL,
             local_url: LOOM_URL,
         }),
-        // Not displayed: images of another record, not images, technical images
+        // the documents: any other file
+        file(5, "document.pdf", { public: true, mimetype: "application/pdf" }),
+        file(13, "contract.txt", {
+            mimetype: "text/plain",
+            res_model: "res.partner",
+            res_id: EDITED_PARTNER_ID,
+        }),
+        // Not displayed: images of another record, technical images
         image(4, "other_partner.png", { res_model: "res.partner", res_id: OTHER_PARTNER_ID }),
-        image(5, "document.pdf", { public: true, mimetype: "application/pdf" }),
         image(6, "banner.png.crop", { public: true }),
         image(7, "logo.webp", {
             public: true,
@@ -204,6 +211,18 @@ export function getAttachmentRecords() {
 
 /** Names of the images shown to the edited partner, in the default order. */
 export const PARTNER_IMAGES = ["banner.png", "logo.png", "partner.jpg", "link.png"];
+
+/** Names of the documents shown to the edited partner, in the default order. */
+export const PARTNER_DOCUMENTS = ["document.pdf", "contract.txt"];
+
+function file(id, name, values = {}) {
+    return image(id, name, {
+        local_url: `/web/image/${id}`,
+        image_src: false,
+        checksum: `checksum_${id}`,
+        ...values,
+    });
+}
 
 function image(id, name, values = {}) {
     return {
@@ -366,4 +385,17 @@ export function getCardNames() {
     return [
         ...document.querySelectorAll(`${CARD} .o_kanban_image img:not(.o_video_thumbnail img)`),
     ].map((img) => img.alt);
+}
+
+/** The cards of the documents, with the icon of their type. */
+export const DOCUMENT_CARD = `${CARD}:has(.o_image_thumbnail)`;
+
+/** @param {string} name */
+export function documentCard(name) {
+    return `${DOCUMENT_CARD}:has([title='${name}'])`;
+}
+
+/** Names of the displayed documents. */
+export function getDocumentNames() {
+    return [...document.querySelectorAll(`${CARD} .o_image_thumbnail`)].map((el) => el.title);
 }

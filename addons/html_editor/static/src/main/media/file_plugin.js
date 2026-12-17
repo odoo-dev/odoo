@@ -49,6 +49,7 @@ export class FilePlugin extends Plugin {
                     Component: this.componentForMediaDialog,
                     sequence: 15,
                 },
+                media_manager_document_element_providers: this.renderDownloadBox.bind(this),
             }),
         selectors_for_feff_providers: () => ".o_file_box",
         properties: [

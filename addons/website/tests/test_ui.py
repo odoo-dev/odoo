@@ -652,6 +652,15 @@ class TestUi(HttpCaseWithWebsiteUser):
         create_image_attachment(self.env, '/web/image/website.landscape_md_1', 'landscape_md_1.jpg')
         self.start_tour(self.env['website'].get_client_action_url("/", True), "website_media_dialog_insert_media", login="admin")
 
+    def test_website_media_dialog_insert_file(self):
+        self.env['ir.attachment'].create([{
+            'name': name,
+            'raw': name.encode(),
+            'mimetype': 'text/plain',
+            'public': True,
+        } for name in ('doc.txt', 'other.txt')])
+        self.start_tour(self.env['website'].get_client_action_url('/', True), "website_media_dialog_insert_file", login="admin")
+
     def test_website_text_font_size(self):
         self.start_tour(self.env['website'].get_client_action_url("/", True), 'website_text_font_size', login='admin', timeout=300)
 

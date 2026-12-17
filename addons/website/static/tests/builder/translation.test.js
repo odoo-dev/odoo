@@ -6,7 +6,7 @@ import {
     pasteHtml,
     pasteText,
 } from "@html_editor/../tests/_helpers/user_actions";
-import { beforeEach, delay, describe, expect, globals, press, test } from "@odoo/hoot";
+import { beforeEach, delay, describe, expect, globals, press, test, waitForNone } from "@odoo/hoot";
 import { animationFrame, manuallyDispatchProgrammaticEvent, queryOne } from "@odoo/hoot-dom";
 import { contains, mockService, onRpc } from "@web/../tests/web_test_helpers";
 import { patch } from "@web/core/utils/patch";
@@ -25,6 +25,9 @@ import { firstLeaf } from "@html_editor/utils/dom_traversal";
 import { renderStaticFileBox } from "@html_editor/main/media/media_dialog/document_selector";
 import {
     card,
+    CARD,
+    documentCard,
+    getDocumentNames,
     waitForMediaManager,
 } from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 
@@ -922,8 +925,14 @@ test("a document is translated with another document", async () => {
     await contains(":iframe .o_file_box").click();
     await waitSidebarUpdated();
     await contains("[data-action-id='translateMediaSrc']").click();
-    expect(".o_select_media_dialog .nav-link").toHaveCount(1);
-    expect(".o_select_media_dialog .nav-link").toHaveText("Documents");
+    await waitForMediaManager();
+    expect(".o_select_media_dialog").toHaveCount(0);
+    expect(getDocumentNames()).toEqual(["document.pdf"]);
+    expect(CARD).toHaveCount(1);
+    await contains(`${documentCard("document.pdf")} .o_kanban_image`).click();
+    await waitForNone(".modal");
+    expect(":iframe .o_file_box").toHaveCount(1);
+    expect(":iframe .o_file_box a").toHaveText("document.pdf");
 });
 
 describe("translate images", () => {

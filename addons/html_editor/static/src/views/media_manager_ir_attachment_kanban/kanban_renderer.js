@@ -3,7 +3,12 @@ import { MediaManagerKanbanRecord } from "./kanban_record";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { ORM } from "@web/core/orm_plugin";
-import { IMAGE_TYPE, MEDIA_TYPES, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
+import {
+    DOCUMENT_TYPE,
+    IMAGE_TYPE,
+    MEDIA_TYPES,
+    VIDEO_TYPE,
+} from "@html_editor/main/media/media_manager/helpers";
 import { IMAGE_EXTENSIONS, IMAGE_MIMETYPES } from "@html_editor/utils/image";
 import {
     getVideoMimetype,
@@ -19,14 +24,20 @@ import { _t } from "@web/core/l10n/translation";
 import { getExternalMediaSources, interleave } from "./external_media";
 
 /** The filters of the search view toggled from the side panel (see media_manager_views.xml). */
-const SIDE_PANEL_FILTERS = ["my_media_filter", "favorites_filter", "last_7_days_filter"];
+const SIDE_PANEL_FILTERS = [
+    "my_media_filter",
+    "favorites_filter",
+    "last_7_days_filter",
+    "hide_documents_filter",
+];
 
 export const MediaManagerKanbanRendererProps = {
     ...kanbanRendererProps,
     baseResModel: t.string(),
     baseResId: t.number().optional(),
-    // the kinds of media that can be imported: IMAGE_TYPE (upload, url) and
-    // VIDEO_TYPE (url of a third party platform). Default: the images.
+    // the kinds of media that can be imported: IMAGE_TYPE and DOCUMENT_TYPE
+    // (upload, url), VIDEO_TYPE (url of a third party platform). Default: the
+    // images.
     allowedMediaTypes: t.array(t.selection(MEDIA_TYPES)).optional(),
     // the url of a video file can also be imported as a video
     allowVideoFile: t.boolean().optional(),
@@ -49,8 +60,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     // for the templates
     IMAGE_TYPE = IMAGE_TYPE;
     VIDEO_TYPE = VIDEO_TYPE;
-    /** the `accept` attribute of the file input: the images, as the dropped files */
-    acceptedFileTypes = IMAGE_MIMETYPES.join(",");
+    DOCUMENT_TYPE = DOCUMENT_TYPE;
     fileInputRef = signal.ref();
     urlInputRef = signal.ref();
 
@@ -66,8 +76,11 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
 
         this.debouncedValidateUrl = useDebounced(this.validateUrl, 500);
         this.keepLastUrlValidation = new KeepLast();
-        // the kind of link imported by the url input: IMAGE_TYPE or VIDEO_TYPE
-        this.state.urlImportType = this.canImport(IMAGE_TYPE) ? IMAGE_TYPE : VIDEO_TYPE;
+        // the `accept` attribute of the file input: any file is a document
+        this.acceptedFileTypes = this.canImport(DOCUMENT_TYPE) ? false : IMAGE_MIMETYPES.join(",");
+        // the kind of link imported by the url input
+        this.state.urlImportType =
+            [IMAGE_TYPE, VIDEO_TYPE].find((type) => this.canImport(type)) ?? DOCUMENT_TYPE;
         // a link is being imported: the import buttons are disabled
         this.state.isUploadingUrl = false;
         // the url input is hidden until the next render, it can only be
@@ -113,11 +126,17 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         return (this.props.allowedMediaTypes ?? [IMAGE_TYPE]).includes(type);
     }
 
+    /** @returns {boolean} whether files can be uploaded: the videos are only added by url */
+    get canUpload() {
+        return this.canImport(IMAGE_TYPE) || this.canImport(DOCUMENT_TYPE);
+    }
+
     /**
      * @param {string} url
-     * @returns {Promise<{ isValidUrl: boolean, isValidImageFormat: boolean, videoMatch: Object|null }>}
+     * @returns {Promise<{ isValidUrl: boolean, isValidImageFormat: boolean, videoMatch: Object|null, isValidDocument: boolean }>}
      *      `videoMatch` is the provider of a video url (see `matchVideoUrl`),
-     *      when the videos can be imported
+     *      when the videos can be imported. Any other link is a document, only
+     *      when one is imported: it is a mistake when importing an image.
      */
     async validateUrl(url) {
         const path = url.split("?")[0];
@@ -132,7 +151,32 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             // checking a video file loads it, only done when it is no image
             videoMatch = await matchVideoUrl(url, { allowVideoFile: true });
         }
-        return { isValidUrl, isValidImageFormat, videoMatch };
+        const isValidDocument =
+            isValidUrl &&
+            !videoMatch &&
+            !isValidImageFormat &&
+            this.state.urlImportType === DOCUMENT_TYPE &&
+            (await this.isDocumentUrl(url));
+        return { isValidUrl, isValidImageFormat, videoMatch, isValidDocument };
+    }
+
+    /**
+     * The images and the videos are not documents: they would not be listed
+     * with them.
+     *
+     * @param {string} url
+     * @returns {Promise<boolean>}
+     */
+    async isDocumentUrl(url) {
+        // the server reads the type of the file from its url, not from a path
+        if (!URL.canParse(url) || matchPlatformUrl(url)) {
+            return false;
+        }
+        if (!this.canImport(IMAGE_TYPE) && (await canLoadImage(url))) {
+            return false;
+        }
+        const { allowVideoFile } = this.props;
+        return this.canImport(VIDEO_TYPE) || !(await matchVideoUrl(url, { allowVideoFile }));
     }
 
     // ---------------------
@@ -377,7 +421,11 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     // -----------------
 
     get urlPlaceholder() {
-        return this.state.urlImportType === VIDEO_TYPE ? _t("Video url...") : _t("Image url...");
+        return {
+            [IMAGE_TYPE]: _t("Image url..."),
+            [VIDEO_TYPE]: _t("Video url..."),
+            [DOCUMENT_TYPE]: _t("Document url..."),
+        }[this.state.urlImportType];
     }
 
     get urlWarningTitle() {
@@ -397,6 +445,9 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
                     .join(", ")
             );
         }
+        if (this.state.urlImportType === DOCUMENT_TYPE) {
+            return _t("The URL does not seem to be a document.");
+        }
         return _t(
             "The URL does not seem to be a supported image. Try with: %s",
             IMAGE_EXTENSIONS.join(", ")
@@ -412,8 +463,8 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     }
 
     /**
-     * Display the url input, or import its link. Both kinds of link are
-     * accepted whatever the button: the type only adapts the input.
+     * Display the url input, or import its link. The images and the videos are
+     * accepted whatever the button, the documents only with their own.
      *
      * @param {import("@html_editor/main/media/media_manager/helpers").MediaType} [type]
      */
@@ -432,21 +483,34 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             this.state.urlImportType = type;
             this.state.isUrlInputDisabled = false;
             this.focusUrlInput = true;
+            if (this.state.urlInput) {
+                // the link may be valid for this kind only
+                this.updateUrlStatus(this.state.urlInput);
+            }
         }
     }
 
     /**
-     * Import the link of the url input: an image or a video.
+     * Import the link of the url input.
      *
      * @param {string} url
      */
     async importUrl(url) {
-        const { isValidUrl, isValidImageFormat, videoMatch } = await this.validateUrl(url);
+        const { isValidUrl, isValidImageFormat, videoMatch, isValidDocument } =
+            await this.validateUrl(url);
         if (videoMatch) {
             await this.uploadVideoUrl(url, videoMatch);
             this.closeUrlInput();
         } else if (isValidImageFormat && isValidUrl) {
             await this.uploadFileFromUrl(url);
+            this.closeUrlInput();
+        } else if (isValidDocument) {
+            const { resModel, resId } = this.uploadData;
+            await this.uploadService.uploadUrl(
+                url,
+                { resModel, resId },
+                this.onFileUploaded.bind(this)
+            );
             this.closeUrlInput();
         } else {
             this.notification.add(_t("The provided URL is not valid."), {
@@ -481,7 +545,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         }
         blob.id = new Date().getTime();
         blob.name = new URL(url, window.location.href).pathname.split("/").findLast((s) => s);
-        await this.uploadFiles([blob]);
+        await this.uploadFiles([blob], this.uploadData);
     }
 
     /**
@@ -492,10 +556,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         return this.props.baseResId > 0 ? this.props.baseResId : false;
     }
 
-    /**
-     * The attachments are linked to the edited record. Only images can be
-     * uploaded for now.
-     */
+    /** The uploaded images are linked to the edited record. */
     get uploadData() {
         return {
             resModel: this.props.baseResModel,
@@ -535,12 +596,16 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         await this.uploadService.uploadUrl(url, uploadData, this.onFileUploaded.bind(this));
     }
 
-    async onUrlInput(ev) {
+    onUrlInput(ev) {
+        return this.updateUrlStatus(ev.target.value);
+    }
+
+    /** @param {string} url */
+    async updateUrlStatus(url) {
         this.state.isValidatingUrl = true;
-        const { isValidUrl, isValidImageFormat, videoMatch } = await this.keepLastUrlValidation.add(
-            this.debouncedValidateUrl(ev.target.value)
-        );
-        this.state.isValidMedia = isValidImageFormat || !!videoMatch;
+        const { isValidUrl, isValidImageFormat, videoMatch, isValidDocument } =
+            await this.keepLastUrlValidation.add(this.debouncedValidateUrl(url));
+        this.state.isValidMedia = isValidImageFormat || !!videoMatch || isValidDocument;
         this.state.isValidUrl = isValidUrl;
         this.state.isValidatingUrl = false;
     }
@@ -559,7 +624,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
         if (!inputFiles.length) {
             return;
         }
-        await this.uploadFiles(inputFiles);
+        await this.uploadMediaFiles([...inputFiles]);
         fileInputEl.value = "";
     }
 
@@ -568,8 +633,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
      * the page (e.g. the image of a card).
      */
     uploadDragEnter(ev) {
-        this.state.isDraggingFile =
-            this.canImport(IMAGE_TYPE) && !!ev.dataTransfer?.types.includes("Files");
+        this.state.isDraggingFile = this.canUpload && !!ev.dataTransfer?.types.includes("Files");
     }
 
     uploadDragLeave() {
@@ -582,19 +646,47 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             // the other items (text, html, ...) have no file
             .filter((item) => item.kind === "file")
             .map((item) => item.getAsFile())
-            // todo: add a way to configure the accepted file type ?
-            .filter((file) => file && IMAGE_MIMETYPES.includes(file.type));
+            .filter(
+                (file) =>
+                    file && (this.canImport(DOCUMENT_TYPE) || IMAGE_MIMETYPES.includes(file.type))
+            );
         if (files.length) {
-            this.uploadFiles(files);
+            this.uploadMediaFiles(files);
         }
     }
 
-    async uploadFiles(files) {
-        await this.uploadService.uploadFiles(
-            files,
-            this.uploadData,
-            this.onFileUploaded.bind(this)
-        );
+    /**
+     * Upload the files as images or documents, depending on their type.
+     *
+     * @param {File[]} files
+     */
+    async uploadMediaFiles(files) {
+        const isImage = (file) =>
+            !this.canImport(DOCUMENT_TYPE) || IMAGE_MIMETYPES.includes(file.type);
+        const images = files.filter(isImage);
+        const documents = files.filter((file) => !isImage(file));
+        if (images.length && this.canImport(IMAGE_TYPE)) {
+            await this.uploadFiles(images, this.uploadData);
+        } else if (images.length) {
+            this.notification.add(
+                _t(
+                    "The images cannot be used as documents: %s",
+                    images.map((file) => file.name).join(", ")
+                ),
+                { type: "warning" }
+            );
+        }
+        if (documents.length) {
+            await this.uploadFiles(documents, { ...this.uploadData, isImage: false });
+        }
+    }
+
+    /**
+     * @param {(File|Blob)[]} files
+     * @param {Object} uploadData see `uploadData`
+     */
+    async uploadFiles(files, uploadData) {
+        await this.uploadService.uploadFiles(files, uploadData, this.onFileUploaded.bind(this));
     }
 
     onFileUploaded(attachment) {

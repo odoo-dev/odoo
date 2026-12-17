@@ -650,7 +650,7 @@ describe("video files", () => {
         expect([...probedUrls]).toEqual(["https://www.myvideos.com/page/123456789"]);
     });
 
-    test("the video files are only listed and imported when allowed", async () => {
+    test("the video files are only imported as videos when allowed", async () => {
         await openMediaManager({
             allowVideoFile: false,
             attachments: [
@@ -664,7 +664,7 @@ describe("video files", () => {
                 },
             ],
         });
-        expect(VIDEO_FILE_CARD).toHaveCount(0);
+        expect(VIDEO_FILE_CARD).toHaveCount(1, { message: "as a document" });
         expect(VIDEO_CARD).toHaveCount(2);
 
         await contains(`${SIDE_PANEL} .btn-import-video-url`).click();

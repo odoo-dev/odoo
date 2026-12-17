@@ -72,6 +72,17 @@
                 }
             }
         }
+        /* the icon of a file does not tell which one it is: keep its name visible */
+        &:has(.o_image_thumbnail) .o_record_main {
+            display: block;
+            .o_kanban_details_wrapper {
+                display: flex;
+                min-height: 0;
+            }
+        }
+        &:has(.o_image_thumbnail):not(:hover) .o_kanban_details_wrapper > :not(:first-child) {
+            display: none !important;
+        }
         &:hover{
             .o_record_box_star, .o_record_box_star_bg {
                 display: block;
@@ -146,7 +157,8 @@
         padding: 4px 8px 8px;
     }
     .btn-import-url.btn-primary,
-    .btn-import-video-url.btn-primary {
+    .btn-import-video-url.btn-primary,
+    .btn-import-document-url.btn-primary {
         border-top-left-radius: 0;
         border-top-right-radius: 0;
         border-top-width: 0;

@@ -8,9 +8,11 @@ import {
 import {
     closeMediaManager,
     confirmMediaManager,
-    importImageLink,
+    documentCard,
     imageCard,
+    importImageLink,
     MEDIA_MANAGER,
+    selectDocument,
     selectImage,
     waitForMediaManager,
 } from "@html_editor/../tests/tours/helpers/media_manager";
@@ -275,13 +277,47 @@ registerWebsitePreviewTour(
     ]
 );
 
-// WARNING: coverage removed with the media manager, to add back.
-// The "website_media_dialog_insert_file" tour went through the documents of
-// the media dialog, which the media manager does not have: a document inserted
-// from the "Media" command of the powerbox, then reopened on the documents with
-// a double click on its file box.
-// Add it back as a tour or a hoot test through the media manager once it
-// inserts documents.
+registerWebsitePreviewTour(
+    "website_media_dialog_insert_file",
+    {
+        edition: true,
+    },
+    () => [
+        ...insertSnippet({
+            id: "s_text_block",
+            name: "Text",
+            groupName: "Text",
+        }),
+        {
+            content: "Click on the first paragraph",
+            trigger: ":iframe .s_text_block p",
+            run: "editor test",
+        },
+        openPowerbox(":iframe .s_text_block p:last-child"),
+        {
+            content: "Click on the media item from powerbox",
+            trigger: "div.o-we-command-name:contains('Media')",
+            run: "click",
+        },
+        selectDocument("doc.txt"),
+        confirmMediaManager(),
+        {
+            content: "Verify that the document was inserted and replace it with a double click",
+            trigger: ":iframe .s_text_block p > .o_file_box:contains(doc.txt)",
+            run: "dblclick",
+        },
+        {
+            content: "Only the documents are listed",
+            trigger: `${documentCard("other.txt")}:not(:has(.o_kanban_image img))`,
+        },
+        selectDocument("other.txt"),
+        {
+            content: "Verify that the document was replaced",
+            trigger:
+                ":iframe .s_text_block p:not(:contains(doc.txt)) > .o_file_box:contains(other.txt)",
+        },
+    ]
+);
 
 registerWebsitePreviewTour(
     "website_media_dialog_insert_media",

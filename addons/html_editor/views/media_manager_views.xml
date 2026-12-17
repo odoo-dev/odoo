@@ -17,6 +17,13 @@
                 <separator/>
                 <filter name="last_7_days_filter" string="Last 7 Days" domain="[('create_date', '&gt;', '-7d')]"/>
                 <separator/>
+                <!-- everything but the images and the video links, see DOCUMENTS_DOMAIN -->
+                <filter name="hide_documents_filter" string="Hide Documents"
+                        invisible="not context.get('media_manager_can_hide_documents')"
+                        domain="['|',
+                            ('mimetype', 'in', ['image/jpg', 'image/jpeg', 'image/jpe', 'image/png', 'image/svg+xml', 'image/gif', 'image/webp']),
+                            '&amp;', ('type', '=', 'url'), ('mimetype', '=like', 'video/%')]"/>
+                <separator/>
                 <filter name="url_filter" string="URL" domain="[('type', '=', 'url')]"/>
                 <separator/>
                 <field name="create_uid" string="Created by"/>
@@ -41,6 +48,7 @@
                 <field name="type"/>
                 <field name="public"/>
                 <field name="file_size"/>
+                <field name="checksum"/>
                 <field name="name"/>
                 <field name="description"/>
                 <field name="local_url"/>
@@ -59,8 +67,9 @@
                     <t t-name="card" class="o_kanban_attachment">
                         <aside class="o_kanban_image">
                             <div class="o_kanban_image_wrapper">
-                                <img t-if="record.mimetype.value.startsWith('image/')"
-                                     t-attf-src="#{record.local_url.raw_value}"
+                                <!-- the server resizes the uploaded images, so they load faster -->
+                                <img t-if="record.image_src.raw_value and record.mimetype.value.startsWith('image/')"
+                                     t-attf-src="#{record.local_url.raw_value}#{record.local_url.raw_value.startsWith('/web/image/') and !record.url.raw_value ? '&amp;height=256' : ''}"
                                      t-att-alt="record.description.raw_value or record.name.raw_value"
                                      t-att-width="record.image_width.value"
                                      t-att-height="record.image_height.value"/>
@@ -68,7 +77,7 @@
                                 <t t-elif="record.type.raw_value == 'url' and record.mimetype.value.startsWith('video/x-')">
                                     <field name="url" widget="media_manager_video_thumbnail"/>
                                 </t>
-                                <!-- e.g. the video files, added by url -->
+                                <!-- the documents, and the video files added by url -->
                                 <div t-else="" class="o_image o_image_thumbnail" t-att-data-mimetype="record.mimetype.value"
                                      t-att-title="record.name.raw_value"/>
                             </div>

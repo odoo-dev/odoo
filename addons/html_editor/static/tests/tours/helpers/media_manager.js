@@ -22,6 +22,14 @@ export function videoCard(name) {
     return `${MEDIA_MANAGER} .o_kanban_record:has(.o_video_thumbnail):has([title='${name}'])`;
 }
 
+/**
+ * @param {string} name the name of the document
+ * @returns {string} the selector of the card of the document
+ */
+export function documentCard(name) {
+    return `${MEDIA_MANAGER} .o_kanban_record:has(.o_image_thumbnail[title='${name}'])`;
+}
+
 export function waitForMediaManager() {
     return {
         content: "Wait for the media manager",
@@ -54,6 +62,19 @@ export function selectVideo(name) {
     return {
         content: `Select the video "${name}"`,
         trigger: `${videoCard(name)} .o_kanban_image`,
+        run: "click",
+    };
+}
+
+/**
+ * Click the card of a document: see `selectImage`.
+ *
+ * @param {string} name
+ */
+export function selectDocument(name) {
+    return {
+        content: `Select the document "${name}"`,
+        trigger: `${documentCard(name)} .o_kanban_image`,
         run: "click",
     };
 }

@@ -19,7 +19,6 @@ import {
 import { MediaManagerKanbanRenderer } from "@html_editor/views/media_manager_ir_attachment_kanban/kanban_renderer";
 import { mockDate } from "@odoo/hoot-mock";
 import { IMAGE_TYPE, VIDEO_TYPE } from "@html_editor/main/media/media_manager/helpers";
-import { IMAGE_MIMETYPES } from "@html_editor/utils/image";
 import {
     contains,
     editSearch,
@@ -207,7 +206,12 @@ describe("favorites", () => {
 describe("side panel filters", () => {
     test("the filters of the search view are switches, all off by default", async () => {
         await openMediaManager();
-        expect(queryAllTexts(FILTER_BUTTON)).toEqual(["My Media", "Favorites", "Last 7 Days"]);
+        expect(queryAllTexts(FILTER_BUTTON)).toEqual([
+            "My Media",
+            "Favorites",
+            "Last 7 Days",
+            "Hide Documents",
+        ]);
         expect(`${FILTER_BUTTON}.active`).toHaveCount(0);
         expect(getFacetTexts()).toEqual([]);
     });
@@ -438,10 +442,9 @@ describe("upload", () => {
         await waitFor(card("uploaded.png"));
     });
 
-    test("upload: several images can be chosen at once, only images", async () => {
+    test("upload: several files can be chosen at once", async () => {
         await openMediaManager();
         expect(`${SIDE_PANEL} .o_file_input`).toHaveAttribute("multiple");
-        expect(`${SIDE_PANEL} .o_file_input`).toHaveAttribute("accept", IMAGE_MIMETYPES.join(","));
     });
 
     test("upload an image for a new record", async () => {
@@ -454,9 +457,10 @@ describe("upload", () => {
         await waitFor(card("uploaded.png"));
     });
 
-    test("drop files on the images: only the images are uploaded", async () => {
+    test("drop files to replace an image: only the images are uploaded", async () => {
         mockUploadRoute();
-        await openMediaManager();
+        await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+        await openMediaManagerFromImageToolbar("img[alt='old']");
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(new File(["x"], "dropped.png", { type: "image/png" }));
         dataTransfer.items.add(new File(["x"], "dropped.pdf", { type: "application/pdf" }));
@@ -475,7 +479,7 @@ describe("upload", () => {
             "drop",
             { dataTransfer }
         );
-        await expect.waitForSteps([`upload dropped.png on res.partner,${EDITED_PARTNER_ID}`]);
+        await expect.waitForSteps([`upload dropped.png on res.partner,${PARTNER_WITH_IMAGE_ID}`]);
         await animationFrame();
         expect(".modal .media-manager-drop-zone").not.toHaveClass("active");
         await waitFor(card("dropped.png"));

@@ -76,11 +76,6 @@ export class MediaTranslationPlugin extends Plugin {
         const mediaType = this.getMediaType(mediaEl);
         if (mediaType === "documents") {
             return {
-                // TODO: the media manager has no documents yet: use the old
-                // media dialog until it does.
-                useOldMediaDialog: true,
-                noImages: true,
-                visibleTabs: ["DOCUMENTS"],
                 node: mediaEl,
                 save: null,
             };
