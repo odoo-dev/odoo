@@ -1,4 +1,4 @@
-import { expect, mockFetch, test } from "@odoo/hoot";
+import { describe, expect, mockFetch, test } from "@odoo/hoot";
 import { dblclick, queryOne, waitFor, waitForNone } from "@odoo/hoot-dom";
 import { contains, MockServer } from "@web/../tests/web_test_helpers";
 import {
@@ -132,6 +132,68 @@ test("choosing the same video again keeps its description", async () => {
         "data-video-description",
         "My own description"
     );
+});
+
+describe("edit the options of a video from the sidebar", () => {
+    const EDIT_BUTTON = ".o_customize_tab [data-action-id='editVideo']";
+
+    test("the new options are applied, the rest of the video is kept", async () => {
+        await setupWebsiteBuilder(`
+            <div>
+                <div class="media_iframe_video rounded mx-auto" style="width: 50%;"
+                     data-platform="youtube" data-video-id="dQw4w9WgXcQ"
+                     data-base-url="${YOUTUBE_URL}" data-is-vertical="true"
+                     data-embed-url="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&autoplay=0"
+                     data-video-description="My own description">
+                    <div class="css_editable_mode_display"></div>
+                    <div class="media_iframe_video_size_for_vertical"></div>
+                    <iframe frameborder="0" allowfullscreen="allowfullscreen"></iframe>
+                </div>
+            </div>
+        `);
+        await contains(":iframe .media_iframe_video").click();
+        expect(EDIT_BUTTON).toHaveText("Edit");
+        expect(
+            ".o_customize_tab [data-action-id='replaceMedia'] ~ [data-action-id='editVideo']"
+        ).toHaveCount(1);
+        await contains(EDIT_BUTTON).click();
+        // no media to choose: the options of the video are displayed
+        await waitFor(OPTIONS_DIALOG);
+        expect(".modal .media-manager-kanban-view").toHaveCount(0);
+        await contains(`${OPTIONS_DIALOG} [data-option='loop'] input[type=checkbox]`).click();
+        await contains(`${OPTIONS_DIALOG} [data-option='isVertical'] input[type=checkbox]`).click();
+        await contains(`${OPTIONS_DIALOG} .modal-footer .btn-primary:contains(Save)`).click();
+        await waitForNone(".modal");
+
+        const video = ":iframe .media_iframe_video";
+        expect(video).toHaveCount(1);
+        expect(video).toHaveAttribute("data-embed-url", /loop=1/);
+        expect(video).not.toHaveAttribute("data-is-vertical");
+        expect(video).toHaveClass("rounded mx-auto");
+        expect(video).toHaveAttribute("style", "width: 50%;");
+        expect(video).toHaveAttribute("data-video-description", "My own description");
+        // its options are still displayed
+        expect(EDIT_BUTTON).toHaveCount(1);
+    });
+
+    test("discarding the dialog changes nothing", async () => {
+        await setupWebsiteBuilder(videoContent);
+        const videoEl = queryOne(":iframe .media_iframe_video");
+        await contains(":iframe .media_iframe_video").click();
+        await contains(EDIT_BUTTON).click();
+        await contains(`${OPTIONS_DIALOG} .modal-footer .btn-secondary`).click();
+        await waitForNone(".modal");
+        expect(queryOne(":iframe .media_iframe_video")).toBe(videoEl);
+    });
+
+    test("only the videos can be edited", async () => {
+        await setupWebsiteBuilder(
+            `<div><img class="a_nice_img" src="/web/static/img/logo.png"></div>`
+        );
+        await contains(":iframe img.a_nice_img").click();
+        await waitFor(".o_customize_tab [data-action-id='replaceMedia']");
+        expect(EDIT_BUTTON).toHaveCount(0);
+    });
 });
 
 const VIDEO_FILE_SRC = "https://example.com/video/my-video.mp4";

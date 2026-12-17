@@ -1,10 +1,14 @@
 import { Plugin } from "@html_editor/plugin";
 import { PLATFORMS } from "@html_editor/main/media/video/video_providers";
+import { BuilderAction } from "@html_builder/core/builder_action";
 import { registry } from "@web/core/registry";
 
 class VideoMediaOptionPlugin extends Plugin {
     static id = "videoMediaOption";
     resources = {
+        builder_actions: {
+            EditVideoAction,
+        },
         on_will_save_media_dialog_handlers: this.setVideoDescription.bind(this),
     };
 
@@ -37,6 +41,20 @@ class VideoMediaOptionPlugin extends Plugin {
                 element.dataset.videoDescription = title;
             }
         }
+    }
+}
+
+export class EditVideoAction extends BuilderAction {
+    static id = "editVideo";
+    static dependencies = ["video"];
+
+    setup() {
+        this.canTimeout = false;
+        this.preview = false;
+    }
+
+    async apply({ editingElement: videoEl }) {
+        await this.dependencies.video.editVideoElement(videoEl);
     }
 }
 

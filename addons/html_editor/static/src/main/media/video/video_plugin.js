@@ -10,6 +10,19 @@ import {
 import { chooseVideoOptions } from "./video_options_dialog/video_options_dialog";
 import { _t } from "@web/core/l10n/translation";
 
+/** The attributes of a video element describing its video and its options. */
+const VIDEO_DATA_ATTRIBUTES = [
+    "data-platform",
+    "data-base-url",
+    "data-embed-url",
+    "data-video-id",
+    "data-video-options",
+    "data-is-vertical",
+    // set by the old versions of the editor
+    "data-oe-expression",
+    "data-src",
+];
+
 export class VideoPlugin extends Plugin {
     static id = "video";
     static dependencies = ["history", "dom", "dialog"];
@@ -104,7 +117,8 @@ export class VideoPlugin extends Plugin {
 
     /**
      * Edit the options of a video of the document (built by
-     * `renderVideoElements`, the embedded videos have their own menu).
+     * `renderVideoElements`, the embedded videos have their own menu). The rest
+     * of the video is kept: its size, alignment, description...
      *
      * @param {HTMLElement} videoEl
      */
@@ -118,8 +132,16 @@ export class VideoPlugin extends Plugin {
             confirmLabel: _t("Save"),
         });
         if (videoData) {
+            const oldMediaEl = videoEl.closest(`.${VIDEO_CLASS}`);
             const newMediaEl = this.createVideoElement(videoData);
-            videoEl.closest(`.${VIDEO_CLASS}`).replaceWith(newMediaEl);
+            if (newMediaEl.classList.contains(VIDEO_CLASS)) {
+                for (const { name, value } of oldMediaEl.attributes) {
+                    if (!VIDEO_DATA_ATTRIBUTES.includes(name)) {
+                        newMediaEl.setAttribute(name, value);
+                    }
+                }
+            }
+            oldMediaEl.replaceWith(newMediaEl);
             this.trigger("on_media_replaced_handlers", { newMediaEl });
             this.dependencies.history.commit();
         }

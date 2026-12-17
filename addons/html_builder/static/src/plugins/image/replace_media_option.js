@@ -1,6 +1,7 @@
 import { BaseOptionComponent } from "@html_builder/core/base_option_component";
 import { useDomState } from "@html_builder/core/utils";
 import { allowedToCreateLink } from "@html_editor/main/link/link_plugin";
+import { getVideoElementData } from "@html_editor/main/media/video/video_providers";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 
@@ -13,6 +14,7 @@ export class ReplaceMediaOption extends BaseOptionComponent {
             tooltipName: this.getTooltipName(editingElement),
             canSetLink: this.canSetLink(editingElement),
             hasHref: this.hasHref(editingElement),
+            canEditVideo: !!getVideoElementData(editingElement),
         }));
     }
     canSetLink(editingElement) {
