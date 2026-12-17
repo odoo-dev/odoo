@@ -42,7 +42,11 @@ class TemplateResetMixin(models.AbstractModel):
             # We don't want to change anything for magic columns, values present in XML record, and 'template_fs'
             fields_in_xml_record = values.keys()
             fields_not_to_touch = set(models.MAGIC_COLUMNS) | fields_in_xml_record | {'template_fs'}
-            fields_to_empty = self._fields.keys() - fields_not_to_touch
+            fields_to_empty = {
+                fname for fname, field in self._fields.items()
+                if not field.readonly
+                if fname not in fields_not_to_touch
+            }
             # For the fields not defined in xml record, if they have default values, we should not
             # enforce empty values for them and the default values should be kept
             field_defaults = self.default_get(list(fields_to_empty))
