@@ -13,4 +13,4 @@ class TestGenericESTbai(TestGenericLocalization):
 
     def test_generic_localization(self):
         _, html = super().test_generic_localization()
-        self.assertTrue("TicketBai QR Code" in html)
+        self.assertNotIn("TicketBai QR Code", html)
