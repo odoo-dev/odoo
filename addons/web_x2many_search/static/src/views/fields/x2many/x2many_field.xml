@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates>
+    <t t-inherit="web.X2ManyField" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_x2m_control_panel')]" position="inside">
+            <input
+                type="search"
+                class="o_x2m_search form-control form-control-sm w-auto"
+                t-ref="this.searchRef"
+                placeholder="Search lines..."
+            />
+        </xpath>
+    </t>
+</templates>
