@@ -109,6 +109,7 @@ export class TextField extends Component {
 
 export const textField = {
     component: TextField,
+    cellTooltip: true,
     displayName: _t("Multiline Text"),
     supportedOptions: [
         {

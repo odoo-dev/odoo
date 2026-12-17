@@ -115,6 +115,7 @@ export class MonetaryField extends Component {
 
 export const monetaryField = {
     component: MonetaryField,
+    cellTooltip: true,
     supportedOptions: [
         {
             label: _t("Hide symbol"),

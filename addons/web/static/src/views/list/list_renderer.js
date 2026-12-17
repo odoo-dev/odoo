@@ -98,8 +98,8 @@ function containsActiveElement(parent) {
     return parent !== activeElement && parent.contains(activeElement);
 }
 
-// types and widgets of the fields whose cell doesn't display their formatted
-// value as text: giving it as tooltip would show it even when not truncated
+// types of the fields whose formatted value isn't the text displayed in the
+// cell, whatever their widget
 const NO_CELL_TOOLTIP_FIELD_TYPES = [
     "boolean",
     "html",
@@ -109,34 +109,6 @@ const NO_CELL_TOOLTIP_FIELD_TYPES = [
     "json",
     "properties",
     "properties_definition",
-];
-const NO_CELL_TOOLTIP_WIDGETS = [
-    "handle",
-    "priority",
-    "float_time",
-    "percentage",
-    "percentpie",
-    "progressbar",
-    "project_task_progressbar",
-    "goal_progressbar",
-    "account_audit_progressbar",
-    "timesheet_uom",
-    "timesheet_uom_no_toggle",
-    "timesheet_duration_uom",
-    "daterange",
-    "image",
-    "image_url",
-    "color",
-    "color_picker",
-    "statusbar",
-    "state_selection",
-    "password",
-    "activity_exception",
-    "float_factor",
-    "float_toggle",
-    "domain",
-    "domain_count",
-    "field_selector",
 ];
 
 const READONLY_COLUMN_GROUP_FIELD =
@@ -2651,7 +2623,8 @@ export class ListRenderer extends Component {
     getCellTooltip(column, record) {
         if (
             NO_CELL_TOOLTIP_FIELD_TYPES.includes(this.fields[column.name].type) ||
-            NO_CELL_TOOLTIP_WIDGETS.includes(column.widget) ||
+            // the widget must declare that it displays the formatted value as text
+            !column.field?.cellTooltip ||
             (record.isInEdition && (record.model.multiEdit || this.isInlineEditable(record)))
         ) {
             return false;

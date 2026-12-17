@@ -62,6 +62,7 @@ export class PhoneField extends Component {
 
 export const phoneField = {
     component: PhoneField,
+    cellTooltip: true,
     displayName: _t("Phone"),
     supportedOptions: [
         {

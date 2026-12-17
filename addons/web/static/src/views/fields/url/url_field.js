@@ -36,6 +36,7 @@ export class UrlField extends Component {
 
 export const urlField = {
     component: UrlField,
+    cellTooltip: true,
     displayName: _t("URL"),
     supportedOptions: [
         {

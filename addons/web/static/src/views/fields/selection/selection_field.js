@@ -122,6 +122,7 @@ export class SelectionField extends Component {
 
 export const selectionField = {
     component: SelectionField,
+    cellTooltip: true,
     displayName: _t("Selection"),
     supportedOptions: [
         {

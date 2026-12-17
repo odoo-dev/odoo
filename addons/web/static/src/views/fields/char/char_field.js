@@ -105,6 +105,7 @@ export class CharField extends Component {
 
 export const charField = {
     component: CharField,
+    cellTooltip: true,
     displayName: _t("Text"),
     supportedTypes: ["char", "text"],
     supportedOptions: [

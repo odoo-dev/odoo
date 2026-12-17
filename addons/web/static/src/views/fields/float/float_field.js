@@ -95,6 +95,7 @@ export class FloatField extends Component {
 
 export const floatField = {
     component: FloatField,
+    cellTooltip: true,
     displayName: _t("Float"),
     supportedOptions: [
         {

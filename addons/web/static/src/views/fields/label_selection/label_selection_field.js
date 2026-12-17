@@ -24,6 +24,7 @@ export class LabelSelectionField extends Component {
 
 export const labelSelectionField = {
     component: LabelSelectionField,
+    cellTooltip: true,
     displayName: _t("Label Selection"),
     supportedOptions: [
         {

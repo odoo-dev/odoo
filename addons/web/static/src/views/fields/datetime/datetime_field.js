@@ -444,6 +444,7 @@ const END_DATE_FIELD_OPTION = "end_date_field";
 
 export const dateField = {
     component: DateTimeField,
+    cellTooltip: true,
     displayName: _t("Date"),
     supportedOptions: [
         {
@@ -612,6 +613,7 @@ export const dateTimeField = {
 
 export const dateRangeField = {
     ...dateTimeField,
+    cellTooltip: false,
     displayName: _t("Date Range"),
     supportedOptions: [
         ...dateTimeField.supportedOptions.filter((o) => o.name !== "placeholder_field"),

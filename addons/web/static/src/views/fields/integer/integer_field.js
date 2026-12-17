@@ -80,6 +80,7 @@ export class IntegerField extends Component {
 
 export const integerField = {
     component: IntegerField,
+    cellTooltip: true,
     displayName: _t("Integer"),
     supportedOptions: [
         {

@@ -41,11 +41,11 @@ export class BadgeField extends Component {
 
 export const badgeField = {
     component: BadgeField,
+    cellTooltip: true,
     displayName: _t("Badge"),
     supportedTypes: ["selection", "many2one", "char"],
-    fieldDependencies: ({ options }) => {
-        return options.color_field ? [{ name: options.color_field, type: "integer" }] : [];
-    },
+    fieldDependencies: ({ options }) =>
+        options.color_field ? [{ name: options.color_field, type: "integer" }] : [],
     supportedOptions: [
         {
             label: _t("Color field"),

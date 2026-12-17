@@ -40,6 +40,7 @@ export class Many2OneReferenceField extends Component {
 
 registry.category("fields").add("many2one_reference", {
     component: Many2OneReferenceField,
+    cellTooltip: true,
     displayName: _t("Many2OneReference"),
     extractProps(staticInfo, dynamicInfo) {
         return extractM2OFieldProps(staticInfo, dynamicInfo);

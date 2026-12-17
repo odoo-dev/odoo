@@ -23,6 +23,7 @@ export class EmailField extends Component {
 
 export const emailField = {
     component: EmailField,
+    cellTooltip: true,
     displayName: _t("Email"),
     supportedOptions: [
         {

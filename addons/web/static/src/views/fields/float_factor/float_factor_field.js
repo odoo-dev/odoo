@@ -21,6 +21,7 @@ export class FloatFactorField extends FloatField {
 export const floatFactorField = {
     ...floatField,
     component: FloatFactorField,
+    cellTooltip: false,
     supportedOptions: [
         ...floatField.supportedOptions,
         {

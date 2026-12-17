@@ -61,6 +61,7 @@ export const m2oSupportedTypes = ["many2one"];
 export function buildM2OFieldDescription(component) {
     return {
         component,
+        cellTooltip: true,
         displayName: _t("Many2one"),
         extractProps: extractM2OFieldProps,
         supportedOptions: m2oSupportedOptions,

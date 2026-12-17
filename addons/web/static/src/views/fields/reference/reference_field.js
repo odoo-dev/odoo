@@ -63,9 +63,7 @@ export class ReferenceField extends Component {
         });
         const { model } = this.props.record;
         useBus(model.bus, "WILL_SAVE_URGENTLY", () => this.validate());
-        useBus(model.bus, "NEED_LOCAL_CHANGES", ({ detail }) =>
-            detail.proms.push(this.validate())
-        );
+        useBus(model.bus, "NEED_LOCAL_CHANGES", ({ detail }) => detail.proms.push(this.validate()));
         if (this.isCharField()) {
             /** Fetch the display name of the record referenced by the field */
             let currentValue = undefined;
@@ -241,6 +239,7 @@ export class ReferenceField extends Component {
 
 export const referenceField = {
     component: ReferenceField,
+    cellTooltip: true,
     displayName: _t("Reference"),
     supportedOptions: [
         {
