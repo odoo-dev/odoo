@@ -329,6 +329,7 @@ class Field[T, C]:
     group_expand: str | Callable[[BaseModel, ModelType, DomainType], ModelType] | None = None  # name of method to expand groups in formatted_read_group()
     falsy_value_label: str | None = None  # value to display when the field is not set (webclient attr)
     prefetch: bool | str = True         # the prefetch group (False means no group)
+    annex: str | None = None            # the annex group storing the field (None means the main table)
 
     default_export_compatible: bool = False  # whether the field must be exported by default in an import-compatible export
     exportable: bool = True
@@ -542,6 +543,10 @@ class Field[T, C]:
 
         self.__dict__.update(attrs)
 
+        # the fields of an annex are fetched together by default
+        if self.annex and 'prefetch' not in attrs:
+            self.prefetch = self.annex
+
         # prefetch only stored, column, non-manual fields
         if not self.store or not self.column_type or self.manual:
             self.prefetch = False
@@ -582,6 +587,8 @@ class Field[T, C]:
 
             try:
                 self._setup(model)
+                if self.annex:
+                    self._check_annex(model)
             except Exception as e:
                 e.add_note(f"Field setup failed: {self}")
                 raise
@@ -605,6 +612,30 @@ class Field[T, C]:
             self._setup_done = True
             # column_type might be changed during Field.setup
             reset_cached_properties(self)
+
+    def _check_annex(self, model: BaseModel) -> None:
+        """ Check that ``self`` can be stored in an annex table. """
+        if not re.fullmatch(r'[a-z][a-z0-9_]*', self.annex):
+            raise ValueError(f"{self}: invalid annex name {self.annex!r}")
+        if not (self.store and self.column_type) or self.manual:
+            raise ValueError(f"{self}: only stored fields with a column can be stored in an annex")
+        if self.required:
+            # NOT NULL on the annex column does not cover records without an
+            # annex row, which read as NULL, while the ORM assumes that a
+            # required field is never NULL in queries (not_null_fields)
+            raise ValueError(f"{self}: a required field cannot be stored in an annex")
+        if self.type == 'many2one' and self.ondelete == 'cascade':
+            # the foreign key would delete the annex row, not the record
+            raise ValueError(f"{self}: a many2one with ondelete='cascade' cannot be stored in an annex")
+        if self.name in ('id', 'parent_path', *_models.LOG_ACCESS_COLUMNS) or (
+            model._parent_store and self.name == model._parent_name
+        ):
+            raise ValueError(f"{self}: this field must be stored in the main table")
+        if self.annex in model._fields:
+            # the annex and the field would share their alias in queries
+            raise ValueError(f"{self}: annex {self.annex!r} has the name of a field")
+        if not model._abstract and not model._auto:
+            raise ValueError(f"{self}: the model's table is not managed by the ORM, it cannot have annexes")
 
     def get_depends(self, model: BaseModel) -> tuple[Iterable[str], Iterable[str]]:
         """ Return the field's dependencies and cache dependencies. """
@@ -891,6 +922,7 @@ class Field[T, C]:
         if (
             join_field.type == 'many2one'
             and join_field.store and not join_field.compute
+            and not (join_field.annex or self.annex or self.related_field.annex)
         ):
             model.pool.post_init(self._init_column_related_update, model)
             # discard the "classical" computation
@@ -1279,7 +1311,8 @@ class Field[T, C]:
         )
 
         init_value = None
-        if initialize_column and not column and not self.init_storage and self.default:
+        # the default value of a new column only fills existing annex rows
+        if initialize_column and not column and not self.init_storage and self.default and not self.annex:
             value = self.default(model)
             value = self.convert_to_write(value, model)
             init_value = self.convert_to_column_insert(value, model)
@@ -1317,7 +1350,7 @@ class Field[T, C]:
                 )
 
         elif not self.required and has_notnull:
-            sql.drop_not_null(model.env.cr, model._table, self.name)
+            sql.drop_not_null(model.env.cr, model._annex_table_name(self.annex), self.name)
 
     def update_db_column(
         self,
@@ -1335,7 +1368,7 @@ class Field[T, C]:
             # the column does not exist, create it
             sql.create_column(
                 model.env.cr,
-                model._table,
+                model._annex_table_name(self.annex),
                 self.name,
                 self.stored_sql_column_type,
                 init_value,
@@ -1348,7 +1381,7 @@ class Field[T, C]:
 
     def _convert_db_column(self, model: BaseModel, column: dict[str, typing.Any]):
         """ Convert the given database column to the type of the field. """
-        sql.convert_column(model.env.cr, model._table, self.name, self.stored_sql_column_type)
+        sql.convert_column(model.env.cr, model._annex_table_name(self.annex), self.name, self.stored_sql_column_type)
 
     def _init_column_data(self, model: BaseModel) -> None:
         """ Initialize null values in the column. """
@@ -1375,7 +1408,20 @@ class Field[T, C]:
         cr = model.env.cr
         if value is False and self.type == 'boolean' and not self.required:
             value = None
-        if value is not None:
+        if value is not None and self.annex:
+            # records may have no annex row yet
+            _logger.debug("Table '%s': setting default value of new column %s to %r",
+                          model._annex_table_name(self.annex), self.name, value)
+            cr.execute(SQL(
+                """ INSERT INTO %(annex)s ("id", %(field)s) SELECT "id", %(value)s FROM %(table)s
+                    ON CONFLICT ("id") DO UPDATE SET %(field)s = EXCLUDED.%(field)s
+                    WHERE %(annex)s.%(field)s IS NULL """,
+                table=SQL.identifier(model._table),
+                annex=SQL.identifier(model._annex_table_name(self.annex)),
+                field=SQL.identifier(self.name),
+                value=value,
+            ))
+        elif value is not None:
             _logger.debug("Table '%s': setting default value of new column %s to %r",
                           model._table, self.name, value)
             cr.execute(SQL(
@@ -1386,8 +1432,9 @@ class Field[T, C]:
             ))
         # Mark computed fields to recompute
         if to_compute and self.compute:
-            cr.execute(SQL('SELECT id FROM %s WHERE %s IS NULL', SQL.identifier(model._table), SQL.identifier(self.name)))
-            records = model.browse(row[0] for row in cr.fetchall())
+            query = Query(model)
+            query.add_where(SQL("%s IS NULL", SQL.identifier(query.table._annex_table(self.annex)._alias, self.name)))
+            records = model.browse(id_ for id_, in model.env.execute_query(query.select()))
             self._init_column_notify_compute(records)
             model.env.add_to_compute(self, records)
 
@@ -1421,7 +1468,20 @@ class Field[T, C]:
                 # traverse_related
                 return self._compute_sql_related(model, table)
             raise ValueError(f"Cannot convert {self} to SQL because it is not stored")
-        sql_field = SQL.identifier(table._alias, self.name, to_flush=self)
+        if self.name in ('write_date', 'write_uid') and model._log_access and model._annexes__:
+            # the record was last updated when and by whom its main row or one
+            # of its annex rows was; GREATEST() ignores missing annex rows
+            aliases = [table._annex_table(annex)._alias for annex in (None, *model._annexes__)]
+            write_date = model._fields['write_date']
+            dates = [SQL.identifier(alias, 'write_date', to_flush=write_date) for alias in aliases]
+            last_date = SQL("GREATEST(%s)", SQL(", ").join(dates))
+            if self.name == 'write_date':
+                return last_date
+            return SQL("(CASE %s %s END)", last_date, SQL(" ").join(
+                SQL("WHEN %s THEN %s", date, SQL.identifier(alias, 'write_uid', to_flush=self))
+                for alias, date in zip(aliases, dates)
+            ))
+        sql_field = SQL.identifier(table._annex_table(self.annex)._alias, self.name, to_flush=self)
         if self.company_dependent:
             company_id = model.env.context.get('sql_company_id')
             if isinstance(company_id, SQL):
@@ -1594,7 +1654,8 @@ class Field[T, C]:
             and not (self.type in ('datetime', 'date') and field_expr != self.name)  # READ_GROUP_NUMBER_GRANULARITY is not supported
             and model.env['ir.default']._evaluate_condition_with_fallback(model._name, field_expr, operator, value) is False
         ):
-            return SQL('(%s IS NOT NULL AND %s)', SQL.identifier(table._alias, self.name), sql_expr)
+            column = SQL.identifier(table._annex_table(self.annex)._alias, self.name)
+            return SQL('(%s IS NOT NULL AND %s)', column, sql_expr)
         return sql_expr
 
     ############################################################################

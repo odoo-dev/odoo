@@ -287,6 +287,19 @@ class TableSQL(SQL):
         assert self._model is None or self._model._name == model._name
         return TableSQL(self._alias, model, self._query)
 
+    def _annex_table(self, annex: str | None) -> TableSQL:
+        """ Return the alias of the table that stores the columns of the given
+        annex group (``None`` for the main table) for the records of ``self``.
+        An annex table is joined on demand; a missing annex row reads as NULL.
+        """
+        if annex is None:
+            return self
+        alias = TableSQL(_generate_table_alias(self._alias, annex), None, self._query)
+        self._query.add_join('LEFT JOIN', alias, SQL.identifier(self._model._annex_table_name(annex)), SQL(
+            "%s = %s", self.id, alias.id,
+        ))
+        return alias
+
     def _sudo(self, flag: bool = True) -> TableSQL:
         """ Like `_with_model`, just sudo existing model. """
         if self._model is None or self._model.env.su == flag:

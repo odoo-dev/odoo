@@ -69,9 +69,9 @@ class BaseString(Field[str | typing.Literal[False], dict[str, str] | str | Store
     def _convert_db_column(self, model, column):
         # specialized implementation for converting from/to translated fields
         if self.translate or column['udt_name'] == 'jsonb':
-            sql.convert_column_translatable(model.env.cr, model._table, self.name, self.stored_sql_column_type)
+            sql.convert_column_translatable(model.env.cr, model._annex_table_name(self.annex), self.name, self.stored_sql_column_type)
         else:
-            sql.convert_column(model.env.cr, model._table, self.name, self.stored_sql_column_type)
+            sql.convert_column(model.env.cr, model._annex_table_name(self.annex), self.name, self.stored_sql_column_type)
 
     def convert_to_column(self, value, record, values=None, validate=True) -> dict[str, str] | str | StoredTranslations | None:
         # domain condition `(name, '=', {'en_US': 'English, 'fr_FR': 'French'})` is not supported
@@ -556,7 +556,7 @@ class Char(BaseString):
             (self.size is None or column['character_maximum_length'] < self.size)
         ):
             # the column's varchar size does not match self.size; convert it
-            sql.convert_column(model.env.cr, model._table, self.name, self.stored_sql_column_type)
+            sql.convert_column(model.env.cr, model._annex_table_name(self.annex), self.name, self.stored_sql_column_type)
         super().update_db_column(model, column, init_value)
 
     _related_size = property(attrgetter('size'))

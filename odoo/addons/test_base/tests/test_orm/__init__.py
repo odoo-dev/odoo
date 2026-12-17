@@ -6,6 +6,7 @@ from . import (
     test_acl,
     test_action_bindings,
     test_all_models,
+    test_annex,
     test_autovacuum,
     test_cache,
     test_check_access,

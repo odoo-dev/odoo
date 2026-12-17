@@ -83,6 +83,7 @@ if typing.TYPE_CHECKING:
 _lt = LazyTranslate('base')
 _logger = logging.getLogger('odoo.models')
 _unlink = logging.getLogger('odoo.models.unlink')
+_schema = logging.getLogger('odoo.schema')
 
 regex_order = re.compile(r'''
     ^
@@ -504,6 +505,7 @@ class BaseModel(metaclass=MetaModel):
     _check_inherits_access: bool = True           #: check access for _inherits models
     _table: str = ''                 #: SQL table name used by model if :attr:`_auto`
     _table_objects: dict[str, TableObject] = frozendict()  #: SQL/Table objects
+    _annexes__: dict[str, tuple[Field, ...]] = frozendict()  # stored fields by annex group
     _inherit_children: OrderedSet[str]
 
     _rec_name: str = ''                           #: field to use for labeling records, default: ``name``
@@ -588,6 +590,15 @@ class BaseModel(metaclass=MetaModel):
                 fields_to_flush.extend(model._fields[fname] for fname in field_names)
 
         return SQL("%s", table_sql, to_flush=fields_to_flush)
+
+    @classmethod
+    def _annex_table_name(cls, annex: str | None) -> str:
+        """ Return the name of the table that stores the fields of the given
+        annex group, or the model's table for ``None``.
+        """
+        if annex is None:
+            return cls._table
+        return sql.make_identifier(f"{cls._table}__{annex}")
 
     @property
     def _constraint_methods(self):
@@ -2592,7 +2603,7 @@ class BaseModel(metaclass=MetaModel):
                 sql.create_model_table(cr, self._table, self._description, [
                     (field.name, make_type(field), field.string)
                     for field in sorted(self._fields.values(), key=lambda f: f.column_order)
-                    if field.name != 'id' and field.store and field.column_type
+                    if field.name != 'id' and field.store and field.column_type and not field.annex
                 ])
                 from odoo.modules.db import RANDOM_SERIAL  # noqa: PLC0415
                 if RANDOM_SERIAL and not self._name.startswith('test'):
@@ -2623,20 +2634,102 @@ class BaseModel(metaclass=MetaModel):
                 self._check_removed_columns(log=False)
 
             # update the database schema for fields
-            columns = sql.table_columns(cr, self._table)
+            columns = self._auto_init_annexes()
 
             for field in sorted(self._fields.values(), key=lambda f: f.column_order):
                 if not field.store:
                     continue
                 if field.manual and not update_custom_fields:
                     continue            # don't update custom fields
-                field.update_db(self, columns)
+                field.update_db(self, columns[field.annex])
 
         if self._auto:
             self._add_sql_constraints()
 
         if parent_path_compute:
             self._parent_store_compute()
+
+    def _auto_init_annexes(self) -> dict[str | None, dict[str, dict[str, typing.Any]]]:
+        """ Create the annex tables of the model, and move the columns of the
+        fields whose annex changed to the right table.
+
+        :return: the columns of the main table (key ``None``) and of each annex
+        """
+        cr = self.env.cr
+        # the main table, the declared annexes, and the annexes of groups that
+        # no longer exist
+        table_columns = sql.annex_tables_columns(cr, self._table)
+        declared_tables = {self._table}
+        for annex, fields in self._annexes__.items():
+            table = self._annex_table_name(annex)
+            declared_tables.add(table)
+            if table not in table_columns:
+                colspecs = [SQL('"id" int4 PRIMARY KEY REFERENCES %s ("id") ON DELETE CASCADE', SQL.identifier(self._table))]
+                if self._log_access:
+                    colspecs.append(SQL('"write_uid" int4, "write_date" timestamp'))
+                cr.execute(SQL(
+                    "CREATE TABLE %s (%s); COMMENT ON TABLE %s IS %s",
+                    SQL.identifier(table), SQL(", ").join(colspecs),
+                    SQL.identifier(table), f"{self._description}: {annex}",
+                ))
+                _schema.debug("Table %r: created annex of %r", table, self._table)
+                table_columns[table] = sql.table_columns(cr, table)
+            if self._log_access:
+                self.pool.add_foreign_key(
+                    table, 'write_uid', 'res_users', 'id', 'set null', self, fields[0]._module,
+                )
+
+        # move the columns of fields stored in another table
+        update_custom_fields = self.env.context.get('update_custom_fields', False)
+        for field in self._fields.values():
+            if not (field.store and field.column_type) or field.name == 'id':
+                continue
+            if field.manual and not update_custom_fields:
+                continue
+            target = self._annex_table_name(field.annex)
+            if field.name in table_columns[target]:
+                continue
+            source = next((table for table, cols in table_columns.items() if field.name in cols), None)
+            if source is None:
+                continue
+            self._move_column(field, source, target)
+            table_columns[source] = sql.table_columns(cr, source)
+            table_columns[target] = sql.table_columns(cr, target)
+            if source not in declared_tables and not (set(table_columns[source]) - {'id', 'write_uid', 'write_date'}):
+                # the annex of a group that no longer exists holds no field anymore
+                _schema.info("Table %r: drop empty annex", source)
+                cr.execute(SQL("DROP TABLE %s", SQL.identifier(source)))
+                del table_columns[source]
+
+        return {None: table_columns[self._table]} | {
+            annex: table_columns[self._annex_table_name(annex)] for annex in self._annexes__
+        }
+
+    def _move_column(self, field: Field, source: str, target: str) -> None:
+        """ Move the column of the given field with its values between the main
+        table and an annex, or between two annexes. The column is created with
+        the field's type.
+        """
+        _schema.info("Table %r: move column %r to table %r", source, field.name, target)
+        cr = self.env.cr
+        column_type = field.stored_sql_column_type
+        sql.create_column(cr, target, field.name, column_type)
+        if target == self._table:
+            cr.execute(SQL(
+                """ UPDATE %(target)s SET %(column)s = s.%(column)s::%(type)s
+                    FROM %(source)s s WHERE s."id" = %(target)s."id" AND s.%(column)s IS NOT NULL """,
+                target=SQL.identifier(target), source=SQL.identifier(source),
+                column=SQL.identifier(field.name), type=column_type,
+            ))
+        else:
+            cr.execute(SQL(
+                """ INSERT INTO %(target)s ("id", %(column)s)
+                    SELECT "id", %(column)s::%(type)s FROM %(source)s WHERE %(column)s IS NOT NULL
+                    ON CONFLICT ("id") DO UPDATE SET %(column)s = EXCLUDED.%(column)s """,
+                target=SQL.identifier(target), source=SQL.identifier(source),
+                column=SQL.identifier(field.name), type=column_type,
+            ))
+        cr.execute(SQL("ALTER TABLE %s DROP COLUMN %s CASCADE", SQL.identifier(source), SQL.identifier(field.name)))
 
     @api.private
     def init(self) -> None:
@@ -3991,7 +4084,7 @@ class BaseModel(metaclass=MetaModel):
                     ORDER BY id
                     LIMIT 1
                     """,
-                    table=SQL.identifier(model._table),
+                    table=SQL.identifier(model._annex_table_name(field.annex)),
                     field=SQL.identifier(field.name),
                     jsonpath=f"$.* ? ({' || '.join(f'@ == {id_}' for id_ in ids)})",
                 )):
@@ -4023,7 +4116,7 @@ class BaseModel(metaclass=MetaModel):
                     WHERE %(field)s IS NOT NULL AND %(field)s @? %(jsonpath)s
                     RETURNING %(table)s."id"
                     """,
-                    table=SQL.identifier(model._table),
+                    table=SQL.identifier(model._annex_table_name(field.annex)),
                     field=SQL.identifier(field.name, to_flush=field),
                     ids=ids,
                     jsonpath=f"$.* ? ({' || '.join(f'@ == {id_}' for id_ in ids)})",
@@ -4235,28 +4328,51 @@ class BaseModel(metaclass=MetaModel):
         # determine records that require updating parent_path
         parent_records = self._parent_store_update_prepare(vals_list)
 
-        if self._log_access:
-            # set magic fields (already done by write(), but not for computed fields)
-            log_vals = {'write_uid': self.env.uid, 'write_date': self.env.cr.now()}
-            vals_list = [(log_vals | vals) for vals in vals_list]
+        # set magic fields (already done by write(), but not for computed
+        # fields); the main row and each annex row has its own, which are set
+        # on the rows being updated only, and write_date reads the latest one
+        log_vals = {'write_uid': self.env.uid, 'write_date': self.env.cr.now()} if self._log_access else {}
 
-        # determine SQL updates, grouped by set of updated fields:
-        # {(col1, col2, col3): [(id, val1, val2, val3)]}
+        # determine SQL updates, grouped by table and set of updated fields:
+        # {(annex, (col1, col2, col3)): [(id, val1, val2, val3)]}
         updates = defaultdict(list)
+        # ids of records that need an annex row: {annex: [id]}
+        annex_ids = defaultdict(list)
         for record, vals in zip(self, vals_list):
-            # sort vals.items() by key, then retrieve its keys and values
-            fnames, row = zip(*sorted(vals.items()))
-            updates[fnames].append(record._ids + row)
+            record_log_vals = {fname: vals.get(fname, value) for fname, value in log_vals.items()}
+            vals_by_annex = defaultdict(dict)
+            for fname, value in vals.items():
+                if fname not in log_vals:
+                    vals_by_annex[self._fields[fname].annex][fname] = value
+            if not vals_by_annex:
+                vals_by_annex[None] = {}
+            for annex, annex_vals in vals_by_annex.items():
+                # a missing annex row reads as NULL, but it must exist to hold
+                # the write date
+                if annex is not None and (log_vals or any(value is not None for value in annex_vals.values())):
+                    annex_ids[annex].append(record.id)
+                # sort vals.items() by key, then retrieve its keys and values
+                fnames, row = zip(*sorted((record_log_vals | annex_vals).items()))
+                updates[annex, fnames].append(record._ids + row)
 
-        # perform updates (fnames, rows) in batches
+        # create the missing annex rows
+        for annex, ids in annex_ids.items():
+            for sub_ids in split_every(UPDATE_BATCH_SIZE, ids):
+                self.env.execute_query(SQL(
+                    'INSERT INTO %s ("id") SELECT unnest(%s::int4[]) ON CONFLICT ("id") DO NOTHING',
+                    SQL.identifier(self._annex_table_name(annex)), list(sub_ids),
+                ))
+
+        # perform updates (annex, fnames, rows) in batches
         updates_list = [
-            (fnames, sub_rows)
-            for fnames, rows in updates.items()
+            (annex, fnames, sub_rows)
+            for (annex, fnames), rows in updates.items()
             for sub_rows in split_every(UPDATE_BATCH_SIZE, rows)
         ]
 
         # update columns by group of updated fields
-        for fnames, rows in updates_list:
+        for annex, fnames, rows in updates_list:
+            table = SQL.identifier(self._annex_table_name(annex))
             columns = []
             assignments = []
             for fname in fnames:
@@ -4279,7 +4395,7 @@ class BaseModel(metaclass=MetaModel):
                                 ) || (%(expr)s -> 1)
                             ELSE (%(expr)s -> 1)
                         END""",
-                        table=SQL.identifier(self._table),
+                        table=table,
                         column=column,
                         expr=expr,
                     )
@@ -4290,7 +4406,7 @@ class BaseModel(metaclass=MetaModel):
                         FROM jsonb_each(COALESCE(%(table)s.%(column)s, '{}'::jsonb) || %(expr)s) d
                         JOIN jsonb_each(%(fallbacks)s) f
                         ON d.key = f.key AND d.value != f.value)""",
-                        table=SQL.identifier(self._table),
+                        table=table,
                         column=column,
                         expr=expr,
                         fallbacks=fallbacks
@@ -4304,7 +4420,7 @@ class BaseModel(metaclass=MetaModel):
                     FROM (VALUES %(values)s) AS "__tmp"("id", %(columns)s)
                     WHERE %(table)s."id" = "__tmp"."id"
                 """,
-                table=SQL.identifier(self._table),
+                table=table,
                 assignments=SQL(", ").join(assignments),
                 values=SQL(", ").join(rows),
                 columns=SQL(", ").join(columns),
@@ -4591,9 +4707,12 @@ class BaseModel(metaclass=MetaModel):
 
             columns: list[str] = []
             rows: list[list[typing.Any]] = [[] for _ in stored_list]
+            annex_fields: defaultdict[str, list[Field]] = defaultdict(list)
             for fname in fnames:
                 field = self._fields[fname]
-                if field.column_type:
+                if field.annex:
+                    annex_fields[field.annex].append(field)
+                elif field.column_type:
                     columns.append(fname)
                     for stored, row in zip(stored_list, rows):
                         if fname in stored:
@@ -4620,7 +4739,35 @@ class BaseModel(metaclass=MetaModel):
                 SQL(', ').join(map(SQL.identifier, columns)),
                 SQL(', ').join(tuple(row) for row in rows),
             ))
-            ids.extend(id_ for id_, in cr.fetchall())
+            sub_ids = [id_ for id_, in cr.fetchall()]
+            ids.extend(sub_ids)
+
+            # insert annex rows, only for records with a value in the annex
+            for annex, fields in annex_fields.items():
+                annex_columns = [field.name for field in fields]
+                if self._log_access:
+                    annex_columns += ['write_uid', 'write_date']
+                annex_rows = []
+                for id_, stored in zip(sub_ids, stored_list):
+                    values = [
+                        field.convert_to_column_insert(stored[field.name], self, stored)
+                        if field.name in stored else None
+                        for field in fields
+                    ]
+                    if any(value is not None for value in values):
+                        if self._log_access:
+                            values += [
+                                self._fields[fname].convert_to_column_insert(stored.get(fname, default), self, stored)
+                                for fname, default in (('write_uid', self.env.uid), ('write_date', cr.now()))
+                            ]
+                        annex_rows.append((id_, *values))
+                if annex_rows:
+                    cr.execute(SQL(
+                        'INSERT INTO %s ("id", %s) VALUES %s',
+                        SQL.identifier(self._annex_table_name(annex)),
+                        SQL(', ').join(map(SQL.identifier, annex_columns)),
+                        SQL(', ').join(annex_rows),
+                    ))
 
         # put the new records in cache, and update inverse fields, for many2one
         records = self.browse(ids)
@@ -5390,7 +5537,7 @@ class BaseModel(metaclass=MetaModel):
             column1 = field.column1
             column2 = field.column2
         else:
-            relation = self._table
+            relation = self._annex_table_name(field.annex)
             column1 = 'id'
             column2 = field_name
         cr = self.env.cr

@@ -292,11 +292,41 @@ def table_columns(cr: Cursor, tablename: str) -> dict[str, tuple[str, str, int, 
     """ Return a dict mapping column names to their configuration. The latter is
         a dict with the data from the table ``information_schema.columns``.
     """
+    return {row['column_name']: row for row in _columns(cr, SQL("c.relname = %s", tablename))}
+
+
+def annex_tables_columns(cr: Cursor, tablename: str) -> dict[str, dict[str, tuple[str, str, int, str]]]:
+    """ Return the columns of the given table and of its annex tables, like
+        :func:`table_columns`, by table name. An annex table is a table whose
+        primary key ``id`` references the given table with ``ON DELETE CASCADE``.
+    """
+    result = defaultdict(dict)
+    for row in _columns(cr, SQL(
+        """ (c.relname = %(table)s OR c.oid IN (
+                SELECT fk.conrelid
+                  FROM pg_constraint fk
+                  JOIN pg_attribute fka ON fka.attrelid = fk.conrelid AND fka.attnum = fk.conkey[1]
+                 WHERE fk.contype = 'f' AND fk.confdeltype = 'c' AND cardinality(fk.conkey) = 1
+                   AND fka.attname = 'id'
+                   AND fk.confrelid = (SELECT oid FROM pg_class WHERE relname = %(table)s
+                                       AND relnamespace = current_schema::regnamespace)
+            )) """,
+        table=tablename,
+    )):
+        result[row.pop('table_name')][row['column_name']] = row
+    return dict(result)
+
+
+def _columns(cr: Cursor, condition: SQL) -> list[dict[str, typing.Any]]:
+    """ Return the configuration of the columns of the tables that match the
+        given condition on ``pg_class c``, with their table name.
+    """
     # Do not select the field `character_octet_length` from `information_schema.columns`
     # because specific access right restriction in the context of shared hosting (Heroku, OVH, ...)
     # might prevent a postgres user to read this field.
-    query = """
-        SELECT a.attname AS column_name,
+    cr.execute(SQL("""
+        SELECT c.relname AS table_name,
+               a.attname AS column_name,
                coalesce(bt.typname, t.typname) AS udt_name,
                information_schema._pg_char_max_length(information_schema._pg_truetypid(a.*, t.*), information_schema._pg_truetypmod(a.*, t.*)) AS character_maximum_length,
                CASE WHEN a.attnotnull OR t.typtype = 'd' AND t.typnotnull THEN 'NO'
@@ -317,10 +347,9 @@ def table_columns(cr: Cursor, tablename: str) -> dict[str, tuple[str, str, int, 
            AND NOT a.attisdropped
            AND c.relkind IN ('r', 'v', 'f', 'p')
            AND (pg_has_role(c.relowner, 'USAGE'::text) OR has_column_privilege(c.oid, a.attnum, 'SELECT, INSERT, UPDATE, REFERENCES'))
-           AND c.relname=%s
-    """
-    cr.execute(SQL(query, tablename))
-    return {row['column_name']: row for row in cr.dictfetchall()}
+           AND %s
+    """, condition))
+    return cr.dictfetchall()
 
 
 def column_exists(cr: Cursor, tablename: str, columnname: str) -> bool:

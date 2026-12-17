@@ -1011,11 +1011,19 @@ class IrModelFields(models.Model):
             is_model = model is not None
             if field.store:
                 # TODO: Refactor this brol in master
-                if is_model and sql.column_exists(self.env.cr, model._table, field.name) and \
-                        sql.table_kind(self.env.cr, model._table) == sql.TableKind.Regular:
+                if is_model:
+                    model_field = model._fields.get(field.name)
+                    table = model._annex_table_name(model_field.annex if model_field else None)
+                if is_model and sql.column_exists(self.env.cr, table, field.name) and \
+                        sql.table_kind(self.env.cr, table) == sql.TableKind.Regular:
                     self.env.cr.execute(SQL('ALTER TABLE %s DROP COLUMN %s CASCADE',
-                        SQL.identifier(model._table), SQL.identifier(field.name),
+                        SQL.identifier(table), SQL.identifier(field.name),
                     ))
+                    if table != model._table and not (
+                        set(sql.table_columns(self.env.cr, table)) - {'id', 'write_uid', 'write_date'}
+                    ):
+                        # the annex holds no field anymore
+                        self.env.cr.execute(SQL('DROP TABLE %s', SQL.identifier(table)))
                 if field.state == 'manual' and field.ttype == 'many2many':
                     rel_name = field.relation_table or (is_model and model._fields[field.name].relation)
                     tables_to_drop.add(rel_name)
@@ -2133,9 +2141,11 @@ class IrModelConstraint(models.Model):
         for data in self.sorted(key='id', reverse=True):
             name = data.name
             if data.model.model in self.env:
-                table = self.env[data.model.model]._table
+                model = self.env[data.model.model]
+                # the constraint may be on an annex table
+                tables = [model._annex_table_name(annex) for annex in (None, *model._annexes__)]
             else:
-                table = data.model.model.replace('.', '_')
+                tables = [data.model.model.replace('.', '_')]
 
             # double-check we are really going to delete all the owners of this schema element
             external_ids = {
@@ -2156,14 +2166,14 @@ class IrModelConstraint(models.Model):
                 # For 'f', it could be on a related m2m table, in which case we ignore it.
                 # See: https://www.postgresql.org/docs/9.5/catalog-pg-constraint.html
                 hname = sql.make_identifier(name)
-                if self.env.execute_query(SQL(
-                    """SELECT
+                for [table] in self.env.execute_query(SQL(
+                    """SELECT cl.relname
                     FROM pg_constraint cs
                     JOIN pg_class cl
                     ON (cs.conrelid = cl.oid)
-                    WHERE cs.contype IN %s AND cs.conname = %s AND cl.relname = %s
+                    WHERE cs.contype IN %s AND cs.conname = %s AND cl.relname IN %s
                     AND cl.relnamespace = current_schema::regnamespace
-                    """, ('c', 'u', 'x') if typ == 'u' else (typ,), hname, table
+                    """, ('c', 'u', 'x') if typ == 'u' else (typ,), hname, tuple(tables)
                 )):
                     self.env.execute_query(SQL(
                         'ALTER TABLE %s DROP CONSTRAINT %s',

@@ -1034,12 +1034,13 @@ class Registry(Mapping[str, type["BaseModel"]]):
         """ Create or drop column indexes for the given models. """
 
         expected = [
-            (sql.make_index_name(Model._table, field.name), Model._table, field)
+            (sql.make_index_name(table, field.name), table, field)
             for model_name in model_names
             for Model in [self.models[model_name]]
             if Model._auto and not Model._abstract
             for field in Model._fields.values()
             if field.column_type and field.store
+            for table in [Model._annex_table_name(field.annex)]
         ]
         if not expected:
             return

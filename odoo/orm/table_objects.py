@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import typing
 
 from odoo.tools import sql
@@ -23,6 +24,24 @@ if typing.TYPE_CHECKING:
         str
         | Callable[[Registry], str]
     )
+
+
+# string literals, the referenced columns of foreign keys, and identifiers
+# that are not function names nor types in casts
+_SQL_LITERAL = re.compile(r"'(?:[^']|'')*'")
+_SQL_REFERENCES = re.compile(r'\bREFERENCES\s+(?:"[^"]*"|\w+)\s*(?:\([^)]*\))?', re.IGNORECASE)
+_SQL_IDENTIFIER = re.compile(r'(?<!::)(?<!:: )(?:"([^"]+)"|\b([a-z_]\w*))(?!\w|\s*\()', re.IGNORECASE)
+
+
+def _definition_columns(definition: str) -> set[str]:
+    """ Return the names of the columns that the given SQL definition may
+    refer to.
+    """
+    definition = _SQL_REFERENCES.sub(' ', _SQL_LITERAL.sub(' ', definition))
+    return {
+        quoted or name.lower()
+        for quoted, name in _SQL_IDENTIFIER.findall(definition)
+    }
 
 
 class TableObject:
@@ -60,6 +79,31 @@ class TableObject:
         assert self.name, f"The table object is not named ({self.get_definition(model.env.registry)})"
         name = f"{model._table}_{self.name}"
         return sql.make_identifier(name)
+
+    def table_name(self, model: BaseModel) -> str:
+        """ Return the table of the SQL object: the model's table, or the annex
+        table that stores all the fields that the definition refers to.
+
+        :raise RegistrySetupError: if the definition refers to fields stored in
+            different tables
+        """
+        if not model._annexes__:
+            return model._table
+        fields_by_table = {}
+        for name in _definition_columns(self.get_definition(model.pool)):
+            field = model._fields.get(name)
+            if field is not None and field.store and field.column_type and name != 'id':
+                fields_by_table.setdefault(model._annex_table_name(field.annex), []).append(name)
+        if len(fields_by_table) > 1:
+            tables = ", ".join(
+                f"{', '.join(sorted(fnames))} in {table!r}"
+                for table, fnames in sorted(fields_by_table.items())
+            )
+            raise RegistrySetupError(
+                f"{model._name}.{self.name}: an SQL object cannot refer to "
+                f"fields stored in different tables ({tables})",
+            )
+        return next(iter(fields_by_table), model._table)
 
     def get_error_message(self, model: BaseModel, diagnostics=None) -> str:
         """Build an error message for the object/constraint.
@@ -132,22 +176,23 @@ class Constraint(TableObject):
         cr = model.env.cr
         conname = self.full_name(model)
         definition = self.get_definition(model.pool)
-        current_definition = sql.constraint_definition(cr, model._table, conname)
+        table = self.table_name(model)
+        current_definition = sql.constraint_definition(cr, table, conname)
         if current_definition == definition:
             return
 
         if current_definition:
             # constraint exists but its definition may have changed
-            sql.drop_constraint(cr, model._table, conname)
+            sql.drop_constraint(cr, table, conname)
 
         model.pool.post_constraint(
-            cr, lambda cr: sql.add_constraint(cr, model._table, conname, definition), conname)
+            cr, lambda cr: sql.add_constraint(cr, table, conname, definition), conname)
 
     def matches_database(self, model: BaseModel) -> bool:
         cr = model.env.cr
         conname = self.full_name(model)
         definition = self.get_definition(model.pool)
-        return sql.constraint_definition(cr, model._table, conname) == definition
+        return sql.constraint_definition(cr, self.table_name(model), conname) == definition
 
 
 class Index(TableObject):
@@ -189,9 +234,10 @@ class Index(TableObject):
             # or if we have an index without a comment (this is used by support to tweak indexes)
             return
 
+        table = self.table_name(model)
         if db_definition:
             # constraint exists but its definition may have changed
-            sql.drop_index(cr, conname, model._table)
+            sql.drop_index(cr, conname, table)
 
         if callable(self._index_definition):
             definition_clause = self._index_definition(model.pool)
@@ -203,7 +249,7 @@ class Index(TableObject):
         model.pool.post_constraint(cr, lambda cr: sql.add_index(
             cr,
             conname,
-            model._table,
+            table,
             comment=definition,
             definition=definition_clause,
             unique=self.unique,

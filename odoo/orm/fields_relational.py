@@ -340,7 +340,7 @@ class Many2one(_Relational['IdType']):
             return
         # create/update the foreign key, and reflect it in 'ir.model.constraint'
         model.pool.add_foreign_key(
-            model._table, self.name, comodel._table, 'id', self.ondelete or 'set null',
+            model._annex_table_name(self.annex), self.name, comodel._table, 'id', self.ondelete or 'set null',
             model, self._module
         )
 

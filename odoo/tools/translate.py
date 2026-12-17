@@ -2232,11 +2232,11 @@ class TranslationImporter:
 
         for model_name, model_dictionary in self.model_terms_translations.items():
             Model = env[model_name]
-            model_table = Model._table
             fields = Model._fields
             # field_name, {xmlid: {src: {lang: value}}}
             for field_name, field_dictionary in model_dictionary.items():
                 field = fields.get(field_name)
+                model_table = Model._annex_table_name(field.annex)
                 for sub_xmlids in split_every(IN_MAX, field_dictionary.keys()):
                     # [module_name, imd_name, module_name, imd_name, ...]
                     params = [xmlid.split('.', maxsplit=1) for xmlid in sub_xmlids]
@@ -2296,8 +2296,8 @@ class TranslationImporter:
 
         for model_name, model_dictionary in self.model_translations.items():
             Model = env[model_name]
-            model_table = Model._table
             for field_name, field_dictionary in model_dictionary.items():
+                model_table = Model._annex_table_name(Model._fields[field_name].annex)
                 for sub_field_dictionary in split_every(IN_MAX, field_dictionary.items()):
                     # Parallel arrays + ORDINALITY preserve sub_field_dictionary order
                     # so colliding xmlids merge deterministically in SQL.

@@ -347,6 +347,20 @@ def setup_model_classes(env: Environment):
             field: (field.write_sequence, i)
             for i, field in enumerate(model_cls._fields.values())
         }
+        annexes = defaultdict(list)
+        for field in model_cls._fields.values():
+            if field.annex:
+                annexes[field.annex].append(field)
+        model_cls._annexes__ = frozendict({annex: tuple(fields) for annex, fields in annexes.items()})
+        if annexes and model_cls._log_access:
+            # write_date and write_uid read the annex rows: don't join them on
+            # every read
+            model_cls._fields['write_date'].prefetch = 'last_update'
+            model_cls._fields['write_uid'].prefetch = 'last_update'
+        if annexes:
+            # check that each SQL object can be created on a single table
+            for table_object in model_cls._table_objects.values():
+                table_object.table_name(model_cls)
         model_cls(env, (), ())._post_model_setup__()
 
 

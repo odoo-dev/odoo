@@ -1,6 +1,7 @@
 from . import (
     common,
     models_translation,
+    test_annex,
     test_access_rights,
     test_acl,
     test_action_bindings,
