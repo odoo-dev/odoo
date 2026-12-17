@@ -14,13 +14,15 @@ export async function navigateTo(env, actionXmlId, actionDescription, options) {
     const { views, view_mode, domain, context, name, res_model, res_id } = actionDescription;
     try {
         navigateActionDescription = await actionService.loadAction(actionXmlId, context);
-        const filteredViews = views.map(
-            ([v, viewType]) =>
-                navigateActionDescription.views.find(([, type]) => viewType === type) || [
-                    v,
-                    viewType,
-                ]
-        );
+        // Don't add secondary view types the action doesn't define (e.g. no form view on
+        // Journal Items, so clicking a line keeps the attachment preview instead of opening it).
+        const filteredViews = views
+            .map(
+                ([v, viewType], index) =>
+                    navigateActionDescription.views.find(([, type]) => viewType === type) ||
+                    (index === 0 && [v, viewType])
+            )
+            .filter(Boolean);
 
         navigateActionDescription = {
             ...navigateActionDescription,
