@@ -463,8 +463,16 @@ class ReportMrpReport_Bom_Structure(models.AbstractModel):
         company = bom.company_id or self.env.company
         operations_planning = {}
         if bom_report_line['availability_state'] in ['unavailable', 'estimated'] and bom.operation_ids:
+<<<<<<< b086b9abed097e0306d9ca8dff67da173a8fec36
             qty_requested = bom.uom_id._compute_quantity(qty, bom.product_tmpl_id.uom_id)
             qty_to_produce = bom.product_tmpl_id.uom_id._compute_quantity(max(0, qty_requested - (product.virtual_available if level > 1 else 0)), bom.uom_id)
+||||||| 8670ef68be7b3dc1df91cc05d0a4faa1930c30ff
+            qty_requested = bom.product_uom_id._compute_quantity(qty, bom.product_tmpl_id.uom_id)
+            qty_to_produce = bom.product_tmpl_id.uom_id._compute_quantity(max(0, qty_requested - (product.virtual_available if level > 1 else 0)), bom.product_uom_id)
+=======
+            qty_requested = bom.product_uom_id._compute_quantity(qty, bom.product_tmpl_id.uom_id, round=False)
+            qty_to_produce = bom.product_tmpl_id.uom_id._compute_quantity(max(0, qty_requested - (product.virtual_available if level > 1 else 0)), bom.product_uom_id)
+>>>>>>> 21f0fd8eb37265e53fff8bb4e771c127f06cbedd
             if not (product or bom.product_tmpl_id).uom_id.is_zero(qty_to_produce):
                 max_component_delay = 0
                 for component in bom_report_line['components']:
