@@ -631,6 +631,20 @@ describe("makeSavePoint", () => {
             true
         );
     });
+    test("restoring a savepoint stages its uncommitted mutations once", async () => {
+        const { el, editor, plugins } = await setupEditor("<p>a</p>");
+        const p = el.querySelector("p");
+        // An uncommitted change, which the savepoint holds.
+        p.dataset.pending = "1";
+        const restore = editor.shared.history.makeSavePoint();
+        p.dataset.preview = "2";
+        restore();
+        expect(p.outerHTML).toBe('<p data-pending="1">a</p>');
+        const pendingMutations = plugins
+            .get("domObserver")
+            .mutations.filter(({ attributeName }) => attributeName === "data-pending");
+        expect(pendingMutations.length).toBe(1);
+    });
 });
 
 describe("makePreviewableOperation", () => {
