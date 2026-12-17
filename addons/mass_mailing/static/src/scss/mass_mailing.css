@@ -144,6 +144,10 @@
                 }
             }
         }
+        .o_kanban_record {
+            /* keep the card's buttons clear of the absolutely positioned card menu */
+            padding-right: calc(var(--Card-padding-h) + 1.5rem);
+        }
         .o_dropdown_kanban {
             @media screen and (min-width: 992px), print and (min-width: 190mm) {
                 top: 50% !important;
