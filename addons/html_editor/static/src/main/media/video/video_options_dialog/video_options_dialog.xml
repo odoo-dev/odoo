@@ -19,7 +19,7 @@
                         <div t-att-class="this.previewSizeClass"/>
                         <VideoFilePreview t-if="this.props.isVideoFile"
                             src="this.videoData.embedUrl" options="this.videoData.options"/>
-                        <iframe t-else="" t-att-src="this.videoData.embedUrl" class="shadow"
+                        <iframe t-else="" t-att-src="this.videoData.embedUrl" title="Video preview" class="shadow"
                             allowfullscreen="allowfullscreen" frameborder="0"/>
                     </div>
                 </div>

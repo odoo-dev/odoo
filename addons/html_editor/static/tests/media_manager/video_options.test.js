@@ -4,6 +4,7 @@ import {
     expect,
     hover,
     queryAll,
+    queryAllTexts,
     queryOne,
     test,
     press,
@@ -33,8 +34,9 @@ import {
     YOUTUBE_URL,
 } from "./media_manager_test_helpers";
 
-describe.current.tags("desktop");
 defineMediaManagerModels();
+
+const YOUTUBE_PLAYLIST_URL = "https://www.youtube.com/playlist?list=playlistId";
 
 const NOTES = "[name='comment'] .odoo-editor-editable";
 const DIALOG = ".modal .o_video_options_dialog";
@@ -132,9 +134,12 @@ async function insertVideoLink(url, { arch } = {}) {
 }
 
 describe("insert a video", () => {
+    describe.current.tags("desktop");
+
     test("the options of the platform are displayed with a preview", async () => {
         await chooseYoutubeVideo();
         expect(`${DIALOG} .modal-title`).toHaveText("YouTube");
+        expect(`${DIALOG} iframe`).toHaveAttribute("title", "Video preview");
         expect(
             [...document.querySelectorAll(`${DIALOG} [data-option]`)].map((el) => el.dataset.option)
         ).toEqual([
@@ -265,6 +270,8 @@ describe("insert a video", () => {
 });
 
 describe("import a video link", () => {
+    describe.current.tags("desktop");
+
     beforeEach(() => {
         // the thumbnail of the Vimeo videos
         onRpc("https://vimeo.com/api/oembed.json", () => ({ thumbnail_url: "" }));
@@ -319,6 +326,51 @@ describe("import a video link", () => {
         });
     }
 
+    test("import and insert a YouTube playlist, then edit its options", async () => {
+        await insertVideoLink(YOUTUBE_PLAYLIST_URL);
+        await waitFor(`${EMBEDDED_VIDEO} iframe`);
+        expect(`${EMBEDDED_VIDEO} iframe`).toHaveAttribute(
+            "data-src",
+            "https://www.youtube.com/embed/videoseries?enablejsapi=1&list=playlistId&rel=0"
+        );
+
+        await openEmbeddedVideoMenu();
+        await contains(".video-edit-options-button").click();
+        await waitFor(DIALOG);
+        await toggleOption("hideControls");
+        await contains(`${DIALOG} .modal-footer .btn-primary:contains(Save)`).click();
+        await waitForNone(".modal");
+        expect(getEmbeddedVideoProps()).toMatchObject({
+            videoId: "",
+            params: { list: "playlistId", hideControls: true },
+        });
+    });
+
+    // An option a platform does not support is not offered for it. "Vertical"
+    // is handled by Odoo, so every platform supports it.
+    const playerOptions = ["autoplay", "loop", "hideControls", "hideFullscreen"];
+    const optionsByPlatform = {
+        youtube: [...playerOptions, "isVertical", "startFrom"],
+        instagram: ["isVertical"],
+        facebook: ["autoplay", "hideFullscreen", "isVertical", "startFrom"],
+        gDrive: ["isVertical"],
+        dailymotion: ["isVertical", "startFrom"],
+        vimeo: [...playerOptions, "isVertical", "startFrom"],
+        twitch: ["autoplay", "isVertical", "startFrom"],
+        loom: ["autoplay", "hideControls", "isVertical", "startFrom"],
+    };
+    for (const [platform, provider] of Object.entries(PLATFORMS)) {
+        test(`only the options supported by ${provider.name} are offered`, async () => {
+            mockAddUrlRoute();
+            const { editor } = await openPartnerForm();
+            await openMediaManagerFromPowerbox(editor);
+            await chooseVideoCard(await importVideoLink(provider.exampleUrls.base));
+            expect(queryAll(`${DIALOG} [data-option]`).map((el) => el.dataset.option)).toEqual(
+                optionsByPlatform[platform]
+            );
+        });
+    }
+
     describe("in an editor without the embedded components", () => {
         for (const [platform, provider] of Object.entries(PLATFORMS)) {
             test(`import and insert a ${provider.name} video`, async () => {
@@ -333,6 +385,17 @@ describe("import a video link", () => {
                 );
             });
         }
+
+        test("the player of an inserted video has a title", async () => {
+            await insertVideoLink(YOUTUBE_PLAYLIST_URL, { arch: NO_EMBEDDED_COMPONENTS_ARCH });
+            const iframe = `${NOTES} .media_iframe_video iframe`;
+            await waitFor(iframe);
+            expect(iframe).toHaveAttribute("title", "Video player");
+            expect(iframe).toHaveAttribute(
+                "src",
+                "https://www.youtube.com/embed/videoseries?enablejsapi=1&list=playlistId&rel=0"
+            );
+        });
 
         test("insert a YouTube video", async () => {
             await insertVideoLink("https://www.youtube.com/watch?v=qAgW3oG7Zmc", {
@@ -378,6 +441,22 @@ async function openEmbeddedVideoMenu() {
 }
 
 describe("embedded video menu", () => {
+    test.tags("mobile");
+    test("the menu is displayed over the video on mobile", async () => {
+        await openPartnerForm({ resId: PARTNER_WITH_EMBEDDED_VIDEO_ID });
+        await waitFor(`${EMBEDDED_VIDEO} iframe`);
+        expect(`${EMBEDDED_VIDEO} .video-options-button`).toHaveCount(1);
+        await contains(`${EMBEDDED_VIDEO} .video-options-button`).click();
+        expect(queryAllTexts(".o-dropdown-item")).toEqual([
+            "Replace",
+            "Edit video options",
+            "Remove",
+        ]);
+        await contains(".video-edit-options-button").click();
+        await waitFor(DIALOG);
+    });
+
+    test.tags("desktop");
     test("edit the video options", async () => {
         await openPartnerForm({ resId: PARTNER_WITH_EMBEDDED_VIDEO_ID });
         await openEmbeddedVideoMenu();
@@ -396,6 +475,7 @@ describe("embedded video menu", () => {
         expect(getEmbeddedVideoProps().params).toMatchObject({ autoplay: false, loop: true });
     });
 
+    test.tags("desktop");
     test("replace the video by another one of the media manager", async () => {
         await openPartnerForm({ resId: PARTNER_WITH_EMBEDDED_VIDEO_ID });
         await openEmbeddedVideoMenu();
@@ -424,6 +504,8 @@ describe("embedded video menu", () => {
 });
 
 describe("replace an embedded video", () => {
+    describe.current.tags("desktop");
+
     test("discarding the options of the new video keeps the replaced one", async () => {
         await openPartnerForm({ resId: PARTNER_WITH_EMBEDDED_VIDEO_ID });
         await openEmbeddedVideoMenu();
@@ -442,6 +524,8 @@ describe("replace an embedded video", () => {
 });
 
 describe("video of an editor without the embedded components", () => {
+    describe.current.tags("desktop");
+
     test("edit its options", async () => {
         const { editor } = await openPartnerForm({ resId: PARTNER_WITH_VIDEO_ID });
         // e.g. from an option of the website builder
@@ -478,6 +562,8 @@ describe("video of an editor without the embedded components", () => {
 });
 
 describe("video files", () => {
+    describe.current.tags("desktop");
+
     const VIDEO_FILE_URL = "https://example.com/video/my-video.mp4";
     const EDITABLE = ".odoo-editor-editable";
     const PREVIEW = `${DIALOG} .o_video_options_preview video`;
