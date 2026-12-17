@@ -345,7 +345,7 @@ registerWebsitePreviewTour(
         confirmMediaManager(),
         {
             content: "Verify that the image was inserted",
-            trigger: ":iframe .s_text_block p img[alt='landscape_md_1.jpg']",
+            trigger: ":iframe .s_text_block p img[data-attachment-id]",
         },
     ]
 );
@@ -367,10 +367,9 @@ registerWebsitePreviewTour(
             run: "dblclick",
         },
         ...importImageLink("/website/static/src/img/backgrounds/city.jpg"),
-        selectImage("city.jpg"),
         {
             content: "Open the media dialog from the snippet",
-            trigger: ":iframe .s_text_image img[alt='city.jpg']",
+            trigger: ":iframe .s_text_image img[data-original-src*='city.jpg']",
             run: "dblclick",
         },
         {

@@ -2,7 +2,6 @@ import { insertSnippet, registerWebsitePreviewTour } from "@website/js/tours/tou
 import {
     confirmVideoOptions,
     MEDIA_MANAGER,
-    selectVideo,
     waitForMediaManager,
 } from "@html_editor/../tests/tours/helpers/media_manager";
 
@@ -63,7 +62,6 @@ registerWebsitePreviewTour(
             trigger: `${MEDIA_MANAGER} .btn-import-video-url`,
             run: "click",
         },
-        selectVideo("YouTube - nbso3NVz3p8"),
         {
             content: "Check that the video is previewed",
             trigger: ".o_video_options_dialog .o_video_options_preview iframe[src*='nbso3NVz3p8']",

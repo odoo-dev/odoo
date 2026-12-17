@@ -2,7 +2,6 @@ import { clickOnSave, registerWebsitePreviewTour } from "@website/js/tours/tour_
 import {
     confirmVideoOptions,
     importVideoLink,
-    selectVideo,
 } from "@html_editor/../tests/tours/helpers/media_manager";
 
 // As admin, add a YouTube video iframe in a `sanitize_overridable` HTML field.
@@ -18,7 +17,6 @@ registerWebsitePreviewTour(
             run: "drag_and_drop :iframe .o_test_website_description",
         },
         ...importVideoLink("https://www.youtube.com/watch?v=G8b4UZIcTfg"),
-        selectVideo("YouTube - G8b4UZIcTfg"),
         confirmVideoOptions(),
         ...clickOnSave(),
         {

@@ -7,7 +7,7 @@ import {
     clickToolbarButton,
     waitForEditMode,
 } from "@website/js/tours/tour_utils";
-import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
+import { importImageLink } from "@html_editor/../tests/tours/helpers/media_manager";
 
 const testPngImage =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAD0lEQVQIHQEEAPv/AIdaewLIAV0IjhGPAAAAAElFTkSuQmCC";
@@ -179,7 +179,6 @@ registry.category("web_tour.tours").add("course_publisher_standard", {
         ...importImageLink(
             "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg/800px-ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg"
         ),
-        selectImage("800px-ThreeTimeAKCGoldWinnerPembrookeWelshCorgi.jpg"),
         {
             content: "eLearning: is the Corgi set ?",
             trigger:

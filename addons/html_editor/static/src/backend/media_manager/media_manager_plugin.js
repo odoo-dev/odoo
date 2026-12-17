@@ -357,6 +357,8 @@ export class MediaManagerPlugin extends MediaPlugin {
      * @param {Object} [params.searchDefaults] the filters of the search view
      *      active by default, e.g. `{ my_media_filter: 1 }` (as the
      *      `search_default_*` keys of a context)
+     * @param {string} [params.urlMediaTag] the xmlid of the tag set on the
+     *      imported links, e.g. the tag of the filter of `searchDefaults`
      * @param {boolean} [params.useMediaLibrary] whether the media of the
      *      external sources are listed for a searched text, see `useMediaLibrary`
      * @param {Object} [params.videoOptions] the options of the chosen videos
@@ -423,6 +425,7 @@ export class MediaManagerPlugin extends MediaPlugin {
             ...(this.config.onAttachmentChange && {
                 onAttachmentChange: this.config.onAttachmentChange,
             }),
+            ...(params.urlMediaTag && { urlMediaTag: params.urlMediaTag }),
             multiSelect,
             // the external sources only have images
             useMediaLibrary:

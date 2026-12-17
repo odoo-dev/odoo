@@ -5,7 +5,7 @@ import {
     registerWebsitePreviewTour,
     addLanguage,
 } from "@website/js/tours/tour_utils";
-import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
+import { importImageLink } from "@html_editor/../tests/tours/helpers/media_manager";
 
 function changeImage(path, url) {
     return [
@@ -15,7 +15,6 @@ function changeImage(path, url) {
             run: "dblclick",
         },
         ...importImageLink(url),
-        selectImage(url.split("/").at(-1)),
     ];
 }
 

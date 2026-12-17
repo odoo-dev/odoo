@@ -48,6 +48,11 @@ export const MediaManagerKanbanRendererProps = {
     onExternalSelectionChanged: t.function().optional(),
     // called with each uploaded attachment, as by the media dialog
     onAttachmentChange: t.function().optional(),
+    // the xmlid of the tag set on the imported links
+    urlMediaTag: t.string().optional(),
+    // when a single media is expected: called with the imported one, instead
+    // of listing it (not when several files are uploaded at once)
+    onSingleMediaImported: t.function().optional(),
 };
 
 export class MediaManagerKanbanRenderer extends KanbanRenderer {
@@ -508,7 +513,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             const { resModel, resId } = this.uploadData;
             await this.uploadService.uploadUrl(
                 url,
-                { resModel, resId },
+                { resModel, resId, mediaTag: this.props.urlMediaTag },
                 this.onFileUploaded.bind(this)
             );
             this.closeUrlInput();
@@ -568,7 +573,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
     async uploadUrl(url) {
         await this.uploadService.uploadUrl(
             url,
-            { ...this.uploadData, isMedia: true },
+            { ...this.uploadData, isMedia: true, mediaTag: this.props.urlMediaTag },
             this.onFileUploaded.bind(this)
         );
     }
@@ -592,6 +597,7 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             resId: this.uploadResId,
             name: videoId ? `${provider.name} - ${videoId}` : provider.name,
             mimetype: getVideoMimetype(provider),
+            mediaTag: this.props.urlMediaTag,
         };
         await this.uploadService.uploadUrl(url, uploadData, this.onFileUploaded.bind(this));
     }
@@ -665,8 +671,9 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             !this.canImport(DOCUMENT_TYPE) || IMAGE_MIMETYPES.includes(file.type);
         const images = files.filter(isImage);
         const documents = files.filter((file) => !isImage(file));
+        const isAlone = files.length === 1;
         if (images.length && this.canImport(IMAGE_TYPE)) {
-            await this.uploadFiles(images, this.uploadData);
+            await this.uploadFiles(images, this.uploadData, { isAlone });
         } else if (images.length) {
             this.notification.add(
                 _t(
@@ -677,20 +684,31 @@ export class MediaManagerKanbanRenderer extends KanbanRenderer {
             );
         }
         if (documents.length) {
-            await this.uploadFiles(documents, { ...this.uploadData, isImage: false });
+            await this.uploadFiles(documents, { ...this.uploadData, isImage: false }, { isAlone });
         }
     }
 
     /**
      * @param {(File|Blob)[]} files
      * @param {Object} uploadData see `uploadData`
+     * @param {{ isAlone?: boolean }} [options] see `onFileUploaded`
      */
-    async uploadFiles(files, uploadData) {
-        await this.uploadService.uploadFiles(files, uploadData, this.onFileUploaded.bind(this));
+    async uploadFiles(files, uploadData, options) {
+        await this.uploadService.uploadFiles(files, uploadData, (attachment) =>
+            this.onFileUploaded(attachment, options)
+        );
     }
 
-    onFileUploaded(attachment) {
+    /**
+     * @param {Object} attachment
+     * @param {Object} [options]
+     * @param {boolean} [options.isAlone] false when it is imported with others
+     */
+    onFileUploaded(attachment, { isAlone = true } = {}) {
         this.props.onAttachmentChange?.(attachment);
+        if (isAlone && this.props.onSingleMediaImported) {
+            return this.props.onSingleMediaImported(attachment);
+        }
         return this.env.model.load();
     }
 }

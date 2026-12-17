@@ -12,7 +12,7 @@ from lxml import html
 
 from odoo import SUPERUSER_ID, _, tools
 from odoo.exceptions import AccessError, MissingError, UserError
-from odoo.fields import Domain
+from odoo.fields import Command, Domain
 from odoo.http import Controller, request, route
 from odoo.http.stream import STATIC_CACHE_LONG
 from odoo.tools.image import image_process
@@ -79,13 +79,14 @@ def get_existing_attachment(IrAttachment, vals):
     return IrAttachment.search(domain, limit=1) or None
 
 
-def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view', mimetype=None, is_media=False):
+def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False, res_model='ir.ui.view', mimetype=None, is_media=False, media_tag=None):
     """Create and return a new attachment.
 
     :param mimetype: only for an url attachment: the mimetype of a third party
         video platform (see SUPPORTED_VIDEO_URL_MIMETYPES).
     :param is_media: only for an url attachment: refuse the urls which are
         neither an image nor a video file.
+    :param media_tag: the `html_editor.media.tag` to set on the attachment.
     """
     # The platform of the url is only checked by the editor. The url may have
     # no scheme (e.g. "www.youtube.com/watch?v=..."), but no other than http(s).
@@ -153,13 +154,15 @@ def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False
     else:
         raise UserError(_("You need to specify either data or url to create an attachment."))
 
+    tag_data = {'media_tag_ids': [Command.link(media_tag.id)]} if media_tag else {}
+
     # Despite the user having no right to create an attachment, he can still
     # create an image attachment through some flows
     if (
         not (IrAttachment.env.su or IrAttachment.env.user._is_admin())
         and IrAttachment._can_bypass_rights_on_media_dialog(**attachment_data)
     ):
-        attachment = IrAttachment.sudo().create(attachment_data)
+        attachment = IrAttachment.sudo().create(attachment_data | tag_data)
         # When portal users upload an attachment with the wysiwyg widget,
         # the access token is needed to use the image in the editor. If
         # the attachment is not public, the user won't be able to generate
@@ -177,8 +180,11 @@ def attachment_create(IrAttachment, name='', data=False, url=False, res_id=False
             if attachment.file_size >= max_portal_file_size:
                 raise AccessError(IrAttachment.env._("Non-internal users can't upload large files."))
     else:
-        attachment = get_existing_attachment(IrAttachment, attachment_data) \
-            or IrAttachment.create(attachment_data)
+        attachment = get_existing_attachment(IrAttachment, attachment_data)
+        if not attachment:
+            attachment = IrAttachment.create(attachment_data | tag_data)
+        elif tag_data and attachment.has_access('write'):
+            attachment.write(tag_data)
 
     return attachment
 
@@ -430,11 +436,17 @@ class HTML_Editor(Controller):
         return attachment._get_media_info()
 
     @route(['/web_editor/attachment/add_url', '/html_editor/attachment/add_url'], type='jsonrpc', auth='user', methods=['POST'], website=True)
-    def add_url(self, url, res_id=False, res_model='ir.ui.view', name='', mimetype=None, is_media=False, **kwargs):
+    def add_url(self, url, res_id=False, res_model='ir.ui.view', name='', mimetype=None, is_media=False, media_tag=None, **kwargs):
+        """
+        :param media_tag: the xmlid of a media tag, ignored if it does not exist anymore.
+        """
         self._clean_context()
+        tag = request.env.ref(media_tag, raise_if_not_found=False) if media_tag else None
+        if tag and tag._name != 'html_editor.media.tag':
+            tag = None
         attachment = attachment_create(
             request.env['ir.attachment'], name=name, url=url, res_id=res_id, res_model=res_model,
-            mimetype=mimetype, is_media=is_media,
+            mimetype=mimetype, is_media=is_media, media_tag=tag,
         )
         return attachment._get_media_info()
 

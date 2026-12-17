@@ -108,7 +108,10 @@ function mockUploadRoute() {
             local_url: PNG_DATA_URL,
             image_src: PNG_DATA_URL,
         });
-        return MockServer.env["ir.attachment"].read([id], ["name", "mimetype", "image_src"])[0];
+        return MockServer.env["ir.attachment"].read(
+            [id],
+            ["name", "mimetype", "image_src", "type", "url", "public"]
+        )[0];
     });
 }
 
@@ -457,6 +460,39 @@ describe("upload", () => {
         await waitFor(card("uploaded.png"));
     });
 
+    test("replace an image: the uploaded one is chosen right away", async () => {
+        mockUploadRoute();
+        await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+        await openMediaManagerFromImageToolbar("img[alt='old']");
+        await contains(`${SIDE_PANEL} button:contains(Upload)`).click();
+        await setInputFiles([new File(["x"], "uploaded.png", { type: "image/png" })]);
+        await expect.waitForSteps([`upload uploaded.png on res.partner,${PARTNER_WITH_IMAGE_ID}`]);
+        await waitForNone(".modal");
+        const [{ id }] = MockServer.env["ir.attachment"].search_read([
+            ["name", "=", "uploaded.png"],
+        ]);
+        expect(".odoo-editor-editable img").toHaveCount(1);
+        expect(".odoo-editor-editable img").toHaveAttribute("data-attachment-id", String(id));
+    });
+
+    test("replace an image: the user chooses among several uploaded ones", async () => {
+        mockUploadRoute();
+        await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
+        await openMediaManagerFromImageToolbar("img[alt='old']");
+        await contains(`${SIDE_PANEL} button:contains(Upload)`).click();
+        await setInputFiles([
+            new File(["x"], "first.png", { type: "image/png" }),
+            new File(["xy"], "second.png", { type: "image/png" }),
+        ]);
+        await expect.waitForSteps([
+            `upload first.png on res.partner,${PARTNER_WITH_IMAGE_ID}`,
+            `upload second.png on res.partner,${PARTNER_WITH_IMAGE_ID}`,
+        ]);
+        await waitFor(card("second.png"));
+        expect(card("first.png")).toHaveCount(1);
+        expect(".odoo-editor-editable img").toHaveAttribute("alt", "old");
+    });
+
     test("drop files to replace an image: only the images are uploaded", async () => {
         mockUploadRoute();
         await openPartnerForm({ resId: PARTNER_WITH_IMAGE_ID });
@@ -480,9 +516,9 @@ describe("upload", () => {
             { dataTransfer }
         );
         await expect.waitForSteps([`upload dropped.png on res.partner,${PARTNER_WITH_IMAGE_ID}`]);
-        await animationFrame();
-        expect(".modal .media-manager-drop-zone").not.toHaveClass("active");
-        await waitFor(card("dropped.png"));
+        // a single image is expected: it is chosen right away
+        await waitForNone(".modal");
+        expect(".odoo-editor-editable img").not.toHaveAttribute("alt", "old");
     });
 
     test("drop an element of the page: nothing is uploaded", async () => {

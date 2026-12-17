@@ -9,6 +9,8 @@
             <attribute name="useMediaLibrary">this.props.useMediaLibrary</attribute>
             <attribute name="onExternalSelectionChanged">this.props.onExternalSelectionChanged</attribute>
             <attribute name="onAttachmentChange">this.props.onAttachmentChange</attribute>
+            <attribute name="urlMediaTag">this.props.urlMediaTag</attribute>
+            <attribute name="onSingleMediaImported">this.props.onSingleMediaImported</attribute>
         </xpath>
     </t>
 </templates>

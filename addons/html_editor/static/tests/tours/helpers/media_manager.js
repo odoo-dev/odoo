@@ -80,8 +80,9 @@ export function selectDocument(name) {
 }
 
 /**
- * Import an image from its url. Its card is then listed, named after the last
- * segment of the url.
+ * Import an image from its url. It is chosen right away when a single media is
+ * expected (e.g. to replace an image), otherwise its card is listed, named
+ * after the last segment of the url.
  *
  * @param {string} url
  */
@@ -90,7 +91,8 @@ export function importImageLink(url) {
 }
 
 /**
- * Import the video of a platform from its url. Its card is then listed, named
+ * Import the video of a platform from its url. It is chosen right away when a
+ * single media is expected, otherwise its card is listed, named
  * "<platform> - <video id>".
  *
  * @param {string} url

@@ -23,6 +23,8 @@ export const mediaManagerDialogProps = {
     useMediaLibrary: t.boolean().optional(),
     // called with each uploaded attachment (e.g. to attach it to a message)
     onAttachmentChange: t.function().optional(),
+    // the xmlid of the tag set on the imported links
+    urlMediaTag: t.string().optional(),
 };
 
 export class MediaManagerDialog extends SelectCreateDialog {
@@ -56,6 +58,26 @@ export class MediaManagerDialog extends SelectCreateDialog {
                 this.select([]);
             }
         };
+
+        // the only expected media was just imported: it is chosen (defined
+        // once, the view is loaded again when its props change)
+        this.onSingleMediaImported = (attachment) => {
+            this.records = [this.getAttachmentData(attachment)];
+            return this.select([attachment.id]);
+        };
+    }
+
+    /**
+     * @param {Object} attachment its data given by the server (see
+     *      `_get_media_info`)
+     * @returns {Object} as the data of the records of the kanban view
+     */
+    getAttachmentData(attachment) {
+        return {
+            ...attachment,
+            local_url: attachment.image_src || attachment.url,
+            display_name: attachment.description || attachment.name,
+        };
     }
 
     get viewProps() {
@@ -71,6 +93,10 @@ export class MediaManagerDialog extends SelectCreateDialog {
             useMediaLibrary: !!this.props.useMediaLibrary,
             onExternalSelectionChanged: this.onExternalSelectionChanged,
             onAttachmentChange: this.props.onAttachmentChange,
+            urlMediaTag: this.props.urlMediaTag,
+            ...(!this.props.multiSelect && {
+                onSingleMediaImported: this.onSingleMediaImported,
+            }),
         };
         return props;
     }
@@ -79,7 +105,7 @@ export class MediaManagerDialog extends SelectCreateDialog {
         if (!this.props.onSelected) {
             return;
         }
-        this.executeOnceAndClose(async () => {
+        return this.executeOnceAndClose(async () => {
             const records = this.records.filter((rec) => resIds.includes(rec.id));
             // the external media become attachments, given as the records of
             // the kanban view
@@ -90,20 +116,7 @@ export class MediaManagerDialog extends SelectCreateDialog {
                 resId: this.props.baseResId > 0 ? this.props.baseResId : false,
                 env: this.env,
             });
-            for (const attachment of attachments) {
-                records.push({
-                    id: attachment.id,
-                    mimetype: attachment.mimetype,
-                    public: attachment.public,
-                    access_token: attachment.access_token,
-                    url: attachment.url,
-                    local_url: attachment.image_src,
-                    image_src: attachment.image_src,
-                    name: attachment.name,
-                    description: attachment.description,
-                    display_name: attachment.description || attachment.name,
-                });
-            }
+            records.push(...attachments.map(this.getAttachmentData));
             await this.props.onSelected(
                 records.map((record) => record.id),
                 records

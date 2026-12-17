@@ -4,13 +4,10 @@ import { Plugin } from "@html_editor/plugin";
 import { t } from "@odoo/owl";
 import { expect, queryAttribute, test, waitForNone } from "@odoo/hoot";
 import { animationFrame, press, queryOne, scroll, waitFor } from "@odoo/hoot-dom";
-import { contains, MockServer, onRpc, removeFacet } from "@web/../tests/web_test_helpers";
+import { contains, getFacetTexts, MockServer, onRpc } from "@web/../tests/web_test_helpers";
 import { encodeOptionsToParams } from "@html_editor/main/media/video/utils";
-import { matchPlatformUrl, PLATFORMS } from "@html_editor/main/media/video/video_providers";
-import {
-    videoCard,
-    waitForMediaManager,
-} from "@html_editor/../tests/media_manager/media_manager_test_helpers";
+import { PLATFORMS } from "@html_editor/main/media/video/video_providers";
+import { waitForMediaManager } from "@html_editor/../tests/media_manager/media_manager_test_helpers";
 import {
     addPlugin,
     defineWebsiteModels,
@@ -753,7 +750,7 @@ test("Change the background position when multiple background layer is applied",
 
 /**
  * Import the video of the url from the media manager of the background video
- * of a cover, then choose it.
+ * of a cover: it is chosen right away.
  *
  * @param {string} url
  * @returns {Promise<string>} the source of the background video
@@ -761,6 +758,7 @@ test("Change the background position when multiple background layer is applied",
 async function chooseBackgroundVideoFromUrl(url) {
     onRpc("/html_editor/attachment/add_url", async (request) => {
         const { params } = await request.json();
+        expect.step(`import with the tag ${params.media_tag}`);
         const id = MockServer.env["ir.attachment"].create({
             name: params.name,
             mimetype: params.mimetype,
@@ -769,25 +767,22 @@ async function chooseBackgroundVideoFromUrl(url) {
             local_url: params.url,
             public: true,
         });
-        return MockServer.env["ir.attachment"].read([id], ["name", "mimetype"])[0];
+        return MockServer.env["ir.attachment"].read([id], ["name", "mimetype", "type", "url"])[0];
     });
     await setupWebsiteBuilderWithSnippet("s_cover");
     await contains(":iframe .s_cover").click();
     await contains('[data-container-title="Cover"]').click();
     await contains('[data-action-id="toggleBgVideo"]').click();
     await waitForMediaManager();
-    // the imported video is not a suggested background video
-    await removeFacet("Background videos");
+    expect(getFacetTexts()).toEqual(["Background videos"]);
 
     await contains(".modal .btn-import-video-url").click();
     await contains(".modal input[name=url]").edit(url, { confirm: false });
     await waitFor(".modal .o_we_url_success");
     await contains(".modal .btn-import-video-url").click();
-    // the name given to the video by the import (see `uploadVideoUrl`)
-    const { provider, urlMatch } = matchPlatformUrl(url);
-    const name = `${provider.name} - ${provider.getVideoUrlData(urlMatch).videoId}`;
-    await contains(`${videoCard(name)} .o_kanban_image`).click();
     await waitForNone(".modal");
+    // suggested the next times, as the videos of the website
+    expect.verifySteps(["import with the tag website.media_tag_background_videos"]);
     return queryAttribute(":iframe .o_background_video", "data-bg-video-src");
 }
 

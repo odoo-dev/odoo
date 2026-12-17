@@ -6,7 +6,6 @@ import {
 
 import {
     MEDIA_MANAGER,
-    selectImage,
     waitForMediaManager,
 } from "@html_editor/../tests/tours/helpers/media_manager";
 
@@ -164,10 +163,9 @@ registerWebsitePreviewTour(
             trigger:
                 ".o_we_progressbar:contains('replacement.png') .o_notification_indicator_success",
         },
-        selectImage("replacement.png"),
         {
             content: "the uploaded image replaced the image",
-            trigger: ":iframe #wrap img[alt='replacement.png']",
+            trigger: ":iframe #wrap img[data-original-src*='replacement.png']",
         },
         {
             content:

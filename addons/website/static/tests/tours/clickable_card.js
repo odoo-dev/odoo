@@ -7,7 +7,7 @@ import {
     openLinkPopup,
     registerWebsitePreviewTour,
 } from "@website/js/tours/tour_utils";
-import { importImageLink, selectImage } from "@html_editor/../tests/tours/helpers/media_manager";
+import { importImageLink } from "@html_editor/../tests/tours/helpers/media_manager";
 
 registerWebsitePreviewTour(
     "clickable_card",
@@ -77,7 +77,6 @@ registerWebsitePreviewTour(
         },
         changeOption("Card", "button[data-action-id='toggleBgImage']"),
         ...importImageLink("/website/static/src/img/backgrounds/city.jpg"),
-        selectImage("city.jpg"),
         {
             content: "Check that the background image is set on the card",
             trigger: ":iframe .s_title .s_card.oe_img_bg",

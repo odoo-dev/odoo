@@ -215,6 +215,30 @@ class TestMediaManagerRoutes(HttpCase):
         self.assertEqual(blocked, {str(public.id): expected, str(private.id): expected})
         self.assertEqual(images.exists(), public + private)
 
+    def test_add_url_with_a_tag(self):
+        self.authenticate('admin', 'admin')
+        tag = self.env['html_editor.media.tag'].create({'name': 'Background'})
+        self.env['ir.model.data']._update_xmlids([{'xml_id': 'html_editor.test_tag', 'record': tag}])
+
+        def add_url(video_id, media_tag):
+            info = self.make_jsonrpc_request('/html_editor/attachment/add_url', {
+                'url': f'https://www.youtube.com/watch?v={video_id}',
+                'name': video_id,
+                'mimetype': 'video/x-youtube',
+                'media_tag': media_tag,
+            })
+            return self.env['ir.attachment'].browse(info['id'])
+
+        video = add_url('dQw4w9WgXcQ', 'html_editor.test_tag')
+        self.assertEqual(video.media_tag_ids, tag)
+        # a tag deleted by the users, or another record, is ignored
+        self.assertFalse(add_url('missing', 'html_editor.no_tag').media_tag_ids)
+        other_video = add_url('other', 'base.main_company')
+        self.assertFalse(other_video.media_tag_ids)
+        # an existing attachment is used again: it gets the tag as well
+        self.assertEqual(add_url('other', 'html_editor.test_tag'), other_video)
+        self.assertEqual(other_video.media_tag_ids, tag)
+
     def test_save_library_media_tells_the_media_of_each_attachment(self):
         self.authenticate('admin', 'admin')
         with patch('odoo.addons.html_editor.controllers.main.requests') as requests:

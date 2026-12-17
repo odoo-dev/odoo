@@ -13,6 +13,8 @@ export const MediaManagerKanbanControllerProps = {
     useMediaLibrary: t.boolean().optional(),
     onExternalSelectionChanged: t.function().optional(),
     onAttachmentChange: t.function().optional(),
+    urlMediaTag: t.string().optional(),
+    onSingleMediaImported: t.function().optional(),
 };
 export class MediaManagerKanbanController extends KanbanController {
     static template = "html_editor.MediaManagerKanbanView";

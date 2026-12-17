@@ -69,6 +69,8 @@ export class WebsiteBackgroundVideoPlugin extends Plugin {
                 allowedMediaTypes: [VIDEO_TYPE],
                 // the suggestions of the website (see video_library.xml)
                 searchDefaults: { background_videos: 1 },
+                // the imported videos are suggested as well the next times
+                urlMediaTag: "website.media_tag_background_videos",
                 // played as a background
                 videoOptions: {
                     autoplay: true,

@@ -102,7 +102,8 @@ test("drop the video snippet: the imported links belong to the page of the snipp
     onRpc("/html_editor/attachment/add_url", async (request) => {
         const { params } = await request.json();
         expect.step(`${params.res_model} ${params.res_id}`);
-        return {};
+        const { name, mimetype, url } = params;
+        return { id: 100, type: "url", public: true, name, mimetype, url };
     });
     const { getEditor } = await setupWebsiteBuilder(`<div><p>Text</p></div>`, {
         footerContent: `<footer><p class="website_name" data-oe-model="website" data-oe-id="1"
