@@ -332,6 +332,30 @@ describe("history insertRemoteCommit", () => {
         expect(getContent(peerInfos.c1.editor.editable)).toBe(`<p>ia[]b</p>`);
         expect(getContent(peerInfos.c2.editor.editable)).toBe(`<p>ia[]b</p>`);
     });
+    test("undoing an uncommitted change made before a remote commit restores the remote change", async () => {
+        const peerInfos = await setupMultiEditor({
+            peerIds: ["c1", "c2"],
+            contentBefore: `<p>i[c1}{c1][c2}{c2]</p>`,
+        });
+        const [e1, e2] = [peerInfos.c1.editor, peerInfos.c2.editor];
+        const [p1, p2] = [e1, e2].map((editor) => editor.editable.querySelector("p"));
+        // c1 changes an attribute without committing it, while c2 changes the
+        // same attribute and commits it.
+        p1.dataset.x = "local";
+        p2.dataset.x = "remote";
+        e2.shared.history.commit();
+        // c1 receives c2's commit under its uncommitted change, then commits it.
+        mergePeersCommits(peerInfos);
+        e1.shared.history.commit();
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.x).toBe("local");
+        expect(p2.dataset.x).toBe("local");
+        // Undoing c1's change gives back c2's value, which it replaced.
+        undo(e1);
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.x).toBe("remote");
+        expect(p2.dataset.x).toBe("remote");
+    });
 });
 test("wrapInlinesInBlocks should not create impossible mutations in a collaborative commit", async () => {
     const peerInfos = await setupMultiEditor({
