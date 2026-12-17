@@ -1230,6 +1230,9 @@ class Store:
             ) or (
                 isinstance(bus_record, env.registry["res.groups"])
                 and env.ref("base.group_user") in bus_record.all_implied_ids
+            ) or (
+                isinstance(bus_record, env.registry["mail.thread"])
+                and self.target.subchannel == "thread"
             )
 
         def target_guest(self):

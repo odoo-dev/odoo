@@ -54,6 +54,21 @@ class MailFollowers(models.Model):
             # by-passing multi-company ACL for portal partners
             follower.display_name = follower.partner_id.sudo().display_name
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        followers = super().create(vals_list)
+        self.env["mail.thread"]._bus_send_data_changed("followers", followers)
+        return followers
+
+    def write(self, vals):
+        if "subtype_ids" in vals:
+            self.env["mail.thread"]._bus_send_data_changed("followers", self)
+        return super().write(vals)
+
+    def unlink(self):
+        self.env["mail.thread"]._bus_send_data_changed("followers", self)
+        return super().unlink()
+
     # --------------------------------------------------
     # Private tools methods to fetch followers data
     # --------------------------------------------------

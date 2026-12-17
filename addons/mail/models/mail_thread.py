@@ -28,7 +28,7 @@ from markupsafe import Markup, escape
 from werkzeug import urls
 
 from odoo import _, api, Command, exceptions, fields, models, modules, tools
-from odoo.addons.mail.models.mail_message import SHARE_DOMAIN
+from odoo.addons.mail.models.mail_message import SHARE_DOMAIN, exists_in_cache
 from odoo.addons.mail.models.mail_poll import PollValues
 from odoo.addons.mail.tools.discuss import Store
 from odoo.exceptions import MissingError, AccessError
@@ -356,6 +356,7 @@ class MailThread(models.AbstractModel):
             return threads
 
         threads = super(MailThread, self).create(vals_list)
+        threads._discard_data_changed()
         # subscribe uid unless asked not to
         if not self.env.context.get('mail_create_nosubscribe') and threads and self.env.user.active and not self.env.user.share:
             self.env['mail.followers']._insert_followers(
@@ -423,6 +424,7 @@ class MailThread(models.AbstractModel):
         # discard pending tracking
         # TDE to check: fire tracking depending on those records (e.g. _track_record) ?
         self._track_discard()
+        self._discard_data_changed()
 
     @api.model
     def get_views(self, views, options=None):
@@ -5265,6 +5267,70 @@ class MailThread(models.AbstractModel):
 
     def _store_target(self):
         return (self, "thread")
+
+    # ------------------------------------------------------
+    # LIVE CHATTER
+    # ------------------------------------------------------
+
+    def _bus_send(self, notification_type, message, /, *, subchannel=None):
+        """The open chatters listen to the record itself, also when the notifications of the
+        record go to another channel (e.g. the ones of a partner go to its users)."""
+        if subchannel == "thread":
+            self.env["bus.bus"]._sendone((self, "thread"), notification_type, message)
+        else:
+            super()._bus_send(notification_type, message, subchannel=subchannel)
+
+    @api.model
+    def _bus_send_data_changed(self, data_name, records, model_field="res_model"):
+        """Update ``data_name`` in the chatters open on the threads of ``records``.
+        The changes are grouped by thread and sent once, at the end of the transaction.
+
+        :param str data_name: "messages" or a ``request_list`` item of ``_store_thread_fields``
+        :param records: records linked to a thread by ``model_field`` and ``res_id``
+        """
+        self.env.cr.precommit.add(self._send_data_changed)
+        data_changed = self.env.cr.precommit.data.setdefault(
+            "mail.data_changed", defaultdict(lambda: defaultdict(list)),
+        )
+        for record in records:
+            model = self.env.get(record[model_field])
+            if record.res_id and isinstance(model, self.pool["mail.thread"]):
+                data_changed[model.browse(record.res_id)][data_name].append(record)
+
+    def _discard_data_changed(self):
+        """Records created or deleted in the transaction have no open chatter to update."""
+        data_changed = self.env.cr.precommit.data.setdefault(
+            "mail.data_changed", defaultdict(lambda: defaultdict(list)),
+        )
+        for thread in self:
+            data_changed[thread]["discarded"] = True
+
+    def _send_data_changed(self):
+        """Send the content of a new comment, as it is the same for all the readers of the thread.
+        For all the other changes, only ask the open chatters to fetch the data again: it can
+        depend on the reader, and the cost must stay low when many records change."""
+        data_changed = self.env.cr.precommit.data.pop("mail.data_changed", {})
+        for thread, changes in data_changed.items():
+            if "discarded" in changes:
+                continue
+            payload = {"id": thread.id, "model": thread._name}
+            if len(data_changed) == 1 and len(changes.get("messages", ())) == 1:
+                message = exists_in_cache(changes["messages"][0], hint_field="message_type")
+                if message.message_type == "comment" and message._is_visible_to_all_readers():
+                    del changes["messages"]
+                    # sudo: mail.message - the access is checked when a chatter subscribes
+                    Store(
+                        thread,
+                        "thread",
+                        notification_type="mail.thread/new_message",
+                        notification_payload=payload,
+                    ).add(message.sudo(), "_store_message_fields")
+            if changes:
+                thread._bus_send(
+                    "mail.thread/data_changed",
+                    {**payload, "request_list": sorted(changes)},
+                    subchannel="thread",
+                )
 
     # ------------------------------------------------------
     # CONTROLLERS SECURITY HELPERS

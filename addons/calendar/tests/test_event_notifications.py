@@ -347,6 +347,7 @@ class TestEventNotifications(CalendarMailCommon):
                         },
                     ],
                 ),
+                BusResult((self.event, "thread"), "mail.thread/data_changed"),
             ]
 
         with self.mock_datetime_and_now(now):
@@ -767,6 +768,7 @@ class TestEventNotifications(CalendarMailCommon):
                         },
                     ],
                 ),
+                BusResult((self.event, "thread"), "mail.thread/data_changed"),
             ]
 
         with self.mock_datetime_and_now(now):

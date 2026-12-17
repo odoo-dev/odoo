@@ -387,6 +387,7 @@ class MailActivity(models.Model):
         for user, user_activities in activities._get_todo_activities_by_user().items():
             if user_activities:
                 user._bus_send("mail.activity/updated", {"activity_created": True, "count_diff": len(user_activities)})
+        self.env["mail.thread"]._bus_send_data_changed("activities", activities)
         return activities
 
     def write(self, vals):
@@ -432,6 +433,7 @@ class MailActivity(models.Model):
                 elif count_diff < 0:
                     user._bus_send("mail.activity/updated", {"activity_deleted": True, "count_diff": count_diff})
 
+        self.env["mail.thread"]._bus_send_data_changed("activities", self)
         return res
 
     @api.ondelete(at_uninstall=False)
@@ -439,6 +441,7 @@ class MailActivity(models.Model):
         for user, user_activities in self._get_todo_activities_by_user().items():
             if user_activities:
                 user._bus_send("mail.activity/updated", {"activity_deleted": True, "count_diff": -len(user_activities)})
+        self.env["mail.thread"]._bus_send_data_changed("activities", self)
 
     @api.model
     def _search(self, domain, offset=0, limit=None, order=None, *, bypass_access=False, **kwargs):

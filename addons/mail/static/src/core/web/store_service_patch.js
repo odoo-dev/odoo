@@ -145,7 +145,7 @@ const StorePatch = {
     },
     /**
      * @param {object} param0
-     * @param {{ type: "INSERT"|"DELETE"|"RELOAD_CHATTER", payload: Partial<import("models").Activity> }} param0.data
+     * @param {{ type: "INSERT"|"DELETE", payload: Partial<import("models").Activity> }} param0.data
      */
     _onActivityBroadcastChannelMessage({ data }) {
         switch (data.type) {
@@ -155,14 +155,6 @@ const StorePatch = {
             case "DELETE": {
                 const activity = this["mail.activity"].insert(data.payload, { broadcast: false });
                 activity.remove({ broadcast: false });
-                break;
-            }
-            case "RELOAD_CHATTER": {
-                const thread = this["mail.thread"].insert({
-                    model: data.payload.model,
-                    id: data.payload.id,
-                });
-                thread.fetchNewMessages();
                 break;
             }
         }

@@ -56,6 +56,25 @@ class IrAttachment(models.Model):
 
         return all(is_owned(att, tok) for att, tok in zip(self, attachment_tokens, strict=True))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        attachments = super().create(vals_list)
+        attachments._bus_send_thread_attachments_changed()
+        return attachments
+
+    def write(self, vals):
+        res = super().write(vals)
+        if {"res_id", "res_model"} & vals.keys():
+            self._bus_send_thread_attachments_changed()
+        return res
+
+    @api.ondelete(at_uninstall=False)
+    def _bus_send_thread_attachments_changed(self):
+        # sudo: ir.attachment - only reading the record the attachments belong to
+        self.env["mail.thread"]._bus_send_data_changed(
+            "attachments", self.sudo().filtered(lambda att: not att.res_field),
+        )
+
     def _post_add_create(self, **kwargs):
         """ Overrides behaviour when the attachment is created through the controller
         """
@@ -108,6 +127,7 @@ class IrAttachment(models.Model):
 
             :param message: the message the attachments are posted on
         """
+        self._bus_send_thread_attachments_changed()
         self.write({"res_model": message._name, "res_id": message.id})
         for attachment in self:
             Store(bus_channel=attachment).add(

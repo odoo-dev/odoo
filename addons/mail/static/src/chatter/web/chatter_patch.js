@@ -32,7 +32,7 @@ import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { useCustomDropzone } from "@web/core/dropzone/dropzone_hook";
 import { _t } from "@web/core/l10n/translation";
 import { ConnectionLostError, RPCError, rpc } from "@web/core/network/rpc";
-import { KeepLast } from "@web/core/utils/concurrency";
+import { KeepLast, delay } from "@web/core/utils/concurrency";
 import { patch } from "@web/core/utils/patch";
 import { Record } from "@web/model/relational_model/record";
 import { FileUploader } from "@web/views/fields/file_handler";
@@ -197,6 +197,31 @@ const chatterPatch = {
                     }
                 }
                 return () => window.clearTimeout(this.loadingAttachmentTimeout);
+            }
+        );
+        useOnChange(
+            () => [this.thread()?.id && this.thread().busChannel],
+            (busChannel) => {
+                if (!busChannel) {
+                    return;
+                }
+                const thread = this.thread();
+                const { bus } = this.store;
+                const subscribe = (type, callback) =>
+                    bus.subscribe(type, (payload) => {
+                        if (payload.id === thread.id && payload.model === thread.model) {
+                            callback(thread, payload);
+                        }
+                    });
+                const unsubscribeFns = [
+                    subscribe("mail.thread/data_changed", this.onDataChanged.bind(this)),
+                    subscribe("mail.thread/new_message", this.onNewMessage.bind(this)),
+                ];
+                bus.addChannel(busChannel);
+                return () => {
+                    bus.deleteChannel(busChannel);
+                    unsubscribeFns.forEach((unsubscribe) => unsubscribe());
+                };
             }
         );
         useOnChange(
@@ -465,10 +490,41 @@ const chatterPatch = {
         }
     },
 
+    /**
+     * @param {import("models").Thread} thread
+     * @param {{ request_list: string[] }} payload
+     */
+    async onDataChanged(thread, { request_list }) {
+        // The running fetch might have started before the new messages existed, and its loader
+        // only accepts another one in the next task.
+        await thread.fetchMessagesPromise;
+        await delay();
+        if (request_list.includes("messages")) {
+            thread.fetchNewMessages();
+        }
+        const requestList = request_list.filter((name) => name !== "messages");
+        if (requestList.length) {
+            thread.fetchThreadData(requestList);
+        }
+    },
+
     /** @param {import("models").Thread} thread */
     onFollowerChanged(thread) {
         if (thread?.eq(this.thread())) {
             this.reloadParentView();
+        }
+    },
+
+    /**
+     * @param {import("models").Thread} thread
+     * @param {{ store_data: Object }} payload
+     */
+    async onNewMessage(thread, { store_data }) {
+        this.store.insert(store_data);
+        await thread.fetchMessagesPromise;
+        if (thread.isLoaded && !thread.hasLoadingFailed && !thread.loadNewer) {
+            const message = this.store["mail.message"].get(store_data["mail.message"][0]);
+            thread._insertFetchedMessages([message]);
         }
     },
 

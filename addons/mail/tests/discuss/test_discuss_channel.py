@@ -1271,6 +1271,8 @@ class TestChannelInternals(MailCommon, HttpCase):
             'channel_partner_ids': [Command.set(test_user.partner_id.ids)],
         })
         test_group._add_members(users=self.user_employee_nomail)
+        # the tracking of the partner name is not part of the tested notifications
+        self.flush_tracking()
 
         def notifications():
             self.env.cr.execute("SELECT currval('mail_message_id_seq')")

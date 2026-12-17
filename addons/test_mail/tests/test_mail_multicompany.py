@@ -248,7 +248,11 @@ class TestMultiCompanySetup(TestMailMCCommon, HttpCase):
     def test_recipients_multi_company(self):
         """Test mentioning a partner with no common company."""
         test_records_mc_c2 = self.test_records_mc[1]
-        with self.assertBus(BusResult(self.user_employee_c3, "mail.message/notification")):
+        with self.assertBus([
+            BusResult(self.user_employee_c3, "mail.message/notification"),
+            BusResult((test_records_mc_c2, "thread"), "mail.thread/new_message"),
+            BusResult((test_records_mc_c2, "thread"), "mail.thread/data_changed"),
+        ]):
             test_records_mc_c2.with_user(self.user_employee_c2).with_context(
                 allowed_company_ids=self.company_2.ids
             ).message_post(

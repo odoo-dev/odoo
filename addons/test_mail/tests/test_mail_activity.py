@@ -746,15 +746,16 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
                 ({'active': False}, {}, {}, {}),
             )
         ]
+        cls.record_notif = BusResult((cls.test_record, "thread"), "mail.thread/data_changed")
 
     @users('employee')
     def test_notify_create_unlink_activities(self):
         """Check creating and unlinking activities notifies of the change in 'to be done' activity count per user."""
         for user in self.env.user + self.user_employee_2:
             user_activity_vals = [vals | {'user_id': user.id} for vals in self.activity_vals]
-            with self.assertBus(BusResult(user, "mail.activity/updated", {"activity_created": True, "count_diff": 2})):
+            with self.assertBus([BusResult(user, "mail.activity/updated", {"activity_created": True, "count_diff": 2}), self.record_notif]):
                 activities = self.env['mail.activity'].create(user_activity_vals)
-            with self.assertBus(BusResult(user, "mail.activity/updated", {"activity_deleted": True, "count_diff": -2})):
+            with self.assertBus([BusResult(user, "mail.activity/updated", {"activity_deleted": True, "count_diff": -2}), self.record_notif]):
                 activities.unlink()
 
     @users('employee')
@@ -767,9 +768,9 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
             'user_id': self.user_employee_2.id,
         }
         with freeze_time("2024-01-01 15:30:00"):
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1}), self.record_notif]):
                 activity = self.env['mail.activity'].with_user(self.user_employee_2).create(activity_vals)
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1}), self.record_notif]):
                 activity.with_user(self.env.user).unlink()
 
     @users('employee')
@@ -785,13 +786,13 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
             for user in self.user_employee_2 + self.env.user
         ]
         with freeze_time("2024-01-01 15:30:00"):
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1}), self.record_notif]):
                 activities = self.env['mail.activity'].create(activity_vals)
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1}), self.record_notif]):
                 activities.write({'date_deadline': date(2024, 1, 3)})
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_created": True, "count_diff": 1}), self.record_notif]):
                 activities.write({'date_deadline': date(2024, 1, 2)})
-            with self.assertBus(BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1})):
+            with self.assertBus([BusResult(self.user_employee_2, "mail.activity/updated", {"activity_deleted": True, "count_diff": -1}), self.record_notif]):
                 activities.unlink()
 
     @users('employee')
@@ -804,7 +805,7 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
             'user_id': self.user_employee_2.id,
         }
         with freeze_time("2024-01-02 07:30:00"):
-            with self.assertBus([]):
+            with self.assertBus(self.record_notif):
                 activity = self.env['mail.activity'].with_user(self.user_employee_2).create(activity_vals)
                 activity.with_user(self.env.user).unlink()
 
@@ -815,9 +816,9 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
             vals | {'user_id': False, 'role_id': self.test_role_1.id}
             for vals in self.activity_vals
         ]
-        with self.assertBus([]):
+        with self.assertBus(self.record_notif):
             activities = self.env['mail.activity'].create(role_activity_vals)
-        with self.assertBus([]):
+        with self.assertBus(self.record_notif):
             activities.unlink()
 
     @users('employee')
@@ -844,7 +845,7 @@ class TestActivitySystrayBusNotify(TestActivityCommon):
         for write_vals, expected_notifications in cases:
             with self.subTest(vals=write_vals):
                 _past_archived, _past_active, _today, _tomorrow = activities = self.env['mail.activity'].create(self.activity_vals)
-                with self.assertBus(expected_notifications):
+                with self.assertBus([*expected_notifications, self.record_notif]):
                     if isinstance(write_vals, list):
                         for activity, vals in zip(activities, write_vals):
                             activity.write(vals)

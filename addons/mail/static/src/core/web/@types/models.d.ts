@@ -21,7 +21,7 @@ declare module "models" {
     }
     export interface Store {
         FollowerListView: StaticMailRecord<FollowerListView, typeof FollowerListViewClass>;
-        _onActivityBroadcastChannelMessage: (param0: { data: { type: "INSERT"|"DELETE"|"RELOAD_CHATTER", payload: Partial<Activity> } }) => void;
+        _onActivityBroadcastChannelMessage: (param0: { data: { type: "INSERT"|"DELETE", payload: Partial<Activity> } }) => void;
         activities_to_assign_count: undefined;
         activity_counter_bus_id: number;
         activity_groups: Object[];

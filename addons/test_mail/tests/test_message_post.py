@@ -1324,6 +1324,8 @@ class TestMessagePost(TestMessagePostCommon, CronMixinCase):
         with self.assertBus([
             BusResult(first_user, "mail.message/notification"),
             BusResult(second_user, "mail.message/notification"),
+            BusResult((self.test_record, "thread"), "mail.thread/new_message"),
+            BusResult((self.test_record, "thread"), "mail.thread/data_changed"),
         ]):
             self.test_record.with_user(self.user_employee).message_post(
                 body="Test",

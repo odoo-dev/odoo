@@ -52,24 +52,12 @@ patch(Activity.prototype, {
             attachment_ids: attachmentIds,
             feedback: this.feedback,
         });
-        this.store.activityBroadcastChannel?.postMessage({
-            type: "RELOAD_CHATTER",
-            payload: { id: this.res_id, model: this.res_model },
-        });
     },
     /** @returns {Promise<import("@web/webclient/actions/action_plugin").ActionDescription>} */
     async markAsDoneAndScheduleNext() {
-        const action = await this.store.orm.call(
-            "mail.activity",
-            "action_feedback_schedule_next",
-            [[this.id]],
-            { feedback: this.feedback }
-        );
-        this.store.activityBroadcastChannel?.postMessage({
-            type: "RELOAD_CHATTER",
-            payload: { id: this.res_id, model: this.res_model },
+        return this.store.orm.call("mail.activity", "action_feedback_schedule_next", [[this.id]], {
+            feedback: this.feedback,
         });
-        return action;
     },
     remove({ broadcast = true } = {}) {
         if (!this.exists()) {

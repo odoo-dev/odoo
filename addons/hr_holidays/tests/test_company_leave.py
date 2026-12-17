@@ -289,7 +289,7 @@ class TestCompanyLeave(TransactionCase):
             'date_to': date(2020, 4, 2),
         })
 
-        with self.assertQueryCount(__system__=1950):  # 770 community
+        with self.assertQueryCount(__system__=1952):  # 770 community
             # Original query count: 1987 (1950 before every employee owned a user)
             # Without tracking/activity context keys: 5154
             # Each active employee now has a user, so generating company-wide time

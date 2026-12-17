@@ -8,6 +8,8 @@ from odoo import models
 from odoo.addons.mail.tools.discuss import add_guest_to_context
 from odoo.tools.misc import verify_limited_field_access_token
 
+from .mail_message import _find_allowed_doc_ids
+
 
 PRESENCE_CHANNEL_PREFIX = "odoo-presence-"
 PRESENCE_CHANNEL_REGEX = re.compile(
@@ -87,7 +89,22 @@ class IrWebsocket(models.AbstractModel):
         # sudo - res.users: can access users of allowed partners
         channels.extend((user, "presence") for user in allowed_users)
         channels.extend((guest, "presence") for guest in allowed_guests)
+        channels.extend(self._get_chatter_bus_channels(channels))
         return super()._build_bus_channel_list(channels)
+
+    def _get_chatter_bus_channels(self, channels):
+        """Return the "thread" subchannel of the records open in a chatter (see
+        `Thread.busChannel` in JS), for internal users who can read their messages."""
+        if not self.env.user._is_internal():
+            return []
+        channels_by_model = defaultdict(dict)
+        for channel in channels:
+            if isinstance(channel, str):
+                model, _sep, res_id = channel.rpartition("_")
+                if res_id.isdecimal() and isinstance(self.env.get(model), self.pool["mail.thread"]):
+                    thread = self.env[model].browse(int(res_id))
+                    channels_by_model[model][thread.id] = [(thread, "thread")]
+        return _find_allowed_doc_ids(self.env, channels_by_model, "read")
 
     def _on_websocket_closed(self, cookies):
         super()._on_websocket_closed(cookies)

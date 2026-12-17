@@ -176,11 +176,20 @@ class TestLinkPreview(MailCommon):
                                 }
                             ],
                         },
-                    )
+                    ),
+                    # the open chatters of the record show the preview too
+                    BusResult((self.test_partner, "thread"), "mail.record/insert"),
                 ]
 
             with self.assertBus(notifications):
                 self.env["mail.link.preview"]._create_from_message_and_notify(message)
+            preview = message.message_link_preview_ids
+            removal = {"mail.message.link.preview": [{"_DELETE": True, "id": preview.id}]}
+            with self.assertBus([
+                BusResult(self.env.user, "mail.record/insert", removal),
+                BusResult((self.test_partner, "thread"), "mail.record/insert", removal),
+            ]):
+                preview._hide_and_notify()
 
     def test_link_preview_no_content_type(self):
         with patch.object(requests.Session, 'request', self._patch_with_no_content_type):

@@ -6,7 +6,6 @@ from odoo.addons.mail.tools.discuss import Store
 
 class MessageMailLinkPreview(models.Model):
     _name = "mail.message.link.preview"
-    _inherit = ["bus.listener.mixin"]
     _description = "Link between link previews and messages"
     _order = "sequence, id"
 
@@ -20,21 +19,18 @@ class MessageMailLinkPreview(models.Model):
 
     _unique_message_link_preview = models.UniqueIndex("(message_id, link_preview_id)")
 
-    def _bus_channels(self):
-        return self.message_id._bus_channels()
-
     def _hide_and_notify(self):
         if not self:
             return
         self.is_hidden = True
         for message_link_preview in self:
-            Store(bus_channel=self).delete(message_link_preview)
+            Store(bus_channel=message_link_preview.message_id).delete(message_link_preview)
 
     def _unlink_and_notify(self):
         if not self:
             return
         for message_link_preview in self:
-            Store(bus_channel=self).delete(message_link_preview)
+            Store(bus_channel=message_link_preview.message_id).delete(message_link_preview)
         self.unlink()
 
     def _store_message_link_preview_fields(self, res: Store.FieldList):

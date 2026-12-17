@@ -1064,9 +1064,9 @@ class TestAPI(ThreadRecipients):
         message = test_record.message_post(body="<p>Pinned</p>", message_type="comment")
 
         for pinned, pinned_at, count in [(True, "2025-04-08 10:00:00", 1), (False, False, 0)]:
-            with self.subTest(pinned=pinned), freeze_time("2025-04-08 10:00:00"), self.assertBus(
+            with self.subTest(pinned=pinned), freeze_time("2025-04-08 10:00:00"), self.assertBus([
                 BusResult(
-                    self.user_employee,
+                    target,
                     "mail.record/insert",
                     {
                         "mail.message": [{"id": message.id, "pinned_at": pinned_at}],
@@ -1074,8 +1074,9 @@ class TestAPI(ThreadRecipients):
                             {"id": test_record.id, "model": test_record._name, "pinned_message_count": count},
                         ],
                     },
-                ),
-            ):
+                )
+                for target in (self.user_employee, (test_record, "thread"))
+            ]):
                 self.assertTrue(test_record.set_message_pin(message.id, pinned))
 
     @mute_logger('openerp.addons.mail.models.mail_mail')

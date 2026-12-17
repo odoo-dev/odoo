@@ -862,7 +862,9 @@ class MailMessage(models.Model):
         if attachments_tocheck:
             attachments_tocheck.check_access('read')
 
-        messages.filtered(lambda msg: msg._is_thread_message() and msg.message_type != 'user_notification')._invalidate_documents()
+        thread_messages = messages.filtered(lambda msg: msg._is_thread_message() and msg.message_type != 'user_notification')
+        thread_messages._invalidate_documents()
+        self.env['mail.thread']._bus_send_data_changed('messages', thread_messages, model_field='model')
 
         return messages
 
@@ -1510,6 +1512,21 @@ class MailMessage(models.Model):
 
     def _bus_channels(self):
         return self.env.user._bus_channels()
+
+    def _bus_send(self, notification_type, message, /, *, subchannel=None):
+        """Also send the updates of a message (edition, reactions, ...) to the open chatters of
+        its record."""
+        super()._bus_send(notification_type, message, subchannel=subchannel)
+        if not self._is_visible_to_all_readers():
+            return
+        thread = self._record_by_message().get(self)
+        if isinstance(thread, self.pool["mail.thread"]):
+            thread._bus_send(notification_type, message, subchannel="thread")
+
+    def _is_visible_to_all_readers(self):
+        """Return whether all the internal users who can read the messages of the record can read
+        this one: a user notification is private to its recipients."""
+        return self.message_type != "user_notification"
 
     # ------------------------------------------------------
     # TOOLS

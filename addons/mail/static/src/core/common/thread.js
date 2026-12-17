@@ -85,6 +85,8 @@ export class Thread extends Component {
             isReplyingTo: false,
             isJumpingToPresent: false,
             mountedAndLoaded: false,
+            /** Newest message of the chatter when its present was last in view. */
+            seenMessageId: undefined,
             showJumpPresent: false,
         });
         // before hooks depending on `mountedAndLoaded`, so they see it on mount
@@ -204,6 +206,15 @@ export class Thread extends Component {
         useOnChange(
             () => [this.props.thread.loadNewer],
             () => this.updateShowJumpPresent()
+        );
+        useOnChange(
+            () => [this.state.showJumpPresent, this.props.thread.loadNewer],
+            (showJumpPresent, loadNewer) => {
+                this.state.seenMessageId =
+                    this.ancestors.inChatter && !loadNewer
+                        ? this.props.thread.newestPersistentMessage?.id
+                        : undefined;
+            }
         );
         // The present stays visible while newer messages are loading: load the next page then.
         useOnChange(
@@ -450,6 +461,13 @@ export class Thread extends Component {
     /** @param {import("models").Message} message */
     getMessageClassName(message) {
         return this.isMessageHighlighted(message) ? "o-highlighted" : "";
+    }
+
+    /** Messages of others that arrived in the chatter while its present was out of view. */
+    get newMessageCount() {
+        return this.props.thread.messages.filter(
+            (message) => message.id > this.state.seenMessageId && !message.isSelfAuthored
+        ).length;
     }
 
     get jumpPresentHotkey() {

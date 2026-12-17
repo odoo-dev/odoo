@@ -21,7 +21,7 @@ class TestPerformanceTimesheet(TestSaleTimesheet):
         })
         self.assertFalse(project.task_ids.sale_line_id)
         self.env.invalidate_all()
-        with self.assertQueryCount(109):
+        with self.assertQueryCount(111):
             project.write({
                 'allow_billable': True,
                 'partner_id': self.partner_b.id,
@@ -36,7 +36,7 @@ class TestPerformanceTimesheet(TestSaleTimesheet):
             'project_id': project.id,
         } for i in range(50, 100)])
         self.env.invalidate_all()
-        with self.assertQueryCount(137):
+        with self.assertQueryCount(139):
             project.write({
                 'allow_billable': True,
                 'partner_id': self.partner_b.id,

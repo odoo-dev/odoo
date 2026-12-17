@@ -24,6 +24,7 @@ from . import test_mail_push
 from . import test_mail_scheduled_message
 from . import test_mail_security
 from . import test_mail_thread_internals
+from . import test_mail_thread_live
 from . import test_mail_thread_mixins
 from . import test_mail_template
 from . import test_mail_template_preview

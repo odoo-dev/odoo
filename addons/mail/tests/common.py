@@ -1379,6 +1379,10 @@ class MailCase(common.TransactionCase, MockEmail, BusCase):
     def _init_mock_bus(self):
         self._new_bus_notifs = self.env['bus.bus'].sudo()
 
+    def _reset_bus(self):
+        super()._reset_bus()
+        self.env.cr.precommit.data.get("mail.data_changed", {}).clear()
+
     @contextmanager
     def mock_mail_app(self):
         message_create_origin = MailMessage.create
