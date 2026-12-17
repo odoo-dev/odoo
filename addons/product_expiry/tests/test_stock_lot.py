@@ -512,9 +512,9 @@ class TestStockLot(TestStockCommon):
             'quantity': 10,
             'lot_id': apple_lot.id,
         })
-        # Try to write on quant with inventory mode
+        # quant.removal_date is a readonly related field: edit it through the lot
         new_date = datetime.today() + timedelta(days=15)
-        quant.with_user(self.demo_user).with_context(inventory_mode=True).write({'removal_date': new_date})
+        apple_lot.with_user(self.demo_user).with_context(inventory_mode=True).write({'removal_date': new_date})
         self.assertEqual(quant.removal_date, new_date)
 
     def test_apply_lot_date_on_sml(self):

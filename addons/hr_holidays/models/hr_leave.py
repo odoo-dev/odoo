@@ -1886,7 +1886,11 @@ class HrLeave(models.Model):
             )
 
         write_self = self.with_context(skip_leave_version_check=True) if skip_leave_version_check else self
-        result = super(HrLeave, write_self).write(values)
+        # the time rule engine writes the exact dates of the leaves it trims (kept by _compute_date_from_to)
+        protected = [self._fields[fname] for fname in ('date_from', 'date_to') if fname in values] \
+            if self.env.context.get('leave_time_rule_trim') else []
+        with self.env.protecting(protected, self):
+            result = super(HrLeave, write_self).write(values)
 
         # If the dates or the type of a validated leave were changed, amend the resource calendar leave
         amended_fields = {'date_from', 'date_to', 'request_date_from', 'request_date_to', 'request_hour_from', 'request_hour_to', 'work_entry_type_id'}
@@ -2379,13 +2383,14 @@ class HrLeave(models.Model):
 
             if target_leave_vals:
                 vals = target_leave_vals.pop(0)
-                leave.with_context(leave_skip_state_check=True).write({
-                    # date_from/date_to too, so this part is not left waiting for a recompute
-                    fname: vals[fname]
-                    for fname in ('request_date_from', 'request_date_to', 'request_duration',
-                                  'request_hour_from', 'request_hour_to', 'date_from', 'date_to')
-                    if fname in vals
-                })
+                # date_from/date_to too, so this part is not left waiting for a recompute
+                with self.env.protecting([leave._fields['date_from'], leave._fields['date_to']], leave):
+                    leave.with_context(leave_skip_state_check=True).write({
+                        fname: vals[fname]
+                        for fname in ('request_date_from', 'request_date_to', 'request_duration',
+                                      'request_hour_from', 'request_hour_to', 'date_from', 'date_to')
+                        if fname in vals
+                    })
                 if target_leave_vals:
                     new_leaves_vals.extend(target_leave_vals)
 

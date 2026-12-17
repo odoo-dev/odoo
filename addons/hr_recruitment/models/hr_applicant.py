@@ -1251,7 +1251,7 @@ class HrApplicant(models.Model):
         return email_keys_to_values
 
     @api.depends('partner_name')
-    @api.depends_context('show_partner_name')
+    @api.depends_context('show_partner_name', 'show_matching_score_in_name', 'matching_job_id')
     def _compute_display_name(self):
         if not self.env.context.get('show_partner_name'):
             super()._compute_display_name()

@@ -102,7 +102,6 @@ class TestWorkingDaysWithVersion(TestHrContractCalendarCommon):
         self.env.user.company_id = self.company_A
         self.env.user.company_ids = [self.company_A.id]
 
-        self.contractB.date_end = datetime(2023, 12, 28)
         self.contractB.contract_date_end = datetime(2023, 12, 28)
         work_days = self.env["res.partner"]._get_unusual_days(
             [self.partnerA.id, self.partnerB.id],

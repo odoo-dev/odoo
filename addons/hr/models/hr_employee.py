@@ -618,7 +618,11 @@ class HrEmployee(models.Model):
         for (employee, version_id, vals) in zip(result, versions, data_list):
             version = self.env['hr.version'].browse(version_id)
             version.employee_id = employee.id
-            version.write({**vals.get('inherited', {})['hr.version'], 'employee_id': employee.id})
+            inherited_vals = vals.get('inherited', {})['hr.version']
+            with version.env.protecting([
+                f for name, f in version._fields.items() if name in inherited_vals
+            ], version):
+                version.write({**inherited_vals, 'employee_id': employee.id})
         return result
 
     def _has_field_access(self, field, operation):

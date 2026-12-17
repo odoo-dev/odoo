@@ -524,7 +524,8 @@ Please try again later or contact %(company_name)s instead."""
         """
         self.ensure_one()
         if set_invalid:
-            self.alias_status = 'invalid'
+            with self.env.protecting([self._fields['alias_status']], self):
+                self.alias_status = 'invalid'
             body = self._get_alias_invalid_body(message_dict)
         else:
             body = self._get_alias_bounced_body(message_dict)

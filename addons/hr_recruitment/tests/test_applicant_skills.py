@@ -668,7 +668,6 @@ class TestApplicantSkills(TransactionCase):
             show_matching_score_in_name=True,
             matching_job_id=target_job.id,
         )
-        applicant_with_context._compute_display_name()
         self.assertEqual(applicant_with_context.display_name, "Test Applicant \t --100%--")
 
     def test_company_specific_skill_type_hidden_on_company_change(self):

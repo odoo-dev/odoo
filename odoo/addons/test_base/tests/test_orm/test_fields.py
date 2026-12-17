@@ -4799,8 +4799,9 @@ class TestSelectionUpdates(TransactionCase):
         related_record = self.env[self.MODEL_BASE].create({'my_selection': 'foo'})
         with self.assertQueryCount(2):  # defaults (readonly related field), INSERT
             record = self.env[self.MODEL_RELATED].create({'selection_id': related_record.id})
-        with self.assertQueryCount(0):
+        with self.assertQueryCount(0), self.assertLogs('odoo.fields', 'WARNING') as logs:
             record.related_selection = 'bar'
+        self.assertIn('Cannot write on a readonly field', logs.output[0])
 
     def test_selection_related(self):
         related_record = self.env[self.MODEL_BASE].create({'my_selection': 'foo'})

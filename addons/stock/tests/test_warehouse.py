@@ -124,7 +124,7 @@ class TestWarehouse(TestStockCommon):
         receive_move.picked = True
         receive_move._action_done()
 
-        product._compute_quantities()
+        product.mark_to_compute(['qty_available', 'virtual_available'])
         self.assertEqual(product.qty_available, 10.0)
         self.assertEqual(product.virtual_available, 10.0)
 
@@ -132,14 +132,14 @@ class TestWarehouse(TestStockCommon):
         customer_move_2 = self._create_move(product, self.warehouse_1.lot_stock_id, self.customer_location, product_uom_qty=2)
 
         customer_move_2._action_confirm()
-        product._compute_quantities()
+        product.mark_to_compute(['qty_available', 'virtual_available'])
         self.assertEqual(product.qty_available, 10.0)
         self.assertEqual(product.virtual_available, 8.0)
 
         customer_move_2.quantity = 2.0
         customer_move_2.picked = True
         customer_move_2._action_done()
-        product._compute_quantities()
+        product.mark_to_compute(['qty_available', 'virtual_available'])
         self.assertEqual(product.qty_available, 8.0)
 
     def test_inventory_adjustment_and_negative_quants_1(self):

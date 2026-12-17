@@ -122,8 +122,8 @@ class TestSyncOdoo2GoogleMail(TestTokenAccess, TestSyncGoogle, MailCommon):
         organizer1 = self.users[0]
         organizer2 = self.users[1]
         user_root = self.env.ref('base.user_root')
-        organizer1.google_calendar_token = 'abc'
-        organizer2.google_calendar_token = False
+        organizer1.res_users_settings_id.google_calendar_token = 'abc'
+        organizer2.res_users_settings_id.google_calendar_token = False
         organizer1.primary_calendar_id.google_id = 'primary_calendar_id'
         organizer2.primary_calendar_id.google_id = 'primary_calendar2'
         event_values = {

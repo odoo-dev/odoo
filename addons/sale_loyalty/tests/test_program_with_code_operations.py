@@ -465,14 +465,18 @@ class TestProgramWithCodeOperations(TestSaleCouponCommon):
         order = self._create_so(order_line=[Command.create({"product_id": self.product_C.id})])
         order.action_confirm()
 
-        order.order_line.product_updatable = True  # in case `sale_project` is installed
-        order._apply_program_reward(discount10, coupon)
+        lines = order.order_line
+        with self.env.protecting([lines._fields['product_updatable']], lines):
+            lines.product_updatable = True  # in case `sale_project` is installed
+            order._apply_program_reward(discount10, coupon)
         reward_line = order.order_line.filtered("is_reward_line")
         self.assertEqual(order.amount_total, 90, "10% discount should be applied")
         self.assertEqual(coupon.points, 9, "10% discount reward should use 1 point")
 
-        order.order_line.product_updatable = True  # in case `sale_project` is installed
-        order._apply_program_reward(discount50, coupon)
+        lines = order.order_line
+        with self.env.protecting([lines._fields['product_updatable']], lines):
+            lines.product_updatable = True  # in case `sale_project` is installed
+            order._apply_program_reward(discount50, coupon)
         self.assertIn(reward_line, order.order_line, "Reward line should be re-used")
         self.assertEqual(order.amount_total, 50, "50% discount should be applied")
         self.assertEqual(coupon.points, 5, "50% discount reward should use 5 points")

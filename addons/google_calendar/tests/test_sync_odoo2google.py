@@ -1140,7 +1140,7 @@ class TestSyncOdoo2Google(TestSyncOdoo2GoogleCommon):
         created by a user with google synchronization stopped.
         """
         self.attendee_user.google_synchronization_stopped = True
-        self.organizer_user.google_calendar_token = 'dummy-token'
+        self.organizer_user.res_users_settings_id.google_calendar_token = 'dummy-token'
         event = self.env['calendar.event'].with_user(self.attendee_user).create({
             'name': "Event",
             'start': datetime(2020, 1, 15, 8, 0),

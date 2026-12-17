@@ -70,7 +70,7 @@ class MrpWorkorder(models.Model):
         ('progress', 'In Progress'),
         ('done', 'Done'),
         ('cancel', 'Cancelled')], string='Status',
-        compute='_compute_state', store=True, tracking=True,
+        compute='_compute_state', store=True, tracking=True, readonly=False, ui_readonly=True,
         default='ready', copy=False, index=True)
     leave_id = fields.Many2one(
         'resource.calendar.leaves',

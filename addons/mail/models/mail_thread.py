@@ -1372,7 +1372,8 @@ class MailThread(models.AbstractModel):
                     raise
                 else:
                     if alias and alias.alias_status != 'valid':
-                        alias.alias_status = 'valid'
+                        with self.env.protecting([alias._fields['alias_status']], alias):
+                            alias.alias_status = 'valid'
                 thread_id = thread.id
                 subtype_id = thread._creation_subtype().id
 

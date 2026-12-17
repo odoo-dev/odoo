@@ -19,7 +19,7 @@ class ResUsers(models.Model):
     _inherit = 'res.users'
 
     microsoft_account_email = fields.Char(related='res_users_settings_id.microsoft_account_email', readonly=False, groups='base.group_system')
-    microsoft_calendar_sync_token = fields.Char(related='res_users_settings_id.microsoft_calendar_sync_token', groups='base.group_system')
+    microsoft_calendar_sync_token = fields.Char(related='res_users_settings_id.microsoft_calendar_sync_token', readonly=False, groups='base.group_system')
     microsoft_synchronization_stopped = fields.Boolean(related='res_users_settings_id.microsoft_synchronization_stopped', readonly=False, groups='base.group_system')
     microsoft_last_sync_date = fields.Datetime(related='res_users_settings_id.microsoft_last_sync_date', readonly=False, groups='base.group_system')
 
