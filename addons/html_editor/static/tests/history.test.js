@@ -1143,6 +1143,43 @@ describe("history data", () => {
         expect(history.getStaged("changes1")).toBe(undefined);
     });
 
+    test("a property can stage what replaying its data does rather than a copy of it", async () => {
+        let value = 0;
+        // Return the change that setting the value actually makes, from the
+        // current value, for the history to stage when it replays a change.
+        const setValue = (newValue) => {
+            const change = { before: value, after: newValue };
+            value = newValue;
+            return [change];
+        };
+        const { history } = await setupEditorWithHistoryProperties({
+            changes: {
+                changes1: {
+                    apply: ({ after }) => setValue(after),
+                    revert: ({ before }) => setValue(before),
+                },
+            },
+        });
+        history.stage("changes1", { before: 0, after: 1 });
+        history.commit();
+
+        // The value changes outside of the history, as a collaborator would
+        // change it.
+        value = 2;
+
+        // The undo commit holds the change that the undo made, rather than
+        // the undone change inverted...
+        history.undo();
+        expect(value).toBe(0);
+        expect(history.getCommits().at(-1).changes.changes1).toEqual([{ before: 2, after: 0 }]);
+
+        // ... so that redoing restores the value as it was right before the
+        // undo.
+        history.redo();
+        expect(value).toBe(2);
+        expect(history.getCommits().at(-1).changes.changes1).toEqual([{ before: 0, after: 2 }]);
+    });
+
     test("undo and redo call state hooks, which can stage the state of their commit", async () => {
         const { history } = await setupEditorWithHistoryProperties({
             changes: makeBasicChangesProperties("changes1"),
