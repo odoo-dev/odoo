@@ -831,7 +831,14 @@ export function useRightClickMenu(
     const shouldRender = signal(false);
     let pendingPosition;
     const openAt = (el, { left, top }) => {
-        Object.assign(el.style, { left, top });
+        // The fixed anchor is placed relative to a contained ancestor when there is one (e.g.
+        // `content-visibility` on messages), not to the viewport: offset by the measured gap.
+        Object.assign(el.style, { left: `${left}px`, top: `${top}px` });
+        const rect = el.getBoundingClientRect();
+        Object.assign(el.style, {
+            left: `${2 * left - rect.left}px`,
+            top: `${2 * top - rect.top}px`,
+        });
         dropdownState.open();
     };
     useOnChange(
@@ -869,7 +876,7 @@ export function useRightClickMenu(
                 return false;
             }
             rootRef().dataset.rightClicking = true;
-            const position = { left: ev.clientX + "px", top: ev.clientY + "px" };
+            const position = { left: ev.clientX, top: ev.clientY };
             if (anchor()) {
                 openAt(anchor(), position);
             } else {

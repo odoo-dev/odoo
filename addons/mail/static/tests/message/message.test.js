@@ -900,6 +900,26 @@ test("Other messages are grayed out when replying to another one", async () => {
     );
 });
 
+test("right-click menu opens at the pointer on a thread message", async () => {
+    // A message in a thread is contained (`content-visibility`): it places the fixed anchor.
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    pyEnv["mail.message"].create({
+        body: "Hello world",
+        model: "discuss.channel",
+        res_id: channelId,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message");
+    await rightClick(".o-mail-Message", { position: { x: 40, y: 20 }, relative: true });
+    await waitFor(".o-dropdown-item:contains('Reply')");
+    const message = queryFirst(".o-mail-Message").getBoundingClientRect();
+    const anchor = queryFirst(".o-mail-Message .position-fixed").getBoundingClientRect();
+    expect(anchor.left - message.left).toBeWithin(39, 41);
+    expect(anchor.top - message.top).toBeWithin(19, 21);
+});
+
 test("Parent message body is displayed on replies", async () => {
     const pyEnv = await startServer();
     const channelId = pyEnv["discuss.channel"].create({

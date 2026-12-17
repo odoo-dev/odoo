@@ -168,6 +168,10 @@ export class Thread extends Component {
             getPosition: () => this.props.thread.scrollTop,
             setPosition: (position) => (this.props.thread.scrollTop = position),
             getItemEl: (messageId) => this.messageRefs.get(messageId)?.(),
+            // off-screen messages are not rendered in Discuss (`content-visibility`)
+            getItemKeys: this.ancestors.inDiscussContent
+                ? () => this.orderedMessages.map((message) => message.id)
+                : undefined,
             getItemScrollTarget: (messageEl) =>
                 messageEl.querySelector(".o-mail-Message-jumpTarget"),
             getFirstItemAfter: (messageId) =>

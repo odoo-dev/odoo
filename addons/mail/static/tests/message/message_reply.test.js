@@ -64,12 +64,20 @@ test("click on message in reply to scroll to the parent message", async () => {
             res_id: channelId,
         }))
     );
-    pyEnv["mail.message"].create({
+    const responseId = pyEnv["mail.message"].create({
         body: "Response to first message",
         message_type: "comment",
         model: "discuss.channel",
         parent_id: oldestMessageId,
         res_id: channelId,
+    });
+    // Read: the thread opens at the bottom. Out of view, the text of a message is not rendered.
+    const [selfMemberId] = pyEnv["discuss.channel.member"].search([
+        ["partner_id", "=", serverState.partnerId],
+        ["channel_id", "=", channelId],
+    ]);
+    pyEnv["discuss.channel.member"].write([selfMemberId], {
+        new_message_separator: responseId + 1,
     });
     await start();
     await openDiscuss(channelId);

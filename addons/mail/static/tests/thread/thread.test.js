@@ -36,6 +36,7 @@ import {
     animationFrame,
     manuallyDispatchProgrammaticEvent,
     press,
+    queryAll,
     queryFirst,
     queryOne,
     waitFor,
@@ -219,6 +220,7 @@ test("load more messages again only once the loaded ones are rendered", async ()
     await waitStoreFetch("/discuss/channel/messages");
     await waitFor(".o-mail-Message:count(30)");
     await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await animationFrame(); // the opening scroll settles once the messages in view are rendered
     renderDeferred = Promise.withResolvers();
     await scroll(".o-mail-Thread", 0);
     await waitStoreFetch("/discuss/channel/messages");
@@ -487,6 +489,59 @@ test("scroll position is kept when navigating from one channel to another [CAN F
     await click(".o-mail-NotificationItem:has(:text('channel-2'))");
     await waitFor(".o-mail-Message:count(30)");
     await mailContains(".o-mail-Thread", { scroll: scrollValue2 });
+});
+
+test("messages of mixed heights stay in place on load older and on scroll restore", async () => {
+    // Off-screen messages are not rendered (`content-visibility`): their height is an estimate.
+    const pyEnv = await startServer();
+    const [channelId_1, channelId_2] = pyEnv["discuss.channel"].create([
+        { name: "channel-1" },
+        { name: "channel-2" },
+    ]);
+    const messageIds = pyEnv["mail.message"].create(
+        range(90).map((i) => ({
+            body: `<p>m${i}x ${"Lorem ipsum dolor ".repeat((i * 37) % 60)}</p>`,
+            // one day each: loading older messages does not move a date section
+            date: `2020-0${1 + Math.floor(i / 18)}-${10 + (i % 18)} 10:00:00`,
+            model: "discuss.channel",
+            res_id: channelId_1,
+        }))
+    );
+    pyEnv["mail.message"].create({ body: "other", model: "discuss.channel", res_id: channelId_2 });
+    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+        ["partner_id", "=", serverState.partnerId],
+        ["channel_id", "=", channelId_1],
+    ]);
+    pyEnv["discuss.channel.member"].write([selfMember.id], {
+        new_message_separator: messageIds.at(-1) + 1,
+    });
+    // textContent, not `:contains`: the text of an unrendered message is not in innerText.
+    const top = (i) =>
+        queryAll(".o-mail-Message")
+            .find((el) => el.textContent.includes(`m${i}x `))
+            .getBoundingClientRect().top;
+    await start();
+    await openDiscuss(channelId_1);
+    await waitFor(".o-mail-Message:count(30)");
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await animationFrame(); // the opening scroll settles once the messages in view are rendered
+    await scroll(".o-mail-Thread", 0);
+    const firstTop = top(60);
+    await waitFor(".o-mail-Message:count(60)");
+    await animationFrame();
+    expect(Math.round(top(60) - firstTop)).toBe(0);
+    // Scrolling up renders the loaded messages: the ones in view do not move.
+    queryOne(".o-mail-Thread").scrollTop -= 200;
+    await animationFrame();
+    await animationFrame();
+    expect(Math.round(top(60) - firstTop)).toBe(200);
+    const scrolledTop = top(60);
+    await click(".o-mail-NotificationItem:has(:text('channel-2'))");
+    await waitFor(".o-mail-Message:count(1)");
+    await click(".o-mail-NotificationItem:has(:text('channel-1'))");
+    await waitFor(".o-mail-Message:count(60)");
+    await animationFrame();
+    expect(Math.round(top(60) - scrolledTop)).toBe(0);
 });
 
 test("thread is still scrolling after scrolling up then to bottom", async () => {

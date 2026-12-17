@@ -1,6 +1,12 @@
 .o-mail-DiscussContent {
     .o-mail-Thread {
         flex-grow: 1;
+
+        .o-mail-Message {
+            /* Skip the style and layout of off-screen messages: long threads have many of them. */
+            content-visibility: auto;
+            contain-intrinsic-size: auto 62px;
+        }
     }
 }
 

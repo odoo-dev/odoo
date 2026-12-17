@@ -4,9 +4,12 @@ import { closestScrollableY } from "@web/core/utils/scrolling";
 
 /**
  * Stored scroll position: the end of the list (reached smoothly with
- * `"bottom-smooth"`), or pixels from its start.
+ * `"bottom-smooth"`), pixels from its start, or an item and its offset from the
+ * top of the view. The item is stored on unmount: the items before it can have
+ * another height once rendered again (e.g. off-screen with `content-visibility`).
  *
- * @typedef {number|"bottom"|"bottom-smooth"|undefined} ScrollPosition
+ * @typedef {number|"bottom"|"bottom-smooth"|ItemPosition|undefined} ScrollPosition
+ * @typedef {{ key: any, offset: number, pixels: number }} ItemPosition
  */
 
 /**
@@ -164,6 +167,8 @@ function needsScrollToCenter(el) {
  * @property {(position: ScrollPosition) => void} setPosition
  * @property {(key: any) => HTMLElement|undefined} getItemEl element of the item
  *  with the given key, if rendered.
+ * @property {() => any[]} [getItemKeys] keys of the items in display order,
+ *  from top to bottom. Allows to restore the position on the item in view.
  * @property {(itemEl: HTMLElement) => HTMLElement} [getItemScrollTarget] element
  *  to scroll into view to reveal the given item element.
  * @property {(end: number) => any} [getFirstItemAfter] key of the item to
@@ -318,6 +323,9 @@ export class ScrollManager {
                 this.cancelReveal();
                 this.save();
             }
+            if (this.initialized) {
+                this.saveItemPosition();
+            }
         });
     }
 
@@ -402,7 +410,15 @@ export class ScrollManager {
             this.set(snapshot.scrollTop);
         } else if (!this.params.getRevealedItem?.() && position !== undefined) {
             let value;
-            if (isEndPosition(position)) {
+            if (typeof position === "object") {
+                const itemEl = this.params.getItemEl(position.key);
+                if (itemEl) {
+                    value = this.getItemScrollTop(itemEl, position.offset);
+                    this.keepItemInPlace(itemEl, position.offset);
+                } else {
+                    value = this.getPixelScrollTop(position.pixels);
+                }
+            } else if (isEndPosition(position)) {
                 const key = addedAfter
                     ? this.params.getFirstItemAfter?.(this.bounds.end)
                     : undefined;
@@ -421,7 +437,7 @@ export class ScrollManager {
                 }
                 value = this.getEndScrollTop();
             } else {
-                value = this.isReversed() ? el.scrollHeight - position - el.clientHeight : position;
+                value = this.getPixelScrollTop(position);
             }
             if (
                 (this.lastSetValue === undefined || Math.abs(this.lastSetValue - value) > 1) &&
@@ -584,6 +600,51 @@ export class ScrollManager {
     }
 
     /**
+     * Scroll top value of the given position in pixels from the start of the list.
+     *
+     * @param {number} position
+     */
+    getPixelScrollTop(position) {
+        const el = this.ref();
+        return this.isReversed() ? el.scrollHeight - position - el.clientHeight : position;
+    }
+
+    /**
+     * Scroll top value that puts the given item at `offset` pixels from the top of the view.
+     *
+     * @param {HTMLElement} itemEl
+     * @param {number} offset
+     */
+    getItemScrollTop(itemEl, offset) {
+        const el = this.ref();
+        return (
+            el.scrollTop +
+            itemEl.getBoundingClientRect().top -
+            el.getBoundingClientRect().top -
+            offset
+        );
+    }
+
+    /**
+     * Keeps the item in place while the items around it are rendered for the first time
+     * (e.g. off-screen with `content-visibility`): their size changes in the frame after the
+     * scroll, and the browser's scroll anchoring does not fully keep the item in place. The
+     * list is resized before that frame is painted: the item is placed again then.
+     *
+     * @param {HTMLElement} itemEl
+     * @param {number} offset see `getItemScrollTop`
+     */
+    keepItemInPlace(itemEl, offset) {
+        const observer = new ResizeObserver(() => {
+            if (itemEl.isConnected) {
+                this.set(this.getItemScrollTop(itemEl, offset));
+            }
+            requestAnimationFrame(() => observer.disconnect());
+        });
+        observer.observe(this.ref().firstElementChild ?? this.ref());
+    }
+
+    /**
      * Current position in pixels from the start of the list.
      */
     getPixelPosition() {
@@ -593,6 +654,34 @@ export class ScrollManager {
 
     save() {
         this.params.setPosition(this.isAtEnd() ? "bottom" : this.getPixelPosition());
+    }
+
+    /** Stores the pixel position as the first item in view, which is kept on a new render. */
+    saveItemPosition() {
+        const position = this.params.getPosition();
+        if (typeof position !== "number" || !this.params.getItemKeys || !this.ref()) {
+            return;
+        }
+        const top = this.ref().getBoundingClientRect().top;
+        const items = this.params
+            .getItemKeys()
+            .map((key) => [key, this.params.getItemEl(key)])
+            .filter(([, itemEl]) => itemEl);
+        // binary search of the first item whose bottom is in view
+        let [low, high] = [0, items.length];
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            if (items[mid][1].getBoundingClientRect().bottom > top) {
+                high = mid;
+            } else {
+                low = mid + 1;
+            }
+        }
+        if (low < items.length) {
+            const [key, itemEl] = items[low];
+            const offset = itemEl.getBoundingClientRect().top - top;
+            this.params.setPosition({ key, offset, pixels: position });
+        }
     }
 
     /** Keeps the items on screen in place through the next change, even at the end. */

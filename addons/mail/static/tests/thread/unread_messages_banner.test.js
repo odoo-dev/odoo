@@ -12,7 +12,7 @@ import {
     startServer,
 } from "@mail/../tests/mail_test_helpers";
 import { describe, expect, test } from "@odoo/hoot";
-import { waitFor, waitForNone, waitUntil } from "@odoo/hoot-dom";
+import { animationFrame, waitFor, waitForNone, waitUntil } from "@odoo/hoot-dom";
 import { mockUserAgent, tick } from "@odoo/hoot-mock";
 import {
     Command,
@@ -352,6 +352,7 @@ test("keep banner for messages received while scrolled up", async () => {
     await waitFor(".o-mail-Message:count(20)");
     await waitFor(".o-mail-Composer.o-focused:count(1)");
     await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await animationFrame(); // the opening scroll settles once the messages in view are rendered
     await scroll(".o-mail-Thread", 0);
     const store = getService("mail.store");
     const channel = store["discuss.channel"].get(channelId);
