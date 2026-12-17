@@ -483,7 +483,7 @@ class TestHrEmployee(TestHrCommon):
         self.assertEqual(employee.work_contact_id, user.partner_id)
         self.assertFalse(employee.user_id)
         # create new employee from user
-        user.mark_to_compute(['employee_id'])
+        self.assertFalse(user.employee_id)
         user.action_create_employee()
         self.assertTrue(len(user.employee_ids) == 1, "Test user should have exactly one employee associated with it")
         # previous employee shouldn't have a work_contact_id anymore, as the partner is reassigned

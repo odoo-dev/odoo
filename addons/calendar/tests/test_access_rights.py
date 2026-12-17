@@ -271,9 +271,8 @@ class TestAccessRights(TransactionCase):
         john_private_evt = self.create_event(self.john, name='priv', privacy='private', location='loc_1', description='priv')
 
         # Ensure that uninvited admin can not edit the event since it is not an event partner (attendee).
-        with self.assertRaises(AccessError):
-            john_private_evt.mark_to_compute(['user_can_edit'])
-            john_private_evt.with_user(self.admin_user).mapped('user_can_edit')
+        john_private_evt.mark_to_compute(['user_can_edit'])
+        self.assertFalse(john_private_evt.with_user(self.admin_user).user_can_edit)
 
         # Ensure that AccessError is raised when trying to update the uninvited event.
         with self.assertRaises(AccessError):

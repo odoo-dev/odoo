@@ -707,7 +707,8 @@ class Field[T, C]:
 
         # determine dependencies, compute, inverse, and search
         self.compute = self._compute_related
-        if not self.readonly and (self.inherited or not field.readonly):
+        # inherited fields delegate to the parent field, which handles readonly
+        if self.inherited or not (self.readonly or field.readonly):
             self.inverse = self._inverse_related
         if (
             not self.store

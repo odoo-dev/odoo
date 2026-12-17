@@ -658,9 +658,10 @@ ZeroDivisionError: division by zero""" % self.test_server_action.id
         # Such values cannot be stored through normal ORM field types, but can
         with patch.object(ResPartner, 'read', return_value=[{'x_payload': fake_payload}]):
             action.mark_to_compute(['webhook_sample_payload'])
+            payload = action.webhook_sample_payload
 
-        self.assertTrue(action.webhook_sample_payload)
-        self.assertIn('move_id', action.webhook_sample_payload)
+        self.assertTrue(payload)
+        self.assertIn('move_id', payload)
 
     def test_90_convert_to_float(self):
         # make sure eval_value convert the value into float for float-type fields

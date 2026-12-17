@@ -945,6 +945,10 @@ class CalendarEvent(models.Model):
         recurring_events = super().create(recurring_vals)
         events += recurring_events
 
+        # The given videocall_location is kept as is, but a Discuss link must use the event's own
+        # access token (e.g. the occurrences of a recurrence copy the link of their base event).
+        events.filtered(lambda event: event.videocall_source == 'discuss').mark_to_compute(['videocall_location'])
+
         for event, vals in zip(recurring_events, recurring_vals):
             recurrence_values = {field: vals.pop(field) for field in recurrence_fields if field in vals}
             if vals.get('recurrency'):
