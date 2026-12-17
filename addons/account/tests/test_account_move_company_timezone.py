@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import date, datetime
 
 from odoo import Command
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.tests import Form, freeze_time, tagged
+from odoo.tests import Form, RecordCapturer, freeze_time, tagged
 
 
 # 18:00 on January 14 in New York, 08:00 on January 15 in Tokyo, 12:00 on January 15 in Auckland
@@ -76,6 +76,36 @@ class TestAccountMoveCompanyTimezone(AccountTestInvoicingCommon):
             self.env.ref('account.ir_cron_auto_post_draft_entry').method_direct_trigger()
 
         self.assertRecordValues(invoice_us + invoice_nz, [{'state': 'draft'}, {'state': 'posted'}])
+
+    def test_autopost_at_8_for_company(self):
+        """ The cron triggers itself to run at 8:00 in the timezone of each company, here on the day
+        DST starts in New York, and doesn't post the entries of the day before that hour. """
+        entry_date = date(2026, 3, 8)
+        invoice_us = self._create_invoice_one_line(price_unit=100, invoice_date=entry_date)
+        invoice_nz = self._create_invoice_one_line(price_unit=100, invoice_date=entry_date, company_id=self._create_nz_company())
+        invoices = invoice_us + invoice_nz
+        invoices.auto_post = 'at_date'
+
+        cron = self.env.ref('account.ir_cron_auto_post_draft_entry')
+        posted_at = {}
+        now = datetime(2026, 3, 7, 11, 30)  # daily run, at 00:30 on March 8 in Auckland
+        while now < datetime(2026, 3, 9):
+            with (
+                freeze_time(now),
+                self.enter_registry_test_mode(),
+                RecordCapturer(self.env['ir.cron.trigger'].sudo(), [('cron_id', '=', cron.id)]) as capture,
+            ):
+                cron.method_direct_trigger()
+            for invoice in invoices.filtered(lambda move: move.state == 'posted'):
+                posted_at.setdefault(invoice, now)
+            next_run = capture.records.call_at
+            self.assertGreater(next_run, now)
+            now = next_run
+
+        self.assertEqual(posted_at, {
+            invoice_nz: datetime(2026, 3, 7, 19),  # UTC+13
+            invoice_us: datetime(2026, 3, 8, 12),  # UTC-4, UTC-5 the day before
+        })
 
     @freeze_time(NOW)
     def test_payment_date_company_day(self):

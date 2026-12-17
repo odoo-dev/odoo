@@ -1,5 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
 from odoo import api, fields, models, _
 from odoo.addons.base.models.res_partner import _tz_get
 from odoo.modules.db import country_timezones as _country_timezones
@@ -89,3 +92,26 @@ class ResCompany(models.Model):
     def _get_company_today(self):
         """ Date of the company today. """
         return self._get_company_date(None)
+
+    def _get_company_day_since(self, hour):
+        """ Last day on which it has been ``hour`` o'clock for the company: today,
+        or yesterday before that hour. For the crons that should not handle a
+        day earlier, see :meth:`_get_next_company_hour`.
+        """
+        self.ensure_one()
+        now = datetime.now(ZoneInfo(self._get_company_tz()))
+        return now.date() - timedelta(days=now.hour < hour)
+
+    def _get_next_company_hour(self, hour):
+        """ Next time, in UTC, at which it is ``hour`` o'clock for one of the
+        companies. A cron that triggers itself at that time runs at ``hour`` for
+        each of them, and follows the changes of companies, timezones and DST.
+        """
+        return min(
+            datetime.combine(
+                company._get_company_day_since(hour) + timedelta(days=1),
+                time(hour),
+                ZoneInfo(company._get_company_tz()),
+            ).astimezone(UTC).replace(tzinfo=None)
+            for company in self
+        )

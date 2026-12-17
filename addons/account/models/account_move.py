@@ -7485,19 +7485,25 @@ class AccountMove(models.Model):
     # CRON
     # -------------------------------------------------------------------------
 
-    def _autopost_draft_entries(self, batch_size=100):
+    def _autopost_draft_entries(self, batch_size=100, hour=8):
         ''' This method is called from a cron job.
         It is used to post entries such as those created by the module
         account_asset and recurring entries created in _post().
+
+        :param hour: hour of the day, in the timezone of each company, from
+            which its entries are posted
         '''
-        # post the entries of each company once its own date is reached
-        companies_by_today = self.env['res.company'].search([]).grouped(lambda company: company._get_company_today())
+        all_companies = self.env['res.company'].search([])
+        # The daily run of the cron only restarts this chain, should it break
+        self.env.ref('account.ir_cron_auto_post_draft_entry')._trigger(at=all_companies._get_next_company_hour(hour))
+
+        companies_by_day = all_companies.grouped(lambda company: company._get_company_day_since(hour))
         domain = Domain([
             ('state', '=', 'draft'),
             ('auto_post', '!=', 'no'),
         ]) & Domain.OR(
-            Domain([('company_id', 'in', companies.ids), ('date', '<=', today)])
-            for today, companies in companies_by_today.items()
+            Domain([('company_id', 'in', companies.ids), ('date', '<=', day)])
+            for day, companies in companies_by_day.items()
         )
         moves = self.search(domain, limit=batch_size)
         remaining = len(moves) if len(moves) < batch_size else self.search_count(domain)

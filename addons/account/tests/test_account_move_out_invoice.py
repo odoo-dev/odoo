@@ -4165,7 +4165,7 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
         for aml in invoice2.line_ids:
             self.assertEqual(aml.partner_id, self.partner_b)
 
-    @freeze_time('2023-01-01')
+    @freeze_time('2023-01-01 12:00:00')
     def test_post_valid_invoices_when_auto_post(self):
         valid_invoice = self.init_invoice(move_type='out_invoice', products=self.product_a, invoice_date='2023-01-01')
 
@@ -4196,8 +4196,8 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
             ) as capture,
         ):
             cron.method_direct_trigger()
-            # No retries for batches with failed moves
-            self.assertFalse(capture.records, "No new triggers added")
+            # No retries for batches with failed moves, only the run of the next day
+            self.assertFalse(capture.records.filtered(lambda trigger: trigger.call_at <= fields.Datetime.now()))
 
         self.assertEqual(valid_invoice.state, 'posted')
         self.assertEqual(invalid_invoice_1.state, 'draft')
@@ -5658,7 +5658,7 @@ class TestAccountMoveOutInvoiceOnchanges(AccountTestInvoicingCommon):
         self.assertEqual(data['uomDisplayName'], "Units")
         self.assertEqual(data['quantity'], 12)
 
-    @freeze_time('2026-04-01')
+    @freeze_time('2026-04-01 12:00:00')
     def test_auto_post_and_reset_to_draft(self):
         inv1 = self.invoice
         inv1.date = '2026-01-01'
