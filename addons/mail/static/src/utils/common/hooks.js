@@ -25,6 +25,8 @@ import { useService } from "@web/core/utils/hooks";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { UIPlugin } from "@web/core/ui/ui_plugin";
 
+export const HOVER_AWAY_DELAY = 100;
+
 /**
  * Version of usePlugin() where the plugin is allowed to not be provided by any parented component.
  *
@@ -115,7 +117,7 @@ export function useHover(refs, { onHover, onAway, stateObserver } = {}) {
             if (typeof onAway === "function") {
                 awayTimeout = setTimeout(() => {
                     onAway();
-                }, 100);
+                }, HOVER_AWAY_DELAY);
             }
         }
         wasHovering = hovering;

@@ -11,8 +11,9 @@ import {
     startServer,
     MENU_ACTIVE_IDS,
 } from "@mail/../tests/mail_test_helpers";
+import { INVITATION_SEARCH_DELAY } from "@mail/discuss/core/common/channel_invitation";
 import { describe, test, waitFor, waitForNone } from "@odoo/hoot";
-import { mockDate } from "@odoo/hoot-mock";
+import { advanceTime, mockDate } from "@odoo/hoot-mock";
 import {
     Command,
     contains,
@@ -323,6 +324,7 @@ test("invite email from chat invites it to the new group chat", async () => {
     await openDiscuss(chatId);
     await click(".o-mail-DiscussContent-header button[title='Invite People']");
     await insertText(".o-discuss-ChannelInvitation-search", "john@test.com");
+    await advanceTime(INVITATION_SEARCH_DELAY);
     await click(".o-discuss-ChannelInvitation-selectable:has(:text('john@test.com'))");
     await click("button:text('Create Group Chat'):enabled");
     await waitFor(".o-discuss-ChannelMember:has(:text('john@test.com')):count(1)");

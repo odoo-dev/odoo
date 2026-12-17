@@ -13,6 +13,8 @@ import { ORM } from "@web/core/orm_plugin";
 import { useDebounced } from "@web/core/utils/timing";
 import { DialogPlugin } from "@web/core/dialog/dialog_plugin";
 
+export const INVITATION_SEARCH_DELAY = 250;
+
 /**
  * Open the channel invitation UI as a centered dialog, reusing {@link ChannelInvitation}.
  *
@@ -73,7 +75,7 @@ export class ChannelInvitation extends Component {
         });
         this.debouncedFetchPartnersToInvite = useDebounced(
             this.fetchPartnersToInvite.bind(this),
-            250
+            INVITATION_SEARCH_DELAY
         );
         useAutofocus({ ref: this.inputRef });
         onWillStart(() => {
