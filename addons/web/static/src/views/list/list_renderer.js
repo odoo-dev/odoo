@@ -98,18 +98,9 @@ function containsActiveElement(parent) {
     return parent !== activeElement && parent.contains(activeElement);
 }
 
-// types of the fields whose formatted value isn't the text displayed in the
-// cell, whatever their widget
-const NO_CELL_TOOLTIP_FIELD_TYPES = [
-    "boolean",
-    "html",
-    "binary",
-    "many2many",
-    "one2many",
-    "json",
-    "properties",
-    "properties_definition",
-];
+// types of the fields whose value may be truncated in a cell, and so deserve a
+// tooltip
+const CELL_TOOLTIP_FIELD_TYPES = ["char", "integer", "float", "monetary", "many2one", "reference"];
 
 const READONLY_COLUMN_GROUP_FIELD =
     ".o_column_group_field.o_readonly_modifier, .o_readonly_modifier > .o_column_group_field";
@@ -2622,9 +2613,9 @@ export class ListRenderer extends Component {
      */
     getCellTooltip(column, record) {
         if (
-            NO_CELL_TOOLTIP_FIELD_TYPES.includes(this.fields[column.name].type) ||
+            !CELL_TOOLTIP_FIELD_TYPES.includes(this.fields[column.name].type) ||
             // the widget must declare that it displays the formatted value as text
-            !column.field?.cellTooltip ||
+            // !column.field?.cellTooltip ||
             (record.isInEdition && (record.model.multiEdit || this.isInlineEditable(record)))
         ) {
             return false;
