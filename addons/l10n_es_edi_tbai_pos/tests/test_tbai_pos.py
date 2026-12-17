@@ -39,6 +39,25 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
         self.assertEqual(order.state, 'paid')
         self.assertEqual(order.l10n_es_tbai_state, 'sent')
 
+    def test_receipt_qr_code_only_when_accepted(self):
+        self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
+        order, _ = self.create_backend_pos_order({
+            'line_data': [
+                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
+            ],
+        })
+        # The TicketBAI document is not accepted: no QR code on the receipt.
+        self.pay_pos_order(order, with_error=True)
+        self.assertNotIn('l10n_es_pos_tbai_qrsrc', order.order_receipt_generate_data()['image'])
+
+        # Once accepted, the receipt shows the QR code.
+        with patch(
+            'odoo.addons.l10n_es_edi_tbai.models.l10n_es_edi_tbai_document.requests.Session.request',
+            return_value=self.mock_response_post_invoice_success,
+        ):
+            order.l10n_es_tbai_retry_post()
+        self.assertTrue(order.order_receipt_generate_data()['image'].get('l10n_es_pos_tbai_qrsrc'))
+
     def test_tbai_pos_order_to_invoice(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 500
         order, _ = self.create_backend_pos_order({
