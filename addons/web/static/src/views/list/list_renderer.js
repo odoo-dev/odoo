@@ -135,6 +135,7 @@ const NO_CELL_TOOLTIP_WIDGETS = [
     "float_factor",
     "float_toggle",
     "domain",
+    "domain_count",
     "field_selector",
 ];
 
