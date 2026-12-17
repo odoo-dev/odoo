@@ -1,6 +1,20 @@
 <templates>
     <t t-name="mass_mailing.VisibilityOption">
         <BuilderRow label.translate="Visibility">
+            <BuilderButton className="'o_hb_btn_has_icon btn-danger-color-active'"
+                action="'massMailingToggleDeviceVisibility'"
+                actionParam="'no_desktop'"
+                preview="false"
+                title.translate="Hide on Desktop"
+                titleActive.translate="Show on Desktop"
+                icon="'desktop_access_disabled'"/>
+            <BuilderButton className="'o_hb_btn_has_icon btn-danger-color-active'"
+                action="'massMailingToggleDeviceVisibility'"
+                actionParam="'no_mobile'"
+                preview="false"
+                title.translate="Hide on Mobile"
+                titleActive.translate="Show on Mobile"
+                icon="'mobile_off'"/>
             <BuilderSelect action="'dataAttributeChangeAction'" actionParam="'filterDomain'">
                 <BuilderSelectItem actionValue="''">Always Visible</BuilderSelectItem>
                 <BuilderSelectItem actionValue="this.stringifiedDomain" id="'show_domain_selector'">Conditionally</BuilderSelectItem>
