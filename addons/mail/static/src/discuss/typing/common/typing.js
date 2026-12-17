@@ -15,13 +15,16 @@ export class Typing extends Component {
             displayText: t.boolean().optional(true),
             member: t.instanceOf(this.store["discuss.channel.member"]).optional(),
             size: t.string().optional("small"),
+            thread: t.instanceOf(this.store["mail.thread"]).optional(),
         });
     }
 
     get text() {
         const typingMemberNames = this.props.member
             ? [this.props.member.name]
-            : this.props.channel.otherTypingMembers.map(({ name }) => name);
+            : (this.props.thread?.typingPartners ?? this.props.channel.otherTypingMembers).map(
+                  ({ name }) => name
+              );
         if (typingMemberNames.length === 1) {
             return _t("%s is typing...", markup`<b>${typingMemberNames[0]}</b>`);
         }

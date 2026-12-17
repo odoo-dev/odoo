@@ -11,6 +11,7 @@ import { SearchMessageInput } from "@mail/core/common/search_message_input";
 import { SearchMessageResult } from "@mail/core/common/search_message_result";
 import { Activity } from "@mail/core/web/activity";
 import { FollowerList, useFollowerListNavigation } from "@mail/core/web/follower_list";
+import { Typing } from "@mail/discuss/typing/common/typing";
 import { groupAttachments } from "@mail/utils/common/attachments";
 import { mergeProps } from "@mail/utils/common/hooks";
 import { assignGetter, isDragSourceExternalFile } from "@mail/utils/common/misc";
@@ -57,6 +58,7 @@ Object.assign(Chatter.components, {
     ScheduledMessage,
     SearchMessageInput,
     SearchMessageResult,
+    Typing,
 });
 
 /**

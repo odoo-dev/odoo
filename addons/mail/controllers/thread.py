@@ -321,6 +321,20 @@ class ThreadController(StoreController):
         )
         return Store().add(message, "_store_message_fields")
 
+    @mail_route("/mail/thread/notify_typing", methods=["POST"], type="jsonrpc", auth="user")
+    def mail_thread_notify_typing(self, thread_model, thread_id, is_typing):
+        # ignored if the record was deleted in the meantime
+        if thread := self._get_thread_with_access(thread_model, thread_id):
+            partner = request.env.user.partner_id
+            # _sendone: only internal users with read access listen to this subchannel
+            request.env["bus.bus"]._sendone((thread, "thread"), "mail.thread/typing_status", {
+                "id": thread.id,
+                "is_typing": is_typing,
+                "model": thread._name,
+                "partner_id": partner.id,
+                "store_data": Store().add(partner, ["name"]),
+            })
+
     # side check for access
     # ------------------------------------------------------------
 

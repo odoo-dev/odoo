@@ -1027,6 +1027,8 @@ async function mail_thread_subscribe(request) {
         .as_dict();
 }
 
+registerRoute("/mail/thread/notify_typing", () => {});
+
 registerRoute("/mail/set_status_message", mail_set_status_message);
 /** @type {RouteCallback} */
 async function mail_set_status_message(request) {

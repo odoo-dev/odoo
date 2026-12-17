@@ -53,6 +53,9 @@
                     </Dropdown>
                 </div>
             </div>
+            <div t-if="this.thread().typingPartners.length" class="o-mail-Chatter-typing d-flex align-items-center pt-2">
+                <Typing thread="this.thread()" size="'medium'"/>
+            </div>
             <t t-if="this.state.composerType">
                 <Composer composer="this.thread().composer"
                     autofocus="true" className="this.state.composerType === 'message' ? '' : 'pt-4'" mode="'extended'"

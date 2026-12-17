@@ -1,3 +1,5 @@
+import { Store } from "@mail/core/common/store_plugin";
+
 import { proxy } from "@odoo/owl";
 
 import { registry } from "@web/core/registry";
@@ -85,6 +87,21 @@ export class MailCoreWeb {
             if (unloadedMessageIds.length) {
                 this._dropFromNotificationCounter(unloadedMessageIds);
             }
+        });
+        this.busService.subscribe("mail.thread/typing_status", (payload) => {
+            const { id, is_typing, model, partner_id, store_data } = payload;
+            const thread = this.store["mail.thread"].get({ id, model });
+            if (!thread || partner_id === this.store.self_user?.partner_id?.id) {
+                return;
+            }
+            this.store.insert(store_data);
+            thread.typingPartners[is_typing ? "add" : "delete"](partner_id);
+            // the end of typing might never come, e.g. when a browser is closed
+            clearTimeout(thread.typingTimeouts.get(partner_id));
+            thread.typingTimeouts.set(
+                partner_id,
+                setTimeout(() => thread.typingPartners.delete(partner_id), Store.OTHER_LONG_TYPING)
+            );
         });
         window.navigator.serviceWorker?.addEventListener(
             "message",

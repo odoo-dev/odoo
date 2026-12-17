@@ -265,6 +265,10 @@ export class Thread extends Record {
      */
     scrollTop = "bottom";
     transientMessages = fields.Many("mail.message");
+    /** Other users writing in the chatter of this record. */
+    typingPartners = fields.Many("res.partner");
+    /** @type {Map<number, number>} timeout ids by partner id */
+    typingTimeouts = new Map();
     /** @type {boolean|undefined} */
     autoTranslateEnabled = this.localStorage(undefined);
     /* The additional recipients are the recipients that are manually added

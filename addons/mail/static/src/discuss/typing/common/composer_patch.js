@@ -43,6 +43,16 @@ patch(Composer.prototype, {
                 },
                 { silent: true }
             );
+        } else if (this.thread?.id > 0 && this.store.self_user?.share === false) {
+            rpc(
+                "/mail/thread/notify_typing",
+                {
+                    is_typing,
+                    thread_id: this.thread.id,
+                    thread_model: this.thread.model,
+                },
+                { silent: true }
+            );
         }
     },
     /** @override */

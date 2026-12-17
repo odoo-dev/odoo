@@ -1,4 +1,5 @@
 import { waitForChannels } from "@bus/../tests/bus_test_helpers";
+import { Store } from "@mail/core/common/store_plugin";
 import {
     SIZES,
     click,
@@ -16,8 +17,16 @@ import {
     containsTextInComposer,
     insertTextInComposer,
 } from "@mail/../tests/mail_test_helpers_composer";
-import { animationFrame, describe, expect, test, waitFor, waitForNone } from "@odoo/hoot";
-import { contains, getService } from "@web/../tests/web_test_helpers";
+import {
+    advanceTime,
+    animationFrame,
+    describe,
+    expect,
+    test,
+    waitFor,
+    waitForNone,
+} from "@odoo/hoot";
+import { contains, getService, serverState } from "@web/../tests/web_test_helpers";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -120,6 +129,40 @@ test("closed chatter does not fetch the changes of its record", async () => {
     await animationFrame();
     await animationFrame();
     expect.verifySteps([]);
+});
+
+test("chatter shares who is typing in it", async () => {
+    const pyEnv = await startServer();
+    const [partnerId, marcId, mitchellId] = pyEnv["res.partner"].create([
+        { name: "Kitchen Assembly" },
+        { name: "Marc" },
+        { name: "Mitchell" },
+    ]);
+    onRpcBefore("/mail/thread/notify_typing", ({ is_typing, thread_id, thread_model }) =>
+        expect.step(`${thread_model}_${thread_id}: ${is_typing}`)
+    );
+    const notify = await openChatter(pyEnv, partnerId);
+    const notifyTyping = (partner_id, is_typing) =>
+        notify("typing_status", {
+            is_typing,
+            partner_id,
+            store_data: { "res.partner": pyEnv["res.partner"].read([partner_id], ["name"]) },
+        });
+    await click("button:text('Send message')");
+    await insertTextInComposer(".o-mail-Composer", "Hello");
+    await expect.waitForSteps([`res.partner_${partnerId}: true`]);
+    // typing of the current user is not shown to themselves
+    notifyTyping(serverState.partnerId, true);
+    notifyTyping(marcId, true);
+    await waitFor(".o-mail-Chatter-typing:text('Marc is typing...')");
+    notifyTyping(mitchellId, true);
+    await waitFor(".o-mail-Chatter-typing:text('Marc and Mitchell are typing...')");
+    notifyTyping(marcId, false);
+    await waitFor(".o-mail-Chatter-typing:text('Mitchell is typing...')");
+    // the end of the typing of Mitchell never comes
+    await advanceTime(Store.OTHER_LONG_TYPING);
+    await waitForNone(".o-mail-Chatter-typing");
+    await expect.waitForSteps([`res.partner_${partnerId}: false`]);
 });
 
 test("chatter counts the new messages that arrive out of view", async () => {

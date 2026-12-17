@@ -1,7 +1,7 @@
 import json
 from unittest.mock import MagicMock, patch
 
-from odoo.tests import tagged
+from odoo.tests import HttpCase, tagged
 
 from odoo.addons.bus.tests.common import BusResult
 from odoo.addons.bus.tools.notifications import json_dump
@@ -10,7 +10,7 @@ from odoo.addons.mail.tools.discuss import Store
 
 
 @tagged("mail_thread", "post_install", "-at_install")
-class TestMailThreadLive(MailCommon):
+class TestMailThreadLive(HttpCase, MailCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -126,3 +126,28 @@ class TestMailThreadLive(MailCommon):
             message.with_user(self.user_employee).sudo()._message_reaction(
                 "\N{THUMBS UP SIGN}", "add", self.partner_employee, self.env["mail.guest"],
             )
+
+    def test_typing(self):
+        """ Typing in a chatter is sent to the open chatters of the record. """
+        self.authenticate(self.user_employee.login, self.user_employee.login)
+        with self.assertBus([
+            BusResult(
+                (self.record, "thread"),
+                "mail.thread/typing_status",
+                {
+                    "id": self.record.id,
+                    "is_typing": True,
+                    "model": self.record._name,
+                    "partner_id": self.partner_employee.id,
+                    "store_data": {
+                        "res.partner": [{"id": self.partner_employee.id, "name": "Ernest Employee"}],
+                    },
+                },
+            ),
+        ]):
+            for record in self.record + self.record_admin + self.record_deleted:
+                self.make_jsonrpc_request("/mail/thread/notify_typing", {
+                    "is_typing": True,
+                    "thread_id": record.id,
+                    "thread_model": record._name,
+                })
