@@ -118,6 +118,24 @@ test("should notify of changes made before normalizing a root outside the editab
     ]);
 });
 
+test("should notify of changes made before normalizing a root in the editable", async () => {
+    const notified = [];
+    const resources = {
+        on_mutations_staged_handlers: (mutations) => notified.push(...mutations),
+    };
+    const { editor, el } = await setupEditor("<p>a[]</p>", { config: { resources } });
+
+    el.firstChild.setAttribute("title", "b");
+
+    // Like content normalized right after it is inserted.
+    editor.shared.dom.normalize(el.firstChild);
+    editor.shared.history.commit();
+
+    expect(notified.map(({ type, attributeName }) => ({ type, attributeName }))).toEqual([
+        { type: "attributes", attributeName: "title" },
+    ]);
+});
+
 test("should not distribute table color to tds of a nested table", async () => {
     await testEditor({
         contentBefore: unformat(`

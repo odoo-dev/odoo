@@ -156,7 +156,7 @@ export class DomObserverPlugin extends Plugin {
         },
         on_will_normalize_handlers: (root) => {
             if (this.editable.contains(root)) {
-                this.withoutAnnouncing(() => this.stageMutations());
+                this.stageMutations();
                 this.isNormalizing = true;
             }
         },
