@@ -32,8 +32,8 @@ class TestTutorialsWithTours(HttpCase):
                 self._start_tutorial_tour(tutorial)
 
     def _start_tutorial_tour(self, tutorial):
-        """ Play the tutorial from its action, the other ones being done not
-        to run meanwhile """
+        """ Play the tutorial from its action (from the home menu without
+        one), the other ones being done not to run meanwhile """
         admin = self.env.ref('base.user_admin')
         tutorial.expand_messages = True
         Tutorial = self.env['web_tutorial.tutorial'].with_user(admin)
@@ -49,7 +49,7 @@ class TestTutorialsWithTours(HttpCase):
             ],
         })
         with patch.object(self.registry['web_tutorial.tutorial'], '_can_run', lambda self: True):
-            self.start_tour(f'/odoo/action-{action_id}', tour.name, login='admin')
+            self.start_tour(f'/odoo/action-{action_id}' if action_id else '/odoo', tour.name, login='admin')
 
     def _get_tour_steps(self, tutorial):
         """ Return the steps of the tour going through the tutorial, only

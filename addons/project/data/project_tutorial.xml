@@ -11,7 +11,6 @@
     <record id="project_tutorial_step_project_kanban_welcome" model="web_tutorial.step">
         <field name="tutorial_id" ref="project_tutorial"/>
         <field name="action_id" ref="open_view_project_all"/>
-        <field name="view_types">list,kanban</field>
         <field name="sequence">5</field>
         <field name="type">dialog</field>
         <field name="message" type="html">

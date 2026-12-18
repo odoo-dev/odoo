@@ -5,6 +5,7 @@ import {
     expect,
     keyDown,
     keyUp,
+    leave,
     queryOne,
     runAllTimers,
     test,
@@ -141,7 +142,16 @@ class InvoiceLine extends models.Model {
     invoice_id = fields.Many2one({ relation: "invoice" });
 }
 
-defineModels([Partner, Contract, Note, Invoice, InvoiceLine]);
+class WebTutorial extends models.Model {
+    _name = "web_tutorial.tutorial";
+    title = fields.Char();
+
+    _views = {
+        list: `<list><field name="title"/></list>`,
+    };
+}
+
+defineModels([Partner, Contract, Note, Invoice, InvoiceLine, WebTutorial]);
 const ACTIONS = [
     {
         id: 1,
@@ -237,20 +247,20 @@ function getFieldStep(id, fieldName, message) {
  * @returns {TutorialStepDefinition}
  */
 function getButtonStep(id, type, name, message) {
-    return { action_name: "", id, menu_section: "", message, name, skippable: false, type };
+    return { action_name: "", id, menu_app: "", menu_section: "", message, name, skippable: false, type };
 }
 
 /**
  * @param {number|false} actionId
  * @param {TutorialStepDefinition[]} steps
  * @param {string[]} [viewTypes]
- * @param {string} [resModel] the model of its views, the one of the action if
- *   any
+ * @param {string|false} [resModel] the model of its views, the one of the
+ *   action if any, none for any view
  * @returns {TutorialStepDefinition[]} the steps, in the views of the action
  *   (its forms, unless given other view types)
  */
 function getChapter(actionId, steps, viewTypes = ["form"], resModel) {
-    const res_model = resModel || ACTIONS.find(({ id }) => id === actionId).res_model;
+    const res_model = resModel ?? ACTIONS.find(({ id }) => id === actionId).res_model;
     return steps.map((step) => ({ ...step, action_id: actionId, res_model, view_types: viewTypes }));
 }
 
@@ -488,14 +498,17 @@ test("Next runs the server action of a step from the actions menu", async () => 
 });
 
 /**
- * The partner tutorial going on with the cards of the partners, opened from
- * their menu in the Configuration section of the navbar
+ * The partner tutorial opening its app from the apps menu, going on with the
+ * cards of the partners, opened from their menu in the Configuration section
+ * of the navbar, in any view
  */
 function setMenuChapters() {
     defineMenus([
         {
             id: 1,
             name: "Partners",
+            xmlid: "partner.menu_root",
+            actionID: 1,
             children: [
                 {
                     id: 2,
@@ -505,29 +518,42 @@ function setMenuChapters() {
                 },
             ],
         },
+        { id: 4, name: "Notes", xmlid: "note.menu_root", actionID: 4 },
     ]);
     setChapters([
         getChapter(
-            1,
+            false,
             [
+                getButtonStep(1, "menu_item", "partner.menu_root", "Open the app"),
                 {
-                    ...getButtonStep(1, "menu_item", "partner.menu_cards", "Open the cards"),
+                    ...getButtonStep(2, "menu_item", "partner.menu_cards", "Open the cards"),
+                    menu_app: "partner.menu_root",
                     menu_section: "partner.menu_config",
                 },
             ],
-            ["list", "kanban"]
+            [],
+            false
         ),
-        getChapter(10, [getButtonStep(2, "generic_button", "New", "Create a card")], ["list", "kanban"]),
+        getChapter(10, [getButtonStep(3, "generic_button", "New", "Create a card")], ["list", "kanban"]),
     ]);
 }
 
-test("a menu of the navbar is a step, its section pointed until open", async () => {
+test("a menu of the navbar is a step, the apps menu, its app and its section pointed until open", async () => {
     setMenuChapters();
+    setDone(1);
     await mountWebClient();
-    getService("menu").setCurrentMenu(1);
-    await getService("action").doAction(1);
+    getService("menu").setCurrentMenu(4);
+    await getService("action").doAction(4);
     await waitForPointer("Open the cards");
+    const appsToggle = ".o_navbar_apps_menu button";
+    expect(pointerState.trigger).toBe(queryOne(appsToggle));
+    await contains(appsToggle).click();
+    const app = ".o-dropdown--menu a[data-menu-xmlid='partner.menu_root']";
+    await waitUntil(() => pointerState.trigger === queryOne(app));
+    await contains(app).click();
     const section = ".o_menu_sections button[data-menu-xmlid='partner.menu_config']";
+    await waitFor(section);
+    await waitUntil(() => pointerState.trigger === queryOne(section));
     expect(pointerState.trigger).toBe(queryOne(section));
     await contains(section).click();
     const menu = ".o-dropdown--menu a[data-menu-xmlid='partner.menu_cards']";
@@ -535,19 +561,31 @@ test("a menu of the navbar is a step, its section pointed until open", async () 
     expect.verifySteps([]);
     await contains(menu).click();
     await waitForPointer("Create a card");
-    expect.verifySteps(["mark_done 1"]);
+    expect.verifySteps(["mark_done 2"]);
 });
 
-test("Next opens the section of the navbar and clicks the menu of the step", async () => {
+test("Next opens the apps menu, the app and the section of the navbar, and clicks the menu of the step", async () => {
     setMenuChapters();
     await mountWebClient();
-    getService("menu").setCurrentMenu(1);
-    await getService("action").doAction(1);
+    getService("menu").setCurrentMenu(4);
+    await getService("action").doAction(4);
+    await waitForPointer("Open the app");
+    expect(pointerState.trigger).toBe(queryOne(".o_navbar_apps_menu button"));
+    expect(".o_tutorial_next").toHaveText("Next");
+    await contains(".o_tutorial_next").click();
+    await waitFor(".o_list_view");
     await waitForPointer("Open the cards");
+    expect.verifySteps(["mark_done 1"]);
+    getService("menu").setCurrentMenu(4);
+    await getService("action").doAction(4, { clearBreadcrumbs: true });
+    await leave();
+    await waitForPointer("Open the cards");
+    expect(pointerState.trigger).toBe(queryOne(".o_navbar_apps_menu button"));
     await contains(".o_tutorial_next").click();
     await waitFor(".o_kanban_view");
     await waitForPointer("Create a card");
-    expect.verifySteps(["mark_done 1"]);
+    expect(".o_tutorial_next").toHaveText("Done");
+    expect.verifySteps(["mark_done 2"]);
 });
 
 test("Next does the step for the user", async () => {
@@ -562,16 +600,25 @@ test("Next does the step for the user", async () => {
     expect(".o_field_widget[name=name] input").toBeFocused();
     expect.verifySteps(["mark_done 2"]);
     await waitForPointer("Fill in the Email field.");
+    await contains(".o_field_widget[name=email] input").click();
+    await contains(".o_tutorial_next").click();
+    await waitForPointer("Here you can check it");
+    expect.verifySteps(["mark_done 3"]);
 });
 
-test("focusing a field does it", async () => {
+test("leaving a field does it, the pointer staying on it while focused", async () => {
     await mountWebClient();
     await getService("action").doAction(1);
     await contains(".o_list_button_add").click();
     await waitForPointer("Give it a name");
-    await contains(".o_field_widget[name=name] input").click();
+    await contains(".o_field_widget[name=name] input").edit("Bob", { confirm: false });
+    await animationFrame();
+    expect(String(pointerState.content)).toBe("Give it a name");
+    expect(pointerState.trigger).toBe(queryOne(".o_field_widget[name=name] input"));
+    expect.verifySteps(["mark_done 1"]);
+    await contains(".o_field_widget[name=email] input").click();
     await waitForPointer("Fill in the Email field.");
-    expect.verifySteps(["mark_done 1", "mark_done 2"]);
+    expect.verifySteps(["mark_done 2"]);
 });
 
 test("the steps can be done in any order", async () => {
@@ -583,6 +630,7 @@ test("the steps can be done in any order", async () => {
     await animationFrame();
     expect(String(pointerState.content)).toBe("Give it a name");
     await contains(".o_field_widget[name=name] input").click();
+    await contains(".o_field_widget[name=email] input").click();
     await waitForPointer("Here you can check it");
     expect.verifySteps(["mark_done 1", "mark_done 3", "mark_done 2"]);
 });
@@ -593,7 +641,6 @@ test("a started chapter goes on in the form opened again, keeping its done steps
     await contains(".o_data_row .o_data_cell").click();
     await waitForPointer("Give it a name");
     await contains(".o_field_widget[name=name] input").click();
-    await waitForPointer("Fill in the Email field.");
     await contains(".o_back_button, .breadcrumb-item a").click();
     await waitForPointer("Create a partner");
     await contains(".o_tutorial_next").click();
@@ -615,7 +662,7 @@ test("a skippable step goes on with Next, and the tutorial is finished with its 
     await waitForNone(".o_tutorial_pointer_content");
 });
 
-test("the message ending a tutorial on a field stays shown after the click focusing it", async () => {
+test("the message ending a tutorial on a field stays shown after the click leaving it", async () => {
     setChapters(getPartnerChapters().map((steps) => steps.filter((step) => step.type !== "method")));
     setDone(1, 2);
     await mountWebClient();
@@ -623,6 +670,7 @@ test("the message ending a tutorial on a field stays shown after the click focus
     await contains(".o_data_row .o_data_cell").click();
     await waitForPointer("Fill in the Email field.");
     await contains(".o_field_widget[name=email] input").click();
+    await contains(".o_field_widget[name=name] input").click();
     expect.verifySteps(["tutorial done 1"]);
     await runAllTimers();
     await waitFor(".o_reward_msg_container");
@@ -788,6 +836,7 @@ test("a previous view proposes its last done step again, going on from there", a
     expect.verifySteps([]);
 
     await contains(".o_field_widget[name=email] input").click();
+    await contains(".o_field_widget[name=name] input").click();
     expect.verifySteps(["mark_undone 3"]);
     await getService("action").doAction(4);
     await waitForPointer("Name the note");
@@ -816,10 +865,16 @@ test("a link with a tutorial key starts it, the key leaving the URL", async () =
     expect(location.search).not.toInclude("tutorial");
 });
 
-test("starting a tutorial runs it without reloading, on its action in the app of its menu", async () => {
+test("starting a tutorial runs it without reloading, on its action in the app of its menu, or the default app", async () => {
     runningTutorials = () => [];
     patchWithCleanup(location, { reload: () => expect.step("reload") });
-    defineMenus([{ id: 7, name: "Partners", actionID: 1 }]);
+    defineMenus(
+        [
+            { id: 4, name: "Notes", actionID: 4 },
+            { id: 7, name: "Partners", actionID: 1 },
+        ],
+        { mode: "replace" }
+    );
     await mountWebClient();
     await getService("action").doAction({
         type: "ir.actions.client",
@@ -830,6 +885,22 @@ test("starting a tutorial runs it without reloading, on its action in the app of
     expect(".o_list_view").toHaveCount(1);
     expect(getService("menu").getCurrentApp().id).toBe(7);
     expect.verifySteps([]);
+    await getService("action").doAction({
+        type: "ir.actions.act_window",
+        res_model: "web_tutorial.tutorial",
+        views: [[false, "list"]],
+    });
+    expect.verifySteps(["tutorial done 1"]);
+
+    setChapters([getChapter(false, [getButtonStep(1, "dialog", "", "Welcome")], [], false)]);
+    await getService("action").doAction({
+        type: "ir.actions.client",
+        tag: "web_tutorial.start",
+        params: { action_id: false, menu_id: false, running_tutorials: [getTutorial()] },
+    });
+    await waitFor(".o_tutorial_centered:contains(Welcome)");
+    await waitFor(".o_form_view");
+    expect(getService("menu").getCurrentApp().id).toBe(4);
 });
 
 test("a tutorial started from a link isn't replaced by the older ones of the lazy session", async () => {
@@ -912,6 +983,7 @@ test("a dialog of the action of a chapter is a view of it", async () => {
     await getService("action").doAction(3);
     await waitForPointer("Give it a name");
     await contains(".modal .o_field_widget[name=name] input").click();
+    await contains(".modal .o_field_widget[name=email] input").click();
     expect.verifySteps(["tutorial done 1"]);
 });
 
@@ -924,6 +996,7 @@ test("the pointer goes back to the last done step that can be done again", async
     await contains(".o_data_row .o_data_cell").click();
     await waitForPointer("Give it a name");
     await contains(".o_field_widget[name=name] input").click();
+    await contains(".o_field_widget[name=email] input").click();
     expect.verifySteps(["mark_undone 3"]);
     await animationFrame();
     expect(String(pointerState.content)).toBe("Give it a name");
@@ -959,8 +1032,9 @@ test("each save of the progress waits for the previous one, for the server to ap
     await contains(".o_data_row .o_data_cell").click();
     await waitForPointer("Give it a name");
     await contains(".o_field_widget[name=name] input").click();
-    await waitForPointer("Fill in the Email field.");
     await contains(".o_field_widget[name=email] input").click();
+    await waitForPointer("Fill in the Email field.");
+    await contains(".o_field_widget[name=name] input").click();
     await waitForPointer("Here you can check it");
     expect.verifySteps(["mark_done 2"]);
     resolve();
@@ -981,8 +1055,9 @@ test("a failed save of the progress is ignored, the next ones going on", async (
     await contains(".o_data_row .o_data_cell").click();
     await waitForPointer("Give it a name");
     await contains(".o_field_widget[name=name] input").click();
-    await waitForPointer("Fill in the Email field.");
     await contains(".o_field_widget[name=email] input").click();
+    await waitForPointer("Fill in the Email field.");
+    await contains(".o_field_widget[name=name] input").click();
     await waitForPointer("Here you can check it");
     await animationFrame();
     expect.verifySteps(["mark_done 2", "mark_done 3"]);
@@ -1237,6 +1312,7 @@ test("the fields of a kanban chapter are the ones of its form when opened withou
     expect(".o_tutorial_progress").toHaveText("Step 2/4");
 
     await contains(".o_field_widget[name=name] input").click();
+    await contains(".o_field_widget[name=email] input").click();
     await waitForPointer("Fill in the Email field.");
     expect.verifySteps(["mark_done 1", "mark_done 2"]);
 });

@@ -26,14 +26,13 @@
                             <field name="step_ids">
                                 <list>
                                     <field name="sequence" widget="handle"/>
-                                    <field name="chapter"/>
                                     <field name="model_id"/>
                                     <field name="action_id" placeholder="All"/>
                                     <field name="view_types" widget="tutorial_dynamic_selection" options="{'options_field': 'view_type_selection_options', 'multi_select': True}" placeholder="All views"/>
                                     <field name="type"/>
-                                    <field name="name" widget="tutorial_step_name"/>
+                                    <field name="name"/>
                                     <field name="message"/>
-                                    <field name="skippable"/>
+                                    <field name="skippable" invisible="type == 'dialog'"/>
                                 </list>
                             </field>
                         </page>
@@ -48,22 +47,25 @@
         <field name="arch" type="xml">
             <form>
                 <sheet>
-                    <group>
-                        <group string="Scope" name="scope">
-                            <field name="model_id" options="{'no_create': True}"/>
-                            <field name="action_id" domain="[('res_model', '=', res_model)] if res_model else []" options="{'no_create': True}" placeholder="All"/>
-                            <field name="view_types" widget="tutorial_dynamic_selection" options="{'options_field': 'view_type_selection_options', 'multi_select': True}" placeholder="All views"/>
-                        </group>
-                        <group string="Target" name="target">
-                            <field name="type"/>
-                            <field name="name" widget="tutorial_step_name" readonly="type == 'dialog'" required="type != 'dialog'" force_save="1"/>
-                        </group>
+                    <group name="scope">
+                        <field name="model_id" options="{'no_create': True}"/>
+                        <field name="action_id" domain="[('res_model', '=', res_model)] if res_model else []" options="{'no_create': True}" placeholder="All" invisible="type == 'menu_item'"/>
+                        <label for="type"/>
+                        <div class="d-flex gap-3">
+                            <field name="type" widget="tutorial_dynamic_selection" options="{'options_field': 'type_selection_options'}" class="w-50"/>
+                            <field name="field_id" domain="[('model_id', '=', model_id)]" options="{'no_create': True, 'no_open': True}" placeholder="Select a field..." invisible="type != 'field'" required="type == 'field'" class="w-50"/>
+                            <field name="name" placeholder="Write the method name..." invisible="type != 'method'" required="type == 'method'" class="w-50"/>
+                            <field name="server_action_id" domain="[('id', 'in', allowed_server_action_ids)]" options="{'no_create': True, 'no_open': True}" placeholder="Select a server action..." invisible="type != 'server_action'" required="type == 'server_action'" class="w-50"/>
+                            <field name="menu_id" domain="[('id', 'in', allowed_menu_ids)]" options="{'no_create': True, 'no_open': True}" placeholder="Select a menu item..." invisible="type != 'menu_item'" required="type == 'menu_item'" class="w-50"/>
+                            <field name="name" widget="tutorial_dynamic_selection" options="{'options_field': 'name_selection_options'}" placeholder="Select a button..." invisible="type != 'generic_button'" required="type == 'generic_button'" class="w-50"/>
+                        </div>
+                        <field name="view_types" widget="tutorial_dynamic_selection" options="{'options_field': 'view_type_selection_options', 'multi_select': True}" placeholder="All views" invisible="not model_id or type in ('dialog', 'menu_item')"/>
+                    </group>
+                    <group invisible="type == 'dialog'">
+                        <field name="skippable"/>
                     </group>
                     <separator string="Message"/>
                     <field name="message" placeholder="What should the user do?"/>
-                    <group>
-                        <field name="skippable"/>
-                    </group>
                 </sheet>
             </form>
         </field>
