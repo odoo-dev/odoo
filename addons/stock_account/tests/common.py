@@ -69,7 +69,7 @@ class TestStockValuationCommon(BaseCommon):
         reversal = self.env['account.move.reversal'].with_context(active_ids=move_to_refund.ids, active_model='account.move').create({
             'journal_id': move_to_refund.journal_id.id,
         })
-        action = reversal.modify_moves() if is_modify else reversal.refund_moves()
+        action = reversal.reverse_moves(is_modify=is_modify)
         credit_note = self.env['account.move'].browse(action['res_id'])
         if quantity:
             credit_note.line_ids.quantity = quantity
