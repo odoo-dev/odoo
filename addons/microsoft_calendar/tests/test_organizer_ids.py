@@ -3,7 +3,9 @@ from unittest.mock import ANY, patch
 
 from freezegun import freeze_time
 
-from odoo import fields
+from odoo import SUPERUSER_ID, fields
+from odoo.exceptions import UserError
+from odoo.tests import new_test_user
 
 from odoo.addons.microsoft_calendar.models.res_users import User
 from odoo.addons.microsoft_calendar.tests.common import TestCommon, mock_get_token
@@ -143,3 +145,104 @@ class TestOrganizerIds(TestCommon):
             [str(event.start) for event in events],
             sorted(outlook_event['start']['dateTime'][:19].replace('T', ' ') for outlook_event in moved_events[1:]),
         )
+
+    @patch.object(MicrosoftCalendarService, 'insert', return_value=('B_1', 'UID_B1'))
+    def test_event_inserted_without_organizer_belongs_to_sender(self, mock_insert, mock_patch, mock_delete, mock_get_events):
+        """
+        An event without organizer is created in Outlook by the user who syncs it, who organizes it there:
+        it becomes their event in Odoo too, and they keep editing it.
+        """
+        event = self.env['calendar.event'].with_user(self.attendee_user).create({
+            'name': 'no organizer',
+            'start': self.start_date,
+            'stop': self.end_date,
+            'user_id': False,
+            'partner_ids': [(4, self.attendee_user.partner_id.id)],
+        })
+        self._run_post_commit_hooks()
+        event.invalidate_recordset()
+        mock_insert.assert_called_once()
+        self.assertEqual((event.user_id, event.microsoft_id), (self.attendee_user, 'B_1'))
+        self.assertTrue(event.with_user(self.attendee_user).user_can_edit)
+        event.with_user(self.attendee_user).write({'location': 'Room 1'})
+        self._run_post_commit_hooks()
+        mock_patch.assert_called_once_with('B_1', ANY, token=mock_get_token(self.attendee_user), timeout=ANY)
+
+
+class TestOrganizerUnsynced(TestCommon):
+
+    def setUp(self):
+        super().setUp()
+        self.create_events_for_tests()
+        self.other_user = new_test_user(self.env, login='other_user', groups='base.group_user')
+        self.simple_event.partner_ids |= self.other_user.partner_id
+        self.simple_event.with_context(dont_notify=True).write({'microsoft_id': 'A_123', 'need_sync_m': False})
+
+    def test_event_read_only_when_organizer_cannot_sync(self):
+        """
+        Only the organizer's account can update the Outlook event: when it cannot be used while an attendee
+        syncs, nobody can edit the event in Odoo, the organizer included, and the error names the organizer.
+        """
+        def organizer_stopped():
+            self.organizer_user.microsoft_synchronization_stopped = True
+
+        def organizer_not_connected():
+            self.organizer_user.microsoft_calendar_rtoken = False
+
+        def organizer_not_odoo_user():
+            self.simple_event.with_context(dont_notify=True).user_id = False
+
+        for case, organizer_name in (
+            (organizer_stopped, self.organizer_user.name),
+            (organizer_not_connected, self.organizer_user.name),
+            (organizer_not_odoo_user, 'not an Odoo user'),
+        ):
+            with self.subTest(case=case.__name__), self.env.cr.savepoint() as savepoint:
+                case()
+                for user in (self.organizer_user, self.attendee_user, self.other_user):
+                    event = self.simple_event.with_user(user)
+                    self.assertFalse(event.user_can_edit, user.login)
+                    with self.assertRaisesRegex(UserError, organizer_name):
+                        event.write({'location': 'Room 1'})
+                # the changes of the case are in the cache only: write them so the rollback undoes them
+                self.env.flush_all()
+                savepoint.rollback()
+                self.env.invalidate_all(flush=False)
+
+    def test_event_editable_when_organizer_syncs_nobody_does_or_global_pause(self):
+        """ The event stays editable when the organizer syncs, when no attendee would undo the change,
+        or during a global pause, as if there were no synchronization. """
+        def organizer_syncs():
+            pass
+
+        def nobody_syncs():
+            (self.organizer_user | self.attendee_user).microsoft_synchronization_stopped = True
+
+        def global_pause():
+            self.organizer_user.microsoft_synchronization_stopped = True
+            self.env['ir.config_parameter'].sudo().set_param('microsoft_calendar_sync_paused', True)
+
+        for case in (organizer_syncs, nobody_syncs, global_pause):
+            with self.subTest(case=case.__name__), self.env.cr.savepoint() as savepoint:
+                case()
+                for user in (self.organizer_user, self.attendee_user, self.other_user):
+                    event = self.simple_event.with_user(user)
+                    self.assertTrue(event.user_can_edit, user.login)
+                    event.write({'location': f'Room {user.login}'})
+                    self.assertEqual(self.simple_event.location, f'Room {user.login}')
+                # the changes of the case are in the cache only: write them so the rollback undoes them
+                self.env.flush_all()
+                savepoint.rollback()
+                self.env.invalidate_all(flush=False)
+
+    def test_system_changes_are_not_refused(self):
+        """
+        A cron, a server action or the cancellation of an appointment changes the event as the system:
+        refusing it would block the whole process, so it goes through even when users cannot edit.
+        """
+        self.organizer_user.microsoft_synchronization_stopped = True
+        self.assertFalse(self.simple_event.with_user(self.attendee_user).user_can_edit)
+        self.simple_event.with_user(SUPERUSER_ID).write({'location': 'Room 1'})
+        self.assertEqual(self.simple_event.location, 'Room 1')
+        self.simple_event.with_user(self.organizer_user).sudo().action_archive()
+        self.assertFalse(self.simple_event.active)

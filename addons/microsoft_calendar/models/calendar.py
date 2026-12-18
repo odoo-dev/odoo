@@ -158,26 +158,55 @@ class Meeting(models.Model):
 
         raise UserError(error_msg)
 
-    def _check_microsoft_organizer_sync(self):
-        """ Forbid changing in Odoo an Outlook event whose organizer does not sync while an attendee does.
-        Only the organizer's account can update the Outlook event, so the change would not reach Outlook
-        and the next synchronization of the attendee would restore the Outlook values in Odoo.
+    def _is_microsoft_organizer_unsynced(self):
+        """ Whether this Outlook event can only be changed from Outlook: only the organizer's account can
+        update it, the organizer does not synchronize their calendar (not an Odoo user, not connected,
+        or synchronization stopped), and an attendee does, so a change made in Odoo would not reach
+        Outlook and the attendee's next synchronization would restore the Outlook values in Odoo.
+        A global pause lets users change events in Odoo as if there were no synchronization.
         """
+        self.ensure_one()
+        if not self.ms_universal_event_id or self.env.user._get_microsoft_sync_status() == "sync_paused":
+            return False
+
         def syncs(user):
-            # Not _check_microsoft_sync_status: it refreshes an expired token, here from another user's request.
+            # Not _check_microsoft_sync_status: it may refresh the token, and this runs at every read.
             return user._microsoft_calendar_authenticated() and not user.sudo().microsoft_synchronization_stopped
 
-        for event in self.filtered('ms_universal_event_id'):
-            organizer = event._get_organizer()
-            if organizer and syncs(organizer):
+        organizer = self._get_organizer()
+        if organizer and syncs(organizer):
+            return False
+        return any(syncs(user) for user in self.partner_ids.user_ids - organizer)
+
+    @api.depends_context('uid')
+    def _compute_user_can_edit(self):
+        super()._compute_user_can_edit()
+        for event in self.filtered('user_can_edit'):
+            if event._is_microsoft_organizer_unsynced():
+                event.user_can_edit = False
+
+    def _check_microsoft_organizer_sync(self):
+        """ Forbid changing in Odoo an Outlook event that can only be changed from Outlook,
+        see _is_microsoft_organizer_unsynced. Changes made by the system (crons, sudo) are let through:
+        failing them would block the whole process, and the user who could act on the error is not there.
+        """
+        if self.env.su:
+            return
+        for event in self:
+            if not event._is_microsoft_organizer_unsynced():
                 continue
-            if any(syncs(user) for user in event.partner_ids.user_ids - organizer):
+            if organizer := event._get_organizer():
                 raise UserError(_(
-                    "The organizer of \"%(event)s\" does not synchronize their calendar with Outlook, so this change "
-                    "would not reach Outlook and would be undone by the next synchronization. "
-                    "The organizer must change the event in Outlook.",
+                    "%(organizer)s organizes \"%(event)s\" in Outlook but does not synchronize their calendar, "
+                    "so this change would not reach Outlook. Ask %(organizer)s to change the event in Outlook.",
+                    organizer=organizer.name,
                     event=event.name,
                 ))
+            raise UserError(_(
+                "The organizer of \"%(event)s\" is not an Odoo user, so this change would not reach Outlook. "
+                "Ask the organizer to change the event in Outlook.",
+                event=event.name,
+            ))
 
     def _forbid_recurrence_creation(self):
         """
