@@ -30,7 +30,8 @@ function getStepClass({ name, type }) {
  * The successive steps of a tutorial in the same views of the same model (see
  * `TutorialStepDefinition`, and `web_tutorial.step` for the types of steps),
  * shown in the views of its action (or, without one, of its model) of its
- * view types (of all types, if none)
+ * view types (of all types, if none); without model (its dialogs or menus),
+ * in any view of the page, or without view (e.g. the home menu)
  */
 export class TutorialChapter {
     /**
@@ -45,7 +46,7 @@ export class TutorialChapter {
         const [{ res_model, view_types }] = stepDefinitions;
         /** The action of its views, if any: the one of its first step having one */
         this.actionId = stepDefinitions.find(({ action_id }) => action_id)?.action_id || false;
-        /** The model of its views */
+        /** The model of its views, none for any view */
         this.resModel = res_model;
         /** The types of its views, all if empty */
         this.viewTypes = view_types;
@@ -83,9 +84,12 @@ export class TutorialChapter {
      * @param {ParentNode} root the document, or the dialog on top of the others
      * @param {DisplayedView} [view] the view displayed in the root
      * @returns {boolean} whether the view displayed in the root shows the
-     *   chapter
+     *   chapter, the page showing one without model
      */
     isShownIn(root, view) {
+        if (!this.resModel) {
+            return root === document;
+        }
         return Boolean(this.isOfView(view) && queryFirst(`.o_${view.type}_view`, { root }));
     }
 

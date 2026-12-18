@@ -40,6 +40,7 @@ beforeEach(() => {
         chapterSizes: "",
         content: "",
         invalid: false,
+        isLast: false,
         onNext: undefined,
         onSkip: undefined,
         progress: "",
@@ -160,6 +161,14 @@ test("the bubble shows the progress, and its buttons call back", async () => {
     pointerState.invalid = true;
     await animationFrame();
     expect(".o_tutorial_pointer_content").toHaveClass("o_tutorial_invalid");
+
+    Object.assign(pointerState, { alwaysOpen: false, invalid: false, isLast: true });
+    await leave();
+    await contains(".o_tutorial_pointer").hover();
+    expect(".o_tutorial_next").toHaveText("Done");
+    await contains(".o_tutorial_next").click();
+    expect(".o_tutorial_pointer_content").toHaveCount(0);
+    expect.verifySteps(["next"]);
 });
 
 test("the bubble shows the progress bar of the tutorial, by chapter", async () => {

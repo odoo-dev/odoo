@@ -4,9 +4,9 @@ import { SelectMenu } from "@web/core/select_menu/select_menu";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 
 /**
- * A char field picked among the options of a json field of its record, as
- * (value, label) pairs computed by the server; several values being stored
- * separated by commas
+ * A char or selection field picked among the options of a json field of its
+ * record, as (value, label) pairs computed by the server; several values of a
+ * char field being stored separated by commas
  */
 export class DynamicSelectionField extends Component {
     static components = { SelectMenu };
@@ -55,5 +55,5 @@ registry.category("fields").add("tutorial_dynamic_selection", {
         placeholder,
     }),
     fieldDependencies: ({ options }) => [{ name: options.options_field, type: "json" }],
-    supportedTypes: ["char"],
+    supportedTypes: ["char", "selection"],
 });

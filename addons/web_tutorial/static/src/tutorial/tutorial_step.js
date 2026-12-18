@@ -7,6 +7,8 @@ import { INPUT } from "@web_tutorial/tutorial/utils";
  * @property {string} action_name the name of its server action in the
  *   actions menu
  * @property {number} id
+ * @property {string} menu_app the xmlid of the app of its menu, opened from
+ *   the apps menu
  * @property {string} menu_section the xmlid of the section of the navbar
  *   opening its menu
  * @property {import("@odoo/owl").Markup} message the help shown by the
@@ -60,8 +62,8 @@ export class TutorialStep {
      * @abstract
      * @param {ParentNode} root
      * @param {Element} target
-     * @returns {boolean} whether the user's click or focus on the target does
-     *   the step
+     * @returns {boolean} whether the user's click on the target, or leaving
+     *   it (an input), does the step
      */
     isDoneBy() {
         throw new Error(`${this.constructor.name} must define isDoneBy`);

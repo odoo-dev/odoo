@@ -253,7 +253,7 @@ class TestWebTutorial(TransactionCase):
             {**self.form_values, 'type': 'menu_item', 'name': 'base.menu_action_res_users', 'message': "Open it"},
         ])
         step_data = {
-            'action_id': self.partner_action.id, 'action_name': "", 'menu_section': "",
+            'action_id': self.partner_action.id, 'action_name': "", 'menu_app': "", 'menu_section': "",
             'res_model': 'res.partner', 'skippable': False, 'view_types': [],
         }
         self.assertEqual(self.get_running_tutorials()[0]['steps'], [
@@ -268,8 +268,10 @@ class TestWebTutorial(TransactionCase):
                 'name': 'web_tutorial.test_action', 'type': 'server_action',
             },
             {
-                **step_data, 'menu_section': 'base.menu_users', 'message': "<p>Open it</p>", 'id': menu_step.id,
-                'name': 'base.menu_action_res_users', 'type': 'menu_item',
+                **step_data, 'action_id': False, 'res_model': False, 'menu_app': 'base.menu_administration',
+                'menu_section': 'base.menu_users',
+                'message': "<p>Open it</p>", 'id': menu_step.id, 'name': 'base.menu_action_res_users',
+                'type': 'menu_item',
             },
         ])
         menu = self.env['ir.ui.menu'].create({
@@ -334,6 +336,13 @@ class TestWebTutorial(TransactionCase):
         self.assertFalse(tutorial.with_user(self.user)._is_accessible())
         with self.assertRaises(AccessError):
             tutorial.with_user(self.user).action_restart()
+        tutorial.step_ids = [Command.create({
+            'type': 'menu_item', 'name': 'base.menu_action_res_users', 'message': "Open the users",
+            'action_id': self.env.ref('base.action_res_users').id,
+        })]
+        self.assertTrue(tutorial.step_ids.model_id)
+        params = tutorial.with_user(self.user).action_restart()['params']
+        self.assertEqual((params['action_id'], params['menu_id']), (False, False))
 
     def create_server_action(self, model='res.partner', name='test_action'):
         """ Return a server action bound to the model, with an xmlid in web_tutorial """
@@ -349,30 +358,36 @@ class TestWebTutorial(TransactionCase):
 
     def test_dialog_step(self):
         Step = self.env['web_tutorial.step']
-        Step.create({**self.form_values, 'type': 'dialog', 'message': "<h3>Welcome aboard</h3>"})
+        Step.create({**self.form_values, 'type': 'dialog', 'message': "<h3>Welcome aboard</h3>", 'view_types': 'list'})
         step_data = self.get_running_tutorials()[0]['steps'][-1]
-        self.assertEqual((step_data['type'], step_data['name']), ('dialog', ''))
+        self.assertEqual((step_data['type'], step_data['name'], step_data['view_types']), ('dialog', '', []))
         self.assertIn('<h3>Welcome aboard</h3>', step_data['message'])
         for invalid in [{'type': 'dialog', 'name': 'email'}, {'type': 'field'}]:
             with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
                 Step.create({**self.form_values, 'message': "Do it", **invalid})
 
     def test_name_selection_options(self):
-        partner_model_id = self.env['ir.model']._get_id('res.partner')
-
-        def get_values(step_type):
-            step = self.env['web_tutorial.step'].new({'type': step_type, 'model_id': partner_model_id})
-            return [value for value, _label in step.name_selection_options]
-
-        self.assertEqual(get_values('generic_button'), ['New', 'Edit', 'Delete', 'Duplicate', 'Archive', 'Unarchive'])
-        self.create_server_action()
+        Step = self.env['web_tutorial.step']
+        step = Step.new({'type': 'generic_button', 'model_id': self.env['ir.model']._get_id('res.partner')})
+        self.assertEqual(
+            [value for value, _label in step.name_selection_options],
+            ['New', 'Edit', 'Delete', 'Duplicate', 'Archive', 'Unarchive'],
+        )
+        self.assertEqual(len(step.type_selection_options), 6)
+        self.assertEqual([value for value, _label in Step.new({}).type_selection_options], ['dialog', 'menu_item'])
+        partner_action = self.create_server_action()
         self.create_server_action(model='res.users', name='users_action')
-        self.assertIn('web_tutorial.test_action', get_values('server_action'))
-        self.assertNotIn('web_tutorial.users_action', get_values('server_action'))
-        self.assertIn('base.menu_action_res_users', get_values('menu_item'))
-        self.assertNotIn('base.menu_administration', get_values('menu_item'))
-        self.assertEqual(get_values('field'), [])
-        self.assertEqual(get_values('method'), [])
+        self.env['ir.actions.server'].create({
+            'name': "No xmlid", 'model_id': step.model_id.id, 'binding_model_id': step.model_id.id, 'state': 'code',
+        })
+        self.assertIn(partner_action.id, step.allowed_server_action_ids._origin.ids)
+        actions = step.allowed_server_action_ids._origin
+        self.assertEqual(actions.filtered(lambda action: action.name in ("Tuto Action", "No xmlid")), partner_action)
+        menus = Step.new({'type': 'menu_item'}).allowed_menu_ids._origin
+        self.assertIn(self.env.ref('base.menu_action_res_users'), menus)
+        self.assertIn(self.env.ref('base.menu_administration'), menus)
+        self.assertNotIn(self.env.ref('base.menu_users'), menus)
+        self.assertNotIn(self.env.ref('base.menu_action_res_users'), step.allowed_menu_ids._origin)
 
     def test_view_type_selection_options(self):
         Step = self.env['web_tutorial.step']
@@ -386,11 +401,13 @@ class TestWebTutorial(TransactionCase):
 
     def test_step_form(self):
         with Form(self.phone_step) as step:
+            step.view_types = 'list'
             step.type = 'dialog'
+            self.assertFalse(step.view_types)
         self.assertEqual((self.phone_step.name, self.phone_step.message), (False, "<p>Fill in the phone</p>"))
         with Form(self.phone_step) as step:
             step.type = 'field'
-            step.name = 'phone'
+            step.field_id = self.env['ir.model.fields']._get('res.partner', 'phone')
             step.view_types = 'list,form'
             step.action_id = self.env['ir.actions.act_window'].create({
                 'name': 'Partner Cards', 'res_model': 'res.partner', 'view_mode': 'kanban,form',
@@ -398,6 +415,33 @@ class TestWebTutorial(TransactionCase):
             self.assertEqual(step.view_types, 'form')
             step.model_id = self.env['ir.model']._get('res.users')
             self.assertFalse(step.action_id)
+            self.assertFalse(step.name)
+            step.field_id = self.env['ir.model.fields']._get('res.users', 'login')
+        self.assertEqual(self.phone_step.name, 'login')
+        with Form(self.phone_step) as step:
+            step.action_id = self.partner_action
+            step.type = 'menu_item'
+            self.assertFalse(step.action_id)
+            step.model_id = self.env['ir.model']
+            step.menu_id = self.env.ref('base.menu_administration')
+        self.assertEqual((self.phone_step.name, self.phone_step.view_types), ('base.menu_administration', False))
+        self.assertEqual(self.phone_step._get_step_data()['menu_section'], "")
+        with self.assertRaises(ValidationError):
+            self.phone_step.type = 'method'
+        with Form(self.phone_step) as step:
+            step.model_id = self.env['ir.model']._get('res.users')
+            self.assertFalse(step.name)
+            step.menu_id = self.env.ref('base.menu_action_res_users')
+            step.type = 'server_action'
+            self.create_server_action(model='res.users', name='users_action')
+            step.server_action_id = self.env.ref('web_tutorial.users_action')
+        self.assertEqual(self.phone_step.name, 'web_tutorial.users_action')
+        Step = self.env['web_tutorial.step'].with_context(default_tutorial_id=self.phone_step.tutorial_id.id)
+        with Form(Step) as step:
+            step.message = "Open the users"
+            step.type = 'menu_item'
+            step.menu_id = self.env.ref('base.menu_action_res_users')
+        self.assertEqual(step.record.name, 'base.menu_action_res_users')
 
     def test_step_names(self):
         Step = self.env['web_tutorial.step']
@@ -409,6 +453,9 @@ class TestWebTutorial(TransactionCase):
         Step.create({**values, 'type': 'method', 'name': 'write'})
         Step.create({**values, 'type': 'server_action', 'name': 'web_tutorial.test_action'})
         Step.create({**values, 'type': 'menu_item', 'name': 'base.menu_action_res_users'})
+        any_view_values = {'tutorial_id': self.tutorial.id, 'message': "Do it"}
+        Step.create({**any_view_values, 'type': 'menu_item', 'name': 'base.menu_administration'})
+        Step.create({**any_view_values, 'type': 'dialog'})
         for button in ('New', 'Edit', 'Delete', 'Duplicate', 'Archive', 'Unarchive'):
             Step.create({**values, 'type': 'generic_button', 'name': button})
         for invalid in [
@@ -421,7 +468,6 @@ class TestWebTutorial(TransactionCase):
             {'type': 'server_action', 'name': 'web_tutorial.other_model_action'},
             {'type': 'server_action', 'name': 'web_tutorial.unbound_action'},
             {'type': 'server_action', 'name': 'base.model_res_partner'},
-            {'type': 'menu_item', 'name': 'base.menu_administration'},
             {'type': 'menu_item', 'name': 'base.menu_users'},
             {'type': 'menu_item', 'name': 'web_tutorial.test_action'},
             {'type': 'generic_button', 'name': 'Save'},

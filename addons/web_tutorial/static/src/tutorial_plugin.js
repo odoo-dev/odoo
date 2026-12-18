@@ -10,6 +10,7 @@ import {
 import { loadBundle } from "@web/core/assets";
 import { router } from "@web/core/browser/router";
 import { EffectPlugin } from "@web/core/effects/effect_plugin";
+import { GlobalBusPlugin } from "@web/core/global_bus_plugin";
 import { htmlReplaceAll } from "@web/core/utils/html";
 import { ORM } from "@web/core/orm_plugin";
 import { rpcBus } from "@web/core/network/rpc";
@@ -30,6 +31,7 @@ import {
 import { TutorialPointer } from "@web_tutorial/pointer/tutorial_pointer";
 import { useRpcTracker } from "@web_tutorial/rpc_tracker";
 
+const TUTORIAL_MODELS = ["web_tutorial.tutorial", "web_tutorial.step"];
 const OBSERVED_CHANGES = { attributes: true, characterData: true, childList: true, subtree: true };
 
 /**
@@ -48,6 +50,7 @@ const OBSERVED_CHANGES = { attributes: true, characterData: true, childList: tru
  */
 export class TutorialPlugin extends Plugin {
     #action = usePlugin(ActionPlugin);
+    #bus = usePlugin(GlobalBusPlugin).bus;
     /**
      * The DOM helpers of the tutorials (`@web_tutorial/tutorial/utils`), in the
      * bundle only loaded once some tutorials run
@@ -75,6 +78,13 @@ export class TutorialPlugin extends Plugin {
      * a field step
      */
     #isUserInteracting = false;
+    /**
+     * The input the user focused or typed in, its field step being done once
+     * they leave it and its popovers (e.g. a date picker), so that the pointer
+     * stays on it meanwhile
+     * @type {Element | null}
+     */
+    #focusedInput = null;
     #lazySession = usePlugin(LazySessionPlugin);
     /**
      * The listeners of the user's interactions, added once some tutorials run
@@ -167,6 +177,13 @@ export class TutorialPlugin extends Plugin {
             const isSave = method?.startsWith("web_save") && !detail.error;
             if (model === "web_tutorial.tutorial" && isSave) {
                 this.#reloadOptions();
+            }
+        });
+        useListener(this.#bus, "ACTION_MANAGER:UI-UPDATED", () => {
+            if (TUTORIAL_MODELS.includes(this.#getControllerView()?.resModel)) {
+                for (const tutorial of this.tutorials) {
+                    this.endTutorial(tutorial);
+                }
             }
         });
         useOnChange(
@@ -262,6 +279,7 @@ export class TutorialPlugin extends Plugin {
         const handlers = {
             click: (ev) => this.#onClick(ev),
             focusin: (ev) => this.#markFieldDoneBy(ev.target),
+            focusout: (ev) => this.#onFocusOut(ev),
             keydown: (ev) => this.#onKeyDown(ev),
             pointerdown: (ev) => this.#onPointerDown(ev),
         };
@@ -417,13 +435,45 @@ export class TutorialPlugin extends Plugin {
     }
 
     /**
-     * Marks as done the field steps the user focused or pressed
+     * Marks as done the field steps the user pressed (e.g. the button adding
+     * a line), and remembers the input they focused or typed in, its steps
+     * being done once they leave it
      * @param {EventTarget} target
      */
     #markFieldDoneBy(target) {
-        if (this.#isUserInteracting && target instanceof Element) {
+        if (!this.#isUserInteracting || !(target instanceof Element)) {
+            return;
+        }
+        if (target.matches(this.#domUtils.INPUT)) {
+            if (target === document.activeElement && !target.closest(".o_popover")) {
+                this.#focusedInput = target;
+            }
+        } else {
             this.#markDoneBy((step, root) => step.type === "field" && step.isDoneBy(root, target));
         }
+    }
+
+    /**
+     * Does the field steps of the input the user leaves, with its popovers
+     * (e.g. the time of a date picker); not for the pointer (its Next doing
+     * the step itself), nor when the window loses the focus (e.g. switching
+     * tabs), the input staying active
+     * @param {FocusEvent} ev
+     */
+    #onFocusOut(ev) {
+        const input = this.#focusedInput;
+        const isInField = (el) =>
+            el === input || Boolean(el?.closest(".o_popover, .o_tutorial_pointer"));
+        if (
+            !input ||
+            !isInField(ev.target) ||
+            isInField(ev.relatedTarget) ||
+            ev.target === document.activeElement
+        ) {
+            return;
+        }
+        this.#focusedInput = null;
+        this.#markDoneBy((step, root) => step.type === "field" && step.isDoneBy(root, input));
     }
 
     /**
@@ -465,8 +515,8 @@ export class TutorialPlugin extends Plugin {
 
     /**
      * @returns {boolean} whether the view of the current controller or of a
-     *   dialog is one of a chapter of the running tutorials, without looking
-     *   at the DOM
+     *   dialog is one of a chapter of the running tutorials, or one of them
+     *   has a chapter without model, without looking at the DOM
      */
     #isChapterDisplayed() {
         const views = [
@@ -474,7 +524,9 @@ export class TutorialPlugin extends Plugin {
             ...[...dialogViews.values()].map((getView) => getView()),
         ].filter(Boolean);
         return this.tutorials.some((tutorial) =>
-            tutorial.chapters.some((chapter) => views.some((view) => chapter.isOfView(view)))
+            tutorial.chapters.some(
+                (chapter) => !chapter.resModel || views.some((view) => chapter.isOfView(view))
+            )
         );
     }
 
@@ -528,13 +580,14 @@ services.add(TutorialPlugin);
  * Starts a tutorial without reloading the web client (see
  * `web_tutorial.tutorial._get_start_client_action`): runs the tutorials of
  * the user among which it is, then opens its starting action in the app of
- * its menu
+ * its menu, or the default app (the home menu, if any) without one
  * @param {Object} action
  */
 async function startTutorial(action) {
     const tutorialPlugin = usePlugin(TutorialPlugin);
     const actionPlugin = usePlugin(ActionPlugin);
     const menuPlugin = usePlugin(MenuPlugin);
+    const { bus } = usePlugin(GlobalBusPlugin);
     const { action_id, menu_id, running_tutorials } = action.params;
     await tutorialPlugin.run(
         running_tutorials.map((tutorial) => ({
@@ -545,8 +598,10 @@ async function startTutorial(action) {
     const menu = menu_id && menuPlugin.getMenu(menu_id);
     if (menu) {
         await menuPlugin.selectMenu(menu);
-    } else {
+    } else if (action_id) {
         await actionPlugin.doAction(action_id, { clearBreadcrumbs: true });
+    } else {
+        bus.trigger("WEBCLIENT:LOAD_DEFAULT_APP");
     }
 }
 

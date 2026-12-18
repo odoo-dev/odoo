@@ -141,9 +141,11 @@ class Tutorial(models.Model):
     @api.constrains('step_ids')
     def _check_starting_action(self):
         for tutorial in self:
-            if tutorial.step_ids and not tutorial.step_ids[0].action_id:
+            first_step = tutorial.step_ids[:1]
+            if first_step and not first_step._is_in_any_view() and not first_step.action_id:
                 raise ValidationError(self.env._(
-                    "The first step of the tutorial “%s” needs an action, the tutorial starting from it.",
+                    "The first step of the tutorial “%s” needs an action, the tutorial starting from it, unless it's "
+                    "a menu or a dialog without model.",
                     tutorial.title,
                 ))
 
@@ -163,9 +165,12 @@ class Tutorial(models.Model):
     def _get_start_client_action(self):
         """ The action starting the tutorial in the web client, without
         reloading it: running the tutorials of the current user (among which
-        it is), then opening its starting action in the app of its menu """
+        it is), then opening its starting action, if any, in the app of its
+        menu """
         action = self._get_starting_action()
-        menu = self.env['ir.ui.menu'].search([('action', '=', f'{action._name},{action.id}')], limit=1)
+        menu = self.env['ir.ui.menu']
+        if action:
+            menu = menu.search([('action', '=', f'{action._name},{action.id}')], limit=1)
         return {
             'type': 'ir.actions.client',
             'tag': 'web_tutorial.start',
@@ -189,9 +194,11 @@ class Tutorial(models.Model):
         return started_tutorials.filtered('active')
 
     def _get_starting_action(self):
-        """ The action the tutorial starts from: the one of its first step """
+        """ The action the tutorial starts from: the one of its first step,
+        none if it's shown in any view (a menu, or a dialog without model) """
         self.ensure_one()
-        return self.step_ids[:1].action_id
+        first_step = self.step_ids[:1]
+        return first_step._get_action() if first_step else self.env['ir.actions.act_window']
 
     def _get_steps(self, step_ids):
         """ The steps of the tutorial among the ids sent by the client """
@@ -229,14 +236,18 @@ class Tutorial(models.Model):
 
     def _is_accessible(self):
         """ Whether the current user can play the tutorial: it isn't archived,
-        they are in its groups, if any, and can open its starting action (its
-        groups, if any, and reading its model) """
+        has steps, they are in its groups, if any, and can open its starting
+        action (its groups, if any, and reading its model), none for a first
+        step shown in any view """
         self.ensure_one()
         if not self.active or (self.group_ids and not self.group_ids & self.env.user.all_group_ids):
             return False
+        first_step = self.step_ids[:1]
+        if not first_step:
+            return False
         action = self._get_starting_action().sudo()
         if not action:
-            return False
+            return first_step._is_in_any_view()
         if action.group_ids and not action.group_ids & self.env.user.all_group_ids:
             return False
         return action.res_model in self.env and self.env[action.res_model].has_access('read')
