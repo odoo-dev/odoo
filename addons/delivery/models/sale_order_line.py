@@ -7,7 +7,7 @@ from odoo.fields import Domain
 class SaleOrderLine(models.Model):
     _inherit = "sale.order.line"
 
-    is_delivery = fields.Boolean(string="Is a Delivery", default=False)
+    is_delivery = fields.Boolean(string="Is a Delivery", default=False, annex='quotation')
     product_qty = fields.Float(
         string="Product Qty", compute="_compute_product_qty", digits="Product Unit"
     )

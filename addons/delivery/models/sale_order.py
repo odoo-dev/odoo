@@ -14,14 +14,15 @@ class SaleOrder(models.Model):
         comodel_name="delivery.carrier",
         check_company=True,
         index="btree_not_null",
+        annex='quotation',
     )
-    delivery_message = fields.Char(readonly=True, copy=False)
+    delivery_message = fields.Char(readonly=True, copy=False, annex='quotation')
     delivery_set = fields.Boolean(compute="_compute_delivery_state")
-    recompute_delivery_price = fields.Boolean(string="Delivery cost should be recomputed")
+    recompute_delivery_price = fields.Boolean(string="Delivery cost should be recomputed", annex='quotation')
     is_all_service = fields.Boolean(
         string="Service Product", compute="_compute_is_service_products"
     )
-    shipping_weight = fields.Float(compute="_compute_shipping_weight", store=True, readonly=False)
+    shipping_weight = fields.Float(compute="_compute_shipping_weight", store=True, readonly=False, annex='quotation')
 
     @api.depends("order_line")
     def _compute_is_service_products(self):

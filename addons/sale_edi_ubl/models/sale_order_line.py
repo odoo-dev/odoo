@@ -6,4 +6,4 @@ from odoo import fields, models
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    edi_customer_product_ref = fields.Char()
+    edi_customer_product_ref = fields.Char(annex='quotation')

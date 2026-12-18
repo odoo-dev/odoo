@@ -32,6 +32,7 @@ class SaleOrder(models.Model):
         store=True,
         readonly=True,
         help="Total under the Declaration of Intent of this document that can still be invoiced",
+        annex='l10n',
     )
 
     l10n_it_edi_doi_warning = fields.Text(

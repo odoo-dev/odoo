@@ -40,9 +40,10 @@ class SaleOrder(models.Model):
         check_company=True,
         compute="_compute_assigned_website_id",
         store=True,
+        annex='quotation',
     )  # Mirror the website_id field or the website set manually by the user.
 
-    cart_recovery_email_sent = fields.Boolean(string="Cart recovery email already sent")
+    cart_recovery_email_sent = fields.Boolean(string="Cart recovery email already sent", annex='quotation')
 
     # Computed fields
     website_order_line = fields.One2many(
@@ -61,7 +62,7 @@ class SaleOrder(models.Model):
         string="Abandoned Cart", compute="_compute_abandoned_cart", search="_search_abandoned_cart"
     )
     # filter related fields
-    is_rating_email_sent = fields.Boolean(string="Rating email already sent")
+    is_rating_email_sent = fields.Boolean(string="Rating email already sent", annex='quotation')
 
     # === COMPUTE METHODS ===#
 

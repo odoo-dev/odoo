@@ -11,7 +11,7 @@ class SaleOrder(models.Model):
 
     # if set, the matrix of the products configurable by matrix will be shown
     # on the report of the order.
-    report_grids = fields.Boolean(string="Print Variant Grids", default=True)
+    report_grids = fields.Boolean(string="Print Variant Grids", default=True, annex='quotation')
 
     """ Matrix loading and update: fields and methods :
 

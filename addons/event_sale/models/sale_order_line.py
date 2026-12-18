@@ -10,15 +10,15 @@ class SaleOrderLine(models.Model):
     event_id = fields.Many2one(
         'event.event', string='Event',
         compute="_compute_event_id", store=True, readonly=False, precompute=True, index='btree_not_null',
-        help="Choose an event and it will automatically create a registration for this event.")
+        help="Choose an event and it will automatically create a registration for this event.", annex='quotation')
     event_slot_id = fields.Many2one(
         'event.slot', string='Slot',
         compute="_compute_event_related", store=True, readonly=False, precompute=True,
-        help="Choose an event slot and it will automatically create a registration for this event slot.")
+        help="Choose an event slot and it will automatically create a registration for this event slot.", annex='quotation')
     event_ticket_id = fields.Many2one(
         'event.event.ticket', string='Ticket Type',
         compute="_compute_event_related", store=True, readonly=False, precompute=True,
-        help="Choose an event ticket and it will automatically create a registration for this event ticket.")
+        help="Choose an event ticket and it will automatically create a registration for this event ticket.", annex='quotation')
     is_multi_slots = fields.Boolean(related="event_id.is_multi_slots")
     registration_ids = fields.One2many('event.registration', 'sale_order_line_id', string="Registrations")
 

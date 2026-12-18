@@ -133,6 +133,7 @@ class SaleOrder(models.Model):
         comodel_name="mail.template",
         ondelete="set null",
         readonly=True,
+        annex='quotation',
     )  # The template of the pending email that must be sent asynchronously.
 
     require_signature = fields.Boolean(
@@ -163,8 +164,9 @@ class SaleOrder(models.Model):
     signature = fields.Image(
         string="Signature", copy=False, attachment=True, max_width=1024, max_height=1024
     )
-    signed_by = fields.Char(string="Signed By", copy=False)
-    signed_on = fields.Datetime(string="Signed On", copy=False)
+    signed_by = fields.Char(string="Signed By", copy=False, annex='quotation')
+    signed_on = fields.Datetime(string="Signed On", copy=False, annex='quotation')
+    access_token = fields.Char(annex='quotation')
 
     validity_date = fields.Date(
         string="Expiration",
@@ -205,6 +207,7 @@ class SaleOrder(models.Model):
         store=True,
         readonly=False,
         precompute=True,
+        annex='quotation',
     )
 
     partner_invoice_id = fields.Many2one(
@@ -334,6 +337,7 @@ class SaleOrder(models.Model):
         precompute=True,
         store=True,
         readonly=False,
+        annex='quotation',
     )
 
     # Lines and line based computes

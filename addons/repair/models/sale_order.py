@@ -50,7 +50,7 @@ class SaleOrder(models.Model):
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    repair_service_line_id = fields.Many2one('repair.service.line', check_company=True, copy=False, index='btree_not_null')
+    repair_service_line_id = fields.Many2one('repair.service.line', check_company=True, copy=False, index='btree_not_null', annex='quotation')
 
     @api.depends('repair_service_line_id.description')
     def _compute_name(self):

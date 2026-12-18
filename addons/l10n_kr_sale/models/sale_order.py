@@ -14,6 +14,7 @@ class SaleOrder(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
         help="South Korean government-verified proof of issuance used to legally justify this transaction. "
              "Propagated to the customer invoice when it is created.",
     )

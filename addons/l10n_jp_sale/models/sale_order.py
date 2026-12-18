@@ -12,6 +12,7 @@ class SaleOrder(models.Model):
         store=True,
         init_storage=lambda model: None,
         help="Date from which this order is billed on the summary invoice of its customer.",
+        annex='l10n',
     )
     l10n_jp_missed_closing = fields.Boolean(
         string="Missed Closing",

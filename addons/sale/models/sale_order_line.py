@@ -192,9 +192,9 @@ class SaleOrderLine(models.Model):
     categ_id = fields.Many2one(related="product_id.categ_id")
     # Uniquely identifies this sale order line before the record is saved in the DB, i.e. before the
     # record has an `id`.
-    virtual_id = fields.Char()
+    virtual_id = fields.Char(annex='quotation')
     # Links this sale order line to another sale order line, via its `virtual_id`.
-    linked_virtual_id = fields.Char()
+    linked_virtual_id = fields.Char(annex='quotation')
     # Local storage of this sale order line's selected combo items, iff this is a combo product
     # line.
     selected_combo_items = fields.Char(store=False)
@@ -426,7 +426,7 @@ class SaleOrderLine(models.Model):
     )
 
     # Technical field holding custom data for the taxes computation engine.
-    extra_tax_data = fields.Json()
+    extra_tax_data = fields.Json(annex='quotation')
 
     # Technical computed fields for UX purposes (hide/make fields readonly, ...)
     product_type = fields.Selection(related="product_id.type", depends=["product_id"])
@@ -450,10 +450,12 @@ class SaleOrderLine(models.Model):
         string="Parent Section Line", comodel_name="sale.order.line", compute="_compute_parent_id"
     )  # The section or subsection this line belongs to.
     collapse_prices = fields.Boolean(
-        string="Collapse Prices", copy=True, default=False
+        string="Collapse Prices", copy=True, default=False,
+        annex='quotation',
     )  # Whether this section's lines' prices will be hidden in reports and in the portal.
     collapse_composition = fields.Boolean(
-        string="Collapse Composition", copy=True, default=False
+        string="Collapse Composition", copy=True, default=False,
+        annex='quotation',
     )  # Whether this section's lines will be hidden in reports and in the portal.
     line_number_offset = fields.Integer(compute="_compute_line_number_offset")
 

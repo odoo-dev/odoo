@@ -14,7 +14,7 @@ class SaleOrderLine(models.Model):
         index=True, copy=False, export_string_translation=False)
     task_id = fields.Many2one(
         'project.task', 'Generated Task',
-        index=True, copy=False, export_string_translation=False)
+        index=True, copy=False, export_string_translation=False, annex='quotation')
     reached_milestones_ids = fields.One2many('project.milestone', 'sale_line_id', string='Reached Milestones', domain=[('is_reached', '=', True)], export_string_translation=False)
 
     @api.model

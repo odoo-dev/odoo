@@ -9,7 +9,7 @@ from odoo.fields import Domain
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    event_booth_category_id = fields.Many2one('event.booth.category', string='Booths Category', ondelete='set null')
+    event_booth_category_id = fields.Many2one('event.booth.category', string='Booths Category', ondelete='set null', annex='quotation')
     event_booth_pending_ids = fields.Many2many(
         'event.booth', string='Pending Booths', search='_search_event_booth_pending_ids',
         compute='_compute_event_booth_pending_ids', inverse='_inverse_event_booth_pending_ids',

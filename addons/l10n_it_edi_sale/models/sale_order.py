@@ -8,24 +8,29 @@ class SaleOrder(models.Model):
         string="Origin Document Type",
         selection=[('purchase_order', 'Purchase Order'), ('contract', 'Contract'), ('agreement', 'Agreement')],
         copy=False,
+        annex='l10n',
     )
     l10n_it_origin_document_name = fields.Char(
         string="Origin Document Name",
         copy=False,
+        annex='l10n',
     )
     l10n_it_origin_document_date = fields.Date(
         string="Origin Document Date",
         copy=False,
+        annex='l10n',
     )
     l10n_it_cig = fields.Char(
         string="CIG",
         copy=False,
         help="Tender Unique Identifier",
+        annex='l10n',
     )
     l10n_it_cup = fields.Char(
         string="CUP",
         copy=False,
         help="Public Investment Unique Identifier",
+        annex='l10n',
     )
     # Technical field for showing the above fields or not
     l10n_it_partner_pa = fields.Boolean(compute='_compute_l10n_it_partner_pa')

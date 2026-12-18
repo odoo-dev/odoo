@@ -11,12 +11,14 @@ class SaleOrder(models.Model):
         compute="_compute_is_print",
         store=True,
         readonly=False,
+        annex='l10n',
     )
     l10n_tw_edi_love_code = fields.Char(
         string="Love Code",
         compute="_compute_love_code",
         store=True,
         readonly=False,
+        annex='l10n',
     )
     l10n_tw_edi_carrier_type = fields.Selection(
         string="Carrier Type",
@@ -34,7 +36,8 @@ class SaleOrder(models.Model):
         help="""- Citizen Digital Certificate: The carrier number format is 2 capital letters following 14 digits.
         - Mobile Barcode: The carrier number format is / following 7 alphanumeric or +-. string.
         - EasyCard or iPass: The carrier number is the card hidden code, the carrier number 2 is the card visible code.
-        """
+        """,
+        annex='l10n',
     )
     l10n_tw_edi_carrier_number = fields.Char(
         string="Carrier Number",
@@ -42,6 +45,7 @@ class SaleOrder(models.Model):
         store=True,
         copy=False,
         readonly=False,
+        annex='l10n',
     )
     l10n_tw_edi_carrier_number_2 = fields.Char(
         string="Carrier Number 2",
@@ -49,6 +53,7 @@ class SaleOrder(models.Model):
         store=True,
         copy=False,
         readonly=False,
+        annex='l10n',
     )
     l10n_tw_edi_so_ecpay_tab_invisible = fields.Boolean(
         compute='_compute_l10n_tw_edi_so_ecpay_tab_invisible',

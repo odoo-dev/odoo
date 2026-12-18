@@ -6,7 +6,7 @@ from odoo import api, fields, models
 class SaleOrderLine(models.Model):
     _inherit = 'sale.order.line'
 
-    expense_id = fields.Many2one('hr.expense', string='Expense')
+    expense_id = fields.Many2one('hr.expense', string='Expense', annex='quotation')
     expense_ids = fields.One2many(
         comodel_name='hr.expense',
         inverse_name='sale_order_line_id',

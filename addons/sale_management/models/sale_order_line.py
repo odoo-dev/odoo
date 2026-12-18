@@ -9,7 +9,8 @@ class SaleOrderLine(models.Model):
 
     # Section-related fields
     is_optional = fields.Boolean(
-        string="Optional Line", copy=True, default=False
+        string="Optional Line", copy=True, default=False,
+        annex='quotation',
     )  # Whether this section's lines are optional in the portal.
 
     # === PUBLIC === #

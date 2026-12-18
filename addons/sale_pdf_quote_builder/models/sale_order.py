@@ -31,7 +31,8 @@ class SaleOrder(models.Model):
         check_company=True,
     )
     customizable_pdf_form_fields = fields.Json(
-        string="Customizable PDF Form Fields", readonly=False
+        string="Customizable PDF Form Fields", readonly=False,
+        annex='quotation',
     )
 
     # === COMPUTE METHODS === #
