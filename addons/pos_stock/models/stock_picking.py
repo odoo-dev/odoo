@@ -192,16 +192,15 @@ class StockPickingType(models.Model):
 
     @api.constrains('active')
     def _check_active(self):
+        archived = self.filtered(lambda picking_type: not picking_type.active)
+        if not archived:
+            return
         # The default for pos.config.picking_type_id may create picking types while
         # that column is still being added, so this constraint cannot query it yet.
-        if self.env.context.get('module') and not sql.column_exists(
-            self.env.cr, self.env['pos.config']._table, 'picking_type_id',
-        ):
+        if not self.env.registry.ready and not sql.column_exists(self.env.cr, self.env['pos.config']._table, 'picking_type_id'):
             return
 
-        for picking_type in self:
-            if picking_type.active:
-                continue
+        for picking_type in archived:
             pos_config = self.env['pos.config'].sudo().search([('picking_type_id', '=', picking_type.id)], limit=1)
             if pos_config:
                 raise ValidationError(_("You cannot archive '%(picking_type)s' as it is used by POS configuration '%(config)s'.", picking_type=picking_type.name, config=pos_config.name))
