@@ -40,6 +40,7 @@ class _Relational[C](Field[BaseModel, C]):
     context: ContextType = {}       # context for searching values
     bypass_search_access: bool = False  # whether access rights are bypassed on the comodel
     check_company: bool = False
+    check_domain: bool = True       # whether linked x2many records must match the domain
 
     def __get__(self, records: BaseModel, owner=None):
         # base case: do the regular access
@@ -1046,6 +1047,10 @@ class One2many(_RelationalMulti):
     :param domain: an optional domain that the comodel records must match in
         order to be linked or read through this relation
 
+    :param bool check_domain: whether to check that the records linked by a
+        write match ``domain`` (default: ``True``); set it to ``False`` to only
+        filter records when reading the relation
+
     :param ui_domain: an optional domain to set on candidate values on the
         client side (domain or a python expression that will be evaluated
         to provide domain)
@@ -1235,7 +1240,7 @@ class One2many(_RelationalMulti):
                 if to_create:
                     # create() will add the new lines to the cache of records
                     lines = comodel.create(to_create)
-                    if len(lines.filtered_domain(comodel_domain)) < len(lines):
+                    if self.check_domain and len(lines.filtered_domain(comodel_domain)) < len(lines):
                         raise ValueError(f"Cannot link inaccessible records in {self} ({comodel_domain})")
                     to_create.clear()
                 if to_link:
@@ -1243,7 +1248,7 @@ class One2many(_RelationalMulti):
                         lines = browse(line_ids) - before[record]
                         # linking missing lines should fail
                         lines.mapped(inverse)
-                        if len(lines.filtered_domain(comodel_domain)) < len(lines):
+                        if self.check_domain and len(lines.filtered_domain(comodel_domain)) < len(lines):
                             raise ValueError(f"Cannot link inaccessible records in {self} ({comodel_domain})")
                         lines[inverse] = record
                     to_link.clear()
@@ -1428,6 +1433,10 @@ class Many2many(_RelationalMulti):
 
     :param domain: an optional domain that the comodel records must match in
         order to be linked or read through this relation
+
+    :param bool check_domain: whether to check that the records linked by a
+        write match ``domain`` (default: ``True``); set it to ``False`` to only
+        filter records when reading the relation
 
     :param ui_domain: an optional domain to set on candidate values on the
         client side (domain or a python expression that will be evaluated
@@ -1746,7 +1755,7 @@ class Many2many(_RelationalMulti):
             if to_create:
                 # create lines in batch, and link them
                 lines = comodel.create([vals for ids, vals in to_create])
-                if len(lines.filtered_domain(self.get_comodel_domain(model))) < len(lines):
+                if self.check_domain and len(lines.filtered_domain(self.get_comodel_domain(model))) < len(lines):
                     raise ValueError(f"Cannot create inaccessible records in {self}")
                 for line, (ids, _vals) in zip(lines, to_create):
                     relation_add(ids, line.id)
@@ -1765,7 +1774,7 @@ class Many2many(_RelationalMulti):
                 lines.check_access('read')
             except AccessError as e:
                 raise AccessError(model.env._("Failed to write field %s", self) + "\n" + str(e))
-        if is_real and len(lines.filtered_domain(comodel_domain := self.get_comodel_domain(model))) < len(lines):
+        if is_real and self.check_domain and len(lines.filtered_domain(comodel_domain := self.get_comodel_domain(model))) < len(lines):
             raise ValueError(f"Cannot link inaccessible records in {self} ({comodel_domain})")
 
         if new_relation == old_relation:
