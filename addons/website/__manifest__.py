@@ -60,6 +60,7 @@
         'views/snippets/s_bento_block.xml',
         'views/snippets/s_snippet_group.xml',
         'views/snippets/s_text_block.xml',
+        'views/snippets/s_debug_buttons.xml',
         'views/snippets/s_features.xml',
         'views/snippets/s_features_wall.xml',
         'views/snippets/s_three_columns.xml',

@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+<!-- Temporary debug snippet: visual check of button styles, margins and alignment (5213975).
+Each button's label names its style. Sections 1-8 and 11-14: the theme margin applies (in `main`).
+Sections 9 and 15: it must not (card, input group, button group, form, dropdown, w-100). -->
+<template id="s_debug_buttons" name="Debug Buttons">
+    <section class="s_debug_buttons s_text_block pt40 pb40">
+        <div class="container">
+            <h3>1. Inline, in a row (horizontal margins)</h3>
+            <p>
+                <a href="#" class="btn btn-primary">Primary</a>
+                <a href="#" class="btn btn-secondary">Secondary</a>
+                <a href="#" class="btn btn-custom" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132); border: 2px solid rgb(120, 20, 70);">Custom</a>
+                <a href="#" class="btn btn-outline-primary">Outline Primary</a>
+                <a href="#" class="btn btn-outline-secondary">Outline Secondary</a>
+                <a href="#" class="btn btn-fill-primary">Fill Primary</a>
+                <a href="#" class="btn btn-fill-secondary">Fill Secondary</a>
+                <a href="#">plain link</a>
+            </p>
+
+            <h3>2. Sizes side by side</h3>
+            <p>
+                <a href="#" class="btn btn-primary btn-sm">Primary sm</a>
+                <a href="#" class="btn btn-primary">Primary md</a>
+                <a href="#" class="btn btn-primary btn-lg">Primary lg</a>
+                <a href="#" class="btn btn-secondary btn-sm">Secondary sm</a>
+                <a href="#" class="btn btn-secondary">Secondary md</a>
+                <a href="#" class="btn btn-secondary btn-lg">Secondary lg</a>
+                <a href="#" class="btn btn-custom btn-sm" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom sm</a>
+                <a href="#" class="btn btn-custom" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom md</a>
+                <a href="#" class="btn btn-custom btn-lg" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom lg</a>
+            </p>
+
+            <h3>3. Text around buttons (baseline, line height)</h3>
+            <p>Some text before <a href="#" class="btn btn-primary">Primary md</a> text between
+                <a href="#" class="btn btn-secondary btn-sm">Secondary sm</a> and text after, long enough to wrap
+                on two lines so the vertical margins show between lines: lorem ipsum dolor sit amet, consectetur
+                adipiscing elit <a href="#" class="btn btn-primary btn-lg">Primary lg</a> sed do eiusmod tempor
+                <a href="#" class="btn btn-custom" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom md</a> incididunt.</p>
+
+            <h3>4. Stacked vertically (one per line)</h3>
+            <p><a href="#" class="btn btn-primary">Primary</a></p>
+            <p><a href="#" class="btn btn-secondary">Secondary</a></p>
+            <p><a href="#" class="btn btn-custom" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom</a></p>
+            <p><a href="#" class="btn btn-primary">Primary</a><br/><a href="#" class="btn btn-secondary">Secondary after a br</a></p>
+
+            <h3>5. Mixed: column of rows</h3>
+            <div class="d-flex flex-column align-items-start">
+                <div><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a></div>
+                <div><a href="#" class="btn btn-secondary">Secondary</a> <a href="#" class="btn btn-primary btn-lg">Primary lg</a></div>
+                <a href="#" class="btn btn-primary w-100">Primary w-100 (no margin)</a>
+                <a href="#" class="btn btn-secondary w-100">Secondary w-100 (no margin)</a>
+            </div>
+
+            <h3>6. Icons</h3>
+            <p>
+                <a href="#" class="btn btn-primary"><i class="fa fa-star"/> Primary, icon left</a>
+                <a href="#" class="btn btn-secondary">Secondary, icon right <i class="fa fa-arrow-right"/></a>
+                <a href="#" class="btn btn-primary" title="Primary, icon only"><i class="fa fa-heart"/></a>
+                <i class="fa fa-2x fa-check-circle"/> <a href="#" class="btn btn-secondary">Secondary next to a big icon</a>
+            </p>
+
+            <h3>7. Next to an image</h3>
+            <div class="row align-items-center">
+                <div class="col-lg-4">
+                    <img src="/website/static/src/img/snippets_demo/s_accordion_image_default_image.jpg" class="img img-fluid" alt=""/>
+                </div>
+                <div class="col-lg-8">
+                    <p>Text beside the image, then two buttons.</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a></p>
+                </div>
+            </div>
+            <p class="mt-3"><img src="/website/static/src/img/snippets_demo/s_accordion_image_default_image.jpg" style="height: 48px;" alt=""/>
+                <a href="#" class="btn btn-primary">Primary inline with an image</a></p>
+
+            <h3>8. Alignment</h3>
+            <p class="text-center"><a href="#" class="btn btn-primary">Primary centered</a> <a href="#" class="btn btn-secondary">Secondary centered</a></p>
+            <p class="text-end"><a href="#" class="btn btn-primary">Primary right</a> <a href="#" class="btn btn-secondary">Secondary right</a></p>
+
+            <h3>9. No margin: card, input group, button group</h3>
+            <div class="row">
+                <div class="col-lg-4">
+                    <div class="card"><div class="card-body">
+                        <p class="card-text">In a card body.</p>
+                        <a href="#" class="btn btn-primary">Primary in card</a> <a href="#" class="btn btn-secondary">Secondary in card</a>
+                    </div></div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="input-group">
+                        <input type="text" class="form-control" placeholder="Input group"/>
+                        <a href="#" class="btn btn-primary">Primary Go</a>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="btn-group">
+                        <a href="#" class="btn btn-primary">Primary</a>
+                        <a href="#" class="btn btn-primary">group</a>
+                        <a href="#" class="btn btn-primary">of three</a>
+                    </div>
+                    <div class="btn-group btn-group-lg mt-2">
+                        <a href="#" class="btn btn-secondary">Secondary lg</a>
+                        <a href="#" class="btn btn-secondary">group</a>
+                    </div>
+                </div>
+            </div>
+
+            <h3>10. Utilities on buttons (utility margin wins, pill, flat)</h3>
+            <p>
+                <a href="#" class="btn btn-primary mb-2">Primary mb-2</a>
+                <a href="#" class="btn btn-secondary m-0">Secondary m-0</a>
+                <a href="#" class="btn btn-secondary rounded-pill">Secondary pill</a>
+                <a href="#" class="btn btn-primary flat">Primary flat</a>
+                <a href="#" class="btn btn-custom flat" style="color: rgb(255, 255, 255); background-color: rgb(32, 160, 120);">Custom flat</a>
+            </p>
+
+            <h3>11. Color combinations (inner blocks)</h3>
+            <div class="row">
+                <div class="col-lg mb-3"><div class="o_cc o_cc1 p-3">
+                    <p>o_cc1</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a> <a href="#">link</a></p>
+                </div></div>
+                <div class="col-lg mb-3"><div class="o_cc o_cc2 p-3">
+                    <p>o_cc2</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a> <a href="#">link</a></p>
+                </div></div>
+                <div class="col-lg mb-3"><div class="o_cc o_cc3 p-3">
+                    <p>o_cc3</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a> <a href="#">link</a></p>
+                </div></div>
+                <div class="col-lg mb-3"><div class="o_cc o_cc4 p-3">
+                    <p>o_cc4</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a> <a href="#">link</a></p>
+                </div></div>
+                <div class="col-lg mb-3"><div class="o_cc o_cc5 p-3">
+                    <p>o_cc5</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a> <a href="#">link</a></p>
+                </div></div>
+            </div>
+
+            <h3>12. Columns ending with a button</h3>
+            <div class="row">
+                <div class="col-lg-4">
+                    <h4>Column one</h4>
+                    <p>Short text.</p>
+                    <a href="#" class="btn btn-primary">Primary, alone at the end</a>
+                </div>
+                <div class="col-lg-4">
+                    <h4>Column two</h4>
+                    <p>Longer text in this column, so the buttons don't line up with the other columns.</p>
+                    <p><a href="#" class="btn btn-secondary">Secondary in a p</a></p>
+                </div>
+                <div class="col-lg-4">
+                    <h4>Column three</h4>
+                    <p>Text.</p>
+                    <a href="#" class="btn btn-primary btn-lg">Primary lg</a>
+                    <a href="#" class="btn btn-secondary btn-lg">Secondary lg</a>
+                </div>
+            </div>
+
+            <h3>13. Grid mode</h3>
+            <div class="row o_grid_mode" data-row-count="4">
+                <div class="o_grid_item g-height-4 g-col-lg-6 col-lg-6" style="grid-area: 1 / 1 / 5 / 7; z-index: 1;">
+                    <p>Grid item, buttons at the bottom.</p>
+                    <p><a href="#" class="btn btn-primary">Primary</a> <a href="#" class="btn btn-secondary">Secondary</a></p>
+                </div>
+                <div class="o_grid_item o_cc o_cc2 g-height-4 g-col-lg-6 col-lg-6 p-3" style="grid-area: 1 / 7 / 5 / 13; z-index: 2;">
+                    <p>Grid item o_cc2.</p>
+                    <a href="#" class="btn btn-primary btn-sm">Primary sm</a>
+                    <a href="#" class="btn btn-custom" style="color: rgb(255, 255, 255); background-color: rgb(214, 51, 132);">Custom</a>
+                </div>
+            </div>
+
+            <h3>14. Nested containers</h3>
+            <div class="container border p-3">
+                <div class="row"><div class="col">
+                    <blockquote class="blockquote"><p>In a blockquote <a href="#" class="btn btn-secondary btn-sm">Secondary sm</a></p></blockquote>
+                    <ul>
+                        <li>List item <a href="#" class="btn btn-primary btn-sm">Primary sm</a></li>
+                        <li>List item <a href="#" class="btn btn-secondary btn-sm">Secondary sm</a></li>
+                    </ul>
+                    <table class="table table-bordered"><tbody><tr>
+                        <td><a href="#" class="btn btn-primary">Primary in a table</a></td>
+                        <td><a href="#" class="btn btn-secondary">Secondary in a table</a></td>
+                    </tr></tbody></table>
+                </div></div>
+            </div>
+
+            <h3>15. No margin: form, dropdown</h3>
+            <div class="row">
+                <div class="col-lg-6">
+                    <form action="#" onsubmit="return false;">
+                        <input type="text" class="form-control mb-2" placeholder="Form field"/>
+                        <a href="#" class="btn btn-primary">Primary in form</a>
+                        <a href="#" class="btn btn-secondary">Secondary in form</a>
+                    </form>
+                </div>
+                <div class="col-lg-6">
+                    <div class="dropdown">
+                        <a href="#" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">Secondary toggle (has margin)</a>
+                        <div class="dropdown-menu">
+                            <a href="#" class="btn btn-primary">Primary in dropdown</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</template>
+</odoo>
