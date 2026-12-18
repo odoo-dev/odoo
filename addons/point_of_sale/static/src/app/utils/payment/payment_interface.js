@@ -1,3 +1,6 @@
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { _t } from "@web/core/l10n/translation";
+
 /**
  * Implement this interface to support a new payment method in the POS:
  *
@@ -74,6 +77,65 @@ export class PaymentInterface {
     async sendPaymentCancel(line) {}
 
     onForceDone() {}
+
+    getProcessingLine() {
+        return this.pos.models["pos.payment"].find(
+            (line) => line.payment_method_id.id === this.payment_method_id.id && line.isProcessing()
+        );
+    }
+
+    /**
+     * Apply the answer to a payment request that is no longer awaited, e.g. after a page
+     * reload. Like an awaited answer, it is reported to the cashier and a paid order is
+     * validated.
+     *
+     * @param {Object} line - The payment line
+     * @param {boolean} isPaymentSuccessful
+     */
+    async handleLostPaymentResponse(line, isPaymentSuccessful) {
+        const isSuccessful = line.handlePaymentResponse(isPaymentSuccessful);
+        if (line.isProcessing() || !this.pos.handleTerminalPaymentResult) {
+            return isSuccessful;
+        }
+        await this.pos.handleTerminalPaymentResult(line.pos_order_id, isSuccessful);
+        return isSuccessful;
+    }
+
+    get paymentErrorTitle() {
+        return _t("Payment Error");
+    }
+
+    /**
+     * Whether the order of the payment line is the one on screen. Always true
+     * outside of the PoS app (e.g. self-order), where orders are not followed
+     * in the background.
+     *
+     * @param {Object} [line] - The payment line
+     */
+    isPaymentOrderDisplayed(line) {
+        return !line || !this.pos.isOrderDisplayed || this.pos.isOrderDisplayed(line.pos_order_id);
+    }
+
+    /**
+     * Report a payment error. When the order of the line is not displayed, the
+     * message is kept for its payment failure notification instead of opening
+     * a dialog over the displayed order.
+     *
+     * @param {string} message
+     * @param {Object} [options]
+     * @param {string} [options.title]
+     * @param {Object} [options.line] - The payment line, defaults to the one in progress
+     */
+    showPaymentError(
+        message,
+        { title = this.paymentErrorTitle, line = this.getProcessingLine() } = {}
+    ) {
+        if (!this.isPaymentOrderDisplayed(line)) {
+            line.pos_order_id.uiState.terminalPaymentError = message;
+            return;
+        }
+        this.dialog.add(AlertDialog, { title, body: message });
+    }
 
     /**
      * Called when the payment screen in the POS is closed (by

@@ -147,6 +147,7 @@ export class PosStore extends WithLazyGetterTrap {
         };
 
         this.selectedOrderUuid = null;
+        this.terminalPaymentNotifications = new Map();
         this.selectedPartner = null;
         this.selectedCategory = null;
         this.searchProductWord = "";
@@ -349,6 +350,9 @@ export class PosStore extends WithLazyGetterTrap {
 
         if (routeParams.orderUuid && routeParams.autoSelectOrder !== false) {
             this.selectedOrderUuid = routeParams.orderUuid;
+        }
+        if (routeParams.orderUuid) {
+            this.terminalPaymentNotifications.get(routeParams.orderUuid)?.();
         }
         delete routeParams.autoSelectOrder;
 
@@ -1100,34 +1104,34 @@ export class PosStore extends WithLazyGetterTrap {
         line.setDiscount(val);
     }
 
-    async setTip(tip, type = "fixed", value = false) {
-        const currentOrder = this.getOrder();
+    async setTip(tip, { type = "fixed", value = false, order = this.getOrder() } = {}) {
         const tipProduct = this.config.tip_product_id;
-        let line = currentOrder.lines.find((line) => line.product_id.id === tipProduct.id);
+        let line = order.lines.find((line) => line.product_id.id === tipProduct.id);
 
         // Delete tip
         if (line && !tip) {
             line.delete();
-            currentOrder.setTip(false);
+            order.setTip(false);
         }
 
         // Update tip
         else if (line) {
             line.setUnitPrice(tip);
-            currentOrder.setTip(tip, type, value);
+            order.setTip(tip, type, value);
         }
 
         // Add tip
         else if (tip) {
-            line = await this.addLineToCurrentOrder(
-                {
-                    product_id: tipProduct,
-                    price_unit: tip,
-                    product_tmpl_id: tipProduct.product_tmpl_id,
-                },
-                {}
-            );
-            currentOrder.setTip(tip, type, value);
+            const vals = {
+                product_id: tipProduct,
+                price_unit: tip,
+                product_tmpl_id: tipProduct.product_tmpl_id,
+            };
+            line =
+                order === this.getOrder()
+                    ? await this.addLineToCurrentOrder(vals, {})
+                    : await this.addLineToOrder(vals, order, {});
+            order.setTip(tip, type, value);
         }
         return line;
     }
@@ -2918,6 +2922,180 @@ export class PosStore extends WithLazyGetterTrap {
             return await this.validateOrder({ ...args, order });
         }
         return false;
+    }
+
+    isOrderDisplayed(order) {
+        return this.router.currentScreenParams()?.orderUuid === order.uuid;
+    }
+
+    async sendPaymentRequest(line) {
+        const order = line.pos_order_id;
+        const paymentMethod = line.payment_method_id;
+        const { status: canSend, message } = paymentMethod.getPaymentInterfaceStates({
+            order,
+            paymentline: line,
+        });
+
+        if (!canSend) {
+            this.dialog.add(AlertDialog, { title: _t("Oh snap !"), body: _t(message) });
+            return;
+        }
+
+        this.numberBuffer.capture();
+        this.closeTerminalPaymentNotification(order);
+        order.uiState.terminalPaymentError = false;
+        let isPaymentSuccessful = false;
+        try {
+            if (paymentMethod.useBankQrCode) {
+                const resp = await this.showQR(line);
+                isPaymentSuccessful = line.handlePaymentResponse(resp);
+            } else {
+                isPaymentSuccessful = await line.pay();
+            }
+        } catch (error) {
+            if (this.isOrderDisplayed(order)) {
+                throw error;
+            }
+            order.uiState.terminalPaymentError ||= error.data?.message || error.message;
+        }
+        // e.g. QR code payments, confirmed later by a webhook
+        if (line.isProcessing()) {
+            return;
+        }
+        // The terminal answer was lost (e.g. connection loss): the cashier checks
+        // the terminal and forces the payment.
+        if (line.getPaymentStatus() === "force_done") {
+            if (!this.isOrderDisplayed(order)) {
+                this.notifyTerminalPayment(order, {
+                    message: _t("Payment status unknown for order %s", order.getName()),
+                    type: "warning",
+                    sticky: true,
+                    buttons: [
+                        {
+                            name: _t("Force paid"),
+                            onClick: () => this.forceTerminalPayment(order),
+                        },
+                    ],
+                });
+            }
+            return;
+        }
+        await this.handleTerminalPaymentResult(order, isPaymentSuccessful);
+    }
+
+    async forceTerminalPayment(order) {
+        this.closeTerminalPaymentNotification(order);
+        const lines = order.payment_ids.filter((line) => line.getPaymentStatus() === "force_done");
+        for (const line of lines) {
+            line.forceDone();
+        }
+        await this.handleTerminalPaymentResult(order, true);
+    }
+
+    /**
+     * Follow up on the answer of a payment terminal. The order is validated
+     * when fully paid; when it is not the displayed one, this happens in the
+     * background and the cashier is told through its order tab and a
+     * notification, without leaving the displayed order.
+     */
+    async handleTerminalPaymentResult(order, isPaymentSuccessful) {
+        if (this.isOrderDisplayed(order)) {
+            if (isPaymentSuccessful) {
+                await this.autoValidateOrder({ order });
+            }
+            return;
+        }
+        if (!isPaymentSuccessful) {
+            const reason = order.uiState.terminalPaymentError;
+            this.notifyTerminalPayment(order, {
+                message: reason
+                    ? _t("Payment failed for order %(order)s: %(reason)s", {
+                          order: order.getName(),
+                          reason,
+                      })
+                    : _t("Payment failed for order %s", order.getName()),
+                type: "danger",
+                sticky: true,
+            });
+            return;
+        }
+        if (!order.toBeValidate()) {
+            this.notifyTerminalPayment(order, {
+                message: _t("Order %s partially paid", order.getName()),
+                type: "info",
+            });
+            return;
+        }
+        await this.validateOrderInBackground(order);
+    }
+
+    async validateOrderInBackground(order) {
+        const validation = new OrderPaymentValidation({
+            ...this.getValidationOrderOptions({ order }),
+            background: true,
+        });
+        if (!(await validation.validateInBackground())) {
+            this.notifyTerminalPayment(order, {
+                message: _t("Order %s paid, to validate", order.getName()),
+                type: "warning",
+                sticky: true,
+            });
+            return;
+        }
+
+        order.uiState.backgroundPaymentState = "validated";
+        const isPrinted = validation.printResult?.successful;
+        if (validation.printResult && !isPrinted) {
+            this.notifyTerminalPayment(order, {
+                message: _t("Receipt of order %s not printed", order.getName()),
+                type: "warning",
+                sticky: true,
+            });
+        } else {
+            this.notifyTerminalPayment(order, {
+                message: _t("Order %s paid", order.getName()),
+                type: "success",
+            });
+        }
+        setTimeout(() => {
+            if (order.uiState.backgroundPaymentState !== "validated") {
+                return;
+            }
+            // Without a printed receipt, the tab waits for the cashier to show it.
+            order.uiState.backgroundPaymentState = isPrinted ? false : "receiptPending";
+        }, 1500);
+    }
+
+    notifyTerminalPayment(order, { message, type, sticky = false, buttons = [] }) {
+        this.closeTerminalPaymentNotification(order);
+        const close = this.notification.add(message, {
+            type,
+            sticky,
+            buttons: [
+                ...buttons,
+                {
+                    name: _t("Open"),
+                    onClick: () => this.openOrderFromTerminalPayment(order),
+                },
+            ],
+            onClose: () => this.terminalPaymentNotifications.delete(order.uuid),
+        });
+        this.terminalPaymentNotifications.set(order.uuid, close);
+    }
+
+    closeTerminalPaymentNotification(order) {
+        this.terminalPaymentNotifications.get(order.uuid)?.();
+    }
+
+    openOrderFromTerminalPayment(order) {
+        this.closeTerminalPaymentNotification(order);
+        if (order.uiState.backgroundPaymentState) {
+            order.uiState.backgroundPaymentState = false;
+            this.navigate("FeedbackScreen", { orderUuid: order.uuid });
+        } else if (!order.finalized) {
+            this.navigate("PaymentScreen", { orderUuid: order.uuid });
+        }
+        this.dialog.closeAll();
     }
 
     async validateOrderFast(paymentMethod) {

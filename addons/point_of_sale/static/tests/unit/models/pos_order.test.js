@@ -20,6 +20,8 @@ test("uiState", async () => {
         },
         requiredPartnerDetails: {},
         tip: { type: false, value: false },
+        backgroundPaymentState: false,
+        terminalPaymentError: false,
         last_general_customer_note: "",
         last_internal_note: "",
     });

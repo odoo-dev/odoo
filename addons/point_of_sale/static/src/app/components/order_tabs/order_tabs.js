@@ -25,7 +25,25 @@ export class OrderTabs extends Component {
         });
         return order;
     }
+    getSortedOrders() {
+        // Orders with a payment status first, so that they are not hidden in the overflow
+        // popup when the tabs do not fit.
+        return this.props.orders.toSorted(
+            (a, b) =>
+                Boolean(this.getTerminalPaymentStatus(b)) -
+                    Boolean(this.getTerminalPaymentStatus(a)) ||
+                a.getName().localeCompare(b.getName()) ||
+                a.uuid.localeCompare(b.uuid)
+        );
+    }
+    getTerminalPaymentStatus(order) {
+        return !this.pos.isOrderDisplayed(order) && order.getTerminalPaymentStatus();
+    }
     selectFloatingOrder(order) {
+        if (order.uiState.backgroundPaymentState) {
+            this.pos.openOrderFromTerminalPayment(order);
+            return;
+        }
         this.pos.setOrder(order);
         const previousOrderScreen = order.getScreenData();
         this.pos.navigate(previousOrderScreen?.name || "ProductScreen", {
