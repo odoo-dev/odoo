@@ -10,8 +10,8 @@ patch(PaymentScreen.prototype, {
             const pendingPaymentLine = this.currentOrder.payment_ids.find(
                 (paymentLine) =>
                     paymentLine.payment_method_id.payment_provider === "razorpay" &&
-                    !paymentLine.isDone() &&
-                    paymentLine.getPaymentStatus() !== "pending"
+                    paymentLine.isProcessing() &&
+                    !paymentLine.payment_method_id.payment_interface.isPolling
             );
             if (pendingPaymentLine) {
                 const payment_status =
