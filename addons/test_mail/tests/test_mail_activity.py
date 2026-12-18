@@ -305,6 +305,10 @@ class TestActivityFlow(TestActivityCommon):
     def test_activity_compute_assignation(self):
         """ Test user_id and role_id computes upon activity type changes. """
         for init_user, init_role, target_type, exp_user, exp_role in self._get_assignation_compute_cases():
+            # the current user is set by default, not when changing the type
+            is_fallback = not init_user and not init_role and target_type == self.activity_type_no_default
+            if is_fallback:
+                exp_user = self.env['res.users']
             with self.subTest(init_user=init_user, init_role=init_role, target_type=target_type.name):
                 with Form(self.env['mail.activity'].with_context(
                     default_res_model_id=self.env['ir.model']._get_id('mail.test.activity'),
@@ -315,6 +319,28 @@ class TestActivityFlow(TestActivityCommon):
                     form.activity_type_id = target_type
                     self.assertEqual(form.user_id, exp_user)
                     self.assertEqual(form.role_id, exp_role)
+                    if is_fallback:
+                        # an assignee is required to save
+                        form.user_id = self.env.user
+
+    def test_activity_default_assignation(self):
+        """ Test the current user is the default assignee. """
+        activity_model = self.env['mail.activity'].with_user(self.user_employee).with_context(
+            default_res_model_id=self.env['ir.model']._get_id('mail.test.activity'),
+            default_res_id=self.test_record.id,
+        )
+        for activity_type, exp_user, exp_role in [
+            (self.activity_type_no_default, self.user_employee, self.env['res.role']),
+            (self.activity_type_default_user, self.user_employee, self.env['res.role']),
+            (self.activity_type_default_role, self.env['res.users'], self.test_role_1),
+        ]:
+            with self.subTest(activity_type=activity_type.name):
+                form = Form(activity_model.with_context(default_activity_type_id=activity_type.id))
+                self.assertEqual(form.user_id, exp_user)
+                self.assertEqual(form.role_id, exp_role)
+                activity = activity_model.create({'activity_type_id': activity_type.id})
+                self.assertEqual(activity.user_id, exp_user)
+                self.assertEqual(activity.role_id, exp_role)
 
     def test_activity_flow_employee(self):
         with self.with_user('employee'):

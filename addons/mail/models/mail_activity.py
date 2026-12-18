@@ -41,6 +41,15 @@ class MailActivity(models.Model):
         res = super().default_get(fields)
         if 'res_model_id' in fields and res.get('res_model'):
             res['res_model_id'] = self.env['ir.model']._get(res['res_model']).id
+        # assign to the current user by default, see create()
+        # (only when the activity type is a default value, too)
+        if (
+            'user_id' in fields and 'activity_type_id' in fields
+            and not res.get('user_id') and not res.get('role_id')
+        ):
+            activity_type = self.env['mail.activity.type'].browse(res.get('activity_type_id'))
+            if not (activity_type.default_user_id or activity_type.default_role_id):
+                res['user_id'] = self.env.uid
         return res
 
     @api.model
@@ -286,8 +295,6 @@ class MailActivity(models.Model):
         for activity in self:
             if activity.activity_type_id.default_user_id or activity.activity_type_id.default_role_id:
                 activity.user_id = activity.activity_type_id.default_user_id
-            elif not activity.user_id and not activity.role_id:
-                activity.user_id = self.env.user
 
     @api.depends('activity_type_id')
     def _compute_role_id(self):
@@ -340,7 +347,18 @@ class MailActivity(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        activities = super(MailActivity, self).create(vals_list)
+        # assign to the current user by default; this is done here and not in
+        # _compute_user_id, as stored fields are not computed as the current user
+        for vals in vals_list:
+            if 'user_id' in vals or vals.get('role_id'):
+                continue
+            if 'activity_type_id' not in vals:
+                vals['activity_type_id'] = self._default_activity_type().id
+            activity_type = self.env['mail.activity.type'].browse(vals['activity_type_id'])
+            if not (activity_type.default_user_id or activity_type.default_role_id):
+                vals['user_id'] = self.env.uid
+
+        activities = super().create(vals_list)
 
         # find partners related to responsible users, separate readable from unreadable
         if any(user != self.env.user for user in activities.user_id):
