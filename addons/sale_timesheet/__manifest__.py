@@ -3,14 +3,9 @@
 {
     'name': 'Sales Timesheet',
     'category': 'Sales/Sales',
-    'summary': 'Sell based on timesheets',
+    'summary': 'Invoice services based on the time logged in timesheets.',
     'description': """
-Allows to sell timesheets in your sales order
-=============================================
-
-This module set the right product on all timesheet lines
-according to the order/contract you work on. This allows to
-have real delivered quantities in sales orders.
+Links timesheets to sales order items so time logged on projects and tasks is invoiced, at task, project or employee rate.
 """,
     'depends': ['sale_project', 'hr_timesheet'],
     'data': [

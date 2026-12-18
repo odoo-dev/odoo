@@ -2,7 +2,10 @@
 
 {
     'name': "Project Purchase",
-    'summary': "Monitor purchase in project",
+    'description': """
+Adds a project on purchase orders, charges their lines to the project's analytic account and lists them from the project.
+""",
+    'summary': 'Link purchase orders to projects and track purchase costs.',
     'category': 'Services/Project',
     'depends': ['purchase', 'project_account'],
     'demo': [

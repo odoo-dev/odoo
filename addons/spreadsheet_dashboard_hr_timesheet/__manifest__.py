@@ -2,8 +2,10 @@
 {
     'name': "Spreadsheet dashboard for time sheets",
     'category': 'Productivity/Dashboard',
-    'summary': 'Spreadsheet',
-    'description': 'Spreadsheet',
+    'summary': 'Monitor tasks and logged hours in a Project dashboard.',
+    'description': """
+Adds a Project dashboard with tasks by stage, hours logged, time to assign and close tasks, and top assignees and projects.
+""",
     'depends': ['spreadsheet_dashboard', 'hr_timesheet'],
     'data': [
         "data/dashboards.xml",

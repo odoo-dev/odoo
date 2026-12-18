@@ -3,10 +3,10 @@
 {
     'name': 'Website Sale - Project',
     'category': 'Website/Website',
-    'summary': 'Bridge module between website_sale and project',
+    'summary': 'Create a task for each withdrawal request from your online shop.',
     'description': """
-Bridge module between website_sale and project.
-    """,
+Lets you choose a project on the shop's withdrawal request form; each request then creates a task in it.
+""",
     'depends': ['website_sale', 'project'],
     'data': [
         'data/website_sale_project_data.xml',

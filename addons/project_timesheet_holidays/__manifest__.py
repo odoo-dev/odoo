@@ -2,15 +2,11 @@
 
 {
     'name': 'Timesheet when on Time Off',
-    'category': 'Human Resources',
-    'summary': 'Schedule timesheet when on time off',
+    'category': 'Services/Timesheets',
+    'summary': 'Log timesheets automatically for time off and public holidays.',
     'description': """
-Bridge module to integrate leaves in timesheet
-================================================
-
-This module allows to automatically log timesheets when employees are
-on leaves. Project and task can be configured company-wide.
-    """,
+Creates timesheets on a dedicated internal task when time off is validated and for public holidays, and removes them if the time off is canceled.
+""",
     'depends': ['hr_timesheet', 'hr_holidays'],
     'data': [
         'views/res_config_settings_views.xml',

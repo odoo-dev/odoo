@@ -2,10 +2,10 @@
 
 {
     'name': 'Project - Skills',
-    'summary': 'Project skills',
+    'summary': 'Search tasks by the skills of their assignees.',
     'description': """
-        Search project tasks according to the assignees' skills
-    """,
+Adds a Skills filter on tasks, based on the skills of the assignees' employee profiles.
+""",
     'category': 'Services/Project',
     'depends': ['project', 'hr'],
     'auto_install': True,

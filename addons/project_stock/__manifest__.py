@@ -2,7 +2,10 @@
 
 {
     'name': 'Project Stock',
-    'summary': 'Link Stock pickings to Project',
+    'description': """
+Adds a project on transfers and lists a project's receipts and deliveries from the project top bar.
+""",
+    'summary': 'Link transfers to projects.',
     'category': 'Services/Project',
     'depends': ['stock', 'project'],
     'data': [

@@ -4,8 +4,10 @@
     'name': 'Project Mail Plugin',
     'category': 'Services/Project',
     'sequence': 5,
-    'summary': 'Integrate your inbox with projects',
-    'description': "Turn emails received in your mailbox into tasks and log their content as internal notes.",
+    'summary': 'Create tasks from Gmail or Outlook and log emails on them.',
+    'description': """
+Lets the mail plugin search projects and tasks, create a task from an email and log the email on a task.
+""",
     'website': 'https://www.odoo.com/app/project',
     'depends': [
         'project',

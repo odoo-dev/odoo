@@ -2,7 +2,10 @@
 
 {
     'name': "MRP Account Project",
-    'summary': "Monitor MRP account using project",
+    'description': """
+Posts the cost of components and work center time of manufacturing orders as analytic entries on the linked project.
+""",
+    'summary': "Record manufacturing costs on the project's analytic accounts.",
     'category': 'Services/Project',
     'depends': ['mrp_account', 'project_mrp', 'project_stock_account'],
     'data': [

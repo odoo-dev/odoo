@@ -2,7 +2,10 @@
 
 {
     'name': "MRP Project",
-    'summary': "Monitor MRP using project",
+    'description': """
+Adds a project on bills of materials and manufacturing orders, with access to them from the project.
+""",
+    'summary': 'Link bills of materials and manufacturing orders to projects.',
     'category': 'Services/Project',
     'depends': ['mrp', 'project', 'project_stock'],
     'data': [

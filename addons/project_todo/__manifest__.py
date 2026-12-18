@@ -2,8 +2,11 @@
 
 {
     'name': 'To-Do',
+    'description': """
+Provides the To-Do app, a personal list of private tasks organized by stages, which can be converted into project tasks.
+""",
     'category': 'Productivity/To-Do',
-    'summary': 'Organize your work with memos and to-do lists',
+    'summary': 'Organize your personal work with to-dos and turn them into tasks.',
     'sequence': 260,
     'depends': [
         'project',

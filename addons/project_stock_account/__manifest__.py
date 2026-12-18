@@ -2,7 +2,10 @@
 
 {
     'name': 'Project Stock Account',
-    'summary': 'Handle analytics in Stock pickings with Project',
+    'description': """
+Creates analytic entries on the project when its transfers are validated, for operation types with analytic costs enabled.
+""",
+    'summary': 'Record the cost of transferred products on the projects analytic accounts.',
     'category': 'Services/Project',
     'depends': ['stock_account', 'project_stock'],
     'data': [

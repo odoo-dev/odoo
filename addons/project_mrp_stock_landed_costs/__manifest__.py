@@ -2,8 +2,11 @@
 
 {
     'name': 'Project MRP Landed Costs',
-    'summary': 'Technical Bridge',
-    'category': 'Supply Chain/Manufacturing',
+    'description': """
+Applies the project's analytic distribution to the landed cost entries of manufacturing orders linked to a project.
+""",
+    'summary': 'Charge landed costs of manufacturing orders to their project.',
+    'category': 'Services/Project',
     'depends': ['project_mrp_account', 'mrp_landed_costs'],
     'auto_install': True,
     'author': 'Odoo S.A.',

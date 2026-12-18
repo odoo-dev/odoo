@@ -2,11 +2,14 @@
 
 {
     'name': 'Project',
+    'description': """
+Organize work into projects and tasks, follow progress through stages and milestones, and collaborate with colleagues and customers through the portal.
+""",
     'version': '1.4',
     'website': 'https://www.odoo.com/app/project',
     'category': 'Services/Project',
     'sequence': 45,
-    'summary': 'Manage tasks and collaborate on projects',
+    'summary': 'Manage tasks and collaborate on projects.',
     'depends': [
         'analytic',
         'base_setup',
