@@ -37,6 +37,11 @@ class TestUblExportBis3DK(TestUblBis3Common):
             'peppol_eas': '0088',  # GLN
             'peppol_endpoint': '5790000000005',
         })
+        cls.company_bank = cls.env['res.partner.bank'].create({
+            'partner_id': cls.env.company.partner_id.id,
+            'acc_number': 'DK8250514116589944',
+            'allow_out_payment': True,
+        })
         cls.invoice = cls._create_invoice_one_line(product_id=cls.product_a, partner_id=cls.partner_dk, post=True)
 
     def _export_party_legal_entity_company_id(self, invoice, party):
@@ -45,6 +50,11 @@ class TestUblExportBis3DK(TestUblBis3Common):
             f'.//{{*}}{party}/{{*}}Party/{{*}}PartyLegalEntity/{{*}}CompanyID'
         )
         return node, errors
+
+    def _export_payment_means(self, invoice):
+        xml, errors = self.env['account.edi.xml.ubl_bis3']._export_invoice(invoice)
+        nodes = etree.fromstring(xml).findall('./{*}PaymentMeans')
+        return nodes, errors
 
     def test_export_party_legal_entity_cvr(self):
         """ DK-R-014 / DK-R-017: PartyLegalEntity/CompanyID must be the CVR number with schemeID 0184,
@@ -61,3 +71,42 @@ class TestUblExportBis3DK(TestUblBis3Common):
 
         _node, errors = self._export_party_legal_entity_company_id(self.invoice, 'AccountingCustomerParty')
         self.assertIn("partner_dk should have a CVR number in the Company ID field.", errors)
+
+    def test_export_payment_means_valid_dk_bank_account(self):
+        """ The export should contain bank account data in payment means (see DK-R-005 & DK-R-006)"""
+        nodes, errors = self._export_payment_means(self.invoice)
+        self.assertFalse(errors)
+        self.assertEqual(len(nodes), 1)
+        expected_payment_means = """
+        <cac:PaymentMeans
+            xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+            xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+            <cbc:PaymentMeansCode name="Payment to bank account">42</cbc:PaymentMeansCode>
+            <cbc:PaymentID>___ignore___</cbc:PaymentID>
+            <cac:PayeeFinancialAccount>
+                <cbc:ID>4116589944</cbc:ID>
+                <cac:FinancialInstitutionBranch>
+                    <cbc:ID>5051</cbc:ID>
+                </cac:FinancialInstitutionBranch>
+            </cac:PayeeFinancialAccount>
+        </cac:PaymentMeans>
+        """
+        self.assertXmlTreeEqual(nodes[0], self.get_xml_tree_from_string(expected_payment_means))
+
+        # Now test without bank account
+        self.company_bank.unlink()
+        self.invoice.button_draft()
+        self.invoice.partner_bank_id = False
+        self.invoice.action_post()
+        nodes, errors = self._export_payment_means(self.invoice)
+        self.assertFalse(errors)
+        self.assertEqual(len(nodes), 1)
+        expected_payment_means = """
+        <cac:PaymentMeans
+            xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+            xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+            <cbc:PaymentMeansCode name="unknown">1</cbc:PaymentMeansCode>
+            <cbc:PaymentID>___ignore___</cbc:PaymentID>
+        </cac:PaymentMeans>
+        """
+        self.assertXmlTreeEqual(nodes[0], self.get_xml_tree_from_string(expected_payment_means))

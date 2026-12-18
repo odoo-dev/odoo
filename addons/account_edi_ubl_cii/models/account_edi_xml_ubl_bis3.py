@@ -1,7 +1,9 @@
 from odoo import _, api, models
+from odoo.exceptions import ValidationError
 from odoo.tools.misc import str2bool
 from odoo.addons.account_edi_ubl_cii.models.account_edi_common import EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
 from odoo.addons.account_edi_ubl_cii.models.account_edi_xml_ubl_20 import UBL_NAMESPACES
+from odoo.addons.base_iban.models.res_partner_bank import validate_iban
 
 from stdnum.no import mva
 from stdnum.be import vat as be_vat
@@ -743,6 +745,28 @@ class AccountEdiXmlUBLBIS3(models.AbstractModel):
             'base_line': vals['line_vals']['base_line'],
         }
         vals['line_node'].update(self._get_invoice_line_node(sub_vals))
+
+    def _ubl_add_payment_means_nodes(self, vals):
+        # EXTENDS account.edi.ubl_pint_eu
+        super()._ubl_add_payment_means_nodes(vals)
+
+        if self._is_document(vals, 'invoice', 'self_invoice', 'credit_note', 'self_credit_note'):
+            # Only for UBL BIS3 export: check bank accoun and override payment means
+            customer = vals['customer'].commercial_partner_id
+            if customer.country_code == 'DK':
+                bank_account = vals['invoice'].partner_bank_id.sanitized_acc_number or ''
+                if bank_account[:2].upper() == 'DK':
+                    try:
+                        validate_iban(bank_account)
+                    except ValidationError:
+                        return
+                    for node in vals['document_node']['cac:PaymentMeans']:
+                        node['cbc:PaymentMeansCode']['_text'] = 42
+                        node['cbc:PaymentMeansCode']['name'] = "Payment to bank account"
+                        node['cac:PayeeFinancialAccount'] = {
+                            'cbc:ID': {'_text': bank_account[8::]},
+                            'cac:FinancialInstitutionBranch': {'cbc:ID': {'_text': bank_account[4:8]}}
+                        }
 
     def _ubl_add_credit_note_line_node(self, vals):
         # OVERRIDE. For retro-compatbility, ensure '_get_invoice_line_node' is called.
