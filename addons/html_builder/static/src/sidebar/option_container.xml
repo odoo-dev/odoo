@@ -37,7 +37,7 @@
                             t-att-title="button.title" t-att-aria-label="button.title"
                             t-on-click="() => button.handler(this.props.editingElement)"/>
                 </t>
-                <t t-if="this.props.isClonable || this.props.cloneDisabledReason">
+                <t t-if="this.dependencies.clone.cloneElement and (this.props.isClonable || this.props.cloneDisabledReason)">
                     <!-- Disabled buttons do not display their title -->
                     <span t-att-title="this.props.cloneDisabledReason" t-att-aria-label="this.props.cloneDisabledReason">
 	                    <button class="fa fa-fw fa-clone oe_snippet_clone o-hb-btn btn btn-success-color-hover"
@@ -47,7 +47,7 @@
 	                            t-on-click="this.cloneElement"/>
 	                </span>
                 </t>
-                <t t-if="this.props.isRemovable || this.props.removeDisabledReason">
+                <t t-if="this.dependencies.remove.removeElement and (this.props.isRemovable || this.props.removeDisabledReason)">
                     <!-- Disabled buttons do not display their title -->
                     <span t-att-title="this.props.removeDisabledReason" t-att-aria-label="this.props.removeDisabledReason">
 	                    <button class="fa fa-fw fa-trash oe_snippet_remove o-hb-btn btn btn-danger-color-hover"
