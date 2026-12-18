@@ -3206,7 +3206,7 @@ class BaseModel(metaclass=MetaModel):
                 self.sudo().fetch(field_names)
             else:
                 # avoid cache pollution
-                forbidden.invalidate_recordset([f.name for f in fields_to_fetch])
+                forbidden.invalidate_recordset([f.name for f in fields_to_fetch], inverses=False)
                 domain = self._access_domain('read')
                 raise forbidden._make_access_error_message('read', domain)  # noqa: EM101
 
@@ -6582,7 +6582,7 @@ class BaseModel(metaclass=MetaModel):
         self.env.transaction.invalidate_access_cache(self._name)
 
     @api.private
-    def invalidate_recordset(self, fnames: Collection[str] | None = None, flush: bool = True) -> None:
+    def invalidate_recordset(self, fnames: Collection[str] | None = None, flush: bool = True, *, inverses: bool = True) -> None:
         """ Invalidate the cache of the records in ``self``, when the cached
         values no longer correspond to the database values.  If the parameter
         is given, only the given fields on ``self`` are invalidated from cache.
@@ -6591,6 +6591,12 @@ class BaseModel(metaclass=MetaModel):
         :param flush: whether pending updates should be flushed before invalidation.
             It is ``True`` by default, which ensures cache consistency.
             Do not use this parameter unless you know what you are doing.
+        :param inverses: whether to also invalidate the inverse fields of the
+            given fields.  Pass ``False`` when the database has not changed and
+            only the values of ``self`` must be dropped from the cache (e.g.,
+            values read for records that turned out to be forbidden): the
+            inverse fields are then still consistent, and invalidating them
+            would discard the values of new records, which cannot be fetched.
         """
         if not self._ids:  # Avoid invalidating field_inverses for no reason
             return
@@ -6606,7 +6612,7 @@ class BaseModel(metaclass=MetaModel):
         env = self.env
         for field in fields:
             field._invalidate_cache(env, self._ids)
-            if field.type == 'one2many':
+            if not inverses or field.type == 'one2many':
                 # skip invalidation of inverse for o2m fields
                 # (o2m is "computed" from m2o)
                 continue

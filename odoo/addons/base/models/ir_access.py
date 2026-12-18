@@ -484,8 +484,9 @@ class IrAccess(models.Model):
         else:
             message = f"{operation_error}\n{failing_model}\n\n{resolution_info}"
 
-        # clean up the cache of records prefetched with display_name above
-        records.invalidate_recordset()
+        # clean up the cache of records prefetched with display_name above;
+        # keep the inverse fields, as nothing has changed in database
+        records.invalidate_recordset(inverses=False)
 
         exception = AccessError(message)
         if context:

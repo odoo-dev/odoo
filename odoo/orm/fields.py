@@ -1975,7 +1975,7 @@ class Field[T, C]:
                             raise
                         if recs is recs0:  # first iteration only
                             recs = recs.exists()._filtered_access('read')
-                            (recs0 - recs).invalidate_recordset()
+                            (recs0 - recs).invalidate_recordset(inverses=False)
                             if record not in recs:
                                 raise
                             if len(recs0) == len(recs):
