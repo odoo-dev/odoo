@@ -272,7 +272,8 @@ class MicrosoftSync(models.AbstractModel):
         Update Odoo events from Outlook recurrence and events.
         """
         # get the list of events to update ...
-        events_to_update = events.filter(lambda e: e.seriesMasterId == self.microsoft_id)
+        # The ids of the series in the mailbox being synced, which can differ from the stored ones.
+        events_to_update = events.filter(lambda e: e.seriesMasterId == recurrence.id)
         if self.end_type in ['count', 'forever']:
             events_to_update = list(events_to_update)[:MAX_RECURRENT_EVENT]
 
@@ -372,6 +373,9 @@ class MicrosoftSync(models.AbstractModel):
                     update_time_diff = ms_event_updated_time - odoo_event_updated_time
                     old_event_update_condition = odoo_event._check_old_event_update_required(int(lower_bound_day_range), update_time_diff)
 
+                # After the dates are read, as this write changes the write date of the record.
+                odoo_event._set_organizer_microsoft_ids(mevent)
+
                 if ms_event_updated_time >= odoo_event_updated_time and old_event_update_condition:
                     vals = dict(odoo_event._microsoft_to_odoo_values(mevent), need_sync_m=False)
                     odoo_event.with_context(dont_notify=True)._write_from_microsoft(mevent, vals)
@@ -384,6 +388,20 @@ class MicrosoftSync(models.AbstractModel):
                         synced_events |= odoo_event
 
         return synced_events, synced_recurrences
+
+    def _set_organizer_microsoft_ids(self, microsoft_event):
+        """
+        Each Outlook mailbox has its own ids for a meeting, and Outlook only applies a change sent with the
+        organizer's token on the organizer's ids. When an attendee synced the meeting first, the record holds
+        the attendee's ids: replace them with the organizer's once the organizer's sync reads the meeting.
+        """
+        self.ensure_one()
+        if not microsoft_event.isOrganizer or self.microsoft_id == microsoft_event.id:
+            return
+        values = {'microsoft_id': microsoft_event.id}
+        if 'microsoft_recurrence_master_id' in self._fields and microsoft_event.seriesMasterId:
+            values['microsoft_recurrence_master_id'] = microsoft_event.seriesMasterId
+        self.with_context(dont_notify=True).write(values)
 
     def _check_old_event_update_required(self, lower_bound_day_range, update_time_diff):
         """
@@ -430,6 +448,12 @@ class MicrosoftSync(models.AbstractModel):
             if token:
                 self._ensure_attendees_have_email()
                 res = microsoft_service.patch(event_id, values, token=token, timeout=timeout)
+                if not res:
+                    # Any error answer, e.g. 404 when the id belongs to another mailbox than the sender's.
+                    _logger.warning(
+                        "Outlook did not update event %s (Outlook id %s) sent with the account of %s",
+                        self.ids, event_id, sender_user.login,
+                    )
                 self.with_context(dont_notify=True).write({
                     'need_sync_m': not res,
                 })
