@@ -13,7 +13,7 @@ class PurchaseRequisition(models.Model):
             self.env['stock.warehouse']._warehouse_redirect_warning()
         return picking_type
 
-    warehouse_id = fields.Many2one('stock.warehouse', string='Warehouse', domain="[('company_id', '=', company_id)]")
+    warehouse_id = fields.Many2one('stock.warehouse', string='Warehouse', check_company=True)
     picking_type_id = fields.Many2one(
         'stock.picking.type', 'Operation Type', required=True, default=_default_picking_type_id,
         domain="['|',('warehouse_id', '=', False), ('warehouse_id.company_id', '=', company_id)]")
