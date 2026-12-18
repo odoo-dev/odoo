@@ -1,5 +1,5 @@
 from odoo.exceptions import UserError
-from odoo.fields import Command, Date
+from odoo.fields import Command, Date, Datetime
 from odoo.tools import float_is_zero, mute_logger
 from odoo.tests import Form, tagged
 from odoo.addons.stock_account.tests.common import TestStockValuationCommon
@@ -173,7 +173,7 @@ class TestAngloSaxonValuationPurchaseMRP(TestStockValuationCommon):
 
         # Setup Currency
         usd = self.env.ref('base.USD')
-        self._use_multi_currencies(rates=[(Date.subtract(Date.today(), days=1), 2)])
+        self._use_multi_currencies(rates=[(Datetime.today(), 2)])
         eur = self.other_currency
         self.env['res.currency.rate'].create({
             'name': Date.subtract(Date.today(), days=1),
