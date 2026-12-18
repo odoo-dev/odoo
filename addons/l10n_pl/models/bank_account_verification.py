@@ -184,21 +184,23 @@ class BankAccountVerification(models.Model):
 
         # IAP supports 500 combinations per request
         for combinations in split_every(500, to_check):
-            response = False
+            """response = False
             try:
                 response = self._make_request(list(combinations))
                 response_content = self._handle_response(response)
-            except (requests.RequestException, ValueError, json.decoder.JSONDecodeError) as e:
-                status, error_message = self._handle_error(response, e)
+            except (requests.RequestException, ValueError, json.decoder.JSONDecodeError) as e:"""
+            res = self._make_request(list(combinations))
+            if res['error']:
                 _logger.warning("Error while making request with combinations %s, and date %s", combinations, date)
-                _logger.warning(error_message)
+                _logger.warning(res['message'])
                 vals_list += self._get_creation_vals(
-                    status,
+                    res['status'],
                     partner_banks=[bank for combination in combinations for bank in to_check[combination]],
                     # pending verifications are not dated, they will be checked again later
-                    date=date if status == 'error' else False,
+                    date=date if res['status'] == 'error' else False,
                 )
             else:
+                response_content = res['content']
                 iap_date = fields.Date.from_string(response_content['validity_date'])
                 key2previous_verifs = dict()
                 if iap_date != date:
@@ -248,15 +250,32 @@ class BankAccountVerification(models.Model):
         """Send request to IAP and returns the response"""
         db_uuid = self.env['ir.config_parameter'].sudo().get_str('database.uuid')
         url = 'https://iap-services.odoo.com/api/l10n_pl_edi/1/check_vat'
-        return requests.post(url, json={'db_uuid': db_uuid, 'combinations': combinations}, timeout=20)
+        response = False
+        try:
+            response = requests.post(url, json={'db_uuid': db_uuid, 'combinations': combinations}, timeout=20)
+            response.raise_for_status()
+        except requests.exceptions.ConnectionError:
+            return {'error': True, 'message': "Cannot reach IAP server", 'status': 'pending'}
+        except requests.RequestException as e:
+            if response in [False, None]:
+                return {'error': True, 'message': str(e), 'status': 'error'}
+            try:
+                content = json.loads(response.content.decode())
+                code = content.get('code', 'bad_arg')
+                msg = content.get('message', "Unknown error")
+                return {'error': True, 'message': msg, 'status': 'pending' if code == 'try_again' else 'error'}
+            except (json.decoder.JSONDecodeError, AttributeError) as err:
+                return {'error': True, 'message': str(err), 'status': 'error'}
 
-    @api.model
+        return {'error': False, 'content': response.json()}
+
+    """@api.model
     def _handle_response(self, response):
-        """
+        """"""
         Handle response given by the API
         :param response: The response received by the API
         :return: Response content or raise an error
-        """
+        """"""
         if response.status_code == 200:
             return response.json()
 
@@ -275,6 +294,7 @@ class BankAccountVerification(models.Model):
             return 'pending' if code == 'try_again' else 'error', msg
         except (json.decoder.JSONDecodeError, AttributeError):
             return 'error', str(err)
+    """
 
     def _get_creation_vals(self, status, partner_banks=[], partner_ids=[], date=False, digest=False):
         """
