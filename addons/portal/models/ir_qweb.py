@@ -23,3 +23,9 @@ class IrQweb(models.AbstractModel):
                 values.setdefault(key, irQweb.env.context[key])
 
         return irQweb
+
+    def _get_template_render_cache(self, name):
+        # the user's name and a CSRF token: never in the cache of a rendered template
+        if name == 'portal.user_dropdown':
+            return False
+        return super()._get_template_render_cache(name)

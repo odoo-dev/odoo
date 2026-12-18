@@ -417,6 +417,10 @@ class WebsiteSlides(WebsiteProfile):
             # What we really want to avoid is combinatorial explosions
             return request.redirect('/slides', code=301)
 
+        # cached for the public user, see website_slides.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_slides.courses_home'):
+            return response
+
         render_values = self.slides_channel_values(
             slide_category=slide_category, slug_tags=slug_tags, my=my, page=page, **post)
         if page > 1 and not render_values['channels']:
@@ -584,6 +588,10 @@ class WebsiteSlides(WebsiteProfile):
                 return self._redirect_to_slides_main('no_channel')
         if not channel.has_access('read'):
             return self._redirect_to_slides_main('no_rights')
+
+        # cached for the public user, see website_slides.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_slides.course_main'):
+            return response
 
         if category_id and not category:
             category = channel.slide_category_ids.filtered(lambda category: category.id == category_id)
@@ -1006,6 +1014,10 @@ class WebsiteSlides(WebsiteProfile):
         else:
             self._set_viewed_slide(slide)
             next_category_to_open = False
+
+        # cached for the public user, see website_slides.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_slides.slide_main'):
+            return response
 
         values = self._get_slide_detail(slide)
         # quiz-specific: update with karma and quiz information

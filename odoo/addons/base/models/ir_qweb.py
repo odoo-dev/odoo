@@ -358,6 +358,7 @@ import glob
 import hashlib
 import io
 import logging
+import marshal
 import math
 import pprint
 import re
@@ -385,7 +386,7 @@ from typing import NamedTuple, Literal
 from types import FunctionType
 from urllib.parse import quote_plus, unquote_plus
 
-from odoo import api, models, tools
+from odoo import api, models, modules, tools
 from odoo.modules import Manifest
 from odoo.modules.registry import _REGISTRY_CACHES
 from odoo.tools import BinaryValue, config, safe_eval, OrderedSet, frozendict, json
@@ -426,6 +427,17 @@ _TEMPLATE_ERRORS = {
         if isinstance(cls, type) and issubclass(cls, UserError)
     },
 }
+# the rendered templates expire after this time (seconds), even if nothing
+# invalidates them (see IrQweb._get_render_cache_key)
+RENDER_CACHE_TIMEOUT = 3600
+# the content of the cache is not up to date: off in the tests, unless they
+# patch this to test it
+RENDER_CACHE_IN_TESTS = False
+
+
+class RenderCacheUnshareable(Exception):
+    """ The values of a dynamic template cannot be kept in the cache of the
+    rendered template that calls it. """
 
 
 # QWeb token usefull for generate expression used in `_compile_expr_tokens` method
@@ -768,6 +780,8 @@ class IrQweb(models.AbstractModel):
             # List of generated and/or used functions, used for optimal performance
             'qweb_loaded_functions': {},
             'qweb_loaded_options': {},
+            # {view_ref: cache policy of the template}, see _get_render_cache_policy
+            'qweb_render_cache_policy': {},
             # List of codes generated during compilation. It is mainly used for debugging and displaying error messages.
             'qweb_loaded_codes': {},
         }
@@ -775,9 +789,14 @@ class IrQweb(models.AbstractModel):
         iterator = irQweb._render_iterall(template, None, values, root_values, process)
         return Markup(''.join(iterator))
 
-    def _render_iterall(self, view_ref, method, values, root_values, process, directive='render') -> Iterator[str]:
+    def _render_iterall(self, view_ref, method, values, root_values, process, directive='render', _capture=False) -> Iterator[str]:
         """ Iterate over the generator method.
             Generator elements are a str
+
+            With ``_capture``, the rendering is the one kept in the cache of
+            rendered templates (see :meth:`_get_rendered_cache`): the calls of
+            the dynamic templates are not rendered, the iterator yields their
+            parameters as tuples (see :meth:`_get_render_cache_hole`).
         """
 
         loaded_functions = process['qweb_loaded_functions']
@@ -827,9 +846,41 @@ class IrQweb(models.AbstractModel):
                     values = frame.values
                     irQweb = frame.irQweb
 
+                    # the cache policy of the called template, see _get_template_render_cache
+                    name, policy = None, None
+                    if params.method is None:
+                        name, policy = irQweb._get_render_cache_policy(params.view_ref, process)
+                        if _capture and policy is False:
+                            # dynamic: rendered when the cached template is
+                            yield irQweb._get_render_cache_hole(params)
+                            continue
+
                     # Use the current directive context
                     if params.context:
                         irQweb = irQweb.with_context(**params.context)
+
+                    # Apply a new scope if needed
+                    if params.scope:
+                        if params.scope == 'root':
+                            values = root_values
+                        values = values.copy()
+
+                    # Update values with default values
+                    if params.values:
+                        values.update(params.values)
+
+                    if (
+                        policy and not _capture
+                        and (cache_key := irQweb._get_render_cache_key(name, values)) is not None
+                        and (items := irQweb._get_rendered_cache(
+                            params.view_ref, cache_key,
+                            _values=values, _root_values=root_values, _process=process, _directive=params.directive,
+                        )) is not None
+                    ):
+                        # the rendered template, whose dynamic templates are rendered now
+                        iterator = irQweb._render_cache_iterator(items, root_values)
+                        stack.append(QwebStackFrame(params, irQweb, iterator, values, None))
+                        break
 
                     render_template = loaded_functions.get(params.method)
 
@@ -851,16 +902,6 @@ class IrQweb(models.AbstractModel):
                     else:
                         options = loaded_options[params.view_ref]
 
-                    # Apply a new scope if needed
-                    if params.scope:
-                        if params.scope == 'root':
-                            values = root_values
-                        values = values.copy()
-
-                    # Update values with default values
-                    if params.values:
-                        values.update(params.values)
-
                     iterator = iter([])
                     try:
                         # Create the iterator from the template
@@ -876,7 +917,7 @@ class IrQweb(models.AbstractModel):
                 else:
                     stack.pop()
 
-        except (TransactionRollbackError, ReadOnlySqlTransaction):
+        except (TransactionRollbackError, ReadOnlySqlTransaction, RenderCacheUnshareable):
             raise
 
         except Exception as error:
@@ -1020,6 +1061,143 @@ class IrQweb(models.AbstractModel):
 
     def _get_template_info(self, template):
         return self.env['ir.ui.view']._get_cached_template_info(template)
+
+    # ------------------------------------------------------
+    # cache of the rendered templates
+    # ------------------------------------------------------
+
+    def _get_template_render_cache(self, name: str) -> bool | None:
+        """ The cache policy of the template ``name`` (its xmlid or key):
+
+        * ``True``: the rendering is kept in the cache, the calls of the dynamic
+          templates excepted (they are rendered with the cached content);
+        * ``False``: dynamic, never kept in the cache: when a cached template
+          calls it, it gets the root values of the rendering and the values of
+          its ``t-call`` only (like ``t-nocache`` did), not the local ones;
+        * ``None``: like its caller.
+
+        The cached content may not be up to date (see :meth:`_get_render_cache_key`).
+        """
+        return None
+
+    def _get_render_cache_policy(self, view_ref, process) -> tuple[str | None, bool | None]:
+        """ The name and the cache policy of the template ``view_ref``, by rendering. """
+        policies = process.get('qweb_render_cache_policy')
+        if policies is None or not isinstance(view_ref, (int, str)):
+            return None, None
+        if modules.module.current_test and not RENDER_CACHE_IN_TESTS:
+            return None, None
+        try:
+            return policies[view_ref]
+        except KeyError:
+            pass
+        if isinstance(view_ref, str):
+            name = view_ref
+        else:
+            # without query: a template whose info is not cached yet is rendered
+            View = self.env['ir.ui.view']
+            info = View._get_cached_template_info.__cache__.get_value(View, view_ref)
+            if info is None:
+                return None, None
+            name = info['key']
+        policy = self._get_template_render_cache(name) if name else None
+        policies[view_ref] = name, policy
+        return name, policy
+
+    def _get_render_cache_key(self, name: str, values: dict) -> tuple | None:
+        """ The key of the rendering of the cached template ``name`` (its xmlid
+        or key), with the given values, besides the template; ``None`` to not
+        use the cache. The key
+        does not depend on the values: the cached content is the rendering of
+        whoever rendered it first, with the same key, within the hour. """
+        if 'xml' in tools.config['dev_mode']:
+            return None
+        user = self.env.user
+        return (
+            int(time.time() // RENDER_CACHE_TIMEOUT),  # expiration
+            # the profiler changes the compiled code, not its rendering
+            tuple(self.env.context.get(k) or False for k in self._get_template_cache_keys() if k != 'profile'),
+            self.env.company.id,
+            tuple(sorted(user._get_group_ids())) if user else (),
+        )
+
+    @api.ormcache('view_ref', 'cache_key', cache='templates.rendered')
+    def _get_rendered_cache(self, view_ref, cache_key, *, _values=None, _root_values=None, _process=None, _directive='render'):
+        """ The rendering of the template ``view_ref`` with ``_values``, as a
+        tuple of strings and calls of dynamic templates (see
+        :meth:`_get_render_cache_hole`); ``None`` if a dynamic template is
+        called with values that cannot be kept. """
+        result = []
+        strings = []
+        try:
+            for item in self._render_iterall(view_ref, None, _values, _root_values, _process, _directive, _capture=True):
+                if isinstance(item, str):
+                    strings.append(item)
+                else:
+                    if strings:
+                        result.append(''.join(strings))
+                        strings = []
+                    result.append(item)
+        except RenderCacheUnshareable as e:
+            _logger.debug("rendering of %r not cached: %s", view_ref, e)
+            return None
+        if strings:
+            result.append(''.join(strings))  # a str, not a Markup: marshallable
+        return tuple(result)
+
+    def _get_render_cache_hole(self, params: QwebCallParameters) -> tuple:
+        """ The marshallable call of a dynamic template by a cached one: the
+        template, the directive, the context and the values of the call. """
+        return (
+            params.view_ref,
+            params.directive,
+            self._dump_render_cache_values(params.context),
+            self._dump_render_cache_values(params.values),
+        )
+
+    def _render_cache_iterator(self, items: tuple, root_values) -> Iterator[str | QwebCallParameters]:
+        """ The content of a cached template, with the calls of its dynamic
+        templates, with the root values. """
+        for item in items:
+            if isinstance(item, str):
+                yield item
+            else:
+                view_ref, directive, context, values = item
+                yield QwebCallParameters(
+                    self._load_render_cache_values(context), view_ref, None,
+                    self._load_render_cache_values(values), root_values, 'root', directive, None,
+                )
+
+    def _dump_render_cache_values(self, values: dict | None) -> tuple:
+        """ ``values`` as marshallable ``(name, kind, value)``, or raise
+        :class:`RenderCacheUnshareable`. """
+        result = []
+        for name, value in (values or {}).items():
+            if isinstance(value, (Markup, QwebContent)):
+                # the content of a t-call is the one of the cached caller
+                result.append((name, 'markup', str(value)))
+            elif isinstance(value, models.BaseModel):
+                if not all(isinstance(id_, int) for id_ in value._ids):
+                    raise RenderCacheUnshareable(f"new records in {name!r}")
+                result.append((name, 'records', (value._name, value._ids)))
+            else:
+                try:
+                    marshal.dumps(value)
+                except ValueError:
+                    raise RenderCacheUnshareable(f"the value of {name!r} is not marshallable: {value!r}") from None
+                result.append((name, 'value', value))
+        return tuple(result)
+
+    def _load_render_cache_values(self, values: tuple) -> dict:
+        """ Reverse of :meth:`_dump_render_cache_values`. """
+        result = {}
+        for name, kind, value in values:
+            if kind == 'markup':
+                value = Markup(value)
+            elif kind == 'records':
+                value = self.env[value[0]].browse(value[1])
+            result[name] = value
+        return result
 
     def _compile(self, template):
         ref = None

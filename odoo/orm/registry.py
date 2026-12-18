@@ -59,6 +59,7 @@ _REGISTRY_CACHES = {
     'templates': 1024,
     'templates.unshare': 64,
     'templates.code': 1024,  # code by version of the template, see ir.qweb
+    'templates.rendered': 128,  # rendered templates, see ir.qweb; not invalidated by 'default'
     'groups': 64,  # see res.groups
 }
 _REGISTRY_SHM_CACHES = {
@@ -66,17 +67,18 @@ _REGISTRY_SHM_CACHES = {
     'stable': 0,
     'templates': 64,
     'templates.code': 64,
+    'templates.rendered': 64,
 }
 
 # cache invalidation dependencies, as follows:
 # { 'cache_key': ('cache_container_1', 'cache_container_3', ...) }
 _CACHES_BY_KEY = {
-    'default': ('default',),
-    'assets': ('assets',),
-    'stable': ('stable', 'default', 'templates.code'),
-    'templates': ('templates', 'templates.unshare'),
-    'routing': ('routing', 'routing.rewrites'),
-    'groups': ('groups', 'default', 'templates'),  # The processing of groups is saved in the view
+    'default': ('default', ),
+    'assets': ('assets', 'templates.rendered'),
+    'stable': ('stable', 'default', 'templates.code', 'templates.rendered'),
+    'templates': ('templates', 'templates.unshare', 'templates.rendered'),
+    'routing': ('routing', 'routing.rewrites', 'templates.rendered'),
+    'groups': ('groups', 'default', 'templates', 'templates.rendered'),  # The processing of groups is saved in the view
 }
 
 _REPLICA_RETRY_TIME = 20 * 60  # 20 minutes

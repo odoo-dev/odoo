@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import itertools
+import time
 import markupsafe
 
 from lxml import etree
@@ -8,7 +9,7 @@ from unittest.mock import patch
 
 from odoo.tests.common import BaseCase, TransactionCase
 from odoo.addons.base.tests.common import TransactionCaseWithUserDemo
-from odoo.addons.base.models.ir_qweb import QWebError, render as mock_render
+from odoo.addons.base.models.ir_qweb import IrQweb, QWebError, render as mock_render
 from odoo.tools import file_open, misc, mute_logger
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.exceptions import UserError, MissingError
@@ -2471,6 +2472,92 @@ class TestQWebBasic(TransactionCase):
 
         rendered = self.env['ir.qweb']._render(view.id)
         self.assertEqual(str(rendered), result)
+
+
+class TestQWebRenderCache(TransactionCase):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['ir.ui.view'].create([{
+            'name': 'cached',
+            'type': 'qweb',
+            'key': 'base.test_render_cached',
+            'arch': """<t t-name="base.test_render_cached"><div>
+                <t t-out="label"/>
+                <t t-set="local" t-value="'local'"/>
+                <t t-call="base.test_render_dynamic" color="color" partner="partner"/>
+                <t t-call="base.test_render_static"/>
+            </div></t>""",
+        }, {
+            'name': 'dynamic',
+            'type': 'qweb',
+            'key': 'base.test_render_dynamic',
+            'arch': """<t t-name="base.test_render_dynamic"><span t-out="label"/>|<t t-out="color"/>|<t t-out="partner.name"/>|<t t-out="local"/></t>""",
+        }, {
+            'name': 'static',
+            'type': 'qweb',
+            'key': 'base.test_render_static',
+            'arch': """<t t-name="base.test_render_static"><p t-out="label"/><t t-out="local"/></t>""",
+        }])
+        cls.partner_a, cls.partner_b = cls.env['res.partner'].create([{'name': 'PA'}, {'name': 'PB'}])
+
+    def setUp(self):
+        super().setUp()
+        policies = {'base.test_render_cached': True, 'base.test_render_dynamic': False}
+        self.startPatcher(patch('odoo.addons.base.models.ir_qweb.RENDER_CACHE_IN_TESTS', True))
+        self.startPatcher(patch.object(
+            IrQweb, '_get_template_render_cache', lambda self, name: policies.get(name),
+        ))
+
+    def render(self, label, color, partner, **values):
+        html = self.env['ir.qweb']._render('base.test_render_cached', {
+            'label': label, 'color': color, 'partner': partner, **values,
+        })
+        return ''.join(str(html).split())
+
+    def test_render_cache(self):
+        # the dynamic template gets the root values and the values of its call, not the local ones
+        self.assertEqual(self.render('A', 'red', self.partner_a), '<div>A<span>A</span>|red|PA|<p>A</p>local</div>')
+        # the cached content is the first rendering, with the values of the
+        # calls of the dynamic template; their records are read again
+        self.partner_a.name = 'PA2'
+        self.assertEqual(self.render('B', 'blue', self.partner_b), '<div>A<span>B</span>|red|PA2|<p>A</p>local</div>')
+
+        # invalidation
+        self.env.transaction.invalidate_ormcache('templates')
+        self.assertEqual(self.render('B', 'blue', self.partner_b), '<div>B<span>B</span>|blue|PB|<p>B</p>local</div>')
+        self.assertEqual(self.render('C', 'green', self.partner_a), '<div>B<span>C</span>|blue|PB|<p>B</p>local</div>')
+
+        # not invalidated by the other caches
+        self.env.transaction.invalidate_ormcache()
+        self.assertEqual(self.render('C', 'green', self.partner_a), '<div>B<span>C</span>|blue|PB|<p>B</p>local</div>')
+
+        # expiration
+        later = time.time() + 3600
+        with patch('odoo.addons.base.models.ir_qweb.time.time', return_value=later):
+            self.assertEqual(self.render('C', 'green', self.partner_a), '<div>C<span>C</span>|green|PA2|<p>C</p>local</div>')
+
+        # the key: another language
+        self.env['res.lang']._activate_lang('fr_FR')
+        html = self.env['ir.qweb'].with_context(lang='fr_FR')._render('base.test_render_cached', {
+            'label': 'D', 'color': 'green', 'partner': self.partner_a,
+        })
+        self.assertEqual(''.join(str(html).split()), '<div>D<span>D</span>|green|PA2|<p>D</p>local</div>')
+
+    def test_render_cache_unshareable(self):
+        # a value of the dynamic template that cannot be kept: not cached, a
+        # normal rendering (the dynamic template gets the local values)
+        color = type('Color', (), {'__str__': lambda self: 'red'})()
+        self.assertEqual(self.render('A', color, self.partner_a), '<div>A<span>A</span>|red|PA|local<p>A</p>local</div>')
+        self.assertEqual(self.render('B', 'blue', self.partner_b), '<div>B<span>B</span>|blue|PB|local<p>B</p>local</div>')
+
+    def test_render_cache_policy_none(self):
+        # the static template alone is not cached
+        html = self.env['ir.qweb']._render('base.test_render_static', {'label': 'A', 'local': 'x'})
+        self.assertEqual(''.join(str(html).split()), '<p>A</p>x')
+        html = self.env['ir.qweb']._render('base.test_render_static', {'label': 'B', 'local': 'y'})
+        self.assertEqual(''.join(str(html).split()), '<p>B</p>y')
 
 
 class TestQwebPerformance(TransactionCaseWithUserDemo):

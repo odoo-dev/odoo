@@ -32,7 +32,7 @@ For more information, please visit: https://developer.mozilla.org/en-US/docs/Web
                 document.body.append(pre);
             }
             var odoo = {
-                csrf_token: "<t t-out="request.csrf_token(None)"/>",
+                csrf_token: "<t t-call="web.layout_csrf_token"/>",
                 debug: "<t t-out="debug"/>",
             };
         </script>
@@ -43,6 +43,11 @@ For more information, please visit: https://developer.mozilla.org/en-US/docs/Web
     </body>
 </html>
     </template>
+
+    <!-- dynamic: never in the cache of the rendered templates (see ir.qweb) -->
+    <template id="web.layout_csrf_token" name="CSRF Token"><t t-out="request.csrf_token(None)"/></template>
+    <template id="web.csrf_token_input" name="CSRF Token Input"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/></template>
+    <template id="web.frontend_session_info" name="Frontend Session Info"><t t-out="json.dumps({**env['ir.http'].get_frontend_session_info(), **(extra_session_info or {})})"/></template>
 
     <template id="web.frontend_layout" name="Frontend Layout" inherit_id="web.layout" primary="True">
       <xpath expr="//head/meta[last()]" position="after">
@@ -55,7 +60,7 @@ For more information, please visit: https://developer.mozilla.org/en-US/docs/Web
       </xpath>
       <xpath expr="//head/script[@id='web.layout.odooscript']" position="after">
         <script type="text/javascript">
-            odoo.__session_info__ = <t t-out="json.dumps({**env['ir.http'].get_frontend_session_info(), **(extra_session_info or {})})"/>;
+            odoo.__session_info__ = <t t-call="web.frontend_session_info"/>;
             if (!/(^|;\s)tz=/.test(document.cookie)) {
                 const userTZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
                 document.cookie = `tz=${userTZ}; path=/`;

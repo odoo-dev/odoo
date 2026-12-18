@@ -57,6 +57,10 @@ class WebsiteEventController(http.Controller):
             # TODO: remove in a few stable versions (v19?), including the "prevent_redirect" param in templates
             return request.redirect('/event', code=301)
 
+        # cached for the public user, see website_event.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_event.index'):
+            return response
+
         Event = request.env['event.event']
         SudoEventType = request.env['event.type'].sudo()
 
@@ -214,6 +218,9 @@ class WebsiteEventController(http.Controller):
         try:
             # Every event page view should have its own SEO.
             page = view.key if view else page
+            # cached for the public user, see website_event.models.ir_qweb
+            if response := self.env.website._render_from_cache(page):
+                return response
             values['seo_object'] = self.env['ir.ui.view'].with_context(website_id=self.env.website.id)._get_template_view(page).sudo()
             values['main_object'] = event
             values['structured_data'] = event._render_jsonld(is_detail_page=True)
@@ -253,6 +260,9 @@ class WebsiteEventController(http.Controller):
 
     @http.route(['''/event/<model("event.event"):event>/register'''], type='http', auth="public", website=True, sitemap=False, replica=True)
     def event_register(self, event, **post):
+        # cached for the public user, see website_event.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_event.event_description_full'):
+            return response
         values = self._prepare_event_register_values(event, **post)
         return request.render("website_event.event_description_full", values)
 

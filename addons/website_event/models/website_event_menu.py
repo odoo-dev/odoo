@@ -4,6 +4,7 @@
 from datetime import datetime
 
 from odoo import api, fields, models
+from odoo.tools import SQL
 
 
 class WebsiteEventMenu(models.Model):
@@ -21,6 +22,26 @@ class WebsiteEventMenu(models.Model):
          ('register', 'Practical'),
          ('other', 'Other'),
         ], string="Menu Type", required=True)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        menus = super().create(vals_list)
+        self.env.transaction.invalidate_ormcache('templates')  # see _get_menu_view_keys
+        return menus
+
+    def write(self, vals):
+        if 'view_id' in vals:
+            self.env.transaction.invalidate_ormcache('templates')  # see _get_menu_view_keys
+        return super().write(vals)
+
+    @api.model
+    @api.ormcache(cache='templates')
+    def _get_menu_view_keys(self) -> frozenset[str]:
+        """ The keys of the views of the event pages: their rendering is cached, see ir.qweb. """
+        rows = self.env.execute_query(SQL(
+            "SELECT DISTINCT v.key FROM website_event_menu m JOIN ir_ui_view v ON v.id = m.view_id WHERE v.key IS NOT NULL",
+        ))
+        return frozenset(key for key, in rows)
 
     def copy(self, default=None):
         new_menus = super().copy(default=default)

@@ -244,7 +244,7 @@ class TestOrmCacheSignaling(BaseCase):
             transaction.reset()
         self.assertEqual(
             logs.output,
-            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets']"],
+            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets', 'templates.rendered']"],
         )
 
     def test_signaling_01_multiple(self):
@@ -282,7 +282,7 @@ class TestOrmCacheSignaling(BaseCase):
             transaction.reset()
         self.assertEqual(
             logs.output,
-            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets', 'default']"],
+            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets', 'default', 'templates.rendered']"],
         )
 
 

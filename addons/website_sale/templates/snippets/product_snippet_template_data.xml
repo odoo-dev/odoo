@@ -139,6 +139,7 @@
                                     t-if="not data.get('_latest_viewed')"
                                     t-call="website_sale.wishlist_button"
                                     product="product_template"
+                                    product_variant="product_variant"
                                 />
                             </div>
                         </div>

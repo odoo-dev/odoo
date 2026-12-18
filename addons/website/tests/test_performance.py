@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import collections
 import logging
+from unittest.mock import patch
 from odoo.addons.base.tests.common import HttpCaseWithUserPortal, HttpCaseWithUserDemo
 from odoo.addons.base.tests.files import PNG_RAW
 
@@ -198,6 +199,31 @@ class TestWebsitePerformanceCommon(UtilPerf):
             'parent_id': website.menu_id.id
         })
         return (page, menu)
+
+
+@tagged('at_install', '-post_install')  # LEGACY at_install, fails post install
+class TestWebsitePerformanceRenderCache(TestWebsitePerformanceCommon):
+
+    def setUp(self):
+        super().setUp()
+        self.startPatcher(patch('odoo.addons.base.models.ir_qweb.RENDER_CACHE_IN_TESTS', True))
+
+    def test_10_perf_sql_queries_page(self):
+        # the page is rendered from the cache: no menu nor layout
+        for readonly_enabled in (True, False):
+            self.set_registry_readonly_mode(readonly_enabled)
+            with self.subTest(readonly_enabled=readonly_enabled), closing(self.env.cr.savepoint()):
+                select_tables_perf = {
+                    'ir_attachment': 1,
+                    # `_get_serve_attachment` dispatcher fallback
+                    'website_page': 1,
+                    # `_serve_page` reads the page (`is_visible`)..
+                    'ir_ui_view': 1,
+                    # ..and its view
+                }
+                expected_query_count = 3
+                self._check_url_hot_query(self.page.url, expected_query_count, select_tables_perf)
+                self.assertEqual(self._get_url_hot_query(self.page.url), expected_query_count)
 
 
 @tagged('at_install', '-post_install')  # LEGACY at_install, fails post install

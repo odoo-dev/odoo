@@ -81,6 +81,10 @@ class WebsiteForum(WebsiteProfile):
             slug = request.env['ir.http']._slug
             return request.redirect(f'/forum/{slug(forums[0])}', code=302)
 
+        # cached for the public user, see website_forum.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_forum.forum_all'):
+            return response
+
         return request.render("website_forum.forum_all", {
             'forums': forums,
             'structured_data': forums._render_jsonld(),
@@ -121,6 +125,10 @@ class WebsiteForum(WebsiteProfile):
         self, forum=None, tag=None, page=1, filters='all', my=None, sorting=None, search='',
         create_uid=False, include_answers=False, **post,
     ):
+        # cached for the public user, see website_forum.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_forum.forum_index'):
+            return response
+
         Post = request.env['forum.post']
 
         author = request.env['res.users'].browse(int(create_uid))
@@ -243,6 +251,10 @@ class WebsiteForum(WebsiteProfile):
             # So that further development does not miss this. Users shouldn't see it with normal usage.
             raise werkzeug.exceptions.BadRequest(_('Bad "tag_char" value "%(tag_char)s"', tag_char=tag_char))
 
+        # cached for the public user, see website_forum.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_forum.forum_index_tags'):
+            return response
+
         domain = [('forum_id', '=', forum.id), ('posts_count', '=' if filters == "unused" else '>', 0)]
         if filters == 'followed' and not request.env.user._is_public():
             domain = Domain.AND([domain, [('is_follower', '=', True)]])
@@ -340,6 +352,11 @@ class WebsiteForum(WebsiteProfile):
             slug = request.env['ir.http']._slug
             redirect_url = f"/forum/{slug(forum)}/{slug(question.parent_id)}#answer-{question.id}"
             return request.redirect(redirect_url, 301)
+
+        # cached for the public user, see website_forum.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_forum.post_description_full'):
+            return response
+
         values = self._prepare_question_template_vals(forum, post, question)
 
         return request.render("website_forum.post_description_full", values)

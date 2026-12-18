@@ -220,6 +220,10 @@ class WebsiteBlog(http.Controller):
                 url = QueryURL('' if blog else '/blog', ['blog', 'tag'], blog=blog, tag=tags[0], date_begin=date_begin, date_end=date_end, search=search)()
                 return request.redirect(url, code=302)
 
+        # cached for the public user, see website_blog.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_blog.blog_post_short'):
+            return response
+
         values = self._prepare_blog_values(blogs=blogs, blog=blog, tags=tag, page=page, search=search, **opt)
 
         # in case of a redirection need by `_prepare_blog_values` we follow it
@@ -319,6 +323,11 @@ class WebsiteBlog(http.Controller):
         if blog_post not in all_post:
             return request.redirect("/blog/%s" % (request.env['ir.http']._slug(blog_post.blog_id)))
 
+        # cached for the public user, see website_blog.models.ir_qweb
+        if response := self.env.website._render_from_cache('website_blog.blog_post_complete'):
+            self._increment_blog_post_visits(blog_post)
+            return response
+
         next_post = blog_post.recommended_next_post_id
         is_next_post_recommended = True
         if (
@@ -350,11 +359,14 @@ class WebsiteBlog(http.Controller):
             'structured_data': blog_post._render_jsonld(is_detail_page=True),
         }
         response = request.render("website_blog.blog_post_complete", values)
+        self._increment_blog_post_visits(blog_post)
+        return response
 
+    def _increment_blog_post_visits(self, blog_post):
+        """ Count the visit of the post, once by session. """
         if blog_post.id not in request.session.get('posts_viewed', []):
             if sql.increment_fields_skiplock(blog_post, 'visits'):
                 if not request.session.get('posts_viewed'):
                     request.session['posts_viewed'] = []
                 request.session['posts_viewed'].append(blog_post.id)
                 touch(request.session)
-        return response

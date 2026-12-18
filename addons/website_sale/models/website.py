@@ -742,7 +742,7 @@ class Website(models.Model):
             partner_pricelist_id = partner_sudo.specific_property_product_pricelist.id
         else:  # public user: do not compute partner pl (not used)
             partner_pricelist_id = False
-        website_pricelists = website.sudo().pricelist_ids
+        website_pricelist_ids = website._get_website_pricelist_ids()
 
         current_pricelist_id = (
             request and request.session.get(PRICELIST_SESSION_CACHE_KEY)
@@ -752,11 +752,16 @@ class Website(models.Model):
             country_code,
             show_visible,
             current_pl_id=current_pricelist_id,
-            website_pricelist_ids=tuple(website_pricelists.ids),
+            website_pricelist_ids=website_pricelist_ids,
             partner_pl_id=partner_pricelist_id,
         )
 
         return ProductPricelist.browse(pricelist_ids)
+
+    @api.ormcache("self.id", "self.company_id.id")
+    def _get_website_pricelist_ids(self):
+        """The ids of the pricelists of the website, see `_compute_pricelist_ids`."""
+        return tuple(self.sudo().pricelist_ids.ids)
 
     def is_pricelist_available(self, pl_id):
         """Return a boolean to specify if a specific pricelist can be manually set on the website.
@@ -866,12 +871,11 @@ class Website(models.Model):
             pricelist_id = request.session[PRICELIST_SESSION_CACHE_KEY]
             if not pricelist_id:
                 return ProductPricelistSudo
-            pricelist_sudo = ProductPricelistSudo.search_fetch([("id", "=", pricelist_id)])
-            if pricelist_sudo and (
-                pricelist_sudo._is_available_on_website(self)
-                and pricelist_sudo._is_available_in_country(self._get_geoip_country_code())
+            pricelist_sudo = ProductPricelistSudo.browse(pricelist_id)
+            if pricelist_id in self._get_website_pricelist_ids() and (
+                pricelist_sudo._is_available_in_country(self._get_geoip_country_code())
             ):
-                return pricelist_sudo.sudo()
+                return pricelist_sudo
 
         if cart_sudo := request.cart:
             if not self.env.cr.readonly:

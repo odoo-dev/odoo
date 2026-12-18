@@ -280,6 +280,11 @@ class WebsiteSale(payment_portal.PaymentPortal):
                 url = urlparse(request.httprequest.url)
                 return request.redirect(url._replace(path=path).geturl(), code=301)
 
+        # the shop is in the cache of the rendered templates: render it without
+        # computing its values (see website_sale.models.ir_qweb)
+        if not_reload_request and (response := website._render_from_cache('website_sale.products')):
+            return response
+
         try:
             min_price = float(min_price)
         except ValueError:
