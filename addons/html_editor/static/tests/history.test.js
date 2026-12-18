@@ -1108,6 +1108,17 @@ describe("history data", () => {
         expect(() => history.undo()).toThrow(/"changes1" can't be recorded/);
     });
 
+    test("a property's handlers can't be asynchronous", async () => {
+        const { history } = await setupEditorWithHistoryProperties({
+            changes: { changes1: { apply: async () => {}, revert: async () => {} } },
+        });
+        history.stage("changes1", 1);
+        history.commit();
+        expect(() => history.undo()).toThrow(
+            /`revert` handler of the history property "changes1" returned a promise/
+        );
+    });
+
     test("a property can record reverting data without before and after values", async () => {
         const apply = ({ value }) => expect.step(`changes1 = ${value}`);
         // Revert the data by applying the opposite value, which is then what
