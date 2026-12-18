@@ -1,11 +1,8 @@
 import { AttachmentPreviewMixin } from "@mail/core/common/attachment_preview_mixin";
+import { generateAttachmentThumbnail } from "@mail/core/common/attachment_thumbnail";
 import { fields, Record } from "@mail/model/export";
-import { assignDefined } from "@mail/utils/common/misc";
-import { generatePdfThumbnail } from "@web/core/utils/pdfjs";
 
 import { _t } from "@web/core/l10n/translation";
-import { rpc } from "@web/core/network/rpc";
-import { url } from "@web/core/utils/urls";
 
 export class Attachment extends AttachmentPreviewMixin(Record) {
     static _name = "ir.attachment";
@@ -53,56 +50,6 @@ export class Attachment extends AttachmentPreviewMixin(Record) {
     /** @type {string} */
     ownership_token;
     create_date = fields.Datetime();
-    generateVideoThumbnail() {
-        return new Promise((resolve) => {
-            const video = document.createElement("video");
-            video.preload = "metadata";
-            video.src = this.defaultSource;
-            video.addEventListener("error", () => resolve(), { once: true });
-            video.addEventListener(
-                "loadedmetadata",
-                () => {
-                    if (video.videoWidth === 0 || video.videoHeight === 0) {
-                        // No video track or browser can't decode the video: avoid drawing empty canvas
-                        resolve(null);
-                        return;
-                    }
-                    const thumbnailCanvas = document.createElement("canvas");
-                    const ratio = Math.min(320 / video.videoWidth, 196 / video.videoHeight);
-                    const width = video.videoWidth * ratio;
-                    const height = video.videoHeight * ratio;
-                    thumbnailCanvas.width = width;
-                    thumbnailCanvas.height = height;
-                    video.currentTime = (Number.isFinite(video.duration) ? video.duration : 0) / 2;
-                    video.addEventListener(
-                        "seeked",
-                        () => {
-                            thumbnailCanvas
-                                .getContext("2d")
-                                .drawImage(
-                                    video,
-                                    0,
-                                    0,
-                                    video.videoWidth,
-                                    video.videoHeight,
-                                    0,
-                                    0,
-                                    width,
-                                    height
-                                );
-                            const thumbnail = thumbnailCanvas
-                                .toDataURL("image/jpeg")
-                                .replace("data:image/jpeg;base64,", "");
-                            resolve(thumbnail);
-                        },
-                        { once: true }
-                    );
-                },
-                { once: true }
-            );
-        });
-    }
-
     get gifPaused() {
         return this.thread ? !this.thread.isFocused : !this.composer?.isFocused;
     }
@@ -148,30 +95,11 @@ export class Attachment extends AttachmentPreviewMixin(Record) {
         return this.voice ? _t("Voice Message") : this.name || "";
     }
 
-    async setThumbnail() {
-        let thumbnail;
-        if (this.isPdf) {
-            const pdfThumbnail = await generatePdfThumbnail(
-                url(
-                    `/mail/attachment/pdf_first_page/${this.id}`,
-                    assignDefined({}, { access_token: this.ownership_token })
-                )
-            );
-            thumbnail = pdfThumbnail.thumbnail;
-        }
-        if (this.isVideo) {
-            thumbnail = await this.generateVideoThumbnail();
-        }
-        // null: no video track or the browser couldn't decode the video, let the server set the fallback thumbnail
-        if (thumbnail !== undefined) {
-            rpc(
-                `/mail/attachment/update_thumbnail`,
-                assignDefined(
-                    { attachment_id: this.id, thumbnail: thumbnail ?? "" },
-                    { access_token: this.ownership_token }
-                )
-            );
-        }
+    setThumbnail() {
+        return generateAttachmentThumbnail(this, {
+            ownershipToken: this.ownership_token,
+            rawAccessToken: this.raw_access_token,
+        });
     }
 }
 
