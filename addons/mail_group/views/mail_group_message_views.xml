@@ -82,7 +82,7 @@
                         </div>
                         <field name="mail_group_id"/>
                         <field name="create_date"/>
-                        <field name="attachment_ids" widget="many2many_binary"/>
+                        <field name="attachment_ids" widget="mail_group_attachments"/>
                         <field name="body" widget="html_mail"/>
                     </group>
                 </sheet>

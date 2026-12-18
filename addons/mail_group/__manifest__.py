@@ -37,6 +37,7 @@ Manage your mailing lists from Odoo.
         ],
         'web.assets_backend': [
             'mail_group/static/src/css/mail_group_backend.css',
+            'mail_group/static/src/js/*',
         ],
     },
     'author': 'Odoo S.A.',

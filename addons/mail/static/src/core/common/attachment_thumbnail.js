@@ -105,3 +105,67 @@ export async function generateAttachmentThumbnail(
         );
     }
 }
+
+let queue = Promise.resolve();
+/** ids of the attachments queued or already processed during this page session */
+const queuedIds = new Set();
+
+/**
+ * Render and save the missing thumbnails of the given attachments, e.g. when
+ * an internal user displays them in the backend, so that they are previewed
+ * anywhere else, like on portal pages. One attachment after the other, calls
+ * included, as `generatePdfThumbnail` changes the global state of pdf.js.
+ *
+ * Each attachment is queued once per page session, whichever the caller (a
+ * reload before the end of the queue does not queue it again). Best effort: an
+ * attachment that cannot be rendered is skipped, and is not retried before the
+ * page is reloaded.
+ *
+ * No token is given: the user needs the write access to the attachments, else
+ * their thumbnails cannot be saved and they are skipped.
+ *
+ * @param {{ id: number, mimetype: string, has_thumbnail: boolean }[]} attachments
+ *  already read: no RPC is made when they all have a thumbnail
+ */
+export function generateMissingAttachmentThumbnails(attachments) {
+    const missing = attachments.filter(
+        ({ id, has_thumbnail }) => !has_thumbnail && !queuedIds.has(id)
+    );
+    if (!missing.length) {
+        return queue;
+    }
+    missing.forEach(({ id }) => queuedIds.add(id));
+    queue = queue.then(async () => {
+        for (const attachment of missing) {
+            try {
+                await generateAttachmentThumbnail(attachment);
+            } catch {
+                // try the next attachment
+            }
+        }
+    });
+    return queue;
+}
+
+/**
+ * Same as `generateMissingAttachmentThumbnails`, reading the attachments first.
+ *
+ * @param {number[]} attachmentIds
+ */
+export async function generateMissingAttachmentThumbnailsFromIds(attachmentIds) {
+    if (!attachmentIds.length) {
+        return;
+    }
+    let attachments;
+    try {
+        attachments = await rpc("/web/dataset/call_kw/ir.attachment/read", {
+            model: "ir.attachment",
+            method: "read",
+            args: [attachmentIds, ["mimetype", "has_thumbnail"]],
+            kwargs: {},
+        });
+    } catch {
+        return; // best effort
+    }
+    await generateMissingAttachmentThumbnails(attachments);
+}
