@@ -1079,6 +1079,20 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_accounting_customer_party_legal_entity_nodes(sub_vals)
         self._ubl_add_accounting_customer_party_contact_node(sub_vals)
 
+    def _ubl_add_payee_party_endpoint_id_node(self, vals):
+        pass
+
+    def _ubl_add_payee_party(self, vals):
+        party_node = vals['document_node']['cac:PayeeParty'] = {}
+        sub_vals = {
+            **vals,
+            'party_vals': {'partner': vals['customer']},
+            'party_node': party_node,
+        }
+
+        self._ubl_add_payee_party_endpoint_id_node(vals)
+        # TODO : Complete function HERE ! +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
     def _ubl_add_delivery_party_endpoint_id_node(self, vals):
         self._ubl_add_party_endpoint_id_node(vals)
 
@@ -1971,6 +1985,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
+        self._ubl_add_payee_party(vals)
         self._ubl_add_delivery_nodes(vals)
         self._ubl_add_payment_means_nodes(vals)
         self._ubl_add_payment_terms_nodes(vals)
@@ -1998,6 +2013,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
+        self._ubl_add_payee_party(vals)
         self._ubl_add_delivery_nodes(vals)
         self._ubl_add_payment_means_nodes(vals)
         self._ubl_add_payment_terms_nodes(vals)
@@ -2024,6 +2040,7 @@ class AccountEdiUBL(models.AbstractModel):
         self._ubl_add_billing_reference_nodes(vals)
         self._ubl_add_accounting_supplier_party_node(vals)
         self._ubl_add_accounting_customer_party_node(vals)
+        self._ubl_add_payee_party(vals)
         self._ubl_add_delivery_nodes(vals)
         self._ubl_add_payment_means_nodes(vals)
         self._ubl_add_payment_terms_nodes(vals)
