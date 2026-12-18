@@ -13,19 +13,21 @@ except ImportError:
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    fapiao = fields.Char(string='Fapiao Number', copy=False, tracking=True)
+    fapiao = fields.Char(string='Fapiao Number', copy=False, tracking=True, annex='l10n')
     l10n_cn_differential_taxation_method = fields.Selection(
         selection=[
             ('01', 'Full Amount Fapiao'),
             ('02', 'Net Amount Fapiao'),
         ],
         string="VAT Differential Taxation Method",
+        annex='l10n',
     )
     l10n_cn_output_vat_offset_origin_id = fields.Many2one(
         string="Output VAT Offset Origin Entry",
         comodel_name='account.move',
         ondelete='restrict',
         copy=False,
+        annex='l10n',
     )
     l10n_cn_output_vat_offset_origin_line_ids = fields.One2many(
         string="Output VAT Offset Origin Lines",

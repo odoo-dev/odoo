@@ -108,6 +108,7 @@ class AccountMoveLine(models.Model):
         string='Fleet Service',
         copy=False,
         index='btree_not_null',
+        annex='invoice',
     )
 
     @api.depends("account_id")

@@ -12,13 +12,15 @@ class AccountMove(models.Model):
         compute="_compute_withholding_total_amount",
         store=True,
         currency_field='currency_id',
-        help="The total withholding amount to be deducted."
+        help="The total withholding amount to be deducted.",
+        annex='l10n',
     )
     withholding_deducted_amount_currency = fields.Monetary(
         compute="_compute_deducted_withholding_amount",
         store=True,
         currency_field='currency_id',
-        help="The total withholding amount already deducted."
+        help="The total withholding amount already deducted.",
+        annex='l10n',
     )
     withholding_residual_amount_currency = fields.Monetary(
         compute="_compute_residual_withholding_amount",

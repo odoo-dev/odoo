@@ -18,6 +18,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        annex='l10n',
     )
 
     # --------------------------------

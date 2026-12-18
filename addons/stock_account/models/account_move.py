@@ -5,7 +5,7 @@ class AccountMove(models.Model):
     _inherit = 'account.move'
 
     stock_move_ids = fields.One2many('stock.move', 'account_move_id', string='Stock Move')
-    closing_datetime = fields.Datetime(string='Closing Date')
+    closing_datetime = fields.Datetime(string='Closing Date', annex='invoice')
     product_value_id = fields.One2many('product.value', 'account_move_id')
 
     # -------------------------------------------------------------------------

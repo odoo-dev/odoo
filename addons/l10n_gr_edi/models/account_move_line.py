@@ -25,6 +25,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
     l10n_gr_edi_cls_category = fields.Selection(
         selection=CLASSIFICATION_CATEGORY_SELECTION,
@@ -33,6 +34,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
     l10n_gr_edi_cls_type = fields.Selection(
         selection=CLASSIFICATION_TYPE_SELECTION,
@@ -41,6 +43,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
     l10n_gr_edi_cls_vat = fields.Selection(
         selection=CLASSIFICATION_VAT_SELECTION,
@@ -49,6 +52,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
     l10n_gr_edi_tax_exemption_category = fields.Selection(
         selection=TAX_EXEMPTION_CATEGORY_SELECTION,
@@ -57,6 +61,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
     l10n_gr_edi_cpv_code = fields.Char(
         string='Item CPV Code',
@@ -65,6 +70,7 @@ class AccountMoveLine(models.Model):
         compute='_compute_l10n_gr_edi_cpv_code',
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
 
     @api.depends('product_id.l10n_gr_edi_cpv_code')

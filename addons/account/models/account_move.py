@@ -310,7 +310,7 @@ class AccountMove(models.Model):
         string='Auto-post until',
         copy=False,
         compute='_compute_auto_post_until', store=True, readonly=False,
-        help='This recurring move will be posted up to and including this date.')
+        help='This recurring move will be posted up to and including this date.', annex='invoice')
     auto_post_origin_id = fields.Many2one(
         comodel_name='account.move',
         string='First recurring entry',
@@ -662,9 +662,9 @@ class AccountMove(models.Model):
         help="Auto-complete from a previous bill or refund.",
     )
     show_invoice_vendor_bill = fields.Boolean(compute="_compute_show_invoice_vendor_bill")
-    invoice_source_email = fields.Char(string='Source Email', tracking=True)
+    invoice_source_email = fields.Char(string='Source Email', tracking=True, annex='invoice')
     invoice_partner_display_name = fields.Char(compute='_compute_invoice_partner_display_info', store=True)
-    is_manually_modified = fields.Boolean()
+    is_manually_modified = fields.Boolean(annex='invoice')
     is_self_billing = fields.Boolean(related='journal_id.is_self_billing')
 
     # === Fiduciary mode fields === #
@@ -673,6 +673,7 @@ class AccountMove(models.Model):
         string='Total (Tax inc.)',
         help='Use this field to encode the total amount of the invoice.\n'
              'Odoo will automatically create one invoice line with default values to match it.',
+        annex='invoice',
     )
     quick_encoding_vals = fields.Json(compute='_compute_quick_encoding_vals', exportable=False)
     document_sequence_editable = fields.Boolean(related='company_id.document_sequence_editable')
@@ -682,6 +683,7 @@ class AccountMove(models.Model):
     narration = fields.Html(
         string='Terms and Conditions',
         compute='_compute_narration', inverse='_inverse_narration', store=True, readonly=False,
+        annex='invoice',
     )
     is_move_sent = fields.Boolean(
         readonly=True,
@@ -716,6 +718,7 @@ class AccountMove(models.Model):
         comodel_name='ir.attachment',
         index='btree_not_null',
         copy=False,
+        annex='invoice',
     )
     # Technical field used to fit the generic behavior in mail templates.
     user_id = fields.Many2one(string='User', related='invoice_user_id')
@@ -740,6 +743,7 @@ class AccountMove(models.Model):
         compute='_compute_incoterm_location',
         readonly=False,
         store=True,
+        annex='invoice',
     )
     invoice_cash_rounding_id = fields.Many2one(
         comodel_name='account.cash.rounding',
@@ -747,8 +751,10 @@ class AccountMove(models.Model):
         help='Defines the smallest coinage of the currency that can be used to pay by cash.',
         compute='_compute_invoice_cash_rounding_id',
         store=True, readonly=False, index=True,
+        annex='invoice',
     )
-    sending_data = fields.Json(copy=False)
+    sending_data = fields.Json(copy=False, annex='edi')
+    access_token = fields.Char(annex='invoice')
     invoice_pdf_report_file = fields.Binary(
         attachment=True,
         string="PDF File",

@@ -7,8 +7,10 @@ class AccountMove(models.Model):
     l10n_ke_wh_certificate_number = fields.Char(
         string="Withholding Certificate Number",
         help="Customer withholding certificate number",
+        annex='l10n',
     )
 
     l10n_ke_wh_certificate_date = fields.Date(
         string="Date of Certificate",
+        annex='l10n',
     )

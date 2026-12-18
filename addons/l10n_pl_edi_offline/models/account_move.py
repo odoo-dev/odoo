@@ -36,9 +36,10 @@ class AccountMove(models.Model):
         readonly=True,
         copy=False,
         help="Statutory deadline for submitting this Offline24 invoice to KSeF.",
+        annex='edi',
     )
-    l10n_pl_edi_offline_error = fields.Char(readonly=True, copy=False)
-    l10n_pl_edi_offline_next_attempt = fields.Datetime(readonly=True, copy=False)
+    l10n_pl_edi_offline_error = fields.Char(readonly=True, copy=False, annex='edi')
+    l10n_pl_edi_offline_next_attempt = fields.Datetime(readonly=True, copy=False, annex='edi')
     l10n_pl_edi_offline_prepared_at = fields.Datetime(
         string="Offline Preparation Time",
         readonly=True,

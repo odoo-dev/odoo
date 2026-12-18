@@ -30,11 +30,13 @@ class AccountMove(models.Model):
         comodel_name='l10n_es_edi_tbai.document',
         readonly=True,
         copy=False,
+        annex='edi',
     )
     l10n_es_tbai_cancel_document_id = fields.Many2one(
         comodel_name='l10n_es_edi_tbai.document',
         readonly=True,
         copy=False,
+        annex='edi',
     )
 
     l10n_es_tbai_post_file = fields.Binary(
@@ -63,6 +65,7 @@ class AccountMove(models.Model):
     l10n_es_tbai_original_invoice_date = fields.Date(
         string="Original Invoice Date (TicketBAI)",
         copy=False,
+        annex='edi',
     )
     l10n_es_tbai_reversed_ids = fields.Many2many(
         'account.move', 'account_move_tbai_reversed_moves', 'refund_id', 'reversed_move_id',

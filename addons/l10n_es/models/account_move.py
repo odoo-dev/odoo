@@ -22,7 +22,8 @@ class AccountMove(models.Model):
         store=True, readonly=False,
         copy=False,
         help="For credit notes (R1-R5), also identifies the Article 80 (Law 37/1992, BOE-A-1992-28740) "
-            "reason for modifying the taxable base."
+            "reason for modifying the taxable base.",
+        annex='l10n',
     )
     l10n_es_available_regime_codes = fields.Char(
         string="Available VAT Regime Codes",
@@ -34,12 +35,14 @@ class AccountMove(models.Model):
         selection="_l10n_es_regime_code_selection",
         compute="_compute_l10n_es_regime_code",
         store=True, readonly=False,
+        annex='l10n',
     )
     l10n_es_regime_code_additional = fields.Selection(
         string="VAT Regime Code (Additional)",
         selection="_l10n_es_regime_code_selection",
         compute="_compute_l10n_es_regime_code",
         store=True, readonly=False,
+        annex='l10n',
     )
 
     @api.depends('move_type')

@@ -47,6 +47,7 @@ class AccountMove(models.Model):
         compute='_compute_l10n_vn_edi_invoice_state',
         store=True,
         readonly=True,
+        annex='edi',
     )
     # This id is important when sending by batches in order to recognize individual invoices.
     l10n_vn_edi_invoice_transaction_id = fields.Char(
@@ -54,18 +55,21 @@ class AccountMove(models.Model):
         help='Technical field to store the transaction ID if needed',
         export_string_translation=False,
         copy=False,
+        annex='edi',
     )
     l10n_vn_edi_reservation_code = fields.Char(
         string='Secret Code',
         help='Secret code that can be used by a customer to lookup an invoice on SInvoice.',
         copy=False,
         readonly=True,
+        annex='edi',
     )
     l10n_vn_edi_issue_date = fields.Datetime(
         string='Issue Date',
         help='Date of issue of the invoice on the e-invoicing system.',
         copy=False,
         readonly=True,
+        annex='edi',
     )
     l10n_vn_edi_sinvoice_file = fields.Binary(
         string='SInvoice json File',
@@ -89,10 +93,12 @@ class AccountMove(models.Model):
     l10n_vn_edi_agreement_document_name = fields.Char(
         string='Agreement Name',
         copy=False,
+        annex='edi',
     )
     l10n_vn_edi_agreement_document_date = fields.Datetime(
         string='Agreement Date',
         copy=False,
+        annex='edi',
     )
     l10n_vn_edi_adjustment_type = fields.Selection(
         string='Adjustment type',
@@ -101,6 +107,7 @@ class AccountMove(models.Model):
             ('2', 'Information adjustment'),
         ],
         copy=False,
+        annex='edi',
     )
     # Only used in case of replacement invoice.
     l10n_vn_edi_replacement_origin_id = fields.Many2one(
@@ -110,6 +117,7 @@ class AccountMove(models.Model):
         readonly=True,
         check_company=True,
         export_string_translation=False,
+        annex='edi',
     )
     l10n_vn_edi_reversed_entry_invoice_number = fields.Char(
         string='Revered Entry SInvoice Number',  # Need string here to avoid same label warning

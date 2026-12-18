@@ -11,6 +11,7 @@ class AccountMoveLine(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='l10n',
     )
 
     @api.depends('product_id')

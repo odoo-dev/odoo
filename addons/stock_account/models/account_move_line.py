@@ -4,7 +4,7 @@ from odoo import fields, models
 class AccountMoveLine(models.Model):
     _inherit = 'account.move.line'
 
-    stock_move_id = fields.Many2one('stock.move', index='btree_not_null')
+    stock_move_id = fields.Many2one('stock.move', index='btree_not_null', annex='invoice')
     cogs_move_ids = fields.Many2many(
         "stock.move", string="COGS stock moves",
         help="Inventory moves used to compute COGS values.",

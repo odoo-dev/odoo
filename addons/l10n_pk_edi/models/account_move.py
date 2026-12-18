@@ -35,11 +35,13 @@ class AccountMove(models.Model):
         readonly=True,
         tracking=True,
         help="Unique reference number assigned by FBR for the submitted invoice.",
+        annex='edi',
     )
     l10n_pk_edi_refund_reason = fields.Char(
         string="Refund Reason",
         copy=False,
         help="Reason for cancellation or refund of the e-invoice, as reported to FBR.",
+        annex='edi',
     )
     l10n_pk_edi_status = fields.Selection(
         selection=[
@@ -53,6 +55,7 @@ class AccountMove(models.Model):
         copy=False,
         readonly=True,
         tracking=True,
+        annex='edi',
     )
     l10n_pk_edi_enable = fields.Boolean(related='company_id.l10n_pk_edi_enable')
 

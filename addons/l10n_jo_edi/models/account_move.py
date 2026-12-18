@@ -9,8 +9,8 @@ from odoo.tools import BinaryBytes
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    l10n_jo_edi_uuid = fields.Char(string="Invoice UUID", copy=False, compute="_compute_l10n_jo_edi_uuid", store=True, init_storage=lambda model: None)
-    l10n_jo_edi_qr = fields.Char(string="QR", copy=False)
+    l10n_jo_edi_uuid = fields.Char(string="Invoice UUID", copy=False, compute="_compute_l10n_jo_edi_uuid", store=True, init_storage=lambda model: None, annex='edi')
+    l10n_jo_edi_qr = fields.Char(string="QR", copy=False, annex='edi')
 
     l10n_jo_edi_is_needed = fields.Boolean(
         compute="_compute_l10n_jo_edi_is_needed",
@@ -20,12 +20,13 @@ class AccountMove(models.Model):
         selection=[('to_send', 'To Send'), ('sent', 'Sent'), ('demo', 'Sent (Demo)')],
         string="JoFotara State",
         tracking=True,
-        copy=False)
+        copy=False, annex='edi')
     l10n_jo_edi_error = fields.Text(
         string="JoFotara Error",
         copy=False,
         readonly=True,
         help="Jordan: Error details.",
+        annex='edi',
     )
     l10n_jo_edi_computed_xml = fields.Binary(
         string="Jordan E-Invoice computed XML File",

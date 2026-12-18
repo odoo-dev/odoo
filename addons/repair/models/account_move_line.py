@@ -5,7 +5,7 @@ class AccountMoveLine(models.Model):
     _inherit = 'account.move.line'
 
     repair_order_id = fields.Many2one(related='move_id.repair_order_id')
-    repair_service_line_id = fields.Many2one('repair.service.line', check_company=True, copy=False, index='btree_not_null')
+    repair_service_line_id = fields.Many2one('repair.service.line', check_company=True, copy=False, index='btree_not_null', annex='invoice')
 
     @api.depends('repair_service_line_id.description')
     def _compute_name(self):

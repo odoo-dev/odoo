@@ -31,13 +31,14 @@ class AccountMove(models.Model):
         ('fetch_ready', 'Fetch Ready'),
         ('fetched', 'Fetched'),
         ('fetch_failed', 'Fetch Failed'),
-    ], string='KSeF Status', readonly=True, copy=False)
-    l10n_pl_edi_ref = fields.Char(string='KSeF Reference Number', readonly=True, copy=False)
+    ], string='KSeF Status', readonly=True, copy=False, annex='edi')
+    l10n_pl_edi_ref = fields.Char(string='KSeF Reference Number', readonly=True, copy=False, annex='edi')
     l10n_pl_edi_register = fields.Boolean(related='company_id.l10n_pl_edi_register')
     l10n_pl_edi_header = fields.Html(
         help='User description of the current state, with hints to make the flow progress',
         readonly=True,
         copy=False,
+        annex='edi',
     )
     l10n_pl_edi_number = fields.Char(string='KSeF Number', readonly=True, index=True, copy=False)
     l10n_pl_edi_session_id = fields.Char(string='KSeF Session Number used for sending', copy=False, readonly=True)

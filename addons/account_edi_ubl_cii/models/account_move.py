@@ -13,7 +13,7 @@ from odoo.tools import frozendict
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    has_grouped_lines = fields.Boolean(help="Is move lines Grouped")
+    has_grouped_lines = fields.Boolean(help="Is move lines Grouped", annex='edi')
     ubl_cii_xml_file = fields.Binary(
         attachment=True,
         string="UBL/CII File",

@@ -25,12 +25,13 @@ class AccountMove(models.Model):
         readonly=True,
         export_string_translation=False,
     )
-    l10n_tw_edi_ecpay_invoice_id = fields.Char(string="Ecpay Invoice Number", readonly=True, copy=False)
+    l10n_tw_edi_ecpay_invoice_id = fields.Char(string="Ecpay Invoice Number", readonly=True, copy=False, annex='edi')
     l10n_tw_edi_related_number = fields.Char(
         string="Related Number",
         copy=False,
         readonly=True,
         store=True,
+        annex='edi',
     )
     # False => Not sent yet.
     l10n_tw_edi_state = fields.Selection(
@@ -43,13 +44,15 @@ class AccountMove(models.Model):
         copy=False,
         readonly=True,
         tracking=True,
+        annex='edi',
     )
-    l10n_tw_edi_love_code = fields.Char(string="Love Code", compute="_compute_love_code", store=True, readonly=False)
+    l10n_tw_edi_love_code = fields.Char(string="Love Code", compute="_compute_love_code", store=True, readonly=False, annex='edi')
     l10n_tw_edi_is_print = fields.Boolean(
         string="Get Printed Version",
         compute="_compute_is_print",
         store=True,
         readonly=False,
+        annex='edi',
     )
     l10n_tw_edi_carrier_type = fields.Selection(
         string="Carrier Type",
@@ -68,7 +71,8 @@ class AccountMove(models.Model):
     - Citizen Digital Certificate: The carrier number format is 2 capital letters following 14 digits.
     - Mobile Barcode: The carrier number format is / following 7 alphanumeric or +-. string.
     - EasyCard or iPass: The carrier number is the card hidden code, the carrier number 2 is the card visible code.
-        """
+        """,
+        annex='edi',
     )
     l10n_tw_edi_carrier_number = fields.Char(
         string="Carrier Number",
@@ -76,6 +80,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_carrier_number_2 = fields.Char(
         string="Carrier Number 2",
@@ -83,6 +88,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_invoice_type = fields.Selection(
         string="Ecpay Invoice Type",
@@ -94,6 +100,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_clearance_mark = fields.Selection(
         string="Clearance Mark",
@@ -102,6 +109,7 @@ class AccountMove(models.Model):
             ("2", "Via the customs"),
         ],
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_zero_tax_rate_reason = fields.Selection(
         string="Zero Tax Rate Reason",
@@ -122,13 +130,14 @@ class AccountMove(models.Model):
                    "bonded warehouse or logistics center managed by the free port area or customs administration for export"),
         ],
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_is_zero_tax_rate = fields.Boolean(
         string="Is Zero Tax Rate",
         compute="_compute_l10n_tw_edi_is_zero_tax_rate",
         copy=False,
     )
-    l10n_tw_edi_invoice_create_date = fields.Datetime(string="Creation Date", readonly=True, copy=False)
+    l10n_tw_edi_invoice_create_date = fields.Datetime(string="Creation Date", readonly=True, copy=False, annex='edi')
     l10n_tw_edi_refund_state = fields.Selection(
         string="Refund State",
         selection=[
@@ -138,6 +147,7 @@ class AccountMove(models.Model):
         ],
         readonly=True,
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_refund_agreement_type = fields.Selection(
         string="Refund invoice Agreement Type",
@@ -146,6 +156,7 @@ class AccountMove(models.Model):
             ("online", "Online Agreement"),
         ],
         copy=False,
+        annex='edi',
     )
     l10n_tw_edi_allowance_notify_way = fields.Selection(
         string="Allowance Notify Way",
@@ -154,9 +165,10 @@ class AccountMove(models.Model):
             ("phone", "Phone"),
         ],
         copy=False,
+        annex='edi',
     )
-    l10n_tw_edi_invalidate_reason = fields.Char(string="Invalidate Reason", readonly=True, copy=False)
-    l10n_tw_edi_refund_invoice_number = fields.Char(string="Refund Invoice Number", readonly=True, copy=False)
+    l10n_tw_edi_invalidate_reason = fields.Char(string="Invalidate Reason", readonly=True, copy=False, annex='edi')
+    l10n_tw_edi_refund_invoice_number = fields.Char(string="Refund Invoice Number", readonly=True, copy=False, annex='edi')
     l10n_tw_edi_is_b2b = fields.Boolean(string="Is B2B", compute="_compute_l10n_tw_edi_is_b2b")
 
     @api.depends("l10n_tw_edi_state")

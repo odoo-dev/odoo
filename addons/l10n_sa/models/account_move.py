@@ -19,6 +19,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        annex='l10n',
     )
 
     @api.depends('commercial_partner_id.is_company')

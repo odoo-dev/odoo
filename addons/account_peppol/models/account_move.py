@@ -12,6 +12,7 @@ class AccountMove(models.Model):
         string='Peppol message ID',
         index='btree_not_null',
         copy=False,
+        annex='edi',
     )
     peppol_move_state = fields.Selection(
         selection=[
@@ -27,6 +28,7 @@ class AccountMove(models.Model):
         compute='_compute_peppol_move_state', store=True,
         string='Peppol status',
         copy=False,
+        annex='edi',
     )
     peppol_is_sent = fields.Boolean(compute='_compute_peppol_is_sent')
     peppol_response_ids = fields.One2many('account.peppol.response', 'move_id')

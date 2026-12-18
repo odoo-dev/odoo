@@ -10,4 +10,5 @@ class AccountMoveLine(models.Model):
         string="POS Order Line",
         index="btree_not_null",
         help="POS order line that generated this invoice line.",
+        annex='invoice',
     )

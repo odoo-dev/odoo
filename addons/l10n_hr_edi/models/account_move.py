@@ -45,16 +45,19 @@ class AccountMove(models.Model):
         readonly=False,
         copy=False,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_hr_customer_defined_process_name = fields.Char(
         string="Custom Process Name",
         help="Required when Process Type is P99. Specify the name of your custom business process. "
             "This will appear in the UBL as P99:YourProcessName",
+        annex='edi',
     )
     l10n_hr_fiscal_user_id = fields.Many2one(
         comodel_name="res.partner",
         string="Fiscal User",
         domain=lambda self: self._get_l10n_hr_fiscal_user_id_domain(),
+        annex='edi',
     )
     l10n_hr_operator_name = fields.Char(string="Operator Label", related='l10n_hr_fiscal_user_id.name')
     l10n_hr_operator_oib = fields.Char(string="Operator OIB", related='l10n_hr_fiscal_user_id.l10n_hr_personal_oib')

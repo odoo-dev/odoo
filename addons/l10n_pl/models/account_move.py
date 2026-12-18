@@ -22,6 +22,7 @@ class AccountMove(models.Model):
         selection=[('mpp', 'MPP'), ('no_mpp', 'No MPP')],
         compute='_compute_l10n_pl_mpp',
         store=True, readonly=False, copy=False,
+        annex='l10n',
     )
     l10n_pl_show_mpp = fields.Boolean(
         compute='_compute_l10n_pl_show_mpp',

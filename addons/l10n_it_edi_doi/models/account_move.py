@@ -32,6 +32,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=True,
         help="Total amount of sales under the Declaration of Intent of this document",
+        annex='edi',
     )
 
     l10n_it_edi_doi_warning = fields.Text(

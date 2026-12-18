@@ -32,6 +32,7 @@ class AccountMove(models.Model):
         string="Payment mode",
         help="NAV expected payment mode of the invoice. When empty, the payment mode of the payment method of "
              "the invoice is used: cash for a cash journal, transfer for a bank journal.",
+        annex='edi',
     )
 
     # === EDI Fields === #
@@ -59,10 +60,12 @@ class AccountMove(models.Model):
         string='NAV 3.0 status',
         copy=False,
         index='btree_not_null',
+        annex='edi',
     )
     l10n_hu_edi_batch_upload_index = fields.Integer(
         string='Index of invoice within a batch upload',
         copy=False,
+        annex='edi',
     )
     l10n_hu_edi_attachment = fields.Binary(
         string='Invoice XML file',
@@ -72,12 +75,14 @@ class AccountMove(models.Model):
     l10n_hu_edi_send_time = fields.Datetime(
         string='Invoice upload time',
         copy=False,
+        annex='edi',
     )
     l10n_hu_edi_transaction_code = fields.Char(
         string='Transaction Code',
         index='trigram',
         copy=False,
         tracking=True,
+        annex='edi',
     )
 
     # A dict with the following structure:
@@ -93,6 +98,7 @@ class AccountMove(models.Model):
     l10n_hu_edi_messages = fields.Json(
         string='Transaction messages (JSON)',
         copy=False,
+        annex='edi',
     )
 
     l10n_hu_invoice_chain_index = fields.Integer(
@@ -104,6 +110,7 @@ class AccountMove(models.Model):
                 0 for rejected/cancelled invoices or if it has not yet been set.
             """,
         copy=False,
+        annex='edi',
     )
     l10n_hu_edi_attachment_filename = fields.Char(
         string='Invoice XML filename',

@@ -114,9 +114,10 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='edi',
     )
-    l10n_es_invoicing_period_start_date = fields.Date(string="Invoice Period Start Date")
-    l10n_es_invoicing_period_end_date = fields.Date(string="Invoice Period End Date")
+    l10n_es_invoicing_period_start_date = fields.Date(string="Invoice Period Start Date", annex='edi')
+    l10n_es_invoicing_period_end_date = fields.Date(string="Invoice Period End Date", annex='edi')
     l10n_es_payment_means = fields.Selection(
         selection=[
             ('01', "In cash"),
@@ -144,6 +145,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='edi',
     )
 
     l10n_es_original_invoice_credited = fields.Char(string='Original Invoice Credited', store=True)

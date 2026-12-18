@@ -50,6 +50,7 @@ class AccountMove(models.Model):
         readonly=True,
         copy=False,
         check_company=True,
+        annex='edi',
     )
     l10n_es_edi_verifactu_substitution_move_ids = fields.One2many(
         string="Substituted by",

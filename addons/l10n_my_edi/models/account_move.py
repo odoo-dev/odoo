@@ -41,21 +41,25 @@ class AccountMove(models.Model):
         store=True,
         tracking=True,
         export_string_translation=False,
+        annex='edi',
     )
     l10n_my_edi_validation_time = fields.Datetime(
         string='MyInvois Validation Date',
         compute='_compute_l10n_my_edi_validation_time',
         store=True,
+        annex='edi',
     )
     # Fields required to be set on the document in some cases.
     l10n_my_edi_exemption_reason = fields.Char(
         string="Tax Exemption Reason",
         help="Buyer’s sales tax exemption certificate number, special exemption as per gazette orders, etc.\n"
              "Only applicable if you are using a tax with a type 'Exempt'.",
+        annex='edi',
     )
     l10n_my_edi_custom_form_reference = fields.Char(
         string="Customs Form Reference Number",
         help="Reference Number of Customs Form No.1, 9, etc.",
+        annex='edi',
     )
 
     # --------------------------------

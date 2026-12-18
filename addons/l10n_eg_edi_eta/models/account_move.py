@@ -31,6 +31,7 @@ class AccountMove(models.Model):
         store=True,
         copy=False,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_eg_eta_json_doc_file = fields.Binary(
         string="ETA JSON Document",
@@ -49,9 +50,10 @@ class AccountMove(models.Model):
         string="ETA State",
         compute='_compute_l10n_eg_edi_submission_values',
         store=True,
+        annex='edi',
     )
-    l10n_eg_signing_time = fields.Datetime(string="Signing Time", copy=False)
-    l10n_eg_is_signed = fields.Boolean(string="Is Signed", copy=False)
+    l10n_eg_signing_time = fields.Datetime(string="Signing Time", copy=False, annex='edi')
+    l10n_eg_is_signed = fields.Boolean(string="Is Signed", copy=False, annex='edi')
 
     @api.depends('l10n_eg_uuid', 'l10n_eg_long_id')
     def _compute_eta_qr_code_str(self):

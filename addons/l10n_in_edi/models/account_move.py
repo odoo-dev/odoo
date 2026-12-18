@@ -38,6 +38,7 @@ class AccountMove(models.Model):
         index='btree_not_null',
         tracking=True,
         readonly=True,
+        annex='edi',
     )
     l10n_in_edi_attachment_file = fields.Binary(
         string="E-Invoice(IN) File",
@@ -47,17 +48,19 @@ class AccountMove(models.Model):
     l10n_in_edi_cancel_reason = fields.Selection(
         selection=list(EDI_CANCEL_REASON.items()),
         string="E-Invoice(IN) Cancel Reason",
-        copy=False
+        copy=False,
+        annex='edi',
     )
     l10n_in_edi_cancel_remarks = fields.Char(
         string="E-Invoice(IN) Cancel Remarks",
-        copy=False
+        copy=False,
+        annex='edi',
     )
     l10n_in_edi_content = fields.Binary(
         compute="_compute_l10n_in_edi_content",
         string="E-Invoice(IN) Content"
     )
-    l10n_in_edi_error = fields.Html(readonly=True, copy=False)
+    l10n_in_edi_error = fields.Html(readonly=True, copy=False, annex='edi')
 
     # E-Invoice compute
     def _compute_l10n_in_edi_content(self):

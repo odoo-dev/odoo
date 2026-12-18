@@ -129,6 +129,7 @@ class AccountMove(models.Model):
         copy=False,
         readonly=True,
         help="Late payment penalties rate that applied when the invoice was posted.",
+        annex='edi',
     )
 
     @api.depends('pdp_is_sent')

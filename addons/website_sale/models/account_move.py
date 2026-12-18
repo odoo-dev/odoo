@@ -10,6 +10,7 @@ class AccountMove(models.Model):
         comodel_name="website",
         help="Website through which this invoice was created for eCommerce orders.",
         readonly=True,
+        annex='invoice',
     )
 
     def preview_invoice(self):

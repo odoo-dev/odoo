@@ -39,8 +39,9 @@ class AccountMove(models.Model):
                 - Validated: Sent & validated by the SPV
                 - Refused: Validation error from the SPV
         """,
+        annex='edi',
     )
-    l10n_ro_edi_index = fields.Char(string='E-Factura Index', readonly=True, copy=False)
+    l10n_ro_edi_index = fields.Char(string='E-Factura Index', readonly=True, copy=False, annex='edi')
 
     ################################################################################
     # Compute Methods

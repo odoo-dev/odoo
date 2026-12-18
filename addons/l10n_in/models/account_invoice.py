@@ -51,16 +51,17 @@ class AccountMove(models.Model):
         readonly=False,
         precompute=True
     )
-    l10n_in_gstin = fields.Char(string="GSTIN")
+    l10n_in_gstin = fields.Char(string="GSTIN", annex='l10n')
     # For Export invoice this data is need in GSTR report
-    l10n_in_shipping_bill_number = fields.Char('Shipping bill number', tracking=True)
-    l10n_in_shipping_bill_date = fields.Date('Shipping bill date', tracking=True)
-    l10n_in_shipping_port_code_id = fields.Many2one('l10n_in.port.code', 'Port code', tracking=True)
+    l10n_in_shipping_bill_number = fields.Char('Shipping bill number', tracking=True, annex='l10n')
+    l10n_in_shipping_bill_date = fields.Date('Shipping bill date', tracking=True, annex='l10n')
+    l10n_in_shipping_port_code_id = fields.Many2one('l10n_in.port.code', 'Port code', tracking=True, annex='l10n')
     l10n_in_reseller_partner_id = fields.Many2one(
         comodel_name='res.partner',
         string="Reseller",
         domain=[('has_vat', '=', True)],
-        help="Only Registered Reseller"
+        help="Only Registered Reseller",
+        annex='l10n',
     )
     l10n_in_journal_type = fields.Selection(string="Journal Type", related='journal_id.type')
     l10n_in_warning = fields.Json(compute="_compute_l10n_in_warning")
@@ -92,7 +93,7 @@ class AccountMove(models.Model):
         readonly=False,
         copy=False,
         help="""Select 'Standard' when quantity is affected.
-                Select 'Price Adjustment' when quantity is not affected.""")
+                Select 'Price Adjustment' when quantity is not affected.""", annex='l10n')
 
     # -------------------------------------------------------------------------
     # COMPUTE METHODS

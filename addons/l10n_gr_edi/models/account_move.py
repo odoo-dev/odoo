@@ -32,12 +32,14 @@ class AccountMove(models.Model):
         compute='_compute_from_l10n_gr_edi_document_ids',
         store=True,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_cls_mark = fields.Char(
         string='Classification Mark',
         compute='_compute_from_l10n_gr_edi_document_ids',
         store=True,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_document_ids = fields.One2many(
         comodel_name='l10n_gr_edi.document',
@@ -56,11 +58,13 @@ class AccountMove(models.Model):
         store=True,
         tracking=True,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_available_inv_type = fields.Char(compute='_compute_l10n_gr_edi_available_inv_type')
     l10n_gr_edi_correlation_id = fields.Many2one(
         comodel_name='account.move',
         string='Correlated Invoice',
+        annex='edi',
     )
     l10n_gr_edi_inv_type = fields.Selection(
         selection=INVOICE_TYPES_SELECTION,
@@ -69,6 +73,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_payment_method = fields.Selection(
         selection=PAYMENT_METHOD_SELECTION,
@@ -76,6 +81,7 @@ class AccountMove(models.Model):
         compute='_compute_l10n_gr_edi_payment_method',
         store=True,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_alerts = fields.Json(compute='_compute_l10n_gr_edi_alerts')
     l10n_gr_edi_need_correlated = fields.Boolean(compute='_compute_l10n_gr_edi_need_fields')
@@ -88,16 +94,19 @@ class AccountMove(models.Model):
         compute='_compute_from_l10n_gr_edi_document_ids',
         store=True,
         init_storage=lambda model: None,
+        annex='edi',
     )
     l10n_gr_edi_budget_type = fields.Selection([
         ('1', '1 - Ordinary Budget'),
         ('2', '2 - PDE (Public Investment Budget)'),
         ('3', '3 - Other Budget')
-        ], string="Budget Type"
+        ], string="Budget Type",
+        annex='edi',
     )
     l10n_gr_edi_project_reference = fields.Char(
         string='Project reference number',
         help='ADA or Enaritmos number',
+        annex='edi',
     )
     l10n_gr_edi_contract_reference = fields.Char(
         string='Contract ADAM',

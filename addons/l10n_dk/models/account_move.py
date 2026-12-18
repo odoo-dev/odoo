@@ -5,7 +5,7 @@ from odoo.exceptions import UserError
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    nemhandel_message_uuid = fields.Char(string='Nemhandel message ID', copy=False)
+    nemhandel_message_uuid = fields.Char(string='Nemhandel message ID', copy=False, annex='edi')
     nemhandel_move_state = fields.Selection(
         selection=[
             ('ready', 'Ready to send'),
@@ -21,6 +21,7 @@ class AccountMove(models.Model):
         store=True,
         string='Nemhandel status',
         copy=False,
+        annex='edi',
     )
     nemhandel_response_ids = fields.One2many('nemhandel.response', 'move_id')
     nemhandel_can_send_response = fields.Boolean(compute='_compute_nemhandel_can_send_response')

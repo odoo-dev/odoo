@@ -188,7 +188,7 @@ class AccountMoveLine(models.Model):
         compute='_compute_partner_id', inverse='_inverse_partner_id', store=True, readonly=False, precompute=True,
         ondelete='restrict',
     )
-    is_imported = fields.Boolean()  # Technical field indicating if the line was captured automatically by import/ocr etc
+    is_imported = fields.Boolean(annex='invoice')  # Technical field indicating if the line was captured automatically by import/ocr etc
 
     # === Origin fields === #
     reconcile_model_id = fields.Many2one(
@@ -274,7 +274,7 @@ class AccountMoveLine(models.Model):
         help="Tags assigned to this line by the tax creating it, if any. It determines its impact on financial reports.",
     )
     # Technical field holding custom data for the taxes computation engine.
-    extra_tax_data = fields.Json()
+    extra_tax_data = fields.Json(annex='invoice')
     document_tax_mode = fields.Selection(related='move_id.document_tax_mode')
 
     # === Reconciliation fields === #
@@ -407,10 +407,12 @@ class AccountMoveLine(models.Model):
     collapse_composition = fields.Boolean(
         string="Hide Composition",
         help="If checked, the lines below this section will not be displayed in reports and portal.",
+        annex='invoice',
     )
     collapse_prices = fields.Boolean(
         string="Hide Prices",
         help="If checked, the prices of the lines below this section will not be displayed in reports and portal.",
+        annex='invoice',
     )
     parent_id = fields.Many2one(
         'account.move.line',
@@ -445,6 +447,7 @@ class AccountMoveLine(models.Model):
         comodel_name="account.move.line",
         copy=False,
         index="btree_not_null",
+        annex='invoice',
     )
     date_maturity = fields.Date(
         string='Due Date',
@@ -483,7 +486,7 @@ class AccountMoveLine(models.Model):
         default=1.0,
         help="The share of this expense used for business purposes. VAT is only deductible on this portion; "
              "the rest is treated as a private expense. Use this for mixed-use costs (e.g. a home office, "
-             "a car used partly for personal trips)."
+             "a car used partly for personal trips).",
     )
 
     # === Invoice sync fields === #

@@ -36,11 +36,11 @@ class AccountMove(models.Model):
         readonly=False,
         copy=True,
     )
-    l10n_ae_credit_note_reason = fields.Selection(string='AE Credit Note Reason', selection=CREDIT_NOTE_REASONS)
+    l10n_ae_credit_note_reason = fields.Selection(string='AE Credit Note Reason', selection=CREDIT_NOTE_REASONS, annex='edi')
     reversed_entry_id = fields.Many2one(tracking=True)
-    l10n_ae_beneficiary_id = fields.Char(string='Beneficiary ID')
-    l10n_ae_principal_id = fields.Char(string='Principal ID')
-    l10n_ae_uuid = fields.Char(string='AE PINT UUID', copy=False, readonly=True)
+    l10n_ae_beneficiary_id = fields.Char(string='Beneficiary ID', annex='edi')
+    l10n_ae_principal_id = fields.Char(string='Principal ID', annex='edi')
+    l10n_ae_uuid = fields.Char(string='AE PINT UUID', copy=False, readonly=True, annex='edi')
 
     def _l10n_ae_get_uuid(self):
         """ The UUID of the document (BTAE-07), generated on its first export. """

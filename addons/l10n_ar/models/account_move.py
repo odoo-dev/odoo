@@ -31,10 +31,10 @@ class AccountMove(models.Model):
     l10n_ar_afip_concept = fields.Selection(
         compute='_compute_l10n_ar_afip_concept', selection='_get_afip_invoice_concepts', string="ARCA Concept",
         help="A concept is suggested regarding the type of the products on the invoice.")
-    l10n_ar_afip_service_start = fields.Date(string='ARCA Service Start Date')
-    l10n_ar_afip_service_end = fields.Date(string='ARCA Service End Date')
+    l10n_ar_afip_service_start = fields.Date(string='ARCA Service Start Date', annex='l10n')
+    l10n_ar_afip_service_end = fields.Date(string='ARCA Service End Date', annex='l10n')
     l10n_ar_fx_note_id = fields.Many2one(
-        'account.move', string="FX Note", readonly=True, copy=False, ondelete='set null', index='btree_not_null')
+        'account.move', string="FX Note", readonly=True, copy=False, ondelete='set null', index='btree_not_null', annex='l10n')
     l10n_ar_fx_note_pending = fields.Boolean(
         string="FX Note Pending", compute='_compute_l10n_ar_fx_note_pending',
         compute_sql='_compute_sql_l10n_ar_fx_note_pending', compute_sudo=True)

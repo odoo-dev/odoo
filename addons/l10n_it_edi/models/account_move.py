@@ -78,41 +78,42 @@ class AccountMove(models.Model):
         copy=False, tracking=True,
         inverse="_inverse_l10n_it_edi_state",
         help="This state is updated by default, but you can force the value. ",
+        annex='edi',
     )
-    l10n_it_edi_transaction = fields.Char(string="SDI Transaction ID", copy=False)
+    l10n_it_edi_transaction = fields.Char(string="SDI Transaction ID", copy=False, annex='edi')
     l10n_it_edi_attachment_file = fields.Binary(string="Attachment File", copy=False, attachment=True)
-    l10n_it_edi_attachment_name = fields.Char(string="FatturaPA Attachment Name")
+    l10n_it_edi_attachment_name = fields.Char(string="FatturaPA Attachment Name", annex='edi')
     l10n_it_edi_proxy_mode = fields.Selection(related="company_id.l10n_it_edi_proxy_user_id.edi_mode", depends=['company_id'])
     l10n_it_edi_button_label = fields.Char(compute="_compute_l10n_it_edi_button_label")
     l10n_it_edi_is_self_invoice = fields.Boolean(compute="_compute_l10n_it_edi_is_self_invoice")
-    l10n_it_stamp_duty = fields.Float(string="Stamp Duty")
-    l10n_it_ddt_id = fields.Many2one('l10n_it.ddt', string='DDT', copy=False)
+    l10n_it_stamp_duty = fields.Float(string="Stamp Duty", annex='edi')
+    l10n_it_ddt_id = fields.Many2one('l10n_it.ddt', string='DDT', copy=False, annex='edi')
 
     l10n_it_origin_document_type = fields.Selection(
         string="Italian SDI Origin Document Type",
         selection=[('purchase_order', 'Purchase Order'), ('contract', 'Contract'), ('agreement', 'Agreement')],
-        copy=False)
+        copy=False, annex='edi')
     l10n_it_origin_document_name = fields.Char(
         string="Italian SDI Origin Document Number",
-        copy=False)
+        copy=False, annex='edi')
     l10n_it_origin_document_date = fields.Date(
         string="Document Issue Date",
-        copy=False)
+        copy=False, annex='edi')
     l10n_it_cig = fields.Char(
         string="CIG",
         copy=False,
-        help="Tender Unique Identifier")
+        help="Tender Unique Identifier", annex='edi')
     l10n_it_cup = fields.Char(
         string="CUP",
         copy=False,
-        help="Public Investment Unique Identifier")
+        help="Public Investment Unique Identifier", annex='edi')
     # Technical field for showing the above fields or not
     l10n_it_partner_pa = fields.Boolean(compute='_compute_l10n_it_partner_pa')
     l10n_it_partner_is_public_administration = fields.Boolean(compute='_compute_l10n_it_partner_is_public_administration',
         help='Only partners that have a 6-chars long l10n_it_pa_index actually belong to the Public Administration'
     )
 
-    l10n_it_invoice_cause = fields.Text("Payment Reason and Notes")
+    l10n_it_invoice_cause = fields.Text("Payment Reason and Notes", annex='edi')
 
     l10n_it_payment_method = fields.Selection(
         selection=L10N_IT_PAYMENT_METHOD_SELECTION,
@@ -120,6 +121,7 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         init_storage=lambda model: None,  # avoid timeout on large databases
+        annex='edi',
     )
 
     l10n_it_document_type = fields.Many2one(
@@ -129,6 +131,7 @@ class AccountMove(models.Model):
         readonly=False,
         copy=False,
         init_storage=lambda model: None,  # avoid timeout on large databases
+        annex='edi',
     )
     l10n_it_available_document_type_ids = fields.Many2many(
         comodel_name='l10n_it.document.type',
@@ -139,7 +142,8 @@ class AccountMove(models.Model):
     l10n_it_convention_code = fields.Char(
         string="Order/Convention Code",
         size=100,
-        help=" Used to connect an individual invoice to a broader framework agreement, a specific project, or a long-term convention."
+        help=" Used to connect an individual invoice to a broader framework agreement, a specific project, or a long-term convention.",
+        annex='edi',
     )
 
     @api.constrains('l10n_it_invoice_cause')

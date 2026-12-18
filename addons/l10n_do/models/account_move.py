@@ -21,6 +21,7 @@ class AccountMove(models.Model):
             ('11', "11 - Insurance Expenses"),
         ],
         default='9',
+        annex='l10n',
     )
     l10n_do_payment_type = fields.Selection(
         string="Payment Type",
@@ -34,6 +35,7 @@ class AccountMove(models.Model):
             ('6', "6 - Credit Notes"),
             ('7', "7 - Mixed"),
         ],
+        annex='l10n',
     )
 
     def _get_l10n_latam_documents_domain(self):

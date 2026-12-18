@@ -18,12 +18,14 @@ class AccountMove(models.Model):
         copy=False,
         store=True,
         help="Unique Identifier for an invoice used as request id",
+        annex='edi',
     )
 
     l10n_rs_edi_is_eligible = fields.Boolean(
         compute="_compute_l10n_rs_edi_is_eligible",
         store=True,
         help="Technical field to determine if this invoice is eligible to be e-invoiced.",
+        annex='edi',
     )
 
     l10n_rs_edi_attachment_file = fields.Binary(
@@ -42,12 +44,14 @@ class AccountMove(models.Model):
         tracking=True,
         readonly=True,
         copy=False,
+        annex='edi',
     )
 
     l10n_rs_edi_error = fields.Text(
         string="Serbia E-Invoice error",
         copy=False,
         readonly=True,
+        annex='edi',
     )
 
     l10n_rs_tax_date_obligations_code = fields.Selection(
@@ -60,10 +64,11 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         compute='_compute_l10n_rs_tax_date_obligations_code',
+        annex='edi',
     )
-    l10n_rs_edi_invoice = fields.Char(string="Invoice Id", copy=False)
-    l10n_rs_edi_sales_invoice = fields.Char(string="Sales Invoice Id", copy=False)
-    l10n_rs_edi_purchase_invoice = fields.Char(string="Purchase Invoice Id", copy=False)
+    l10n_rs_edi_invoice = fields.Char(string="Invoice Id", copy=False, annex='edi')
+    l10n_rs_edi_sales_invoice = fields.Char(string="Sales Invoice Id", copy=False, annex='edi')
+    l10n_rs_edi_purchase_invoice = fields.Char(string="Purchase Invoice Id", copy=False, annex='edi')
 
     @api.depends('country_code', 'move_type')
     def _compute_show_delivery_date(self):

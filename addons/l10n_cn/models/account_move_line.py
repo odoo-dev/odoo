@@ -13,6 +13,7 @@ class AccountMoveLine(models.Model):
         default=lambda self: self.env.company.l10n_cn_output_vat_offset_account_id,
         ui_domain="[('account_type', '=', 'liability_current')]",
         check_company=True,
+        annex='l10n',
     )
     l10n_cn_balance_deduction_ids = fields.One2many(
         string="Balance Deductions",
@@ -25,6 +26,7 @@ class AccountMoveLine(models.Model):
         comodel_name='account.move',
         copy=False,
         check_company=True,
+        annex='l10n',
     )
     l10n_cn_differential_taxation_method = fields.Selection(
         related='move_id.l10n_cn_differential_taxation_method',

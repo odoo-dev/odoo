@@ -85,7 +85,8 @@ class AccountMove(models.Model):
         ('TD.00531', '31 - Penyerahan Rumah Tapak dan Satuan Rumah Susun Rumah Susun Ditanggung Pemerintah Tahun Anggaran 2026')],
         compute="_compute_l10n_id_coretax_add_info",
         readonly=False,
-        store=True
+        store=True,
+        annex='edi',
     )
     l10n_id_coretax_facility_info_07 = fields.Selection([
         ('TD.01101', '1 - Pajak Pertambahan Nilai Tidak Dipungut berdasarkan PP Nomor 10 Tahun 2012'),
@@ -122,6 +123,7 @@ class AccountMove(models.Model):
         compute="_compute_l10n_id_coretax_facility_info",
         readonly=False,
         store=True,
+        annex='edi',
     )
 
     # Extra selection after choosing l10n_id_kode_transaksi 08
@@ -139,6 +141,7 @@ class AccountMove(models.Model):
         compute="_compute_l10n_id_coretax_add_info",
         readonly=False,
         store=True,
+        annex='edi',
     )
     l10n_id_coretax_facility_info_08 = fields.Selection([
         ('TD.01101', '1 - PPN Dibebaskan Sesuai PP Nomor 146 Tahun 2000 Sebagaimana Telah Diubah Dengan PP Nomor 38 Tahun 2003'),
@@ -154,12 +157,13 @@ class AccountMove(models.Model):
         compute="_compute_l10n_id_coretax_facility_info",
         readonly=False,
         store=True,
+        annex='edi',
     )
 
     l10n_id_coretax_efaktur_available = fields.Boolean(compute="_compute_l10n_id_coretax_efaktur_available")
-    l10n_id_coretax_document = fields.Many2one('l10n_id_efaktur_coretax.document', readonly=True, copy=False, string="e-Faktur Document (Coretax)", index='btree_not_null')
-    l10n_id_coretax_custom_doc = fields.Char(help="Additional documentation when choosing kode 07 or 08")
-    l10n_id_coretax_custom_doc_month_year = fields.Date(string="Custom Document Month and Year")
+    l10n_id_coretax_document = fields.Many2one('l10n_id_efaktur_coretax.document', readonly=True, copy=False, string="e-Faktur Document (Coretax)", index='btree_not_null', annex='edi')
+    l10n_id_coretax_custom_doc = fields.Char(help="Additional documentation when choosing kode 07 or 08", annex='edi')
+    l10n_id_coretax_custom_doc_month_year = fields.Date(string="Custom Document Month and Year", annex='edi')
     l10n_id_kode_transaksi = fields.Selection(
         selection=TAX_TRANSACTION_CODE,
         string='Kode Transaksi',
@@ -168,6 +172,7 @@ class AccountMove(models.Model):
         copy=False,
         compute="_compute_kode_transaksi",
         store=True,
+        annex='edi',
     )
 
     @api.depends('partner_id')

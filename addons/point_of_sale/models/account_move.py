@@ -11,7 +11,7 @@ class AccountMove(models.Model):
     pos_refunded_invoice_ids = fields.Many2many('account.move', 'refunded_invoices', 'refund_account_move', 'original_account_move')
     reversed_pos_order_id = fields.Many2one('pos.order', string="Reversed POS Order",
         index='btree_not_null',
-        help="The pos order that was reverted after closing the session to create an invoice for it.")
+        help="The pos order that was reverted after closing the session to create an invoice for it.", annex='invoice')
     pos_order_count = fields.Integer(compute="_compute_origin_pos_count", string='POS Order Count')
     pos_session_ids = fields.One2many(
         "pos.session",
@@ -28,11 +28,13 @@ class AccountMove(models.Model):
         "pos.session",
         string="POS Sessions from Refunds",
         index='btree_not_null',
+        annex='invoice',
     )
     pos_session_correction_id = fields.Many2one(
         "pos.session",
         string="POS Sessions from Corrections",
         index='btree_not_null',
+        annex='invoice',
     )
 
     @api.depends('pos_session_sales_id', 'pos_session_refunds_id', 'pos_session_correction_id')

@@ -41,6 +41,7 @@ class AccountMove(models.Model):
         string="e-Document Number",
         copy=False,
         help="Official HomeTax or PG approval number (24 digits for e-Tax Invoices, 9 digits for Cash Receipts).",
+        annex='l10n',
     )
 
     @api.depends('commercial_partner_id', 'country_code')

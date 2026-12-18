@@ -23,6 +23,7 @@ class AccountMove(models.Model):
         string="Registration Date",
         copy=False,
         help="Date when the invoice was registered in the SII system.",
+        annex='edi',
     )
     l10n_es_edi_sii_document_ids = fields.One2many(
         comodel_name='l10n_es_edi_sii.document',

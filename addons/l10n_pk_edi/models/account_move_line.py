@@ -13,6 +13,7 @@ class AccountMoveLine(models.Model):
         precompute=True,
         store=True,
         readonly=False,
+        annex='l10n',
     )
     l10n_pk_edi_sro_id = fields.Many2one(
         comodel_name="l10n_pk_edi.sro",
@@ -22,6 +23,7 @@ class AccountMoveLine(models.Model):
         precompute=True,
         store=True,
         readonly=False,
+        annex='l10n',
     )
     l10n_pk_edi_sro_item_id = fields.Many2one(
         comodel_name="l10n_pk_edi.sro.item",
@@ -31,6 +33,7 @@ class AccountMoveLine(models.Model):
         precompute=True,
         store=True,
         readonly=False,
+        annex='l10n',
     )
     l10n_pk_edi_filter_sro_item_ids = fields.One2many(related='l10n_pk_edi_sro_id.sro_item_ids')
 
