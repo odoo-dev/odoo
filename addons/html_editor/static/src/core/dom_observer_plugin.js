@@ -141,13 +141,17 @@ export class DomObserverPlugin extends Plugin {
             this.triggerContentUpdated();
             this.clearStage();
         },
-        on_will_normalize_handlers: () => {
-            this.flush();
-            this.isNormalizing = true;
+        on_will_normalize_handlers: (root) => {
+            if (this.editable.contains(root)) {
+                this.flush();
+                this.isNormalizing = true;
+            }
         },
-        on_normalized_handlers: () => {
-            this.flush();
-            this.isNormalizing = false;
+        on_normalized_handlers: (root) => {
+            if (this.editable.contains(root)) {
+                this.flush();
+                this.isNormalizing = false;
+            }
         },
 
         // Remote / Rebase

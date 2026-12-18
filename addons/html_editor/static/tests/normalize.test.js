@@ -100,6 +100,24 @@ test("should flag mutations from normalization", async () => {
     expect(getContent(el)).toBe('<p class="blue" style="color: blue;">abc[]d</p>');
 });
 
+test("should notify of changes made before normalizing a root outside the editable", async () => {
+    const notified = [];
+    const resources = {
+        on_pending_mutations_staged_handlers: (mutations) => notified.push(...mutations),
+    };
+    const { editor, el } = await setupEditor("<p>a[]</p>", { config: { resources } });
+
+    el.firstChild.setAttribute("title", "b");
+
+    // Like the content of an insertion, normalized before it is inserted (see `dom.insert`).
+    editor.shared.dom.normalize(editor.document.createElement("p"));
+    editor.shared.history.commit();
+
+    expect(notified.map(({ type, attributeName }) => ({ type, attributeName }))).toEqual([
+        { type: "attributes", attributeName: "title" },
+    ]);
+});
+
 test("should not distribute table color to tds of a nested table", async () => {
     await testEditor({
         contentBefore: unformat(`
