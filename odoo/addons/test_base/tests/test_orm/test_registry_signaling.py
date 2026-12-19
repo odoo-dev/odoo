@@ -120,42 +120,40 @@ class TestOrmCache(TransactionCase):
 
     def test_signaling_gc(self):
         cr = self.env.cr
-        cr.execute('SELECT last_value FROM orm_signaling_registry_id_seq')
-        sequence_start = cr.fetchone()[0]
+        name = 'test_signaling_gc'
 
-        def assertSignalCount(expected_count, expected_max_id, message):
-            cr.execute("SELECT count(*), max(id) FROM orm_signaling_registry")
-            count, max_id = cr.fetchone()
-            self.assertEqual(expected_count, count, message)
-            self.assertEqual(expected_max_id, max_id - sequence_start, message)
+        def signal(old=False):
+            date = "(now() AT TIME ZONE 'UTC') - interval '2 hours'" if old else "now() AT TIME ZONE 'UTC'"
+            cr.execute(f"""
+                INSERT INTO orm_signaling (name, seq, date)
+                SELECT %s, COALESCE((SELECT max(seq) FROM orm_signaling WHERE name = %s), 0) + 1, {date}
+            """, [name, name])
 
-        cr.execute('DELETE FROM orm_signaling_registry')
+        def assertSignalCount(expected_count, expected_max_seq, message):
+            cr.execute("SELECT count(*), max(seq) FROM orm_signaling WHERE name = %s", [name])
+            self.assertEqual(cr.fetchone(), (expected_count, expected_max_seq), message)
 
         for _ in range(7):
-            cr.execute("INSERT INTO orm_signaling_registry (date) VALUES (NOW() - interval '2 hours')")
-
-        cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+            signal(old=True)
+        signal()
 
         assertSignalCount(8, 8, "8 signals were inserted")
         self.env['ir.autovacuum']._gc_orm_signaling()
         assertSignalCount(8, 8, "less than 10 signals, no deletion")
 
         for _ in range(5):
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+            signal()
 
         assertSignalCount(13, 13, "5 more signals were inserted")
         self.env['ir.autovacuum']._gc_orm_signaling()
         assertSignalCount(10, 13, "more than 10 signals, some should have been deleted")
 
         for _ in range(7):
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+            signal()
 
         assertSignalCount(17, 20, "7 more signals were inserted")
         self.env['ir.autovacuum']._gc_orm_signaling()
         assertSignalCount(13, 20, "Keeping the 13 signals having less than one hour")
-
-        # reset sequence to avoid side effects
-        cr.execute(f"SELECT setval('orm_signaling_registry_id_seq', {sequence_start})")
 
 
 @tagged('-at_install', 'post_install')
@@ -188,7 +186,9 @@ class TestOrmCacheSignaling(BaseCase):
         self.transaction.invalidate_ormcache('assets')
         self.cr.commit()
         self.old_sequences = self.transaction._registry_caches__.copy()
+        self.old_signaling_id = self.registry.signaling_id
         self.addCleanup(self.registry.registry_caches__.update, self.registry.registry_caches__.copy())
+        self.addCleanup(setattr, self.registry, 'signaling_id', self.registry.signaling_id)
         self.assertFalse(self.cache_invalidated)
 
     @property
@@ -239,6 +239,7 @@ class TestOrmCacheSignaling(BaseCase):
         # simulate other worker state
 
         registry.registry_caches__.update(self.old_sequences)
+        registry.signaling_id = self.old_signaling_id
 
         with self.assertLogs() as logs:
             transaction.reset()
@@ -277,6 +278,7 @@ class TestOrmCacheSignaling(BaseCase):
         # simulate other worker state
 
         registry.registry_caches__.update(self.old_sequences)
+        registry.signaling_id = self.old_signaling_id
 
         with self.assertLogs() as logs:
             transaction.reset()

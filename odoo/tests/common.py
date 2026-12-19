@@ -1157,9 +1157,6 @@ class BaseCase(case.TestCase):
                 patch.object(bus_misc, 'db_connect', _patched_ws_db_connect),
             )
 
-        def get_sequences(cr):
-            return registry.registry_sequence, registry.cache_sequences.copy()
-
         with ExitStack() as stack:
             for additional_patch in additional_patches:
                 stack.enter_context(additional_patch)
@@ -1410,8 +1407,11 @@ class TransactionCase(BaseCase):
                 for name in names:
                     cls.registry.registry_caches__[name] = (cls.registry.registry_caches__[name][0] + 1, {})
 
-        def get_sequences(cr):
-            return cls.registry.registry_sequence, {name: val[0] for name, val in cls.registry.registry_caches__.items()}
+        def get_signaling(cr, since_id=0):
+            return since_id, {
+                'registry': cls.registry.registry_sequence,
+                **{name: val[0] for name, val in cls.registry.registry_caches__.items()},
+            }
 
         def reset_registry(registry, *, registry_sequence, caches):
             registry.registry_sequence = registry_sequence
@@ -1424,7 +1424,7 @@ class TransactionCase(BaseCase):
         )
 
         cls.startClassPatcher(patch.object(cls.registry, '_signal_changes', signal_changes))
-        cls.startClassPatcher(patch.object(cls.registry, 'get_sequences', get_sequences))
+        cls.startClassPatcher(patch.object(cls.registry, '_get_signaling', get_signaling))
         cls.addClassCleanup(cls._gc_filestore)
 
         cls.cr = cls.registry.cursor()

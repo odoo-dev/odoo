@@ -75,6 +75,11 @@ _CACHES_BY_KEY = {
 _REPLICA_RETRY_TIME = 20 * 60  # 20 minutes
 
 
+def _signaling_sequence(name: str) -> str:
+    """ Return the name of the database sequence used to signal ``name``. """
+    return f'orm_signaling_{name}_seq'
+
+
 def _unaccent(x: SQL | str | psycopg2.sql.Composable) -> SQL | str | psycopg2.sql.Composed:
     if isinstance(x, SQL):
         return SQL("unaccent(%s)", x)
@@ -347,9 +352,13 @@ class Registry(Mapping[str, type["BaseModel"]]):
         self.not_null_fields: set[Field] = set()
 
         # Inter-process signaling:
-        # The `orm_signaling_...` sequence indicates that the corresponding
-        # cache is invalid if the sequence is different. The 'registry' sequence
-        # applies to the whole registry which must be rebuilt.
+        # The table `orm_signaling` contains a sequence per name; a cache is
+        # invalid if its sequence is different. The 'registry' sequence
+        # applies to the whole registry which must be rebuilt. The values of
+        # each name come from the database sequence `orm_signaling_<name>_seq`.
+        # `signaling_id` is the latest id of `orm_signaling` reflected in the
+        # sequences of the registry and its caches.
+        self.signaling_id: int = 0
         self.registry_sequence: int = -1
         self.registry_caches__: dict[str, tuple[int, MutableMapping]] = {}
         self.registry_cache_lock = threading.RLock()
@@ -1224,72 +1233,120 @@ class Registry(Mapping[str, type["BaseModel"]]):
         """ Setup the inter-process signaling on this registry. """
         assert self.registry_sequence < 0 and not self.registry_caches__, "Setup signaling already performed"
         with self.cursor() as cr:
-            # The `orm_signaling_registry` sequence indicates when the registry
-            # must be reloaded.
-            # The `orm_signaling_...` sequences indicates when caches must
-            # be invalidated (i.e. cleared).
-            signaling_tables = tuple(f'orm_signaling_{cache_name}' for cache_name in ['registry', *_CACHES_BY_KEY])
-            cr.execute("SELECT table_name FROM information_schema.tables"
-                       " WHERE table_name IN %s AND table_schema = current_schema", [signaling_tables])
+            if sql.table_exists(cr, 'orm_signaling'):
+                signaling_id, db_sequences = self._get_signaling(cr)
+            else:
+                signaling_id, db_sequences = 0, {}
+            # create the missing sequences, starting after the latest seq
+            names = sorted({'registry', *_CACHES_BY_KEY} - db_sequences.keys())
+            if names:
+                cr.execute("""
+                    SELECT relname FROM pg_class
+                    WHERE relkind = 'S'
+                    AND relname = ANY(%s)
+                    AND relnamespace = current_schema::regnamespace
+                """, [[_signaling_sequence(name) for name in names]])
+                existing = {relname for [relname] in cr.fetchall()}
+                for name in names:
+                    if (sequence := _signaling_sequence(name)) not in existing:
+                        cr.execute(SQL(
+                            "CREATE SEQUENCE IF NOT EXISTS %s START WITH %s",
+                            SQL.identifier(sequence), db_sequences.get(name, 0) + 1,
+                        ))
 
-            existing_sig_tables = tuple(s[0] for s in cr.fetchall())  # could be a set but not efficient with such a little list
-            # signaling was previously using sequence but this doesn't work with replication
-            # https://www.postgresql.org/docs/current/logical-replication-restrictions.html
-            # this is the reason why insert only tables are used.
-            for table_name in signaling_tables:
-                if table_name not in existing_sig_tables:
-                    cr.execute(SQL(
-                        "CREATE TABLE %s (id SERIAL PRIMARY KEY, date TIMESTAMP DEFAULT now())",
-                        SQL.identifier(table_name),
-                    ))
-                    cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(table_name)))
-
-            db_registry_sequence, db_cache_sequences = self.get_sequences(cr)
-            self.registry_sequence = db_registry_sequence
+            self.signaling_id = signaling_id
+            self.registry_sequence = db_sequences.get('registry', 0)
             self.registry_caches__ = {
-                name: (db_cache_sequences.get(name) or 0, LRU(cache_size))
+                name: (db_sequences.get(name, 0), LRU(cache_size))
                 for name, cache_size in _REGISTRY_CACHES.items()
             }
 
             _logger.debug("Multiprocess load registry signaling: [Registry: %s] %s",
-                          db_registry_sequence, ' '.join('[Cache %s: %s]' % cs for cs in db_cache_sequences.items()))
+                          self.registry_sequence, ' '.join('[Cache %s: %s]' % cs for cs in db_sequences.items() if cs[0] != 'registry'))
+
+    def _get_signaling(self, cr: Cursor, since_id: int = 0) -> tuple[int, dict[str, int]]:
+        """ Return the latest signaling id and the latest sequence of each name
+        signaled after ``since_id``. Names without new signals are omitted.
+        When there are no new signals, ``since_id`` is returned as latest id.
+        When ``since_id`` is 0, only the registry and the caches of
+        ``_CACHES_BY_KEY`` are read.
+        """
+        # signaling was previously using sequences but this doesn't work with replication
+        # https://www.postgresql.org/docs/current/logical-replication-restrictions.html
+        # this is the reason why an insert-only table is used.
+        if since_id:
+            # only a few new rows, if any
+            query = SQL("""
+                SELECT (now() AT TIME ZONE 'UTC'), s.name, s.seq, s.id
+                FROM (SELECT 1) AS dummy
+                LEFT JOIN (
+                    SELECT DISTINCT ON (name) name, seq, id
+                    FROM orm_signaling
+                    WHERE id > %s
+                    ORDER BY name, seq DESC
+                ) AS s ON TRUE
+            """, since_id)
+        else:
+            # read the top index entry of each name, whatever the table size
+            query = SQL("""
+                SELECT (now() AT TIME ZONE 'UTC'), n.name, s.seq, s.id
+                FROM unnest(%s::varchar[]) AS n(name)
+                LEFT JOIN LATERAL (
+                    SELECT seq, id
+                    FROM orm_signaling
+                    WHERE name = n.name
+                    ORDER BY seq DESC
+                    LIMIT 1
+                ) AS s ON TRUE
+            """, ['registry', *_CACHES_BY_KEY])
+        cr.execute(query)
+        rows = cr.fetchall()
+        assert rows, "No result when reading signaling sequences"
+        if cr._now is None:
+            cr._now = rows[0][0]
+        signaling_id = since_id
+        sequences = {}
+        for _now, name, seq, id_ in rows:
+            if seq is not None:
+                sequences[name] = seq
+                signaling_id = max(signaling_id, id_)
+        return signaling_id, sequences
 
     def get_sequences(self, cr: Cursor) -> tuple[int, dict[str, int]]:
-        signaling_tables = tuple(f'orm_signaling_{cache_name}' for cache_name in ['registry', *_CACHES_BY_KEY])
-        signaling_selects = SQL(', ').join([SQL('( SELECT max(id) FROM %s)', SQL.identifier(signaling_table)) for signaling_table in signaling_tables])
-        cr.execute(SQL("SELECT (now() AT TIME ZONE 'UTC'), %s", signaling_selects))
-        row = cr.fetchone()
-        assert row is not None, "No result when reading signaling sequences"
-        now, registry_sequence, *cache_sequences_values = row
-        cache_sequences = dict(zip(_CACHES_BY_KEY, cache_sequences_values))
-        if cr._now is None:
-            cr._now = now
+        """ Return the current sequences of the registry and of the caches. """
+        _signaling_id, db_sequences = self._get_signaling(cr)
+        registry_sequence = db_sequences.get('registry', 0)
+        cache_sequences = {name: db_sequences.get(name, 0) for name in _CACHES_BY_KEY}
         return registry_sequence, cache_sequences
 
     def _signal_changes(self, cr: Cursor, names: Collection[str]) -> None:
         """ Notifies other processes if registry or cache has been invalidated. """
         if not names:
             return
-        # Lock table to be the only one signaling and consuming the sequence
-        # until the end of the transaction. This way `max(id)` is always the
-        # latest update.
-        cr.execute("LOCK TABLE orm_signaling_registry IN SHARE UPDATE EXCLUSIVE MODE")
+        # Lock table to be the only one signaling until the end of the
+        # transaction. This way, ids become visible in increasing order, and
+        # checking new signals with `id > latest known id` is safe.
+        cr.execute("LOCK TABLE orm_signaling IN SHARE UPDATE EXCLUSIVE MODE")
 
         if 'registry' in names:
             _logger.info("Registry changed, signaling through the database")
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
             # If another process concurrently updates the registry, the sequence
             # will actually be out-of-date, and the next call to
             # _check_signaling() will detect that and trigger a registry reload.
-            return
-
-        names = sorted(names)
-        _logger.info("Caches invalidated, signaling through the database: %s", names)
-        # If another process concurrently updates the cache, the sequences
-        # will actually be out-of-date, and the next call to
-        # _check_signaling() will detect use the new sequence.
-        for cache_name in names:
-            cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(f'orm_signaling_{cache_name}')))
+            names = ['registry']
+        else:
+            names = sorted(names)
+            _logger.info("Caches invalidated, signaling through the database: %s", names)
+            # If another process concurrently updates the cache, the sequences
+            # will actually be out-of-date, and the next call to
+            # _check_signaling() will detect use the new sequence.
+        cr.execute(SQL(
+            "INSERT INTO orm_signaling (name, seq) VALUES %s",
+            SQL(", ").join(
+                SQL("(%s, nextval(%s))", name, _signaling_sequence(name))
+                for name in names
+            ),
+        ))
 
     def cursor(self, /, readonly: bool = False) -> Cursor:
         """ Return a new cursor for the database. The cursor itself may be used

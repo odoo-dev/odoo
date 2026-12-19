@@ -117,6 +117,14 @@ CREATE TABLE res_partner (
     primary key(id)
 );
 
+CREATE TABLE orm_signaling (
+    id serial PRIMARY KEY,
+    name varchar NOT NULL,
+    seq integer NOT NULL,
+    date timestamp without time zone DEFAULT (now() at time zone 'UTC')
+);
+CREATE UNIQUE INDEX orm_signaling_name_seq_uniq ON orm_signaling (name, seq DESC);
+
 
 ---------------------------------
 -- Default data

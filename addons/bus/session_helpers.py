@@ -29,7 +29,7 @@ def _get_session_token_query_params(cr, uids):
     """
     where = SQL("res_users.id IN %s", tuple(uids))
     if cached := _query_params_by_dbname.get(cr.dbname):
-        cr.execute("SELECT MAX(id) FROM orm_signaling_registry")
+        cr.execute("SELECT COALESCE(MAX(seq), 0) FROM orm_signaling WHERE name = 'registry'")
         if cached["registry_sequence"] == cr.fetchone()[0]:
             return {**cached["query_params"], "where": where}
     env = Environment(cr, SUPERUSER_ID, {})

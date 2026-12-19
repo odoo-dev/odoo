@@ -735,17 +735,22 @@ class Transaction:
         assert not self._registry_caches__, "Cannot check in the middle of a transaction"
         registry = self.registry
         with registry.registry_cache_lock:
+            # copy both together, so that the caches reflect at least the
+            # signals up to signaling_id
             self._registry_caches__ = registry.registry_caches__.copy()
+            signaling_id = registry.signaling_id
         for name, (seq, data) in self._registry_caches__.items():
             self.ormcaches__[name] = CacheLayer(data)
         if not registry.ready:
             _logger_signaling.debug("Skip signaling check, registry not ready")
             return
 
-        db_registry_sequence, db_cache_sequences = registry.get_sequences(cr)
+        # only fetch the signals that are newer than the ones we know
+        new_signaling_id, db_sequences = registry._get_signaling(cr, signaling_id)
         changes = ''
         # Check if the model registry must be reloaded
         registry_sequence = registry.registry_sequence
+        db_registry_sequence = db_sequences.pop('registry', registry_sequence)
         if registry_sequence != db_registry_sequence:
             _logger_signaling.info("Reloading the model registry after database signaling.")
             self.registry = registry = Registry.new(registry.db_name)
@@ -760,7 +765,9 @@ class Transaction:
         else:
             invalidated = set()
             registry_caches = self._registry_caches__
-            for cache_name, expected_sequence in db_cache_sequences.items():
+            for cache_name, expected_sequence in db_sequences.items():
+                if cache_name not in _CACHES_BY_KEY:
+                    continue
                 cache_sequence = registry_caches[cache_name][0]
                 if cache_sequence == expected_sequence:
                     continue
@@ -777,6 +784,9 @@ class Transaction:
                     changes += "[Cache %s - %s -> %s]" % (cache_name, cache_sequence, expected_sequence)
             if invalidated:
                 _logger_signaling.info("Invalidating caches after database signaling: %s", sorted(invalidated))
+        if new_signaling_id > signaling_id:
+            with registry.registry_cache_lock:
+                registry.signaling_id = max(registry.signaling_id, new_signaling_id)
         if changes:
             _logger_signaling.debug("Multiprocess signaling check: %s", changes)
 
