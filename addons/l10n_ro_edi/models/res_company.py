@@ -50,7 +50,7 @@ class ResCompany(models.Model):
                 ], limit=1)
 
     def _l10n_ro_edi_log_message(self, message: str, func: str):
-        with self.pool.cursor() as cr:
+        with self.env.registry.cursor() as cr:
             self = self.with_env(self.env(cr=cr))
             self.env['ir.logging'].sudo().create({
                 'name': 'l10n_ro_edi_log',

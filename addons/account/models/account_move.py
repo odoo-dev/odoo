@@ -4076,7 +4076,7 @@ class AccountMove(models.Model):
                 continue  # Skip protecting tax_totals since it is updated explicitly after create/write
             field = records._fields[fname]
             if field.inverse or (field.compute and not field.readonly):
-                protected.update(self.pool.field_computed.get(field, [field]))
+                protected.update(self.env.registry.field_computed.get(field, [field]))
         return [(protected, rec) for rec in records] if protected else []
 
     @api.model_create_multi

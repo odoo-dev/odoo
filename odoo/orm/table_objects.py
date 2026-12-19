@@ -48,7 +48,7 @@ class TableObject:
         if name.startswith(f"_{owner.__name__}__"):
             raise RegistrySetupError(f"{owner.__name__}.{name}: names of SQL objects must not be mangled")
         self.name = name[1:]
-        if getattr(owner, 'pool', None) is None:  # models.is_model_definition(owner)
+        if getattr(owner, '_registry', None) is None:  # models.is_model_definition(owner)
             # only for fields on definition classes, not registry classes
             self._module = owner._module
             owner._table_object_definitions.append(self)
@@ -131,7 +131,7 @@ class Constraint(TableObject):
     def apply_to_database(self, model: BaseModel):
         cr = model.env.cr
         conname = self.full_name(model)
-        definition = self.get_definition(model.pool)
+        definition = self.get_definition(model.env.registry)
         current_definition = sql.constraint_definition(cr, model._table, conname)
         if current_definition == definition:
             return
@@ -140,13 +140,13 @@ class Constraint(TableObject):
             # constraint exists but its definition may have changed
             sql.drop_constraint(cr, model._table, conname)
 
-        model.pool.post_constraint(
+        model.env.registry.post_constraint(
             cr, lambda cr: sql.add_constraint(cr, model._table, conname, definition), conname)
 
     def matches_database(self, model: BaseModel) -> bool:
         cr = model.env.cr
         conname = self.full_name(model)
-        definition = self.get_definition(model.pool)
+        definition = self.get_definition(model.env.registry)
         return sql.constraint_definition(cr, model._table, conname) == definition
 
 
@@ -182,7 +182,7 @@ class Index(TableObject):
     def apply_to_database(self, model: BaseModel):
         cr = model.env.cr
         conname = self.full_name(model)
-        definition = self.get_definition(model.pool)
+        definition = self.get_definition(model.env.registry)
         db_definition, db_comment = sql.index_definition(cr, conname)
         if db_comment == definition or (not db_comment and db_definition):
             # keep when the definition matches the comment in the database
@@ -194,13 +194,13 @@ class Index(TableObject):
             sql.drop_index(cr, conname, model._table)
 
         if callable(self._index_definition):
-            definition_clause = self._index_definition(model.pool)
+            definition_clause = self._index_definition(model.env.registry)
         else:
             definition_clause = self._index_definition
         if not definition_clause:
             # Don't create index with an empty definition
             return
-        model.pool.post_constraint(cr, lambda cr: sql.add_index(
+        model.env.registry.post_constraint(cr, lambda cr: sql.add_index(
             cr,
             conname,
             model._table,
@@ -210,7 +210,7 @@ class Index(TableObject):
         ), conname)
 
     def matches_database(self, model: BaseModel) -> bool:
-        definition = self.get_definition(model.pool)
+        definition = self.get_definition(model.env.registry)
         if not definition:
             # nothing is declared (e.g. a conditional index disabled for this
             # registry), so there is nothing to enforce

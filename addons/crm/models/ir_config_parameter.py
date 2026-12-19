@@ -25,7 +25,7 @@ class IrConfig_Parameter(models.Model):
     def unlink(self):
         pls_emptied = any(record.key == "crm.pls_fields" for record in self)
         result = super().unlink()
-        if pls_emptied and not self.pool.uninstalling_modules:
+        if pls_emptied and not self.env.registry.uninstalling_modules:
             self.env.flush_all()
             self.env.registry._setup_models__(self.env.cr, ['crm.lead'])
         return result

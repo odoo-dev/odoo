@@ -85,7 +85,7 @@ class _Relational[C](Field[BaseModel, C]):
 
     def _setup(self, model):
         super()._setup(model)
-        if self.comodel_name not in model.pool:
+        if self.comodel_name not in model.env.registry:
             raise RegistrySetupError(f"Field {self} with unknown comodel_name {self.comodel_name or '???'!r}")
         if isinstance(self.domain, str):
             setup_warning(self, "string is not accepted as domain, use ui_domain")
@@ -102,7 +102,7 @@ class _Relational[C](Field[BaseModel, C]):
             else:
                 self.ui_domain = validated(domain)
         if self.check_company:
-            comodel_cls = model.pool[self.comodel_name]
+            comodel_cls = model.env.registry[self.comodel_name]
             if (
                 'company_id' not in comodel_cls._fields
                 and comodel_cls._check_company_domain is BaseModel._check_company_domain
@@ -326,7 +326,7 @@ class Many2one(_Relational['IdType']):
 
     def update_db_column(self, model, column, init_value=None):
         super().update_db_column(model, column, init_value)
-        model.pool.post_init(self.update_db_foreign_key, model, column)
+        model.env.registry.post_init(self.update_db_foreign_key, model, column)
 
     def update_db_foreign_key(self, model, column):
         if self.company_dependent:
@@ -339,7 +339,7 @@ class Many2one(_Relational['IdType']):
         if not comodel._auto or comodel._table == 'ir_actions':
             return
         # create/update the foreign key, and reflect it in 'ir.model.constraint'
-        model.pool.add_foreign_key(
+        model.env.registry.add_foreign_key(
             model._table, self.name, comodel._table, 'id', self.ondelete or 'set null',
             model, self._module
         )
@@ -382,13 +382,13 @@ class Many2one(_Relational['IdType']):
         # use registry to avoid creating a recordset for the model
         ids = () if value is None else (value,)
         prefetch_ids = Prefetch.relational(self, record)
-        return record.pool[self.comodel_name](record.env, ids, prefetch_ids)
+        return record.env.registry[self.comodel_name](record.env, ids, prefetch_ids)
 
     def convert_to_record_multi(self, values: Iterable[IdType], records: BaseModel) -> BaseModel:
         # return the ids as a recordset without duplicates
         ids = tuple(unique(id_ for id_ in values if id_ is not None))
         prefetch_ids = Prefetch.relational(self, records, ids)
-        return records.pool[self.comodel_name](records.env, ids, prefetch_ids)
+        return records.env.registry[self.comodel_name](records.env, ids, prefetch_ids)
 
     @staticmethod
     def get_display_name(record) -> str | None:
@@ -457,7 +457,7 @@ class Many2one(_Relational['IdType']):
 
     def _remove_inverses(self, records: BaseModel, value):
         """ Remove `records` from the cached values of the inverse fields (o2m) of `self`. """
-        inverse_fields = records.pool.field_inverses[self]
+        inverse_fields = records.env.registry.field_inverses[self]
         if not inverse_fields:
             return
 
@@ -480,7 +480,7 @@ class Many2one(_Relational['IdType']):
 
     def _update_inverses(self, records: BaseModel, value):
         """ Add `records` to the cached values of the inverse fields (o2m) of `self`. """
-        if value is None or not (inverse_fields := records.pool.field_inverses[self]):
+        if value is None or not (inverse_fields := records.env.registry.field_inverses[self]):
             return
         corecord = self.convert_to_record(value, records)
         if corecord.id:
@@ -804,7 +804,7 @@ class _RelationalMulti(_Relational[tuple['IdType', ...]]):
                 return val._origin if isinstance(val, BaseModel) else val
 
             # make result with new and existing records
-            inv_names = {field.name for field in record.pool.field_inverses[self]}
+            inv_names = {field.name for field in record.env.registry.field_inverses[self]}
             result = [Command.set([])]
             for record in value:
                 origin = record._origin
@@ -1060,7 +1060,7 @@ class One2many(_RelationalMulti):
         if records is not None and self.inverse_name is not None:
             # force the computation of the inverse field to ensure that the
             # cache value of self is consistent
-            inverse_field = records.pool[self.comodel_name]._fields[self.inverse_name]
+            inverse_field = records.env.registry[self.comodel_name]._fields[self.inverse_name]
             if inverse_field.compute and inverse_field.store and (
                 ids := records.env.transaction.tocompute.get(inverse_field)
             ):
@@ -1425,9 +1425,9 @@ class Many2many(_RelationalMulti):
 
         if self.relation:
             # check whether other fields use the same schema
-            fields = model.pool.many2many_relations[self.relation, self.column1, self.column2]
+            fields = model.env.registry.many2many_relations[self.relation, self.column1, self.column2]
             for mname, fname in fields:
-                field = model.pool[mname]._fields[fname]
+                field = model.env.registry[mname]._fields[fname]
                 if (
                     field is self
                 ) or (    # same model: relation parameters must be explicit
@@ -1457,7 +1457,7 @@ class Many2many(_RelationalMulti):
         # module. They are automatically removed when dropping the corresponding
         # 'ir.model.field'.
         if not self.manual:
-            model.pool.post_init(model.env['ir.model.relation']._reflect_relation,
+            model.env.registry.post_init(model.env['ir.model.relation']._reflect_relation,
                                  model, self.relation, self._module)
         comodel = model.env[self.comodel_name]
         if not sql.table_exists(cr, self.relation):
@@ -1473,7 +1473,7 @@ class Many2many(_RelationalMulti):
                 comment=f"RELATION BETWEEN {model._table} AND {comodel._table}",
             ))
             _schema.debug("Create table %r: m2m relation between %r and %r", self.relation, model._table, comodel._table)
-            model.pool.post_init(self.update_db_foreign_keys, model)
+            model.env.registry.post_init(self.update_db_foreign_keys, model)
 
             # Check if we have a custom init function
             if self.init_storage:
@@ -1493,18 +1493,18 @@ class Many2many(_RelationalMulti):
                 records = model.browse(row[0] for row in cr.fetchall())
                 model.env.add_to_compute(self, records)
 
-        model.pool.post_init(self.update_db_foreign_keys, model)
+        model.env.registry.post_init(self.update_db_foreign_keys, model)
 
     def update_db_foreign_keys(self, model):
         """ Add the foreign keys corresponding to the field's relation table. """
         comodel = model.env[self.comodel_name]
         if model._is_an_ordinary_table():
-            model.pool.add_foreign_key(
+            model.env.registry.add_foreign_key(
                 self.relation, self.column1, model._table, 'id', 'cascade',
                 model, self._module, force=False,
             )
         if comodel._is_an_ordinary_table():
-            model.pool.add_foreign_key(
+            model.env.registry.add_foreign_key(
                 self.relation, self.column2, comodel._table, 'id', self.ondelete,
                 model, self._module,
             )
@@ -1711,7 +1711,7 @@ class Many2many(_RelationalMulti):
                 ))
 
         # update the cache of all the other fields that use the same relation
-        registry = model.pool
+        registry = model.env.registry
 
         # collect impacted records {model_name: (ids, field_names)} (see below)
         modified = {}

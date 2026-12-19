@@ -158,7 +158,7 @@ class TestTableObjects(TransactionCase):
                 try:
                     matches = obj.matches_database(model)
                     if not matches:
-                        mismatches.append(f"{model_name}: {obj.full_name(model)} ({obj.get_definition(model.pool)})")
+                        mismatches.append(f"{model_name}: {obj.full_name(model)} ({obj.get_definition(model.env.registry)})")
                 except Exception as exc:  # noqa: BLE001 - report, don't abort the sweep
                     mismatches.append(f"{model_name}: {obj.full_name(model)} -> {exc!r}")
 

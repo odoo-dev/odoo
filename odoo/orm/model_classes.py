@@ -154,12 +154,12 @@ def discardattr(obj: object, key: str) -> None:
 
 def is_model_definition(cls: type) -> bool:
     """ Return whether ``cls`` is a model definition class. """
-    return isinstance(cls, models.MetaModel) and getattr(cls, 'pool', None) is None
+    return isinstance(cls, models.MetaModel) and getattr(cls, '_registry', None) is None
 
 
 def is_model_class(cls: type) -> bool:
     """ Return whether ``cls`` is a model registry class. """
-    return getattr(cls, 'pool', None) is not None
+    return getattr(cls, '_registry', None) is not None
 
 
 def add_to_registry(registry: Registry, model_def: type[BaseModel]) -> type[BaseModel]:
@@ -190,7 +190,7 @@ def add_to_registry(registry: Registry, model_def: type[BaseModel]) -> type[Base
         _check_model_extension(model_cls, model_def)
     else:
         model_cls = type(name, (model_def,), {
-            'pool': registry,                       # this makes it a model class
+            '_registry': registry,                  # this makes it a model class
             '_name': name,
             '_register': False,
             '_original_module': model_def._module,
@@ -309,7 +309,7 @@ def _init_model_class_attributes(model_cls: type[BaseModel]):
         model_cls._depends = depends
 
     # update _inherits_children of parent models
-    registry = model_cls.pool
+    registry = model_cls._registry
     for parent_name in model_cls._inherits:
         registry[parent_name]._inherits_children.add(model_cls._name)
 
@@ -379,7 +379,7 @@ def _setup(model_cls: type[BaseModel], env: Environment):
     # registry classes; the purpose of this attribute is to behave as a
     # cache of [c for c in model_cls.__mro__ if not is_model_class(c))], which
     # is heavily used in function fields.resolve_mro()
-    model_cls._model_classes__ = tuple(c for c in model_cls.__mro__ if getattr(c, 'pool', None) is None)
+    model_cls._model_classes__ = tuple(c for c in model_cls.__mro__ if getattr(c, '_registry', None) is None)
 
     # 1. determine the proper fields of the model: the fields defined on the
     # class and magic fields, not the inherited or custom ones
@@ -403,20 +403,20 @@ def _setup(model_cls: type[BaseModel], env: Environment):
         store = _get_field_arg(fields_, 'store', not (
             _get_field_arg(fields_, 'compute') or _get_field_arg(fields_, 'related')
         ))
-        if f'{model_cls._name}.{name}' in model_cls.pool._database_translated_fields:
+        if f'{model_cls._name}.{name}' in model_cls._registry._database_translated_fields:
             # the field is currently translated in the database; ensure the
             # field is translated to avoid converting its column to varchar
             # and losing data
             translate = _get_field_arg(fields_, 'translate', False)
             if not translate and store:
                 field_translate = FIELD_TRANSLATE.get(
-                    model_cls.pool._database_translated_fields[f'{model_cls._name}.{name}'],
+                    model_cls._registry._database_translated_fields[f'{model_cls._name}.{name}'],
                     True
                 )
                 # patch the field definition by adding an override
                 _logger.debug("Patching %s.%s with translate=True", model_cls._name, name)
                 fields_.append(type(fields_[0])(translate=field_translate))
-        if f'{model_cls._name}.{name}' in model_cls.pool._database_company_dependent_fields:
+        if f'{model_cls._name}.{name}' in model_cls._registry._database_company_dependent_fields:
             # the field is currently company dependent in the database; ensure
             # the field is company dependent to avoid converting its column to
             # the base data type
@@ -447,14 +447,14 @@ def _setup(model_cls: type[BaseModel], env: Environment):
             add_field(model_cls, name, Field(_base_fields__=tuple(fields_)))
 
     # 2. add manual fields
-    if model_cls.pool._init_modules:
+    if model_cls._registry._init_modules:
         _add_manual_fields(model_cls, env)
 
     # 3. make sure that parent models determine their own fields, then add
     # inherited fields to model_cls
     _check_inherits(model_cls)
     for parent_name in model_cls._inherits:
-        _setup(model_cls.pool[parent_name], env)
+        _setup(model_cls._registry[parent_name], env)
     _add_inherited_fields(model_cls)
 
     # 4. initialize more field metadata
@@ -519,7 +519,7 @@ def _add_inherited_fields(model_cls: type[BaseModel]):
     to_inherit = {
         name: (parent_fname, field)
         for parent_model_name, parent_fname in model_cls._inherits.items()
-        for name, field in model_cls.pool[parent_model_name]._fields.items()
+        for name, field in model_cls._registry[parent_model_name]._fields.items()
     }
 
     # add inherited fields that are not redefined locally
@@ -544,7 +544,7 @@ def _add_inherited_fields(model_cls: type[BaseModel]):
 def _setup_fields(model_cls: type[BaseModel], env: Environment):
     """ Setup the fields, except for recomputation triggers. """
     bad_fields = []
-    many2one_company_dependents = model_cls.pool.many2one_company_dependents
+    many2one_company_dependents = model_cls._registry.many2one_company_dependents
     model = model_cls(env, (), ())
     for name, field in model_cls._fields.items():
         try:
@@ -575,7 +575,7 @@ def _add_manual_models(env: Environment):
             del env.registry.models[name]
             # remove the model's name from its parents' _inherit_children
             for parent_cls in model_cls.__bases__:
-                if hasattr(parent_cls, 'pool'):
+                if hasattr(parent_cls, '_registry'):
                     parent_cls._inherit_children.discard(name)
 
     if removed_fields:
@@ -637,9 +637,9 @@ def add_field(model_cls: type[BaseModel], name: str, field: Field, shareable: bo
     # or a custom field (starting by `x_`)
     is_class_field = any(
         isinstance(getattr(model, name, None), fields.Field)
-        for model in [model_cls] + [model_cls.pool[inherit] for inherit in model_cls._inherits]
+        for model in [model_cls] + [model_cls._registry[inherit] for inherit in model_cls._inherits]
     )
-    if not (is_class_field or model_cls.pool['ir.model.fields']._is_manual_name(None, name)):
+    if not (is_class_field or model_cls._registry['ir.model.fields']._is_manual_name(None, name)):
         raise ValidationError(  # pylint: disable=missing-gettext
             f"The field `{name}` is not defined in the `{model_cls._name}` Python class and does not start with 'x_'"
         )
@@ -665,8 +665,8 @@ def pop_field(model_cls: type[BaseModel], name: str) -> Field | None:
     if model_cls._rec_name == name:
         # fixup _rec_name and display_name's dependencies
         model_cls._rec_name = None
-        if model_cls.display_name in model_cls.pool.field_depends:
-            model_cls.pool.field_depends[model_cls.display_name] = tuple(
-                dep for dep in model_cls.pool.field_depends[model_cls.display_name] if dep != name
+        if model_cls.display_name in model_cls._registry.field_depends:
+            model_cls._registry.field_depends[model_cls.display_name] = tuple(
+                dep for dep in model_cls._registry.field_depends[model_cls.display_name] if dep != name
             )
     return field

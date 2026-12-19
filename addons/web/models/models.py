@@ -2343,7 +2343,7 @@ class Base(models.AbstractModel):
                     field_names.append(field_name)
                 else:
                     field = self._fields[field_name]
-                    if not field.compute or self.pool.field_depends[field]:
+                    if not field.compute or self.env.registry.field_depends[field]:
                         # don't assign computed fields without dependencies,
                         # otherwise they don't get computed
                         values[field_name] = False
@@ -2453,7 +2453,7 @@ class Base(models.AbstractModel):
         protected = [
             field
             for mod_field in [self._fields[fname] for fname in field_names]
-            for field in self.pool.field_computed.get(mod_field) or [mod_field]
+            for field in self.env.registry.field_computed.get(mod_field) or [mod_field]
         ]
         with self.env.protecting(protected, record):
             record.modified(list(self._fields) if first_call else todo)

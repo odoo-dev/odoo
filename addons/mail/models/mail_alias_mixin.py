@@ -18,7 +18,7 @@ class MailAliasMixin(models.AbstractModel):
 
     alias_id = fields.Many2one(
         required=True, index=True,
-        init_storage=lambda model: model.pool.post_init(model._init_column_alias_id))
+        init_storage=lambda model: model.env.registry.post_init(model._init_column_alias_id))
     alias_name = fields.Char(inherited=True)
     alias_defaults = fields.Text(inherited=True)
 

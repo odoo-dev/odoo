@@ -49,6 +49,7 @@ from odoo.tools import (
     SQL, sql, groupby,
 )
 from odoo.tools.constants import BIG_RECORDSET_SIZE
+from odoo.tools.func import deprecated
 from odoo.tools.lru import LRU
 from odoo.tools.misc import ReversedIterable, exception_to_unicode, unquote
 from odoo.tools.safe_eval import _UNSAFE_ATTRIBUTES, safe_checker, safe_eval
@@ -230,7 +231,7 @@ class MetaModel(type):
     """
     _module_to_models__: defaultdict[str, list[MetaModel]] = defaultdict(list)
 
-    pool: Registry | None
+    _registry: Registry | None
     """Reference to the registry for registry classes, otherwise it is a definition class."""
 
     _field_definitions: list[Field]
@@ -242,6 +243,11 @@ class MetaModel(type):
     _abstract: bool
     _auto: bool
     _inherit__: list[str] | None
+
+    @property
+    @deprecated("Since 21.0, use env.registry")
+    def _pool(self):
+        return self._registry
 
     def __new__(meta, name, bases, attrs):
         # this prevents assignment of non-fields on recordsets
@@ -337,7 +343,7 @@ class MetaModel(type):
 
     @property
     def _inherit(cls):
-        if getattr(cls, 'pool', None) is not None:
+        if getattr(cls, '_registry', None) is not None:
             raise AttributeError("Registry Class shouldn't access attribute '_inherit'. Please use issubclass instead")
         return cls._inherit__
 
@@ -414,8 +420,7 @@ class BaseModel(metaclass=MetaModel):
     """
     __slots__ = ['env', '_ids', '_prefetch_ids']
 
-    pool: Registry  # all registry classes have a registry on the class
-    # TODO replace most usages with self.env.registry; pool is reserved for class instance
+    _registry: Registry  # all registry classes have a registry on the class; use env.registry on records
 
     _fields__: dict[str, Field]
     _fields: MappingProxyType[str, Field]
@@ -669,7 +674,7 @@ class BaseModel(metaclass=MetaModel):
         return methods
 
     def _is_an_ordinary_table(self):
-        return self.pool.is_an_ordinary_table(self)
+        return self.env.registry.is_an_ordinary_table(self)
 
     def __ensure_xml_id(self, skip=False):
         """ Create missing external ids for records in ``self``, and return an
@@ -2388,7 +2393,7 @@ class BaseModel(metaclass=MetaModel):
                 model = self.env[field.comodel_name]
                 return model._read_group_postprocess_groupby(groupby_seq, raw_values)
 
-            Model = self.pool[field.comodel_name] if field.relational else self.pool[self._name]
+            Model = self.env.registry[field.comodel_name] if field.relational else self.env.registry[self._name]
             prefetch_ids = tuple(raw_value for raw_value in raw_values if raw_value)
 
             def recordset(value):
@@ -2414,7 +2419,7 @@ class BaseModel(metaclass=MetaModel):
         fname, __, func = parse_read_group_spec(aggregate_spec)
         if func == 'recordset':
             field = self._fields[fname]
-            Model = self.pool[field.comodel_name] if field.relational else self.pool[self._name]
+            Model = self.env.registry[field.comodel_name] if field.relational else self.env.registry[self._name]
             prefetch_ids = tuple(unique(
                 id_
                 for array_values in raw_values if array_values
@@ -3259,7 +3264,7 @@ class BaseModel(metaclass=MetaModel):
                 fields_to_fetch.append(field)
             else:
                 # optimization: fetch field dependencies
-                for dotname in self.pool.field_depends[field]:
+                for dotname in self.env.registry.field_depends[field]:
                     dep_field = self._fields[dotname.split('.', 1)[0]]
                     if (
                         (not dep_field.store or dep_field.prefetch is True)
@@ -3788,8 +3793,8 @@ class BaseModel(metaclass=MetaModel):
                 # func._ondelete is False => should be called unless its module is being uninstalled
                 if (
                     func._ondelete
-                    or not self.pool.uninstalling_modules
-                    or func.__module__.split('.')[2] not in self.pool.uninstalling_modules
+                    or not self.env.registry.uninstalling_modules
+                    or func.__module__.split('.')[2] not in self.env.registry.uninstalling_modules
                 ):
                     post_delete = func(records)
                     if post_delete is not None:
@@ -4091,7 +4096,7 @@ class BaseModel(metaclass=MetaModel):
         bad_names = {'id', 'parent_path'}
         if self._log_access:
             # the superuser can set log_access fields while loading registry
-            if not (self.env.uid == SUPERUSER_ID and not self.pool.ready):
+            if not (self.env.uid == SUPERUSER_ID and not self.env.registry.ready):
                 bad_names.update(LOG_ACCESS_COLUMNS)
 
         # set magic fields
@@ -4118,7 +4123,7 @@ class BaseModel(metaclass=MetaModel):
                     # order to avoid an inconsistent update.
                     self[field.name]
                 determine_inverses[field.inverse].append(field)
-            if self.pool.is_modifying_relations(field):
+            if self.env.registry.is_modifying_relations(field):
                 fnames_modifying_relations.append(field.name)
             if field.inverse or (field.compute and not field.readonly):
                 if field.store or field.type not in ('one2many', 'many2many'):
@@ -4131,7 +4136,7 @@ class BaseModel(metaclass=MetaModel):
                     # will automatically invalidate the field from the cache,
                     # forcing its value to be recomputed once dependencies are
                     # up-to-date.
-                    protected.update(self.pool.field_computed.get(field, [field]))
+                    protected.update(self.env.registry.field_computed.get(field, [field]))
 
         # force the computation of fields that are computed with some assigned
         # fields, but are not assigned themselves
@@ -4394,7 +4399,7 @@ class BaseModel(metaclass=MetaModel):
                 # protect editable computed fields and precomputed fields
                 # against (re)computation
                 if (field.compute and (not field.readonly or field.precompute)) or key in cached_only:
-                    protected.update(self.pool.field_computed.get(field, [field]))
+                    protected.update(self.env.registry.field_computed.get(field, [field]))
                 if field.type == 'many2one' and field.bypass_search_access and not self.env.su:
                     self.env[field.comodel_name].browse(field.convert_to_cache(val, self)).check_access('read')
 
@@ -4499,7 +4504,7 @@ class BaseModel(metaclass=MetaModel):
         bad_names = ['id', 'parent_path']
         if self._log_access:
             # the superuser can set log_access fields while loading registry
-            if not (self.env.uid == SUPERUSER_ID and not self.pool.ready):
+            if not (self.env.uid == SUPERUSER_ID and not self.env.registry.ready):
                 bad_names.extend(LOG_ACCESS_COLUMNS)
 
         # also discard precomputed readonly fields (to force their computation)
@@ -4547,7 +4552,7 @@ class BaseModel(metaclass=MetaModel):
         for vals in vals_list:
             given_fnames = [fname for fname in vals if fname in precomputable]
             for fname in given_fnames:
-                for field in self.pool.field_computed[self._fields[fname]]:
+                for field in self.env.registry.field_computed[self._fields[fname]]:
                     vals.setdefault(field.name, False)
 
         # determine which vals must be completed
@@ -4646,7 +4651,7 @@ class BaseModel(metaclass=MetaModel):
                 if field.type not in ('one2many', 'many2many', 'html'):
                     cache_value = field.convert_to_cache(value, record)
                     field._update_cache(record, cache_value)
-                    if field.type in ('many2one', 'many2one_reference') and self.pool.field_inverses[field]:
+                    if field.type in ('many2one', 'many2one_reference') and self.env.registry.field_inverses[field]:
                         inverses_update[(field, cache_value)].append(record.id)
 
         for (field, value), record_ids in inverses_update.items():
@@ -4684,7 +4689,7 @@ class BaseModel(metaclass=MetaModel):
 
         if field.store and any(self._ids):
             # check constraints of the fields that have been computed
-            fnames = [f.name for f in self.pool.field_computed[field]]
+            fnames = [f.name for f in self.env.registry.field_computed[field]]
             self.filtered('id')._validate_fields(fnames)
 
     def _parent_store_create(self) -> None:
@@ -5789,7 +5794,7 @@ class BaseModel(metaclass=MetaModel):
                     continue
                 # we need to adapt the value of the inverse fields to integrate self into it:
                 # x2many fields should add self, while many2one fields should replace with self
-                for invf in self.pool.field_inverses[field]:
+                for invf in self.env.registry.field_inverses[field]:
                     invf._update_inverse(inv_recs, self)
 
     @typing.final
@@ -6575,7 +6580,7 @@ class BaseModel(metaclass=MetaModel):
                 # skip invalidation of inverse for o2m fields
                 # (o2m is "computed" from m2o)
                 continue
-            for invf in self.pool.field_inverses[field]:
+            for invf in self.env.registry.field_inverses[field]:
                 if flush:
                     self.env[invf.model_name].flush_model([invf.name])
                 invf._invalidate_cache(env)
@@ -6610,7 +6615,7 @@ class BaseModel(metaclass=MetaModel):
                 # skip invalidation of inverse for o2m fields
                 # (o2m is "computed" from m2o)
                 continue
-            for invf in self.pool.field_inverses[field]:
+            for invf in self.env.registry.field_inverses[field]:
                 if flush:
                     self.env[invf.model_name].flush_model([invf.name])
                 invf._invalidate_cache(env)
@@ -6658,7 +6663,7 @@ class BaseModel(metaclass=MetaModel):
                 else:
                     records.invalidate_recordset([field.name], flush=False)
 
-        self.modified([field.name for field in fields if self.pool.is_modifying_relations(field)])
+        self.modified([field.name for field in fields if self.env.registry.is_modifying_relations(field)])
 
     @typing.final
     @api.private
@@ -6763,7 +6768,7 @@ class BaseModel(metaclass=MetaModel):
         def select(field):
             return (field.compute and field.store) or bool(field._get_all_cache_ids(self.env))
 
-        tree = self.pool.get_trigger_tree(fields, select=select)
+        tree = self.env.registry.get_trigger_tree(fields, select=select)
         if not tree:
             return ()
 
@@ -6788,7 +6793,7 @@ class BaseModel(metaclass=MetaModel):
                 # upon creation, no other record has a reference to self
                 continue
 
-            inverses = self.pool.field_inverses[field]
+            inverses = self.env.registry.field_inverses[field]
             if create and field.type == 'many2many' and field.store and not inverses:
                 # upon creation, no other record has a reference to self
                 # for this M2M because no inverse has been able to use commands.
@@ -6843,7 +6848,7 @@ class BaseModel(metaclass=MetaModel):
         """
         return (field.name in self._onchange_methods) or any(
             dep in other_fields
-            for dep in self.pool.get_dependent_fields(field.base_field)
+            for dep in self.env.registry.get_dependent_fields(field.base_field)
         )
 
     def _apply_onchange_methods(self, field_name: str, result: dict, excluded_methods=()) -> None:

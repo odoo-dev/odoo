@@ -147,7 +147,7 @@ class MailMessage(models.Model):
 
     @api.ondelete(at_uninstall=False)
     def _except_audit_log(self):
-        if self.env.context.get('bypass_audit') is bypass_token or 'account' in self.pool.uninstalling_modules:
+        if self.env.context.get('bypass_audit') is bypass_token or 'account' in self.env.registry.uninstalling_modules:
             return
         # sudo: messages can be deleted in cascade (e.g. with their email) by users
         # without access to their move, audit trail has to be checked anyway

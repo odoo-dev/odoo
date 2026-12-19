@@ -104,7 +104,7 @@ class ormcache:
                 raise RuntimeError("Trying to get cache from a closed transaction") from None
             return cache_default
         key = self.key(*args, **kwargs)
-        counter = _COUNTERS[model.pool.db_name, self.method]
+        counter = _COUNTERS[model.env.registry.db_name, self.method]
 
         tx_lookups = model.env.cr.cache.setdefault('_ormcache_lookups', set())
         # tx: is it the first call in the transation for that key
@@ -146,7 +146,7 @@ class ormcache:
                 raise RuntimeError("Trying to get cache from a closed transaction") from None
             raise
         key = self.key(*args, **kwargs)
-        counter = _COUNTERS[model.pool.db_name, self.method]
+        counter = _COUNTERS[model.env.registry.db_name, self.method]
 
         tx_lookups = model.env.cr.cache.setdefault('_ormcache_lookups', set())
         # tx: is it the first call in the transation for that key
@@ -332,5 +332,5 @@ def get_cache_key_counter(bound_method: Callable, *args, **kwargs) -> tuple[Cach
     ormcache_instance: ormcache = bound_method.__cache__  # type: ignore
     cache = model.env.transaction.ormcaches__[ormcache_instance.cache_name]
     key = ormcache_instance.key(model, *args, **kwargs)
-    counter = _COUNTERS[model.pool.db_name, ormcache_instance.method]
+    counter = _COUNTERS[model.env.registry.db_name, ormcache_instance.method]
     return cache, key, counter

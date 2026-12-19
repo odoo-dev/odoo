@@ -56,19 +56,19 @@ class IrModel(models.Model):
             self.env.flush_all()
             # setup models; this reloads custom models in registry
             model_names = self.mapped('model')
-            self.pool._setup_models__(self.env.cr, model_names)
+            self.env.registry._setup_models__(self.env.cr, model_names)
             # update database schema of models
-            model_names = self.pool.descendants(model_names, '_inherits')
-            self.pool.init_models(self.env.cr, model_names, dict(self.env.context, update_custom_fields=True))
+            model_names = self.env.registry.descendants(model_names, '_inherits')
+            self.env.registry.init_models(self.env.cr, model_names, dict(self.env.context, update_custom_fields=True))
         else:
             res = super(IrModel, self).write(vals)
         return res
 
     def _reflect_model_params(self, model):
         vals = super(IrModel, self)._reflect_model_params(model)
-        vals['is_mail_thread'] = isinstance(model, self.pool['mail.thread'])
-        vals['is_mail_activity'] = isinstance(model, self.pool['mail.activity.mixin'])
-        vals['is_mail_blacklist'] = isinstance(model, self.pool['mail.thread.blacklist'])
+        vals['is_mail_thread'] = isinstance(model, self.env.registry['mail.thread'])
+        vals['is_mail_activity'] = isinstance(model, self.env.registry['mail.activity.mixin'])
+        vals['is_mail_blacklist'] = isinstance(model, self.env.registry['mail.thread.blacklist'])
         return vals
 
     @api.model

@@ -272,7 +272,7 @@ class MailActivityMixin(models.AbstractModel):
         # The trigger tree "root" is cached and already contains all the fields on this record which need to be recomputed
         # so simply checking if "display_name" is one of them for each written field is sufficient and relatively cheap.
         if any(
-            self._fields['display_name'] in self.pool.get_field_trigger_tree(self._fields[fname]).root
+            self._fields['display_name'] in self.env.registry.get_field_trigger_tree(self._fields[fname]).root
             for fname in vals
         ):
             activities = self.sudo().with_context(active_test=False).activity_ids
@@ -410,7 +410,7 @@ class MailActivityMixin(models.AbstractModel):
                         activity_user_id_fname,
                     )
                 else:
-                    if not isinstance(user, self.pool['res.users']):
+                    if not isinstance(user, self.env.registry['res.users']):
                         _logger.warning(
                             'The field "%s" must be related to the res.users model.',
                             activity_user_id_fname,

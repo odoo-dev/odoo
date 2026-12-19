@@ -476,15 +476,15 @@ actual arch.
 
                     # During an upgrade, we can only use the views that have been
                     # fully upgraded already.
-                    if not self.pool.ready and sibling_primary_views:
+                    if not self.env.registry.ready and sibling_primary_views:
                         loaded_view_ids = set()
-                        if self.pool._init_modules:
-                            sql = sibling_primary_views._get_filter_xmlid_query(modules=tuple(self.pool._init_modules))
+                        if self.env.registry._init_modules:
+                            sql = sibling_primary_views._get_filter_xmlid_query(modules=tuple(self.env.registry._init_modules))
                             loaded_view_ids = {id_ for id_, in self.env.execute_query(sql)}
                         loaded_view_ids.update({
                             id
                             for id, xid in (sibling_primary_views - views.browse(loaded_view_ids)).get_external_id().items()
-                            if xid in self.pool.loaded_xmlids
+                            if xid in self.env.registry.loaded_xmlids
                         })
                         sibling_primary_views = sibling_primary_views.browse(loaded_view_ids)
 
@@ -814,7 +814,7 @@ actual arch.
         ids_to_check = [vid for vid in self.ids if vid not in check_view_ids]
         if not ids_to_check:
             return self
-        loaded_modules = tuple(self.pool._init_modules) + (self.env.context.get('install_module'),)
+        loaded_modules = tuple(self.env.registry._init_modules) + (self.env.context.get('install_module'),)
         sql = self.browse(ids_to_check)._get_filter_xmlid_query(modules=loaded_modules)
         valid_view_ids = {id_ for id_, in self.env.execute_query(sql)} | check_view_ids
         return self.browse(vid for vid in self.ids if vid in valid_view_ids)
@@ -1095,7 +1095,7 @@ actual arch.
 
         # During an upgrade, we can only use the views that have been
         # fully upgraded already.
-        if not self.pool.ready and not self.env.context.get('load_all_views'):
+        if not self.env.registry.ready and not self.env.context.get('load_all_views'):
             all_tree_views = all_tree_views._filter_loaded_views(set(views.env.context['check_view_ids']))
 
         # get the global children views then get hierarchy for each views
@@ -2648,7 +2648,7 @@ actual arch.
         """
         for field_path in field_paths:
             names = field_path.split('.')
-            Model = self.pool[model_name]
+            Model = self.env.registry[model_name]
             if names[0] == 'parent':
                 continue
             for index, name in enumerate(names):
@@ -2672,7 +2672,7 @@ actual arch.
                         field=name, field_path=field_path, use=use,
                     )
                     self._raise_view_error(msg, node)
-                Model = self.pool.get(field.comodel_name) if field.relational else None
+                Model = self.env.registry.get(field.comodel_name) if field.relational else None
 
     #------------------------------------------------------
     # QWeb template views
@@ -2818,14 +2818,14 @@ actual arch.
         """ Validate the architecture of all the views of a given module that
             are impacted by view updates, but have not been checked yet.
         """
-        assert not self.pool.ready
+        assert not self.env.registry.ready
 
         # only validate the views that still exist...
         prefix = module + '.'
         prefix_len = len(prefix)
         names = tuple(
             xmlid[prefix_len:]
-            for xmlid in self.pool.loaded_xmlids
+            for xmlid in self.env.registry.loaded_xmlids
             if xmlid.startswith(prefix)
         )
         if not names:
@@ -2882,9 +2882,9 @@ actual arch.
     def _load_records_write_on_cow(self, cow_view, inherit_id, values):
         # for modules updated before `website`, we need to
         # store the change to replay later on cow views
-        if not hasattr(self.pool, 'website_views_to_adapt'):
-            self.pool.website_views_to_adapt = []
-        self.pool.website_views_to_adapt.append((
+        if not hasattr(self.env.registry, 'website_views_to_adapt'):
+            self.env.registry.website_views_to_adapt = []
+        self.env.registry.website_views_to_adapt.append((
             cow_view.id,
             inherit_id,
             values,
@@ -3675,7 +3675,7 @@ class NameManager:
                 if not action_id:
                     msg = _("Invalid xmlid %(xmlid)s for button of type action.", xmlid=name)
                     view._raise_view_error(msg, node)
-                if not issubclass(view.pool[model], view.pool['ir.actions.actions']):
+                if not issubclass(view.env.registry[model], view.env.registry['ir.actions.actions']):
                     msg = _(
                         "%(xmlid)s is of type %(xmlid_model)s, expected a subclass of ir.actions.actions",
                         xmlid=name, xmlid_model=model,

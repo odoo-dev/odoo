@@ -101,7 +101,7 @@ class MailTemplatePreview(models.TransientModel):
                             'record_name': preview.resource_ref.display_name,
                             'res_id': preview.resource_ref.id,
                         }
-                        ActiveModel = preview.resource_ref if isinstance(preview.resource_ref, preview.pool["mail.thread"]) else preview.env["mail.thread"]
+                        ActiveModel = preview.resource_ref if isinstance(preview.resource_ref, preview.env.registry["mail.thread"]) else preview.env["mail.thread"]
                         # Create a message without db entry for the layout.
                         message = preview.env['mail.message'].new(msg_vals)
                         recipients_data = ActiveModel._notify_get_recipients(message, notify_author=True)

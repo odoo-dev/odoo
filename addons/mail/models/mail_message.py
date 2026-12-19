@@ -1624,7 +1624,7 @@ class MailMessage(models.Model):
         # drops its inverse 'mail.message.res_id' from cache, for all messages
         res_ids_by_model = defaultdict(set)
         for message in self:
-            if message.model and message.model in self.pool and message.res_id:
+            if message.model and message.model in self.env.registry and message.res_id:
                 res_ids_by_model[message.model].add(message.res_id)
         for model_name, res_ids in res_ids_by_model.items():
             if to_invalidate := [f for f in fnames if f in self.env[model_name]._fields]:

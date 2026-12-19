@@ -417,10 +417,10 @@ class IrModel(models.Model):
 
         # Reload registry for normal unlink only. For module uninstall, the
         # reload is done independently in odoo.modules.loading.
-        if not self.pool.uninstalling_modules:
+        if not self.env.registry.uninstalling_modules:
             # setup models; this automatically removes custom model from registry
             self.env.flush_all()
-            self.pool._setup_models__(self.env.cr)
+            self.env.registry._setup_models__(self.env.cr)
 
         return res
 
@@ -455,7 +455,7 @@ class IrModel(models.Model):
         if 'order' in vals or 'fold_name' in vals:
             self.env.flush_all()  # _setup_models__ need to fetch the updated values from the db
             # incremental setup will reload custom models
-            self.pool._setup_models__(self.env.cr, [])
+            self.env.registry._setup_models__(self.env.cr, [])
         if 'rule_ids' in vals or 'access_ids' in vals:
             # for env['ir.access']._get_all_access
             self.env.transaction.invalidate_ormcache('stable')
@@ -471,9 +471,9 @@ class IrModel(models.Model):
             # setup models; this automatically adds model in registry
             self.env.flush_all()
             # incremental setup will reload custom models
-            self.pool._setup_models__(self.env.cr, [])
+            self.env.registry._setup_models__(self.env.cr, [])
             # update database schema
-            self.pool.init_models(self.env.cr, manual_models, dict(self.env.context, update_custom_fields=True))
+            self.env.registry.init_models(self.env.cr, manual_models, dict(self.env.context, update_custom_fields=True))
         if res:
             # for env['ir.access']._get_all_access
             self.env.transaction.invalidate_ormcache('stable')
@@ -532,7 +532,7 @@ class IrModel(models.Model):
             ids = upsert_en(self, cols, rows, ['model'])
             for row, id_ in zip(rows, ids):
                 model_ids[row[0]] = id_
-            self.pool.post_init(mark_modified, self.browse(ids), cols[1:])
+            self.env.registry.post_init(mark_modified, self.browse(ids), cols[1:])
 
         # update their XML id
         module = self.env.context.get('module')
@@ -1057,7 +1057,7 @@ class IrModelFields(models.Model):
             if field is None:
                 continue
             fields_.add(field)
-            for dep in self.pool.get_dependent_fields(field):
+            for dep in self.env.registry.get_dependent_fields(field):
                 if dep.manual:
                     failed_dependencies.append((field, dep))
                 elif dep.inherited:
@@ -1065,7 +1065,7 @@ class IrModelFields(models.Model):
                     records |= self._get(dep.model_name, dep.name)
 
         for field in fields_:
-            for inverse in model.pool.field_inverses[field]:
+            for inverse in model.env.registry.field_inverses[field]:
                 if inverse.manual and inverse.type == 'one2many':
                     failed_dependencies.append((field, inverse))
 
@@ -1117,9 +1117,9 @@ class IrModelFields(models.Model):
                     ", ".join(str(f) for f in fields),
                     view.name)
         finally:
-            if not self.pool.uninstalling_modules:
+            if not self.env.registry.uninstalling_modules:
                 # the registry has been modified, restore it
-                self.pool._setup_models__(self.env.cr)
+                self.env.registry._setup_models__(self.env.cr)
 
         return self
 
@@ -1134,14 +1134,14 @@ class IrModelFields(models.Model):
         fields = OrderedSet()
         for record in self:
             try:
-                fields.add(self.pool[record.model]._fields[record.name])
+                fields.add(self.env.registry[record.model]._fields[record.name])
             except KeyError:
                 pass
 
         # clean the registry from the fields to remove
-        assert self.env.registry is self.pool
+        assert self.env.registry is self.env.registry
         self.env.transaction.will_change_registry()
-        self.pool._discard_fields(fields)
+        self.env.registry._discard_fields(fields)
 
         # discard the removed fields from fields to compute
         for field in fields:
@@ -1159,13 +1159,13 @@ class IrModelFields(models.Model):
         # done here, the field to be renamed regenerates an inherited field
         # below, and we end up with two records for the inherited field: one
         # with the old name, and one with the new name.
-        if not (self.env.context.get('force_delete') or self.pool.uninstalling_modules):
+        if not (self.env.context.get('force_delete') or self.env.registry.uninstalling_modules):
             # setup models; this re-initializes models in registry
             self.env.flush_all()
-            self.pool._setup_models__(self.env.cr, model_names)
+            self.env.registry._setup_models__(self.env.cr, model_names)
             # update database schema of model and its descendant models
-            models = self.pool.descendants(model_names, '_inherits')
-            self.pool.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
+            models = self.env.registry.descendants(model_names, '_inherits')
+            self.env.registry.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
 
         return res
 
@@ -1214,13 +1214,13 @@ class IrModelFields(models.Model):
                 ):
                     raise UserError(_("Many2one %(field)s on model %(model)s does not exist!", field=vals['relation_field'], model=vals['relation']))
 
-        if any(model in self.pool for model in models):
+        if any(model in self.env.registry for model in models):
             # setup models; this re-initializes model in registry
             self.env.flush_all()
-            self.pool._setup_models__(self.env.cr, models)
+            self.env.registry._setup_models__(self.env.cr, models)
             # update database schema of models and their descendants
-            models = self.pool.descendants(models, '_inherits')
-            self.pool.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
+            models = self.env.registry.descendants(models, '_inherits')
+            self.env.registry.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
 
         return res
 
@@ -1253,7 +1253,7 @@ class IrModelFields(models.Model):
                     raise UserError(_("Changing the type of a field is not yet supported. "
                                       "Please drop it and create it again!"))
 
-                obj = self.pool.get(item.model)
+                obj = self.env.registry.get(item.model)
                 field = getattr(obj, '_fields', {}).get(item.name)
 
                 if vals.get('name', item.name) != item.name:
@@ -1315,12 +1315,12 @@ class IrModelFields(models.Model):
             # setup models, this will reload all manual fields in registry
             self.env.flush_all()
             model_names = OrderedSet(self.mapped('model'))
-            self.pool._setup_models__(self.env.cr, model_names)
+            self.env.registry._setup_models__(self.env.cr, model_names)
 
         if patched_models:
             # update the database schema of the models to patch
-            models = self.pool.descendants(patched_models, '_inherits')
-            self.pool.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
+            models = self.env.registry.descendants(patched_models, '_inherits')
+            self.env.registry.init_models(self.env.cr, models, dict(self.env.context, update_custom_fields=True))
 
         return res
 
@@ -1415,7 +1415,7 @@ class IrModelFields(models.Model):
             ids = upsert_en(self, cols, rows, ['model', 'name'])
             for row, id_ in zip(rows, ids):
                 field_ids[row[:2]] = id_
-            self.pool.post_init(mark_modified, self.browse(ids), cols[2:])
+            self.env.registry.post_init(mark_modified, self.browse(ids), cols[2:])
 
         # update their XML id
         module = self.env.context.get('module')
@@ -1562,7 +1562,7 @@ class IrModelFields(models.Model):
             if field_data['ttype'] == 'selection':
                 attrs['group_expand'] = field_data['group_expand']
         elif field_data['ttype'] == 'many2one':
-            if not self.pool.loaded and field_data['relation'] not in self.env:
+            if not self.env.registry.loaded and field_data['relation'] not in self.env:
                 return
             attrs['comodel_name'] = field_data['relation']
             if field_data['store']:
@@ -1570,7 +1570,7 @@ class IrModelFields(models.Model):
             attrs['domain'] = expr_eval(field_data['domain'] or '[]')
             attrs['group_expand'] = '_read_group_expand_full' if field_data['group_expand'] else None
         elif field_data['ttype'] == 'one2many':
-            if not self.pool.loaded and not (
+            if not self.env.registry.loaded and not (
                 field_data['relation'] in self.env and (
                     field_data['relation_field'] in self.env[field_data['relation']]._fields or
                     field_data['relation_field'] in self._get_manual_field_data(field_data['relation'])
@@ -1580,7 +1580,7 @@ class IrModelFields(models.Model):
             attrs['inverse_name'] = field_data['relation_field']
             attrs['domain'] = expr_eval(field_data['domain'] or '[]')
         elif field_data['ttype'] == 'many2many':
-            if not self.pool.loaded and field_data['relation'] not in self.env:
+            if not self.env.registry.loaded and field_data['relation'] not in self.env:
                 return
             attrs['comodel_name'] = field_data['relation']
             if field_data['store']:
@@ -1591,7 +1591,7 @@ class IrModelFields(models.Model):
             attrs['domain'] = expr_eval(field_data['domain'] or '[]')
         elif field_data['ttype'] == 'monetary':
             # be sure that custom monetary field are always instanciated
-            if not self.pool.loaded and \
+            if not self.env.registry.loaded and \
                 field_data['currency_field'] and not self._is_manual_name(field_data['currency_field']):
                 return
             attrs['currency_field'] = field_data['currency_field']
@@ -1731,7 +1731,7 @@ class IrModelInherit(models.Model):
             ids = upsert_en(self, cols, rows, ["model_id", "parent_id"])
             for row, id_ in zip(rows, ids):
                 inh_ids[row] = id_
-            self.pool.post_init(mark_modified, self.browse(ids), cols[1:])
+            self.env.registry.post_init(mark_modified, self.browse(ids), cols[1:])
 
         # update their XML id
         IrModel.browse(id_ for item in module_mapping for id_ in item[:2]).fetch(['model'])
@@ -1827,7 +1827,7 @@ class IrModelFieldsSelection(models.Model):
         rows = [key + val for key, val in expected.items() if existing.get(key) != val]
         if rows:
             ids = upsert_en(self, cols, rows, ['field_id', 'value'])
-            self.pool.post_init(mark_modified, self.browse(ids), cols[2:])
+            self.env.registry.post_init(mark_modified, self.browse(ids), cols[2:])
 
         # update their XML ids
         module = self.env.context.get('module')
@@ -1871,7 +1871,7 @@ class IrModelFieldsSelection(models.Model):
         for value in new_rows.keys() | cur_rows.keys():
             new_row, cur_row = new_rows.get(value), cur_rows.get(value)
             if new_row is None:
-                if self.pool.ready:
+                if self.env.registry.ready:
                     # removing a selection in the new list, at your own risks
                     _logger.warning("Removing selection value %s on %s.%s",
                                     cur_row['value'], model_name, field_name)
@@ -1925,12 +1925,12 @@ class IrModelFieldsSelection(models.Model):
         model_names = OrderedSet(
             model
             for model, name in field_names
-            if model in self.pool and name in self.pool[model]._fields
+            if model in self.env.registry and name in self.env.registry[model]._fields
         )
         if model_names:
             # setup models; this re-initializes model in registry
             self.env.flush_all()
-            self.pool._setup_models__(self.env.cr, model_names)
+            self.env.registry._setup_models__(self.env.cr, model_names)
 
         return recs
 
@@ -1971,7 +1971,7 @@ class IrModelFieldsSelection(models.Model):
         # setup models; this re-initializes model in registry
         self.env.flush_all()
         model_names = self.field_id.model_id.mapped('model')
-        self.pool._setup_models__(self.env.cr, model_names)
+        self.env.registry._setup_models__(self.env.cr, model_names)
 
         return result
 
@@ -1981,7 +1981,7 @@ class IrModelFieldsSelection(models.Model):
             return
         # Prevent manual deletion of module columns
         if (
-            self.pool.ready
+            self.env.registry.ready
             and any(selection.field_id.state != 'manual' for selection in self)
         ):
             raise UserError(_('Properties of base fields cannot be altered in this manner! '
@@ -1995,10 +1995,10 @@ class IrModelFieldsSelection(models.Model):
 
         # Reload registry for normal unlink only. For module uninstall, the
         # reload is done independently in odoo.modules.loading.
-        if not self.pool.uninstalling_modules:
+        if not self.env.registry.uninstalling_modules:
             # setup models; this re-initializes model in registry
             self.env.flush_all()
-            self.pool._setup_models__(self.env.cr, model_names)
+            self.env.registry._setup_models__(self.env.cr, model_names)
 
         return result
 
@@ -2242,7 +2242,7 @@ class IrModelConstraint(models.Model):
             if not conname or not module:
                 setup_warning(model._name, f"missing module or constraint name for {cons}")
                 continue
-            definition = cons.get_definition(model.pool)
+            definition = cons.get_definition(model.env.registry)
             message = cons.message
             if not isinstance(message, str) or not message:
                 message = None
@@ -2528,8 +2528,8 @@ class IrModelData(models.Model):
                 raise
 
         # update loaded_xmlids
-        if not self.pool.ready:
-            self.pool.loaded_xmlids.update("%s.%s" % row[:2] for row in rows)
+        if not self.env.registry.ready:
+            self.env.registry.loaded_xmlids.update("%s.%s" % row[:2] for row in rows)
 
         if any(row[2] == 'res.groups' for row in rows):
             self.env.transaction.invalidate_ormcache('groups')
@@ -2572,8 +2572,8 @@ class IrModelData(models.Model):
             corresponding record.
         """
         record = self.env.ref(xml_id, raise_if_not_found=False)
-        if record and not self.pool.ready:
-            self.pool.loaded_xmlids.add(xml_id)
+        if record and not self.env.registry.ready:
+            self.env.registry.loaded_xmlids.add(xml_id)
         return record
 
     @api.model
@@ -2624,7 +2624,7 @@ class IrModelData(models.Model):
         # in the database will be prefetched, this will of course fail and prevent the uninstall.
         has_shared_field = False
         for ir_field in self.env['ir.model.fields'].browse(field_ids):
-            model = self.pool.get(ir_field.model)
+            model = self.env.registry.get(ir_field.model)
             if model is not None:
                 field = model._fields.get(ir_field.name)
                 if field is not None and field.prefetch:
@@ -2762,7 +2762,7 @@ class IrModelData(models.Model):
         It is meant to removed records that are no longer present in the
         updated data. Such records are recognised as the one with an xml id
         and a module in ir_model_data and noupdate set to false, but not
-        present in self.pool.loaded_xmlids.
+        present in self.env.registry.loaded_xmlids.
         """
         assert not self.env.registry.ready
         if not modules or tools.config.get('import_partial'):
@@ -2770,7 +2770,7 @@ class IrModelData(models.Model):
 
         bad_imd_ids = []
         self = self.with_context(force_delete=True)  # noqa: PLW0642
-        loaded_xmlids = self.pool.loaded_xmlids
+        loaded_xmlids = self.env.registry.loaded_xmlids
 
         query = """ SELECT id, module || '.' || name AS xmlid, model, res_id,
                            (SELECT COUNT(*) - 1 FROM ir_model_data AS other

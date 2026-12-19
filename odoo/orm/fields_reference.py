@@ -152,7 +152,7 @@ class Many2oneReference(Integer):
 
     def _remove_inverses(self, records: BaseModel):
         """ Remove `records` from the cached values of the inverse fields of `self`. """
-        inverse_fields = records.pool.field_inverses[self]
+        inverse_fields = records.env.registry.field_inverses[self]
         if not inverse_fields:
             return
         field_cache = self._get_cache(records.env)
@@ -178,7 +178,7 @@ class Many2oneReference(Integer):
             return
         model_ids = self._record_ids_per_res_model(records)
 
-        for invf in records.pool.field_inverses[self]:
+        for invf in records.env.registry.field_inverses[self]:
             records = records.browse(model_ids[invf.model_name])
             if not records:
                 continue

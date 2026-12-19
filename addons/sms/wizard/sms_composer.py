@@ -337,7 +337,7 @@ class SmsComposer(models.TransientModel):
         if self.composition_mode == 'numbers':
             return self._action_send_sms_numbers()
         elif self.composition_mode == 'comment':
-            if records is None or not isinstance(records, self.pool['mail.thread']):
+            if records is None or not isinstance(records, self.env.registry['mail.thread']):
                 return self._action_send_sms_numbers()
             if self.comment_single_recipient:
                 return self._action_send_sms_comment_single(records)
@@ -410,7 +410,7 @@ class SmsComposer(models.TransientModel):
 
         sms_record_values_filtered = self._filter_out_and_handle_revoked_sms_values(self._prepare_mass_sms_values(records))
         records_filtered = records.filtered(lambda record: record.id in sms_record_values_filtered)
-        if self.mass_keep_log and sms_record_values_filtered and isinstance(records_filtered, self.pool['mail.thread']):
+        if self.mass_keep_log and sms_record_values_filtered and isinstance(records_filtered, self.env.registry['mail.thread']):
             log_values = self._prepare_mass_log_values(records_filtered, sms_record_values_filtered)
             mail_messages = records_filtered._message_log_batch(**log_values)
             for idx, record in enumerate(records_filtered):

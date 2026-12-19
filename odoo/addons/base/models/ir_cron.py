@@ -485,7 +485,7 @@ class IrCron(models.Model):
             if not end_time:
                 end_time = start_time + MIN_TIME_PER_JOB
             server_action_id = job['ir_actions_server_id']
-            with cls.pool.cursor() as job_cr:
+            with cls._registry.cursor() as job_cr:
                 env = api.Environment(job_cr, job['user_id'], {
                     'lastcall': job['lastcall'],
                     'cron_id': cron_id,
@@ -805,7 +805,7 @@ class IrCron(models.Model):
         if not progress:
             # not called during a cron, just commit
             self.env.cr.commit()
-            if self.env.registry is not self.pool:
+            if self.env.registry is not self.env.registry:
                 return 0  # registry changed, no time left
             return float('inf')
         assert processed >= 0, 'processed must be positive'
@@ -822,7 +822,7 @@ class IrCron(models.Model):
             vals['deactivate'] = True
         progress.write(vals)
         self.env.cr.commit()
-        if self.env.registry is not self.pool:
+        if self.env.registry is not self.env.registry:
             return 0  # registry changed, no time left
         return max(ctx.get('cron_end_time', float('inf')) - time.monotonic(), 0)
 

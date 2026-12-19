@@ -16,8 +16,8 @@ class MailMessage(models.Model):
         if (
             not portal_partner
             or not portal_thread
-            or not isinstance(portal_partner, self.pool["res.partner"])
-            or not isinstance(portal_thread, self.pool["mail.thread"])
+            or not isinstance(portal_partner, self.env.registry["res.partner"])
+            or not isinstance(portal_thread, self.env.registry["mail.thread"])
         ):
             return
         for message in self:
@@ -151,7 +151,7 @@ class MailMessage(models.Model):
                         "avatar_128_access_token": message.author_id._get_avatar_128_access_token(),
                     } if message.author_id else False,
                     "thread": {
-                       "has_mail_thread": isinstance(self.env[values["model"]], self.pool["mail.thread"]),
+                       "has_mail_thread": isinstance(self.env[values["model"]], self.env.registry["mail.thread"]),
                        "id": values["res_id"],
                        "model": values["model"],
                    },

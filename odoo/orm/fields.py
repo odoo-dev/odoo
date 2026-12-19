@@ -130,7 +130,7 @@ class Field[T, C]:
     :param str init_storage: the function that initializes null values in the column in the database;
 
         The function can initialize the column/relation in the database. It may
-        call `model.pool.post_init` to delay the initialization after other
+        call `model.env.registry.post_init` to delay the initialization after other
         columns. If the function returns a truthy value, the ORM will recompute
         the field. The ORM cannot be used in this function!
 
@@ -413,7 +413,7 @@ class Field[T, C]:
         # file, it is not yet available and we already declare fields:
         # id and display_name
         assert '_models' not in globals() or isinstance(owner, _models.MetaModel)
-        is_model_definition = getattr(owner, 'pool', None) is None  # models.is_model_definition(owner)
+        is_model_definition = getattr(owner, '_registry', None) is None  # models.is_model_definition(owner)
 
         if self._args__ is None:
             # assert self in FIELD_CACHE.values()
@@ -683,7 +683,7 @@ class Field[T, C]:
                 raise RegistrySetupError(
                     f"Field {name} in related field {self} is not reachable."
                 )
-            field = model.pool[model_name]._fields.get(name)
+            field = model.env.registry[model_name]._fields.get(name)
             if field is None:
                 raise RegistrySetupError(
                     f"Field {name} referenced in related field definition {self} does not exist."
@@ -700,7 +700,7 @@ class Field[T, C]:
         self.related_field = field
 
         # if field's setup is invalidated, then self's setup must be invalidated, too
-        model.pool.field_setup_dependents.add(field, self)
+        model.env.registry.field_setup_dependents.add(field, self)
 
         # determine dependencies, compute, inverse, and search
         self.compute = self._compute_related
@@ -714,7 +714,7 @@ class Field[T, C]:
                 # and we know how to represent it
                 and (f.store or f.compute_sql)
                 # but we don't traverse a model with heavy permission checks (such as ir.attachment)
-                and (f is field_seq[-1] or not getattr(model.pool[f.model_name], '_access_domain_heavy', False))
+                and (f is field_seq[-1] or not getattr(model.env.registry[f.model_name], '_access_domain_heavy', False))
                 for f in field_seq
             )
         ):
@@ -892,7 +892,7 @@ class Field[T, C]:
             join_field.type == 'many2one'
             and join_field.store and not join_field.compute
         ):
-            model.pool.post_init(self._init_column_related_update, model)
+            model.env.registry.post_init(self._init_column_related_update, model)
             # discard the "classical" computation
             return False
         return True
@@ -1016,7 +1016,7 @@ class Field[T, C]:
                     yield tuple(field_seq)
 
                 if field.type == 'one2many':
-                    for inv_field in Model.pool.field_inverses[field]:
+                    for inv_field in registry.field_inverses[field]:
                         yield tuple(field_seq) + (inv_field,)
 
                 if check_precompute and field.type == 'many2one':
@@ -1295,7 +1295,7 @@ class Field[T, C]:
 
         if self.required and not has_notnull:
             # _init_column_data may delay computations in post-init phase
-            @model.pool.post_init
+            @model.env.registry.post_init
             def add_not_null():
                 # At the time this function is called, the model's _fields may have been reset, although
                 # the model's class is still the same. Retrieve the field to see whether the NOT NULL
@@ -1310,7 +1310,7 @@ class Field[T, C]:
                     model.env.add_to_compute(field, records)
                 # Flush values before adding NOT NULL constraint.
                 model.flush_model([field.name])
-                model.pool.post_constraint(
+                model.env.registry.post_constraint(
                     model.env.cr,
                     lambda cr: sql.set_not_null(cr, model._table, field.name),
                     key=f"add_not_null:{model._table}:{field.name}",
@@ -2070,7 +2070,7 @@ class Field[T, C]:
             # mark the field as computed on missing records, otherwise they
             # remain to compute forever, which may lead to an infinite loop
             missing = records - existing
-            for f in records.pool.field_computed[self]:
+            for f in records.env.registry.field_computed[self]:
                 records.env.remove_to_compute(f, missing)
 
         if self.recursive:
@@ -2100,7 +2100,7 @@ class Field[T, C]:
         env = records.env
         if self.compute_sudo:
             records = records.sudo()
-        fields = records.pool.field_computed[self]
+        fields = records.env.registry.field_computed[self]
 
         # Just in case the compute method does not assign a value, we already
         # mark the computation as done. This is also necessary if the compute

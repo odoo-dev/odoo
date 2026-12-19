@@ -179,7 +179,7 @@ class MailActivityPlanTemplate(models.Model):
                 except Exception:  # noqa: BLE001
                     error_detail = _("We were not able to fetch value of field '%(field)s'", field=on_demand_responsible_fname)
                 if not error_detail:
-                    if not isinstance(user, self.pool['res.users']):
+                    if not isinstance(user, self.env.registry['res.users']):
                         error_detail = _(
                             'The field "%(field_name)s" must be related to the res.users model.',
                             field_name=on_demand_responsible_fname,

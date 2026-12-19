@@ -86,7 +86,7 @@ class MailThread(models.AbstractModel):
     def message_new(self, msg_dict, custom_values=None):
         defaults = {}
 
-        if isinstance(self, self.pool['utm.mixin']):
+        if isinstance(self, self.env.registry['utm.mixin']):
             thread_references = msg_dict.get('references', '') or msg_dict.get('in_reply_to', '')
             msg_references = tools.mail.mail_header_msgid_re.findall(thread_references)
             if msg_references:

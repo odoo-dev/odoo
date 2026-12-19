@@ -51,7 +51,7 @@ class MailMessage(models.Model):
             # check as the user
             return (
                 records
-                and issubclass(self.pool[records._name], self.pool["rating.mixin"])
+                and issubclass(self.env.registry[records._name], self.env.registry["rating.mixin"])
                 and (
                     records._allow_publish_rating_stats()
                     or records.sudo(False).has_field_access(records._fields["rating_avg"], "read")

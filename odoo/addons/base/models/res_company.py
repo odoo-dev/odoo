@@ -155,7 +155,7 @@ class ResCompany(models.CachedModel):
         if any(hasattr(f, 'company_default_for') for f in self._fields.values()):
             def init_company_defaults(env):
                 env['res.company'].with_context(active_test=False).search([])._init_company_defaults()
-            self.pool.post_init(init_company_defaults, self.env)
+            self.env.registry.post_init(init_company_defaults, self.env)
         super().init()
 
     def _get_company_root_delegated_field_names(self):

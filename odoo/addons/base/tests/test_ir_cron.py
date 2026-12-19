@@ -105,7 +105,7 @@ class TestIrCron(TransactionCase, CronMixinCase):
             )
         """)
 
-        registry = self.cron.pool
+        registry = self.cron.env.registry
         with self.registry_test_mode(), patch.object(registry, 'cursor', side_effect=registry.cursor, autospec=True) as cursor_method:
             self.cron.method_direct_trigger()
             self.assertEqual(cursor_method.call_count, 1, "Should create a new transaction for direct trigger")

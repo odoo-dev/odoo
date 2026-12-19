@@ -1396,7 +1396,7 @@ class MailComposeMessage(models.TransientModel):
                 if self.template_id:
                     new_mail_message_values['email_add_signature'] = False
                 message_inmem = self.env['mail.message'].new(new_mail_message_values)
-                layout_record = record if isinstance(record, self.pool['mail.thread']) else self.env['mail.thread']
+                layout_record = record if isinstance(record, self.env.registry['mail.thread']) else self.env['mail.thread']
                 for _lang, render_values, recipients_group_data in layout_record._notify_get_classified_recipients_iterator(
                     message_inmem,
                     [{
@@ -1609,7 +1609,7 @@ class MailComposeMessage(models.TransientModel):
             blacklist = {x[0] for x in self.env.cr.fetchall()}
             if not blacklist:
                 return blacklisted_rec_ids
-            if isinstance(self.env[self.model], self.pool['mail.thread.blacklist']):
+            if isinstance(self.env[self.model], self.env.registry['mail.thread.blacklist']):
                 targets = self.env[self.model].browse(mail_values_dict.keys())
                 targets.fetch(['email_normalized'])
                 # First extract email from recipient before comparing with blacklist

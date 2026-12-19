@@ -925,7 +925,7 @@ class BaseAutomation(models.Model):
             #
             def _compute_field_value(self, field):
                 # determine fields that may trigger an automation
-                stored_fnames = [f.name for f in self.pool.field_computed[field] if f.store]
+                stored_fnames = [f.name for f in self.env.registry.field_computed[field] if f.store]
                 if not stored_fnames:
                     return _compute_field_value.origin(self, field)
                 # retrieve the action rules to possibly execute

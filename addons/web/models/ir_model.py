@@ -50,7 +50,7 @@ class IrModel(models.Model):
         Return the list of models the current user has access to, with their
         corresponding display name.
         """
-        accessible_models = [model for model in self.pool if self._is_valid_for_model_selector(model)]
+        accessible_models = [model for model in self.env.registry if self._is_valid_for_model_selector(model)]
         return self._display_name_for(accessible_models)
 
     def _get_definitions(self, model_names):
@@ -79,7 +79,7 @@ class IrModel(models.Model):
             for fname, field_data in fields_data_by_fname.items():
                 if fname in model._fields:
                     inverse_fields = [
-                        field for field in model.pool.field_inverses[model._fields[fname]]
+                        field for field in model.env.registry.field_inverses[model._fields[fname]]
                         if field.model_name in model_names
                         and model.env[field.model_name].has_field_access(field, 'read')
                     ]

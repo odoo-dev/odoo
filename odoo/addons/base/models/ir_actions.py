@@ -1165,7 +1165,7 @@ class IrActionsServer(models.Model):
         :type action: browse record
         :returns: dict -- evaluation context given to (safe_)safe_eval """
         def log(message, level="info"):
-            with self.pool.cursor() as cr:
+            with self.env.registry.cursor() as cr:
                 cr.execute("""
                     INSERT INTO ir_logging(create_date, create_uid, type, dbname, name, level, message, path, line, func)
                     VALUES (NOW() at time zone 'UTC', %s, %s, %s, %s, %s, %s, %s, %s, %s)

@@ -188,7 +188,7 @@ class IapAccount(models.Model):
         accounts = self.search(domain, order='id desc')
         accounts_without_token = accounts.filtered(lambda acc: not acc.sudo().account_token)
         if accounts_without_token:
-            with self.pool.cursor() as cr:
+            with self.env.registry.cursor() as cr:
                 # In case of a further error that will rollback the database, we should
                 # use a different SQL cursor to avoid undo the accounts deletion.
 
@@ -206,7 +206,7 @@ class IapAccount(models.Model):
                 # During testing, we don't want to commit the creation of a new IAP account to the database
                 return self.sudo().create({'service_id': service.id})
 
-            with self.pool.cursor() as cr:
+            with self.env.registry.cursor() as cr:
                 # Since the account did not exist yet, we will encounter a NoCreditError,
                 # which is going to rollback the database and undo the account creation,
                 # preventing the process to continue any further.

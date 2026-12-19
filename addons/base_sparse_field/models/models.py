@@ -79,7 +79,7 @@ class IrModelFields(models.Model):
             cr.execute(query, [value, tuple(ids)])
 
         records = self.browse(id_ for ids in updates.values() for id_ in ids)
-        self.pool.post_init(records.modified, ['serialization_field_id'])
+        self.env.registry.post_init(records.modified, ['serialization_field_id'])
 
     def _instanciate_attrs(self, field_data):
         attrs = super(IrModelFields, self)._instanciate_attrs(field_data)

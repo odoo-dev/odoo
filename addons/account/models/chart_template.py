@@ -239,7 +239,7 @@ class AccountChartTemplate(models.AbstractModel):
             lang='en_US',
             chart_template_load=True,
         )
-        company = self.env['res.company'].browse(company.id)  # also update company.pool
+        company = self.env['res.company'].browse(company.id)  # also update company.env.registry
 
         reload_template = template_code == company.chart_template
         company.chart_template = template_code

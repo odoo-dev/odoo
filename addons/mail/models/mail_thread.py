@@ -437,7 +437,7 @@ class MailThread(models.AbstractModel):
 
     def _compute_field_value(self, field):
         if not self._track_disabled():
-            self._track_prepare(f.name for f in self.pool.field_computed[field] if f.store)
+            self._track_prepare(f.name for f in self.env.registry.field_computed[field] if f.store)
 
         return super()._compute_field_value(field)
 
@@ -797,7 +797,7 @@ class MailThread(models.AbstractModel):
                 bounced_record_done = bounced_record_done or (bounced_record and model.model == bounced_model and bounced_record in rec_bounce_w_email)
 
             # set record as bounced unless already done due to blacklist mixin
-            if bounced_record and not bounced_record_done and isinstance(bounced_record, self.pool['mail.thread']):
+            if bounced_record and not bounced_record_done and isinstance(bounced_record, self.env.registry['mail.thread']):
                 bounced_record._message_receive_bounce(bounced_email, bounced_partner)
 
             if bounced_message and (bounced_email or bounced_partner):
@@ -1366,7 +1366,7 @@ class MailThread(models.AbstractModel):
                     thread = ModelCtx.message_new(message_dict, custom_values)
                 except Exception:
                     if alias:
-                        with self.pool.cursor() as new_cr:
+                        with self.env.registry.cursor() as new_cr:
                             self.with_env(self.env(cr=new_cr)).env['mail.alias'].browse(alias.id
                             )._alias_bounce_incoming_email(message, message_dict, set_invalid=True)
                     raise
@@ -2174,7 +2174,7 @@ class MailThread(models.AbstractModel):
           matching partner is an empty record.
         :rtype: list[models.Model]
         """
-        if records and isinstance(records, self.pool['mail.thread']):
+        if records and isinstance(records, self.env.registry['mail.thread']):
             results = records._partner_find_from_emails(
                 dict.fromkeys(records, emails), avoid_alias=True, no_create=not force_create,
             )

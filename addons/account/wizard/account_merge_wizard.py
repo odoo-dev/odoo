@@ -300,7 +300,7 @@ class AccountMergeWizardLine(models.TransientModel):
         """
         self.ensure_one()
 
-        account_type_label = dict(self.pool['account.account'].account_type._description_selection(self.env))[self.account_id.account_type]
+        account_type_label = dict(self.env.registry['account.account'].account_type._description_selection(self.env))[self.account_id.account_type]
         if self.account_id.account_type in ['asset_receivable', 'liability_payable']:
             account_type_label = _("Non-trade %s", account_type_label) if self.account_id.non_trade else _("Trade %s", account_type_label)
 

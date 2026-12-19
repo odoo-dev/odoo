@@ -55,7 +55,7 @@ class Binary(Field[BinaryValue, BinaryValue]):
     def update_db(self, model, columns):
         if self.column_type is None:
             if self.default and model.env.execute_query(SQL('SELECT 1 FROM %s LIMIT 1', SQL.identifier(model._table))):
-                model.pool.post_init(self.update_db_binary_attachment, model)
+                model.env.registry.post_init(self.update_db_binary_attachment, model)
             return False
         return super().update_db(model, columns)
 

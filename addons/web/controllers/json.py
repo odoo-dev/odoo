@@ -217,7 +217,7 @@ class WebJsonController(http.Controller):
         if action.usage == 'ir_actions_server' and action.path:
             # force read-only evaluation of action_data
             try:
-                with action.pool.cursor(readonly=True) as ro_cr:
+                with action.env.registry.cursor(readonly=True) as ro_cr:
                     action_data = action.with_env(action.env(cr=ro_cr, su=False)).run()
             except psycopg2.errors.ReadOnlySqlTransaction as e:
                 # never retry on RO connection, just leave

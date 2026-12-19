@@ -185,7 +185,7 @@ class MailingMailing(models.Model):
         query.add_join('JOIN', target_alias, None, SQL("%s = %s AND %s = %s", s.res_id, target_alias.id, s.model, target._name))
         query.add_where(SQL('%s = %s', s.mass_mailing_id, self.id))
 
-        if isinstance(target, self.pool['mail.thread.phone']):
+        if isinstance(target, self.env.registry['mail.thread.phone']):
             phone_fields = ['phone_sanitized']
             partner_fields = []
         else:
