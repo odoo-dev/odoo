@@ -4,6 +4,7 @@ import typing
 
 from odoo.api import SUPERUSER_ID, Environment
 from odoo.http.session import session_store
+from odoo.modules.registry import Registry
 from odoo.sql_db import SQL
 from odoo.tools.lru import LRU
 from odoo.tools.misc import consteq
@@ -28,10 +29,12 @@ def _get_session_token_query_params(cr, uids):
     common to all users. The `WHERE` clause is added according to ``uids``.
     """
     where = SQL("res_users.id IN %s", tuple(uids))
-    if cached := _query_params_by_dbname.get(cr.dbname):
-        cr.execute("SELECT MAX(id) FROM orm_signaling_registry")
-        if cached["registry_sequence"] == cr.fetchone()[0]:
-            return {**cached["query_params"], "where": where}
+    if (
+        (cached := _query_params_by_dbname.get(cr.dbname))
+        and (registry := Registry.registries.get(cr.dbname))
+        and cached["registry_sequence"] == registry.get_sequences()[0]
+    ):
+        return {**cached["query_params"], "where": where}
     env = Environment(cr, SUPERUSER_ID, {})
     params = env["res.users"]._get_session_token_query_params()
     # assert params["where"]` is SQL("res_users.id = %s", False)

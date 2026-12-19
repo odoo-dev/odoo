@@ -59,7 +59,7 @@ class UtilPerf(HttpCaseWithUserPortal, HttpCaseWithUserDemo):
 
         nested_profiler = self.profile(collectors=['sql'], db=False)
         with nested_profiler:
-            self.registry.get_sequences(self.cr)
+            self.registry.get_sequences()
             self.url_open(url)
 
         profiler = nested_profiler._profiler__

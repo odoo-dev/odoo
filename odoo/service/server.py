@@ -23,6 +23,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 import psutil
+import psycopg2
 
 if os.name == 'posix':
     # Unix only for workers
@@ -58,6 +59,7 @@ except ImportError:
 from odoo import api, sql_db
 from odoo.http.server import HTTPSocket
 from odoo.modules.registry import Registry
+from odoo.orm import signaling
 from odoo.orm.cache import log_ormcache_stats
 from odoo.release import nt_service_name
 from odoo.tools import OrderedSet, config, gc, osutil, profiler
@@ -538,6 +540,10 @@ class ThreadedServer(CommonServer):
             import win32api  # noqa: PLC0415
             win32api.SetConsoleCtrlHandler(lambda sig: self.signal_handler(sig, None), 1)
 
+        if not stop:
+            # listen to other instances before loading registries
+            signaling.start_listener_thread(self.stop_event)
+
         if config['test_enable'] or (config['http_enable'] and not stop):
             # some tests need the http daemon to be available...
             self.http_spawn()
@@ -774,6 +780,8 @@ class GeventServer(CommonServer):
             super().stop()
 
     def run(self, preload, stop):
+        # this process does not share the signaling of its parent server
+        signaling.start_listener_thread()
         if rc := preload_registries(preload):
             return rc
         self.start()
@@ -802,6 +810,7 @@ class PreforkServer(CommonServer):
         self.socket = None
         self.workers_http = {}
         self.workers_cron = {}
+        self.workers_signaling = {}
         self.workers = {}
         self.generation = 0
         self.queue = collections.deque()
@@ -851,6 +860,7 @@ class PreforkServer(CommonServer):
             try:
                 self.workers_http.pop(pid, None)
                 self.workers_cron.pop(pid, None)
+                self.workers_signaling.pop(pid, None)
                 u = self.workers.pop(pid)
                 u.close()
             except OSError:
@@ -935,6 +945,8 @@ class PreforkServer(CommonServer):
             # Close all opened cursors
             sql_db.close_all()
 
+        if not self.workers_signaling:
+            self.worker_spawn(WorkerSignaling, self.workers_signaling)
         if config['http_enable']:
             while len(self.workers_http) < self.population:
                 check_registries()
@@ -978,6 +990,9 @@ class PreforkServer(CommonServer):
         signal.signal(signal.SIGQUIT, dumpstacks)
         signal.signal(signal.SIGUSR1, log_ormcache_stats)
         signal.signal(signal.SIGUSR2, log_ormcache_stats)
+
+        # the signaling segment is shared with the workers, create it before forking
+        signaling.get_segment()
 
         if config['http_enable']:
             if os.environ.get('ODOO_HTTP_SOCKET_FD'):
@@ -1321,6 +1336,51 @@ class WorkerHTTP(Worker):
         else:
             with client:
                 contextvars.Context().run(self.process_request, client, addr)
+
+
+class WorkerSignaling(Worker):
+    """ Listen to the signaling of other instances, and update the signaling
+    segment shared with the other workers. """
+
+    def __init__(self, multi):
+        super().__init__(multi)
+        self.listener = None
+        self.connect_time = 0.0
+
+    def start(self):
+        super().start()
+        if self.multi.socket:
+            self.multi.socket.close()
+        self.listener = signaling.Listener()
+
+    def sleep(self):
+        listener = self.listener
+        if not listener.connected and time.monotonic() >= self.connect_time:
+            self.connect_time = time.monotonic() + SLEEP_INTERVAL
+            listener.connect()
+        fds = [self.wakeup_fd_r]
+        if listener.connected:
+            fds.append(listener)
+        try:
+            select.select(fds, [], [], self.multi.beat)
+            empty_pipe(self.wakeup_fd_r)
+        except OSError as e:
+            if e.args[0] not in [errno.EINTR]:
+                raise
+
+    def process_work(self):
+        if not self.listener.connected:
+            return
+        try:
+            self.listener.process()
+        except (OSError, psycopg2.Error) as e:
+            self.logger.warning("Signaling: lost connection: %s", e)
+            self.listener.close()
+
+    def stop(self):
+        super().stop()
+        if self.listener is not None:
+            self.listener.close()
 
 
 class WorkerCron(Worker):

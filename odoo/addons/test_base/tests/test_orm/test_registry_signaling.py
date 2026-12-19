@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import json
 import logging
+import select
 from functools import partial
 from unittest.mock import patch
 
@@ -9,6 +10,8 @@ from psycopg2.extensions import ISOLATION_LEVEL_REPEATABLE_READ
 
 from odoo import api, sql_db
 from odoo.modules.registry import Registry
+from odoo.orm import signaling
+from odoo.orm.signaling import Listener, Segment, get_segment
 from odoo.sql_db import db_connect
 from odoo.tests import common, tagged
 from odoo.tests.common import BaseCase, HttpCase, TransactionCase
@@ -118,44 +121,109 @@ class TestOrmCache(TransactionCase):
             transaction.invalidate_ormcache('default')
         self.assertNotIn(lookup(XMLID), ('val1', 'sp1'))  # computed
 
-    def test_signaling_gc(self):
-        cr = self.env.cr
-        cr.execute('SELECT last_value FROM orm_signaling_registry_id_seq')
-        sequence_start = cr.fetchone()[0]
 
-        def assertSignalCount(expected_count, expected_max_id, message):
-            cr.execute("SELECT count(*), max(id) FROM orm_signaling_registry")
-            count, max_id = cr.fetchone()
-            self.assertEqual(expected_count, count, message)
-            self.assertEqual(expected_max_id, max_id - sequence_start, message)
+class TestSignalingSegment(BaseCase):
+    def segment(self, slots=64):
+        return Segment(['registry', 'default', 'assets'], slots=slots)
 
-        cr.execute('DELETE FROM orm_signaling_registry')
+    def test_allocate(self):
+        segment = self.segment()
+        self.assertEqual(segment.find('db1'), -1)
+        slot = segment.allocate('db1')
+        self.assertEqual(segment.find('db1'), slot)
+        self.assertEqual(segment.allocate('db1'), slot)
+        self.assertEqual(segment.find('db1', slot), slot)
+        values = segment.read('db1', slot)
+        self.assertEqual(len(values), 3)
+        self.assertEqual(len(set(values)), 3, "sequences must be unique")
+        self.assertEqual(segment.read('db1', slot), values, "reading must not change sequences")
+        self.assertIsNone(segment.read('db2', slot))
+        self.assertNotEqual(segment.allocate('db2'), slot)
 
-        for _ in range(7):
-            cr.execute("INSERT INTO orm_signaling_registry (date) VALUES (NOW() - interval '2 hours')")
+    def test_bump(self):
+        segment = self.segment()
+        slot = segment.allocate('db1')
+        other_slot = segment.allocate('db2')
+        registry, default, assets = segment.read('db1', slot)
+        other_values = segment.read('db2', other_slot)
 
-        cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+        sequences = segment.bump('db1', ['assets', 'unknown'])
+        self.assertEqual(list(sequences), ['assets'])
+        self.assertEqual(segment.read('db1', slot), (registry, default, sequences['assets']))
+        self.assertNotEqual(sequences['assets'], assets)
+        self.assertEqual(segment.read('db2', other_slot), other_values)
 
-        assertSignalCount(8, 8, "8 signals were inserted")
-        self.env['ir.autovacuum']._gc_orm_signaling()
-        assertSignalCount(8, 8, "less than 10 signals, no deletion")
+        self.assertEqual(segment.bump('db3', ['assets']), {}, "no slot, nothing to bump")
+        self.assertEqual(segment.find('db3'), -1)
 
-        for _ in range(5):
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+        segment.bump_all('registry')
+        self.assertNotEqual(segment.read('db1', slot)[0], registry)
+        self.assertNotEqual(segment.read('db2', other_slot)[0], other_values[0])
+        self.assertEqual(segment.read('db2', other_slot)[1:], other_values[1:])
 
-        assertSignalCount(13, 13, "5 more signals were inserted")
-        self.env['ir.autovacuum']._gc_orm_signaling()
-        assertSignalCount(10, 13, "more than 10 signals, some should have been deleted")
+    def test_reassign(self):
+        """ When all the slots are taken, the least recently used one is
+        reassigned, with new sequences. """
+        segment = self.segment(slots=4)
+        db_names = [f'db{i}' for i in range(5)]
+        slots = {}
+        values = {}
+        for db_name in db_names[:4]:
+            slots[db_name] = segment.allocate(db_name)
+            values[db_name] = segment.read(db_name, slots[db_name])
+        self.assertEqual(len(set(slots.values())), 4)
 
-        for _ in range(7):
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
+        used = {db_name: i for i, db_name in enumerate(db_names[:4])}
+        for db_name, slot in slots.items():
+            segment.words[segment._offset(slot) + 1] = used[db_name]
 
-        assertSignalCount(17, 20, "7 more signals were inserted")
-        self.env['ir.autovacuum']._gc_orm_signaling()
-        assertSignalCount(13, 20, "Keeping the 13 signals having less than one hour")
+        slot = segment.allocate('db4')
+        self.assertEqual(slot, slots['db0'], "least recently used slot is reassigned")
+        self.assertEqual(segment.find('db0'), -1)
+        self.assertIsNone(segment.read('db0', slot))
+        new_values = segment.read('db4', slot)
+        self.assertFalse(set(new_values) & set(values['db0']), "sequences must not be reused")
 
-        # reset sequence to avoid side effects
-        cr.execute(f"SELECT setval('orm_signaling_registry_id_seq', {sequence_start})")
+        # db0 gets another slot, with new sequences
+        slot = segment.allocate('db0')
+        self.assertFalse(set(segment.read('db0', slot)) & set(values['db0']))
+
+    def notify(self, db_name, names):
+        with db_connect(config['db_system']).cursor() as cr:
+            signaling.notify(cr, db_name, names)
+
+    def test_listener(self):
+        segment = self.segment()
+        slot = segment.allocate(common.get_db_name())
+        listener = Listener(segment)
+        if not listener.connect():
+            self.skipTest("Cannot listen to notifications")
+        self.addCleanup(listener.close)
+        registry, default, assets = segment.read(common.get_db_name(), slot)
+
+        # notifications from the same instance are ignored
+        with patch.object(segment, 'instance', get_segment().instance):
+            self.notify(common.get_db_name(), ['assets'])
+            select.select([listener], [], [], 5)
+            listener.process()
+        self.assertEqual(segment.read(common.get_db_name(), slot), (registry, default, assets))
+
+        with self.assertLogs('odoo.registry') as logs:
+            self.notify(common.get_db_name(), ['assets'])
+            self.notify('unknown_database', ['default'])
+            select.select([listener], [], [], 5)
+            listener.process()
+        self.assertEqual(logs.output, [
+            f"INFO:odoo.registry:Signaling: {common.get_db_name()!r} invalidated by another instance: ['assets']",
+        ])
+        new_registry, new_default, new_assets = segment.read(common.get_db_name(), slot)
+        self.assertEqual((new_registry, new_default), (registry, default))
+        self.assertNotEqual(new_assets, assets)
+
+        # a reconnection bumps all registries, as notifications may be lost
+        with self.assertLogs('odoo.registry', 'INFO'):
+            self.assertTrue(listener.connect())
+        self.assertNotEqual(segment.read(common.get_db_name(), slot)[0], registry)
 
 
 @tagged('-at_install', 'post_install')
@@ -224,12 +292,12 @@ class TestOrmCacheSignaling(BaseCase):
 
         self.assertEqual(
             logs.output,
-            ["INFO:odoo.registry:Caches invalidated, signaling through the database: ['assets']"],
+            ["INFO:odoo.registry:Caches invalidated, signaling: ['assets']"],
         )
 
         for key, (value, _data) in self.old_sequences.items():
             if key == 'assets':
-                self.assertEqual(value + 1, registry.registry_caches__[key][0], "Assets cache sequence should have changed")
+                self.assertNotEqual(value, registry.registry_caches__[key][0], "Assets cache sequence should have changed")
             elif '.' not in key:  # sequences of sub-caches don't matter
                 self.assertEqual(value, registry.registry_caches__[key][0], f"other registry sequence shouldn't have changed {key}")
 
@@ -244,7 +312,7 @@ class TestOrmCacheSignaling(BaseCase):
             transaction.reset()
         self.assertEqual(
             logs.output,
-            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets', 'templates.cached_values']"],
+            ["INFO:odoo.registry:Invalidating caches after signaling: ['assets', 'templates.cached_values']"],
         )
 
     def test_signaling_01_multiple(self):
@@ -261,13 +329,13 @@ class TestOrmCacheSignaling(BaseCase):
         self.assertEqual(
             logs.output,
             [
-                "INFO:odoo.registry:Caches invalidated, signaling through the database: ['assets', 'default']",
+                "INFO:odoo.registry:Caches invalidated, signaling: ['assets', 'default']",
             ],
         )
 
         for key, (value, _data) in self.old_sequences.items():
             if key in ('assets', 'default'):
-                self.assertEqual(value + 1, registry.registry_caches__[key][0], "Assets and default cache sequence should have changed")
+                self.assertNotEqual(value, registry.registry_caches__[key][0], "Assets and default cache sequence should have changed")
             elif '.' not in key:  # sequences of sub-caches don't matter
                 self.assertEqual(value, registry.registry_caches__[key][0], f"other registry sequence shouldn't have changed {key}")
 
@@ -282,7 +350,7 @@ class TestOrmCacheSignaling(BaseCase):
             transaction.reset()
         self.assertEqual(
             logs.output,
-            ["INFO:odoo.registry:Invalidating caches after database signaling: ['assets', 'default', 'templates.cached_values']"],
+            ["INFO:odoo.registry:Invalidating caches after signaling: ['assets', 'default', 'templates.cached_values']"],
         )
 
 

@@ -14,7 +14,7 @@ import typing
 import warnings
 from collections import defaultdict, deque
 from collections.abc import Mapping
-from contextlib import closing, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 from functools import partial
 from operator import attrgetter
 
@@ -36,7 +36,7 @@ from odoo.tools.misc import Collector
 from odoo.tools.version_tag_reset import reset_classes_tp_versions_used
 
 from .utils import SUPERUSER_ID, RegistrySetupError, setup_warning
-from . import model_classes
+from . import model_classes, signaling
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator, MutableMapping
@@ -346,11 +346,12 @@ class Registry(Mapping[str, type["BaseModel"]]):
         # constraint checks
         self.not_null_fields: set[Field] = set()
 
-        # Inter-process signaling:
-        # The `orm_signaling_...` sequence indicates that the corresponding
-        # cache is invalid if the sequence is different. The 'registry' sequence
-        # applies to the whole registry which must be rebuilt.
+        # Inter-process signaling (see module `signaling`):
+        # A cache is invalid if its sequence differs from the one in the
+        # signaling segment. The 'registry' sequence applies to the whole
+        # registry which must be rebuilt.
         self.registry_sequence: int = -1
+        self._signaling_slot: int = -1
         self.registry_caches__: dict[str, tuple[int, MutableMapping]] = {}
         self.registry_cache_lock = threading.RLock()
         self._template_code__ = LRU(_REGISTRY_CACHES['templates'])  # memo for code templates
@@ -1223,73 +1224,65 @@ class Registry(Mapping[str, type["BaseModel"]]):
     def setup_signaling(self) -> None:
         """ Setup the inter-process signaling on this registry. """
         assert self.registry_sequence < 0 and not self.registry_caches__, "Setup signaling already performed"
-        with self.cursor() as cr:
-            # The `orm_signaling_registry` sequence indicates when the registry
-            # must be reloaded.
-            # The `orm_signaling_...` sequences indicates when caches must
-            # be invalidated (i.e. cleared).
-            signaling_tables = tuple(f'orm_signaling_{cache_name}' for cache_name in ['registry', *_CACHES_BY_KEY])
-            cr.execute("SELECT table_name FROM information_schema.tables"
-                       " WHERE table_name IN %s AND table_schema = current_schema", [signaling_tables])
+        self._signaling_slot = signaling.get_segment().allocate(self.db_name)
+        db_registry_sequence, db_cache_sequences = self.get_sequences()
+        self.registry_sequence = db_registry_sequence
+        self.registry_caches__ = {
+            name: (db_cache_sequences.get(name) or 0, LRU(cache_size))
+            for name, cache_size in _REGISTRY_CACHES.items()
+        }
 
-            existing_sig_tables = tuple(s[0] for s in cr.fetchall())  # could be a set but not efficient with such a little list
-            # signaling was previously using sequence but this doesn't work with replication
-            # https://www.postgresql.org/docs/current/logical-replication-restrictions.html
-            # this is the reason why insert only tables are used.
-            for table_name in signaling_tables:
-                if table_name not in existing_sig_tables:
-                    cr.execute(SQL(
-                        "CREATE TABLE %s (id SERIAL PRIMARY KEY, date TIMESTAMP DEFAULT now())",
-                        SQL.identifier(table_name),
-                    ))
-                    cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(table_name)))
+        _logger.debug("Multiprocess load registry signaling: [Registry: %s] %s",
+                      db_registry_sequence, ' '.join('[Cache %s: %s]' % cs for cs in db_cache_sequences.items()))
 
-            db_registry_sequence, db_cache_sequences = self.get_sequences(cr)
-            self.registry_sequence = db_registry_sequence
-            self.registry_caches__ = {
-                name: (db_cache_sequences.get(name) or 0, LRU(cache_size))
-                for name, cache_size in _REGISTRY_CACHES.items()
-            }
+    def get_sequences(self) -> tuple[int, dict[str, int]]:
+        """ Return the signaling sequences of the registry and the caches.
 
-            _logger.debug("Multiprocess load registry signaling: [Registry: %s] %s",
-                          db_registry_sequence, ' '.join('[Cache %s: %s]' % cs for cs in db_cache_sequences.items()))
+        The registry sequence is ``-1`` when the database lost its slot in the
+        signaling segment, which forces the registry to be reloaded.
+        """
+        segment = signaling.get_segment()
+        slot = segment.find(self.db_name, self._signaling_slot)
+        values = segment.read(self.db_name, slot) if slot >= 0 else None
+        if values is None:
+            return -1, {}
+        self._signaling_slot = slot
+        registry_sequence, *cache_sequences_values = values
+        return registry_sequence, dict(zip(_CACHES_BY_KEY, cache_sequences_values))
 
-    def get_sequences(self, cr: Cursor) -> tuple[int, dict[str, int]]:
-        signaling_tables = tuple(f'orm_signaling_{cache_name}' for cache_name in ['registry', *_CACHES_BY_KEY])
-        signaling_selects = SQL(', ').join([SQL('( SELECT max(id) FROM %s)', SQL.identifier(signaling_table)) for signaling_table in signaling_tables])
-        cr.execute(SQL("SELECT (now() AT TIME ZONE 'UTC'), %s", signaling_selects))
-        row = cr.fetchone()
-        assert row is not None, "No result when reading signaling sequences"
-        now, registry_sequence, *cache_sequences_values = row
-        cache_sequences = dict(zip(_CACHES_BY_KEY, cache_sequences_values))
-        if cr._now is None:
-            cr._now = now
-        return registry_sequence, cache_sequences
+    @contextmanager
+    def _notify_changes(self, names: Collection[str]) -> Iterator[None]:
+        """ Context for committing: notify other instances that the registry or
+        caches have been invalidated.
 
-    def _signal_changes(self, cr: Cursor, names: Collection[str]) -> None:
-        """ Notifies other processes if registry or cache has been invalidated. """
+        The notification is prepared before committing, and sent after the
+        context exits successfully, i.e. once committed.
+        """
         if not names:
+            yield
             return
-        # Lock table to be the only one signaling and consuming the sequence
-        # until the end of the transaction. This way `max(id)` is always the
-        # latest update.
-        cr.execute("LOCK TABLE orm_signaling_registry IN SHARE UPDATE EXCLUSIVE MODE")
+        with closing(sql_db.db_connect(config['db_system']).cursor()) as signal_cr:
+            signaling.notify(signal_cr, self.db_name, names)
+            yield
+            try:
+                signal_cr.commit()
+            except Exception:
+                _logger.exception("Signaling: failed to notify other instances: %s", sorted(names))
 
+    def _signal_changes(self, cr: Cursor, names: Collection[str]) -> dict[str, int] | None:
+        """ Signal that the registry or caches have been invalidated in the
+        current instance. This must be called after committing.
+        Return the new sequences.
+        """
+        if not names:
+            return None
         if 'registry' in names:
-            _logger.info("Registry changed, signaling through the database")
-            cr.execute("INSERT INTO orm_signaling_registry DEFAULT VALUES")
-            # If another process concurrently updates the registry, the sequence
-            # will actually be out-of-date, and the next call to
-            # _check_signaling() will detect that and trigger a registry reload.
-            return
-
-        names = sorted(names)
-        _logger.info("Caches invalidated, signaling through the database: %s", names)
-        # If another process concurrently updates the cache, the sequences
-        # will actually be out-of-date, and the next call to
-        # _check_signaling() will detect use the new sequence.
-        for cache_name in names:
-            cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(f'orm_signaling_{cache_name}')))
+            _logger.info("Registry changed, signaling")
+            # the registry reload invalidates all caches
+            names = ['registry']
+        else:
+            _logger.info("Caches invalidated, signaling: %s", sorted(names))
+        return signaling.get_segment().bump(self.db_name, names)
 
     def cursor(self, /, readonly: bool = False) -> Cursor:
         """ Return a new cursor for the database. The cursor itself may be used

@@ -727,7 +727,7 @@ class Transaction:
                 break
 
     def _check_signaling(self, cr: Cursor) -> None:
-        """ Check the sequences in the database an invalidate accordingly.
+        """ Check the signaling sequences and invalidate accordingly.
 
         When the registry changed, create a new registry and rebind to it.
         Otherwise, invalidate named caches and their dependencies.
@@ -742,12 +742,12 @@ class Transaction:
             _logger_signaling.debug("Skip signaling check, registry not ready")
             return
 
-        db_registry_sequence, db_cache_sequences = registry.get_sequences(cr)
+        db_registry_sequence, db_cache_sequences = registry.get_sequences()
         changes = ''
         # Check if the model registry must be reloaded
         registry_sequence = registry.registry_sequence
         if registry_sequence != db_registry_sequence:
-            _logger_signaling.info("Reloading the model registry after database signaling.")
+            _logger_signaling.info("Reloading the model registry after signaling.")
             self.registry = registry = Registry.new(registry.db_name)
             self._registry_caches__ = registry.registry_caches__.copy()
             for name, (seq, data) in self._registry_caches__.items():
@@ -776,7 +776,7 @@ class Transaction:
                 if _logger_signaling.isEnabledFor(logging.DEBUG):
                     changes += "[Cache %s - %s -> %s]" % (cache_name, cache_sequence, expected_sequence)
             if invalidated:
-                _logger_signaling.info("Invalidating caches after database signaling: %s", sorted(invalidated))
+                _logger_signaling.info("Invalidating caches after signaling: %s", sorted(invalidated))
         if changes:
             _logger_signaling.debug("Multiprocess signaling check: %s", changes)
 
@@ -806,7 +806,7 @@ class Transaction:
         # retrieve the latest registry sequence to avoid recreating the
         # registry while checking signaling
         registry = self.registry
-        new_sequence, _caches = registry.get_sequences(cr)
+        new_sequence, _caches = registry.get_sequences()
         # if we are executing post-rollback and the registry sequence changed,
         # skip resetup of the registry, a new one will be created
         if cr._closing and registry.registry_sequence != new_sequence:
@@ -955,15 +955,23 @@ class Transaction:
         else:
             lock = nullcontext()
         with lock:
-            # signal changes just before committing to consume the sequence as late as possible
-            registry._signal_changes(cr, names)
-            # commit
-            yield
+            # the notification is sent when exiting, before resetting the
+            # registry
+            with registry._notify_changes(names):
+                # commit
+                yield
 
-            # Update caches
-            registry.registry_caches__.update(push_caches)
-            for layer in self.ormcaches__.values():
-                layer.update_parent()
+                # Signal changes once committed, otherwise other processes may
+                # fill their caches with the data from before the commit.
+                sequences = registry._signal_changes(cr, names) or {}
+                for name, seq in sequences.items():
+                    if name in push_caches:
+                        push_caches[name] = (seq, push_caches[name][1])
+
+                # Update caches
+                registry.registry_caches__.update(push_caches)
+                for layer in self.ormcaches__.values():
+                    layer.update_parent()
 
             # Skip resetting the registry because the transaction should leave
             # the registry in a correct state. Don't increment the sequence on

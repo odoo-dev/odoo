@@ -11,7 +11,7 @@ class IrAttachment(models.Model):
     @api.autovacuum
     def _gc_doc_index(self):
         """ Garbage collect the outdated /doc/index.json attachments. """
-        sequence = str(self.env.registry.get_sequences(self.env.cr)[0])
+        sequence = str(self.env.registry.get_sequences()[0])
         attachments = self.search_fetch(
             [('name', 'like', R'odoo-doc-index-%-%.json')],
             ['name'],

@@ -1410,7 +1410,7 @@ class TransactionCase(BaseCase):
                 for name in names:
                     cls.registry.registry_caches__[name] = (cls.registry.registry_caches__[name][0] + 1, {})
 
-        def get_sequences(cr):
+        def get_sequences():
             return cls.registry.registry_sequence, {name: val[0] for name, val in cls.registry.registry_caches__.items()}
 
         def reset_registry(registry, *, registry_sequence, caches):
@@ -1424,6 +1424,7 @@ class TransactionCase(BaseCase):
         )
 
         cls.startClassPatcher(patch.object(cls.registry, '_signal_changes', signal_changes))
+        cls.startClassPatcher(patch.object(cls.registry, '_notify_changes', lambda names: contextlib.nullcontext()))
         cls.startClassPatcher(patch.object(cls.registry, 'get_sequences', get_sequences))
         cls.addClassCleanup(cls._gc_filestore)
 
