@@ -168,7 +168,7 @@ class HrLeave(models.Model):
     work_entry_type_requires_allocation = fields.Boolean(related="work_entry_type_id.requires_allocation")
     count_as = fields.Selection(related='work_entry_type_id.count_as')
     color = fields.Integer("Color", related='work_entry_type_id.color')
-    validation_type = fields.Selection(string='Validation Type', related='work_entry_type_id.leave_validation_type', readonly=False)
+    validation_type = fields.Selection(string='Validation Type', related='work_entry_type_id.leave_validation_type', related_sudo=True, readonly=False)
     # HR data
 
     employee_id = fields.Many2one(

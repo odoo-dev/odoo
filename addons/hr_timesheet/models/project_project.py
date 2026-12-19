@@ -18,7 +18,7 @@ class ProjectProject(models.Model):
             ('partner_id', '=?', partner_id),
         ]"""
     )
-    analytic_account_active = fields.Boolean("Active Account", related="account_id.active", export_string_translation=False)
+    analytic_account_active = fields.Boolean("Active Account", related="account_id.active", related_sudo=True, export_string_translation=False)
 
     timesheet_ids = fields.One2many('account.analytic.line', 'project_id', 'Associated Timesheets', export_string_translation=False)
     timesheet_encode_uom_id = fields.Many2one('uom.uom', compute='_compute_timesheet_encode_uom_id', export_string_translation=False)

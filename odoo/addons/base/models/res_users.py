@@ -251,13 +251,13 @@ class ResUsers(models.Model):
 
     # overridden inherited fields to bypass access rights, in case you have
     # access to the user but not its corresponding partner
-    name = fields.Char(related='partner_id.name', inherited=True, readonly=False, copy=True, user_writeable=True)
-    email = fields.Char(related='partner_id.email', inherited=True, readonly=False, user_writeable=True)
+    name = fields.Char(related='partner_id.name', related_sudo=True, inherited=True, readonly=False, copy=True, user_writeable=True)
+    email = fields.Char(related='partner_id.email', related_sudo=True, inherited=True, readonly=False, user_writeable=True)
     email_domain_placeholder = fields.Char(compute="_compute_email_domain_placeholder")
-    phone = fields.Char(related='partner_id.phone', inherited=True, readonly=False, user_writeable=True)
-    image_1920 = fields.Binary(related='partner_id.image_1920', inherited=True, readonly=False, user_writeable=True)
-    lang = fields.Selection(related='partner_id.lang', inherited=True, readonly=False, user_writeable=True)
-    tz = fields.Selection(related='partner_id.tz', inherited=True, readonly=False, user_writeable=True)
+    phone = fields.Char(related='partner_id.phone', related_sudo=True, inherited=True, readonly=False, user_writeable=True)
+    image_1920 = fields.Binary(related='partner_id.image_1920', related_sudo=True, inherited=True, readonly=False, user_writeable=True)
+    lang = fields.Selection(related='partner_id.lang', related_sudo=True, inherited=True, readonly=False, user_writeable=True)
+    tz = fields.Selection(related='partner_id.tz', related_sudo=True, inherited=True, readonly=False, user_writeable=True)
 
     group_ids = fields.Many2many('res.groups', 'res_groups_users_rel', 'uid', 'gid', string='Groups', default=lambda s: s._default_groups(), help="Groups explicitly assigned to the user")
     all_group_ids = fields.Many2many('res.groups', string="Groups and implied groups",

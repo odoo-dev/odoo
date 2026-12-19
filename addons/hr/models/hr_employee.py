@@ -75,7 +75,7 @@ class HrEmployee(models.Model):
     )
     current_date_version = fields.Date(
         string="Current Date Employee Record",
-        related="current_version_id.date_version",
+        related="current_version_id.date_version", related_sudo=True,
         groups="hr.group_hr_user"
     )
     version_ids = fields.One2many(
@@ -104,7 +104,7 @@ class HrEmployee(models.Model):
     def _get_hr_responsible_domain(self):
         return "[('share', '=', False), ('company_ids', 'in', company_id), ('all_group_ids', 'in', %s)]" % self.env.ref('hr.group_hr_user').id
 
-    hr_responsible_id = fields.Many2one(related='version_id.hr_responsible_id', readonly=False, inherited=True, ui_domain=lambda self: self.env['hr.version']._get_hr_responsible_domain(), groups="hr.group_hr_user")
+    hr_responsible_id = fields.Many2one(related='version_id.hr_responsible_id', related_sudo=True, readonly=False, inherited=True, ui_domain=lambda self: self.env['hr.version']._get_hr_responsible_domain(), groups="hr.group_hr_user")
 
     @api.model
     def _lang_get(self):
@@ -116,7 +116,7 @@ class HrEmployee(models.Model):
     resource_id = fields.Many2one('resource.resource', required=True)
     # required because the mixin already creates it so it is not related to the version_id
     resource_calendar_id = fields.Many2one(
-        related='version_id.resource_calendar_id',
+        related='version_id.resource_calendar_id', related_sudo=True,
         inherited=True,
         index=False,
         store=False,
@@ -291,21 +291,21 @@ class HrEmployee(models.Model):
     # keeping everything safe and working.
     first_contract_date = fields.Date(compute='_compute_first_contract_date', groups="hr.group_hr_user", store=True,
                                     help="The date of the first contract of the employee in the company.")
-    contract_date_start = fields.Date(readonly=False, related="version_id.contract_date_start", inherited=True, groups="hr.group_hr_user")
-    contract_date_end = fields.Date(readonly=False, related="version_id.contract_date_end", inherited=True, groups="hr.group_hr_user")
-    fixed_term = fields.Boolean(readonly=False, related="version_id.fixed_term", inherited=True, groups="hr.group_hr_user")
-    trial_date_end = fields.Date(readonly=False, related="version_id.trial_date_end", inherited=True, groups="hr.group_hr_user")
-    date_start = fields.Date(related='version_id.date_start', inherited=True, groups="hr.group_hr_user")
-    date_end = fields.Date(related='version_id.date_end', inherited=True, groups="hr.group_hr_user")
-    is_current = fields.Boolean(related='version_id.is_current', inherited=True, groups="hr.group_hr_user")
-    is_past = fields.Boolean(related='version_id.is_past', inherited=True, groups="hr.group_hr_user")
-    is_future = fields.Boolean(related='version_id.is_future', inherited=True, groups="hr.group_hr_user")
-    is_in_contract = fields.Boolean(related='version_id.is_in_contract', inherited=True, groups="hr.group_hr_user")
-    employee_type_id = fields.Many2one(readonly=False, related='version_id.employee_type_id', inherited=True, groups="hr.group_hr_manager")
+    contract_date_start = fields.Date(readonly=False, related="version_id.contract_date_start", related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    contract_date_end = fields.Date(readonly=False, related="version_id.contract_date_end", related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    fixed_term = fields.Boolean(readonly=False, related="version_id.fixed_term", related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    trial_date_end = fields.Date(readonly=False, related="version_id.trial_date_end", related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    date_start = fields.Date(related='version_id.date_start', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    date_end = fields.Date(related='version_id.date_end', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    is_current = fields.Boolean(related='version_id.is_current', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    is_past = fields.Boolean(related='version_id.is_past', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    is_future = fields.Boolean(related='version_id.is_future', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    is_in_contract = fields.Boolean(related='version_id.is_in_contract', related_sudo=True, inherited=True, groups="hr.group_hr_user")
+    employee_type_id = fields.Many2one(readonly=False, related='version_id.employee_type_id', related_sudo=True, inherited=True, groups="hr.group_hr_manager")
     hourly_cost = fields.Monetary('Hourly Cost', groups="hr.group_hr_user", tracking=True)
     nationality_country_code = fields.Char(
         string='Nationality',
-        related='version_id.country_id.code',
+        related='version_id.country_id.code', related_sudo=True,
         groups="hr.group_hr_user"
     )
     approval_backup_ids = fields.Many2many(
@@ -322,7 +322,7 @@ class HrEmployee(models.Model):
         help="Whether the user of this employee approves at least one employee",
     )
     # Direct subordinates
-    parent_id = fields.Many2one(readonly=False, related='version_id.parent_id', inherited=True, tracking=True)
+    parent_id = fields.Many2one(readonly=False, related='version_id.parent_id', related_sudo=True, inherited=True, tracking=True)
     managed_version_ids = fields.One2many('hr.version', 'parent_id', groups="hr.group_hr_user")
     child_ids = fields.One2many('hr.employee', string='Direct subordinates', compute='_compute_child_ids',
         search='_search_child_ids')
@@ -337,12 +337,12 @@ class HrEmployee(models.Model):
         store=False, compute_sudo=True)
     department_color = fields.Integer("Department Color", related="department_id.color")
 
-    coach_id = fields.Many2one(readonly=False, related='version_id.coach_id', inherited=True)
+    coach_id = fields.Many2one(readonly=False, related='version_id.coach_id', related_sudo=True, inherited=True)
     category_ids = fields.Many2many(
         'hr.employee.category', 'employee_category_rel',
         'employee_id', 'category_id', groups="hr.group_hr_user",
         string='Tags')
-    tz = fields.Selection(readonly=False, related="version_id.tz", inherited=True, tracking=True)
+    tz = fields.Selection(readonly=False, related="version_id.tz", related_sudo=True, inherited=True, tracking=True)
     # misc
     color = fields.Integer('Color Index', default=0)
     barcode = fields.Char(string="Badge ID", help="ID used for employee identification.", groups="hr.group_hr_user", copy=False)
@@ -359,21 +359,21 @@ class HrEmployee(models.Model):
     employee_properties = fields.Properties('Properties', definition='company_id.employee_properties_definition', precompute=False, groups="hr.group_hr_user")
 
     # departure
-    departure_id = fields.Many2one(related='version_id.departure_id', inherited=True,
+    departure_id = fields.Many2one(related='version_id.departure_id', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    departure_reason_id = fields.Many2one(related='version_id.departure_reason_id', inherited=True,
+    departure_reason_id = fields.Many2one(related='version_id.departure_reason_id', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    departure_description = fields.Html(related='version_id.departure_description', inherited=True,
+    departure_description = fields.Html(related='version_id.departure_description', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    dismissal_date = fields.Date(related='version_id.dismissal_date', inherited=True,
+    dismissal_date = fields.Date(related='version_id.dismissal_date', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    departure_date = fields.Date(related='version_id.departure_date', inherited=True,
+    departure_date = fields.Date(related='version_id.departure_date', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    departure_action_date = fields.Date(related='version_id.departure_action_date', inherited=True,
+    departure_action_date = fields.Date(related='version_id.departure_action_date', related_sudo=True, inherited=True,
         readonly=False, groups="hr.group_hr_user")
-    departure_apply_immediately = fields.Boolean(related='version_id.departure_apply_immediately', inherited=True,
+    departure_apply_immediately = fields.Boolean(related='version_id.departure_apply_immediately', related_sudo=True, inherited=True,
         groups="hr.group_hr_user")
-    departure_apply_date = fields.Date(related='version_id.departure_apply_date', inherited=True,
+    departure_apply_date = fields.Date(related='version_id.departure_apply_date', related_sudo=True, inherited=True,
         groups="hr.group_hr_user")
 
     # mail.activity.mixin
