@@ -540,10 +540,6 @@ class ThreadedServer(CommonServer):
             import win32api  # noqa: PLC0415
             win32api.SetConsoleCtrlHandler(lambda sig: self.signal_handler(sig, None), 1)
 
-        if not stop:
-            # listen to other instances before loading registries
-            signaling.start_listener_thread(self.stop_event)
-
         if config['test_enable'] or (config['http_enable'] and not stop):
             # some tests need the http daemon to be available...
             self.http_spawn()
@@ -780,8 +776,8 @@ class GeventServer(CommonServer):
             super().stop()
 
     def run(self, preload, stop):
-        # this process does not share the signaling of its parent server
-        signaling.start_listener_thread()
+        # this process does not share the signaling segment of its parent
+        # server; it creates its own (with a listener) when loading registries
         if rc := preload_registries(preload):
             return rc
         self.start()
@@ -991,8 +987,9 @@ class PreforkServer(CommonServer):
         signal.signal(signal.SIGUSR1, log_ormcache_stats)
         signal.signal(signal.SIGUSR2, log_ormcache_stats)
 
-        # the signaling segment is shared with the workers, create it before forking
-        signaling.get_segment()
+        # the signaling segment is shared with the workers, create it before
+        # forking; the listener runs in a dedicated worker (WorkerSignaling)
+        signaling.get_segment(listen=False)
 
         if config['http_enable']:
             if os.environ.get('ODOO_HTTP_SOCKET_FD'):
@@ -1340,7 +1337,17 @@ class WorkerHTTP(Worker):
 
 class WorkerSignaling(Worker):
     """ Listen to the signaling of other instances, and update the signaling
-    segment shared with the other workers. """
+    segment shared with the other workers.
+
+    Concurrency:
+    - The worker is spawned after preloading registries in the main process,
+      changes made in between are missed (see Listener.connect).
+    - While the worker is down (crash, timeout, graceful shutdown or reload
+      with HTTP workers still running) or disconnected, notifications are
+      lost; reconnecting reloads all the registries of the instance.
+    - Reconnection is attempted every SLEEP_INTERVAL, which bounds how long
+      the instance may run without seeing changes from other instances.
+    """
 
     def __init__(self, multi):
         super().__init__(multi)

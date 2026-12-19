@@ -15,7 +15,7 @@ from datetime import UTC
 from weakref import ref as weakref
 from zoneinfo import ZoneInfo
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
 from odoo.sql_db import Cursor
 from odoo.tools import clean_context, frozendict, reset_cached_properties, OrderedSet, SQL
 from odoo.tools.func import deprecated
@@ -582,6 +582,7 @@ class Transaction:
     __slots__ = (
         '_Transaction__file_open_tmp_paths', '_recent_envs',
         '_registry_caches__', '_registry_invalidated', '_registry_sequence',
+        '_signaling_sequences',
         '_state_stack__', '_weak_envs', '_wrote__',
         'access_read', 'default_env',
         'field_data', 'field_data_patches', 'field_dirty',
@@ -598,6 +599,9 @@ class Transaction:
         # default environment (for flushing)
         self.default_env: Environment | None = None
         self._registry_invalidated: int = 0
+        # sequences seen by the signaling check, to verify after the first
+        # query of the transaction (see `_recheck_signaling`)
+        self._signaling_sequences: tuple[int, dict[str, int]] | None = None
         self._registry_sequence = registry.registry_sequence
         # detecting the point from where we started, copy of what is on the Registry
         self._registry_caches__: dict[str, tuple[int, MutableMapping]] = {}
@@ -733,6 +737,7 @@ class Transaction:
         Otherwise, invalidate named caches and their dependencies.
         """
         assert not self._registry_caches__, "Cannot check in the middle of a transaction"
+        self._signaling_sequences = None
         registry = self.registry
         with registry.registry_cache_lock:
             self._registry_caches__ = registry.registry_caches__.copy()
@@ -742,6 +747,22 @@ class Transaction:
             _logger_signaling.debug("Skip signaling check, registry not ready")
             return
 
+        # Concurrency: the sequences are read here, but the database snapshot
+        # of the transaction is only taken by its first query (the former SQL
+        # query took both at once). A change signaled between this check and
+        # the first query would be ignored for the whole transaction: it would
+        # see the new data with stale caches or a stale registry. The window is
+        # not necessarily short: the check runs when the transaction is reset
+        # (right after the previous commit or rollback), and the first query
+        # may come much later. Therefore the sequences are checked again after
+        # the first query (see `_recheck_signaling`).
+        # Reading the sequences after the snapshot instead would be worse: a
+        # change committed after the snapshot would invalidate the caches,
+        # which would be filled with data from before the change and kept.
+        # With a read-only cursor on a lagging replica, the problem exists in
+        # both directions: the transaction may see new sequences but old data,
+        # and fill the *new* caches with outdated values, which persist until
+        # the next invalidation.
         db_registry_sequence, db_cache_sequences = registry.get_sequences()
         changes = ''
         # Check if the model registry must be reloaded
@@ -779,6 +800,43 @@ class Transaction:
                 _logger_signaling.info("Invalidating caches after signaling: %s", sorted(invalidated))
         if changes:
             _logger_signaling.debug("Multiprocess signaling check: %s", changes)
+        # Concurrency (snapshot already taken): the recheck after the first
+        # query assumes that this query takes the snapshot of the transaction.
+        # If the transaction already ran queries before this check, its
+        # snapshot is older: a change committed after the snapshot and
+        # signaled before this check is seen here, so the caches are
+        # invalidated and then filled with data from before the change, and
+        # those values are kept (pushed to the registry on commit). The recheck
+        # does not see anything, since nothing changed after the check. This
+        # happens when the transaction is reset after a rollback with a
+        # registry change (`_reset_registry_change` queries the database before
+        # the check in `reset`), or when an Environment is created on a cursor
+        # that already executed queries.
+        self._signaling_sequences = (db_registry_sequence, db_cache_sequences)
+
+    def _recheck_signaling(self) -> None:
+        """ Verify that no change was signaled since the signaling check.
+
+        This is called by the cursor after the first query of the transaction,
+        which takes its database snapshot: a change signaled after the check
+        may be visible in the snapshot, but not in the caches or registry used
+        by the transaction. In that case, raise a ``ConcurrencyError`` so that
+        the transaction is retried.
+
+        Concurrency:
+        - Statements that do not take a snapshot (e.g. ``SAVEPOINT``, ``SET``)
+          also trigger the recheck, which is then too early.
+        - With a read-only cursor on a lagging replica, the snapshot may be
+          older than the sequences, which this cannot detect.
+        - See also the commit-to-bump window in `committing`, and the case of
+          a snapshot taken before the check in `_check_signaling`.
+        """
+        expected = self._signaling_sequences
+        self._signaling_sequences = None
+        if expected is not None and self.registry.get_sequences() != expected:
+            _logger_signaling.info("Signaling changed before the first query of the transaction")
+            msg = "Registry or caches changed before the first query of the transaction"
+            raise ConcurrencyError(msg)
 
     def will_change_registry(self) -> None:
         """ Invalidate the current registry.
@@ -806,6 +864,9 @@ class Transaction:
         # retrieve the latest registry sequence to avoid recreating the
         # registry while checking signaling
         registry = self.registry
+        # Concurrency: the sequences must be read before the snapshot of the
+        # transaction used below by `_setup_models__`, otherwise a registry
+        # change committed in between would be adopted without being loaded.
         new_sequence, _caches = registry.get_sequences()
         # if we are executing post-rollback and the registry sequence changed,
         # skip resetup of the registry, a new one will be created
@@ -890,6 +951,9 @@ class Transaction:
         if self.registry is new_registry:
             if self._registry_invalidated:
                 self.clear()  # clear existing data if any
+                # Concurrency: this queries the database, hence takes the
+                # snapshot before the signaling check below (see the
+                # "snapshot already taken" case in `_check_signaling`)
                 self._reset_registry_change()
         else:
             self.registry = new_registry
@@ -954,6 +1018,9 @@ class Transaction:
             lock = registry.registry_cache_lock
         else:
             lock = nullcontext()
+        # Concurrency: the locks are per process; other processes of the
+        # instance may check the signaling between the commit and the bump
+        # (see Registry._signal_changes).
         with lock:
             # the notification is sent when exiting, before resetting the
             # registry
@@ -963,6 +1030,15 @@ class Transaction:
 
                 # Signal changes once committed, otherwise other processes may
                 # fill their caches with the data from before the commit.
+                # Concurrency (commit-to-bump): between the commit and the bump
+                # below, other processes of the instance can start transactions
+                # whose snapshot includes the commit, while their signaling
+                # check and its recheck after the first query both see the old
+                # sequences: they run with stale caches or a stale registry,
+                # and fill the old caches with new data (discarded at their
+                # next check). The window is short (no I/O in between), but
+                # there is no way to detect it. Other instances have a longer
+                # window: until their listener processes the NOTIFY.
                 sequences = registry._signal_changes(cr, names) or {}
                 for name, seq in sequences.items():
                     if name in push_caches:
@@ -1003,6 +1079,7 @@ class Transaction:
 
     def _free_resources(self) -> None:
         """ Free resources used by the transaction."""
+        self._signaling_sequences = None
         self.default_env = None  # break the cyclic reference
         self._recent_envs.clear()
         self._registry_caches__ = None

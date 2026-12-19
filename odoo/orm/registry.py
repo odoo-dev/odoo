@@ -1224,6 +1224,10 @@ class Registry(Mapping[str, type["BaseModel"]]):
     def setup_signaling(self) -> None:
         """ Setup the inter-process signaling on this registry. """
         assert self.registry_sequence < 0 and not self.registry_caches__, "Setup signaling already performed"
+        # Concurrency: the slot must be allocated and read *before* the
+        # registry reads the database. A change bumped before is committed,
+        # hence visible to the loading; a change bumped after triggers a reload
+        # (possibly spurious) at the first check once the registry is ready.
         self._signaling_slot = signaling.get_segment().allocate(self.db_name)
         db_registry_sequence, db_cache_sequences = self.get_sequences()
         self.registry_sequence = db_registry_sequence
@@ -1240,7 +1244,14 @@ class Registry(Mapping[str, type["BaseModel"]]):
 
         The registry sequence is ``-1`` when the database lost its slot in the
         signaling segment, which forces the registry to be reloaded.
+
+        Concurrency: the result is not related to any database snapshot. It
+        reflects changes committed on the primary database (and bumped), not
+        what a cursor sees: a cursor whose snapshot is taken later may see
+        newer data, and a cursor on a lagging replica may see older data.
         """
+        # Concurrency: `_signaling_slot` is updated without lock by concurrent
+        # threads; it is only a hint, validated by the key of the slot.
         segment = signaling.get_segment()
         slot = segment.find(self.db_name, self._signaling_slot)
         values = segment.read(self.db_name, slot) if slot >= 0 else None
@@ -1261,6 +1272,17 @@ class Registry(Mapping[str, type["BaseModel"]]):
         if not names:
             yield
             return
+        # Concurrency:
+        # - The cursor is opened before the main commit, while holding the
+        #   registry lock (or the cache lock); if the pool is full or the
+        #   system database is unreachable, the main commit fails.
+        # - The pool connection is held until after the main commit, so
+        #   concurrent commits consume twice as many connections.
+        # - If the process dies, or committing `signal_cr` fails, after the
+        #   main commit, other instances are never notified: they keep stale
+        #   caches or a stale registry until the next signal for the database.
+        # - NOTIFYs from different processes may be received in any order;
+        #   this is fine as receiving one only bumps the local sequences.
         with closing(sql_db.db_connect(config['db_system']).cursor()) as signal_cr:
             signaling.notify(signal_cr, self.db_name, names)
             yield
@@ -1273,6 +1295,13 @@ class Registry(Mapping[str, type["BaseModel"]]):
         """ Signal that the registry or caches have been invalidated in the
         current instance. This must be called after committing.
         Return the new sequences.
+
+        Concurrency: bumping before committing would let other processes fill
+        their new caches with data from before the commit. Bumping after
+        leaves a window between the commit and the bump, during which other
+        processes start transactions that see the committed data with the
+        stale caches (the registry and cache locks only exclude threads of the
+        same process).
         """
         if not names:
             return None

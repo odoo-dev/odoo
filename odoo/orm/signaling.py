@@ -13,6 +13,18 @@ bumps the sequences in the segment, then notifies the other instances with
 
 Sequence values are local to an instance; they are only meaningful for
 detecting changes inside that instance.
+
+Concurrency overview (details in comments marked "Concurrency"):
+
+- Within an instance, a change is visible to other processes only once the
+  committing process bumps the segment, *after* the database commit. Other
+  instances see it even later, when their listener processes the NOTIFY.
+  Meanwhile, transactions may use stale caches or a stale registry.
+- Reading the segment is not tied to the database snapshot of the
+  transaction (unlike the former SQL query, which took the snapshot).
+- Notifications are not durable: they are lost if the committing process
+  dies between the database commit and the commit of the NOTIFY, if
+  committing the NOTIFY fails, or while no listener is connected.
 """
 from __future__ import annotations
 
@@ -81,6 +93,20 @@ class Segment:
     Writes are serialized between processes with a lock on the backing file
     (released by the kernel if the process dies), and between threads with a
     regular lock.
+
+    Concurrency: Python gives no atomicity nor ordering guarantee on shared
+    memory accesses. In practice, an aligned 8-byte item of a memoryview is
+    read and written with a single load/store on x86-64 and aarch64, but it
+    relies on how the C compiler implements ``memcpy`` in CPython. There is no
+    memory barrier for readers: on weakly ordered CPUs (aarch64), a reader may
+    observe the writes of :meth:`allocate` or :meth:`bump` out of order, e.g.
+    the new key of a slot with the values of its previous database. Since
+    values are unique, this results in a spurious invalidation (or registry
+    reload), never in a missed one. Writers are ordered by the lock syscalls.
+
+    Concurrency: a torn read mixing the halves of two values could, in
+    theory, equal an older value of the same counter only if the low 32 bits
+    wrapped around between them, i.e. after 2**32 bumps.
     """
 
     def __init__(self, names: Iterable[str], slots: int = SLOTS):
@@ -102,6 +128,10 @@ class Segment:
         # start from the current time to avoid reusing values across restarts
         self.words[_H_GENERATION] = time.time_ns() // 1000
         self._thread_lock = threading.Lock()
+        # Concurrency: if another thread holds the thread lock when forking,
+        # the child would deadlock on it; the fcntl lock is not inherited by
+        # the child, but the parent's thread completes its writes in the
+        # shared memory anyway.
         os.register_at_fork(after_in_child=self._after_fork)
 
     def _after_fork(self) -> None:
@@ -142,11 +172,17 @@ class Segment:
         key = _key(db_name)
         if words[offset + _S_KEY] != key:
             return None
+        # Concurrency: the values are read without lock, one word at a time;
+        # they may mix values from before and after a concurrent bump(), which
+        # is fine as long as each counter is compared separately.
         values = tuple(words[offset + _S_VALUES:offset + self.slot_size])
         if words[offset + _S_KEY] != key:
             # the slot was reassigned while reading
             return None
         # mark as used, avoid writing the shared memory on every read
+        # Concurrency: written without lock, it may be written after the slot
+        # was reassigned to another database, or overwrite a concurrent update;
+        # this only affects the choice of the slot to reassign.
         now = int(time.monotonic())
         if words[offset + _S_USED] != now:
             words[offset + _S_USED] = now
@@ -169,6 +205,11 @@ class Segment:
                 None,
             )
             if slot is None:
+                # Concurrency: the database of the reassigned slot may be in
+                # use; all its registries in the instance are reloaded, and
+                # reloading allocates a slot again, which may reassign another
+                # one. With more active databases than slots in a window, the
+                # instance may keep reloading registries.
                 slot = min(candidates, key=lambda s: words[self._offset(s) + _S_USED])
                 _logger.info("Signaling: no free slot for database %r, reassigning slot %d", db_name, slot)
             offset = self._offset(slot)
@@ -183,6 +224,11 @@ class Segment:
     def bump(self, db_name: str, names: Collection[str]) -> dict[str, int]:
         """ Assign new sequences for the given names of the database, and
         return them. Nothing is done if the database has no slot. """
+        # Concurrency: ignoring a database without slot is correct because a
+        # registry allocates its slot before reading the database (see
+        # Registry.setup_signaling): a change committed before the allocation
+        # is visible to the registry; a change committed after is signaled
+        # in the slot.
         result = {}
         with self.lock():
             slot = self.find(db_name)
@@ -217,6 +263,20 @@ class _SegmentLock:
     def __init__(self, segment: Segment):
         self.segment = segment
 
+    # Concurrency:
+    # - fcntl locks are per process, hence the additional thread lock.
+    # - lockf() locks from the current file offset to the end of file; the
+    #   offset of the fd must never change (it is shared with forked processes),
+    #   or processes would lock different ranges.
+    # - The process loses its fcntl locks when it closes *any* fd on the file;
+    #   the fd must not be closed nor duplicated and closed.
+    # - With gevent, lockf() blocks the whole process (not only the greenlet)
+    #   while another process holds the lock; critical sections are short.
+    # - The lock is released if the process dies; a process killed in the
+    #   middle of allocate() leaves a free slot (key 0), in the middle of
+    #   bump() only some of the names are bumped, and the other instances are
+    #   not notified either.
+
     def __enter__(self):
         self.segment._thread_lock.acquire()
         try:
@@ -236,17 +296,34 @@ _segment: Segment | None = None
 _segment_lock = threading.Lock()
 
 
-def get_segment() -> Segment:
+def get_segment(*, listen: bool = True) -> Segment:
     """ Return the segment of the current instance, create it if necessary.
+
+    When creating the segment, a listener thread is started for the instance
+    (any process using a registry: server, shell, scripts...), unless
+    ``listen`` is false; the caller must then run a :class:`Listener` itself
+    (e.g. the prefork server, which cannot fork with a listening thread).
 
     The segment must be created before forking processes that should share it.
     """
+    # Concurrency: a process forked before the segment is created (or exec'd,
+    # like the gevent server) creates its own segment, i.e. it is a separate
+    # instance with its own listener; it sees the changes of the other
+    # processes through NOTIFY only, hence with a delay. Forked processes do
+    # not inherit the listener thread, but share the segment it updates.
     global _segment  # noqa: PLW0603
     if _segment is None:
         with _segment_lock:
             if _segment is None:
                 from .registry import _CACHES_BY_KEY  # noqa: PLC0415
-                _segment = Segment(['registry', *_CACHES_BY_KEY])
+                segment = Segment(['registry', *_CACHES_BY_KEY])
+                if listen:
+                    # Concurrency: start listening before any registry
+                    # allocates a slot, i.e. before reading the database, so
+                    # that no change is missed. Other threads wait for the
+                    # segment, hence for LISTEN to be effective.
+                    start_listener_thread(segment)
+                _segment = segment
     return _segment
 
 
@@ -282,6 +359,10 @@ class Listener:
         """ Connect and listen to notifications; return whether successful. """
         self.close()
         # any previous attempt may have missed notifications
+        # Concurrency: the first connection does not bump anything, so changes
+        # made before LISTEN is effective are missed by registries loaded
+        # earlier in the instance (e.g. preloaded by the prefork server before
+        # spawning the listener worker).
         reconnecting = self.segment.register_connection() > 1
         cr = None
         try:
@@ -300,6 +381,9 @@ class Listener:
                 self._close_cursor(cr)
             return False
         self.cr = cr
+        # Concurrency: bump after LISTEN is committed, so that every change is
+        # either notified or covered by the bump. This reloads every registry
+        # of the instance at once (thundering herd on the database).
         if reconnecting:
             _logger.info("Signaling: listener reconnected, reloading all registries")
             self.segment.bump_all('registry')
@@ -332,6 +416,9 @@ class Listener:
         """ Process pending notifications; raise if the connection is lost. """
         assert self.cr is not None
         conn = self.cr._cnx
+        # Concurrency: notifications are delivered only between transactions;
+        # never leave a transaction open on this cursor, or notifications are
+        # delayed until it ends.
         conn.poll()
         segment = self.segment
         while conn.notifies:
@@ -347,6 +434,9 @@ class Listener:
                 continue
             if 'registry' in names:
                 names = ['registry']
+            # Concurrency: there is a delay between the commit in the other
+            # instance and this bump; during that time, transactions of this
+            # instance use stale caches or a stale registry.
             if segment.bump(db_name, names):
                 _logger.info("Signaling: %r invalidated by another instance: %s", db_name, names)
 
@@ -366,12 +456,18 @@ class Listener:
         self.close()
 
 
-def start_listener_thread(stop_event: threading.Event | None = None) -> threading.Event:
+def start_listener_thread(
+    segment: Segment | None = None,
+    stop_event: threading.Event | None = None,
+) -> threading.Event:
     """ Run a :class:`Listener` in a daemon thread until ``stop_event`` is set;
-    return the stop event. """
+    return the stop event. The listener connects synchronously, so that
+    LISTEN is effective when returning (unless the connection fails). """
     stop_event = stop_event or threading.Event()
+    listener = Listener(segment)
+    listener.connect()
     threading.Thread(
-        target=Listener().run,
+        target=listener.run,
         args=(stop_event,),
         name="odoo.service.signaling",
         daemon=True,

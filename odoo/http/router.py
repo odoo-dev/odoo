@@ -34,7 +34,7 @@ except ImportError:
 
 import odoo.modules.db
 from odoo.api import Environment
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
 from odoo.modules.module import (
     Manifest,
     initialize_sys_path,
@@ -56,7 +56,7 @@ from .requestlib import (
     is_cors_preflight,
 )
 from .response import Response
-from .retrying import retrying
+from .retrying import MAX_TRIES_ON_CONCURRENCY_FAILURE, retrying
 from .routing_map import ROUTING_KEYS, _generate_routing_rules
 from .session import SessionExpiredException, get_default_session, logout, session_store
 from .stream import STATIC_CACHE, Stream
@@ -377,6 +377,24 @@ def serve_nodb(request: Request) -> Response:
         return response
 
 
+def _match_request(request: Request, cr) -> tuple[werkzeug.routing.Rule | None, dict | None, NotFound | None]:
+    """ Set the environment of the request on ``cr`` (which checks the
+    signaling), and match the controller endpoint. Return the rule and its
+    arguments, or the ``NotFound`` exception when no endpoint matched. """
+    try:
+        request.env = Environment(cr, request.session.uid, request.session.context)
+        request.update_context(host_id=request.env['ir.http']._get_host_id_from_domain(request.httprequest.host))
+        request.registry = request.env.registry
+    except (AttributeError, RegistrySetupError, psycopg2.OperationalError, psycopg2.ProgrammingError) as e:
+        raise RegistryError(f"Cannot get registry {request.db}") from e
+
+    try:
+        rule, args = request.registry['ir.http']._match(request.httprequest.path)
+    except NotFound as not_found_exc:
+        return None, None, not_found_exc
+    return rule, args, None
+
+
 def serve_db(request: Request) -> Response:
     """ Load the ORM and use it to process the request. """
     # reuse the same cursor for building, checking the registry, for
@@ -387,18 +405,24 @@ def serve_db(request: Request) -> Response:
         try:
             registry = Registry(request.db)
             cr = registry.cursor(readonly=True)
-            # check signaling
-            request.env = Environment(cr, request.session.uid, request.session.context)
-            request.update_context(host_id=request.env['ir.http']._get_host_id_from_domain(request.httprequest.host))
-
-            request.registry = request.env.registry
         except (AttributeError, RegistrySetupError, psycopg2.OperationalError, psycopg2.ProgrammingError) as e:
             raise RegistryError(f"Cannot get registry {request.db}") from e
 
-        # find the controller endpoint to use
-        try:
-            rule, args = request.registry['ir.http']._match(request.httprequest.path)
-        except NotFound as not_found_exc:
+        # check signaling and find the controller endpoint to use; the first
+        # query raises a ConcurrencyError if a change was signaled since the
+        # check (see Transaction._recheck_signaling): rollback to check again
+        for tryno in range(1, MAX_TRIES_ON_CONCURRENCY_FAILURE + 1):
+            try:
+                rule, args, not_found_exc = _match_request(request, cr)
+                break
+            except ConcurrencyError:
+                if tryno == MAX_TRIES_ON_CONCURRENCY_FAILURE:
+                    raise
+                _logger.info("Signaling changed while matching the request, retrying (%d/%d)",
+                             tryno, MAX_TRIES_ON_CONCURRENCY_FAILURE)
+                cr.rollback()
+
+        if not_found_exc is not None:
             # no controller endpoint matched -> fallback or 404
             serve_func = functools.partial(_serve_ir_http_fallback, request, not_found_exc)
             replica = True

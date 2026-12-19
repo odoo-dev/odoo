@@ -426,6 +426,11 @@ class Cursor(_CursorProtocol):
         if hasattr(current_thread, 'query_time'):
             current_thread.query_time += delay
 
+        # the first query of the transaction takes its snapshot, verify that
+        # nothing was signaled since the signaling check
+        if (transaction := self.transaction) is not None and transaction._signaling_sequences is not None:
+            transaction._recheck_signaling()
+
         # advanced stats
         if _logger.isEnabledFor(logging.DEBUG):
             if obj_query := self._obj.query:
