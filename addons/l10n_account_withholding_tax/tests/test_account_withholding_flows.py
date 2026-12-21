@@ -865,6 +865,38 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
         })
         self.assertFalse(payment.display_withholding)
 
+    def test_register_payment_of_several_invoices_partially_paid(self):
+        """ The base withheld on a payment of several invoices follows the part of each invoice left to pay. """
+        self.product_a.taxes_id = self.percent_tax(-1, is_withholding_tax_on_payment=True, withholding_sequence_id=self.withholding_sequence.id)
+        invoice_a, invoice_b = self.env['account.move'].create([
+            {
+                'move_type': 'out_invoice',
+                'partner_id': self.partner_a.id,
+                'invoice_line_ids': [
+                    Command.create({'product_id': self.product_a.id, 'price_unit': 1000.0}),
+                    Command.create({'name': "Not withheld", 'price_unit': 4000.0, 'tax_ids': []}),
+                ],
+            },
+            {
+                'move_type': 'out_invoice',
+                'partner_id': self.partner_a.id,
+                'invoice_line_ids': [Command.create({'product_id': self.product_a.id, 'price_unit': 1000.0})],
+            },
+        ])
+        (invoice_a + invoice_b).action_post()
+        self.env['account.payment.register']\
+            .with_context(active_model='account.move', active_ids=invoice_b.ids)\
+            .create({'amount': 500.0})\
+            ._create_payments()
+
+        payment_register = self.env['account.payment.register']\
+            .with_context(active_model='account.move', active_ids=(invoice_a + invoice_b).ids)\
+            .create({'group_payment': True})
+        self.assertRecordValues(payment_register.withholding_line_ids, [{
+            'base_amount': 1500.0,
+            'amount': 15.0,
+        }])
+
     def test_withholding_line_base_amount(self):
         """ Test that a withholding line base amount cannot be less than or equal to 0 """
         self.product_a.taxes_id = self.percent_tax(-1, is_withholding_tax_on_payment=True, withholding_sequence_id=self.withholding_sequence.id)

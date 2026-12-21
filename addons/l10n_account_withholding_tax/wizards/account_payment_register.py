@@ -141,9 +141,25 @@ class AccountPaymentRegister(models.TransientModel):
             # Compute the lines themselves once; when opening the wizard.
             if not wizard.withholding_line_ids:
                 batch = wizard.batches[0]
+                # The paid factor applies the part of all the moves left to pay to their whole base. When the moves
+                # are not paid to the same extent, the base of each one is scaled by its part left to pay, compared
+                # to the one of all the moves.
+                residual_total_per_move = {
+                    move: (
+                        sum(lines.mapped('amount_residual_currency')),
+                        sum(move.line_ids.filtered(lambda line: line.display_type == 'payment_term').mapped('amount_currency')),
+                    )
+                    for move, lines in batch['lines'].grouped('move_id').items()
+                }
+                batch_residual = sum(residual for residual, _total in residual_total_per_move.values())
+                batch_total = sum(total for _residual, total in residual_total_per_move.values())
                 base_lines = []
-                for move in batch['lines'].move_id:
+                for move, (residual, total) in residual_total_per_move.items():
                     move_base_lines, _move_tax_lines = move._get_rounded_base_and_tax_lines()
+                    if total and batch_residual and len(residual_total_per_move) > 1:
+                        scale = (residual / total) / (batch_residual / batch_total)
+                        for base_line in move_base_lines:
+                            base_line['price_unit'] *= scale
                     base_lines += move_base_lines
 
                 wizard.withholding_line_ids = wizard.withholding_line_ids._prepare_withholding_lines_commands(
