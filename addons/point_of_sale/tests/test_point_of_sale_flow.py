@@ -891,6 +891,33 @@ class TestPointOfSaleFlow(CommonPosTest):
         order = self.env['pos.order'].search([('uuid', '=', 'sync-3')])
         self.assertEqual(order.state, 'paid')
 
+    def test_paid_order_paid_again_by_another_device(self):
+        """Two devices pay the same order: the second payment must not be added to the paid order."""
+        self.pos_config_usd.open_ui()
+        self.env['pos.order'].sync_from_ui([self._get_sync_order_data('sync-4', 'draft', [('sync-4-l1', 450)], [], 450)])
+        self.env['pos.order'].sync_from_ui([self._get_sync_order_data('sync-4', 'paid', [], [('sync-4-p1', 500)], 450, 500, -50)])
+        order = self.env['pos.order'].search([('uuid', '=', 'sync-4')])
+        self.assertEqual(sorted(order.payment_ids.mapped('amount')), [-50, 500])
+
+        self.env['pos.order'].sync_from_ui([self._get_sync_order_data('sync-4', 'paid', [], [('sync-4-p2', 450)], 450, 450)])
+        self.assertEqual(order.state, 'paid')
+        self.assertEqual(sorted(order.payment_ids.mapped('amount')), [-50, 500])
+
+    def test_paid_order_payment_edited(self):
+        """Editing the payments of a paid order replaces them."""
+        self.pos_config_usd.open_ui()
+        self.env['pos.order'].sync_from_ui([self._get_sync_order_data('sync-5', 'paid', [('sync-5-l1', 450)], [('sync-5-p1', 450)], 450, 450)])
+        order = self.env['pos.order'].search([('uuid', '=', 'sync-5')])
+        old_payment = order.payment_ids
+
+        edit_data = self._get_sync_order_data('sync-5', 'paid', [], [('sync-5-p2', 450)], 450, 450)
+        edit_data['payment_ids'][0][2]['payment_method_id'] = self.bank_payment_method.id
+        edit_data['payment_ids'].append([2, old_payment.id])
+        self.env['pos.order'].sync_from_ui([edit_data])
+        self.assertRecordValues(order.payment_ids, [
+            {'amount': 450.0, 'payment_method_id': self.bank_payment_method.id, 'uuid': 'sync-5-p2'},
+        ])
+
     def test_refund_qty_refund_cancel(self):
         """
         Test the refunded qty of an order, when the refund order has been cancelled

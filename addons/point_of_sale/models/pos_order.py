@@ -227,8 +227,18 @@ class PosOrder(models.Model):
             existing_order.write({'partner_id': order.get('partner_id'), 'to_invoice': order.get('to_invoice', False)})
         # payments
         if order.get('payment_ids'):
-            self._update_lines(order, existing_order, ['lines', 'payment_ids'])
-            self._process_payment_lines(order, existing_order, existing_order.session_id, False)
+            with self.env.cr.savepoint() as savepoint:
+                self._update_lines(order, existing_order, ['lines', 'payment_ids'])
+                amount_paid = sum(existing_order.payment_ids.filtered(
+                    lambda p: not p.is_change and (not p.payment_status or p.payment_status == 'done')
+                ).mapped('amount'))
+                is_paid_elsewhere = existing_order.currency_id.compare_amounts(amount_paid, order.get('amount_paid', amount_paid)) != 0
+                if is_paid_elsewhere:
+                    savepoint.close(rollback=True)
+            if is_paid_elsewhere:
+                _logger.info("Payments of paid pos.order #%s ignored: they don't match the payments it already has", existing_order.id)
+            else:
+                self._process_payment_lines(order, existing_order, existing_order.session_id, False)
         existing_order._generate_order_invoice()
 
     def _clean_payment_lines(self):
@@ -1694,6 +1704,11 @@ class PosOrder(models.Model):
             raise UserError(_("Some orders are already being invoiced. Please try again later."))
         if any(not order.partner_id for order in self):
             raise UserError(_("A customer is required on the order to create an invoice."))
+        if unlinked_orders := self.filtered(lambda o: o.session_id.state == 'closed' and not o.account_move and o.lines.filtered('qty')):
+            raise UserError(_(
+                "These orders cannot be invoiced because their session was closed before the upgrade to this version: %s",
+                ", ".join(unlinked_orders.mapped('name')),
+            ))
 
         company = self.company_id
         vals = self._prepare_invoice_vals()
