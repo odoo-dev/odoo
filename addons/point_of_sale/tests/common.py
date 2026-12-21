@@ -341,9 +341,13 @@ class TestTaxCommonPOS(PosHttpCommon, TestTaxCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        # Accounting tax scenarios expect cent rounding for the shared EUR currency.
-        cls.other_currency.rounding = 0.01
         cls.partner_a.name = "AAAAAA"  # The POS only load the first 100 partners
+
+    @classmethod
+    def _setup_currencies(cls, rounding=0.01):
+        # The tax scenarios expect cent rounding for EUR, which cannot be restored
+        # afterwards once EUR has journal entries (e.g. demo data).
+        super()._setup_currencies(rounding=rounding)
 
     def create_base_line_product(self, base_line, **kwargs):
         return self.env['product.product'].create({

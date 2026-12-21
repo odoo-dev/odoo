@@ -28,9 +28,7 @@ class PosTestRecords(AccountTestInvoicingCommon):
         cls._archive_products()
         cls.env.user.group_ids |= cls.env.ref('point_of_sale.group_pos_manager')
 
-        # Currencies - USD, EUR
-        cls.company_currency = cls.company.currency_id
-        cls.other_currency = cls.setup_other_currency('EUR', rates=[('2000-01-01', 0.5)], rounding=0.001)
+        cls._setup_currencies()
         cls.pos_receivable_account = cls.company.account_default_pos_receivable_account_id
 
         if 'enforce_cities' in cls.env['res.country']._fields:
@@ -64,6 +62,12 @@ class PosTestRecords(AccountTestInvoicingCommon):
 
         cls._setup_attribute_products()
         cls.env['ir.default'].set('res.partner', 'specific_property_product_pricelist', cls.public_pricelist.id, company_id=cls.company.id)
+
+    @classmethod
+    def _setup_currencies(cls, rounding=0.001):
+        # Currencies - USD, EUR
+        cls.company_currency = cls.company.currency_id
+        cls.other_currency = cls.setup_other_currency('EUR', rates=[('2000-01-01', 0.5)], rounding=rounding)
 
     @classmethod
     def _archive_products(cls):
