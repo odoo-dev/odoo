@@ -12,6 +12,7 @@ import { BootstrapInstance } from "@web/core/utils/bootstrap_plugin";
 import { htmlJoin } from "@web/core/utils/html";
 import { Interaction } from "@web/public/interaction";
 import { session } from "@web/session";
+import { WebsitePagePlugin } from "@website/core/website_page_plugin";
 import { FlagMarkAsOffensiveDialog } from "../components/flag_mark_as_offensive/flag_mark_as_offensive";
 import { WebsiteForumTagsWrapper } from "../components/website_forum_tags_wrapper";
 
@@ -69,6 +70,7 @@ export class WebsiteForum extends Interaction {
 
     setup() {
         this.bootstrap = usePlugin(BootstrapInstance);
+        this.websitePage = usePlugin(WebsitePagePlugin);
         this.lastsearch = [];
 
         // welcome message action button
@@ -149,7 +151,7 @@ export class WebsiteForum extends Interaction {
                     const isPostPage = pathname.includes("/post/");
                     const rawId = +pathname.split("-").slice(-1)[0].split("/")[0];
                     return {
-                        context: this.services.website_page.context,
+                        context: this.websitePage.context,
                         resModel: "forum.post",
                         resId: isPostPage && !isNaN(rawId) ? rawId : null,
                     };

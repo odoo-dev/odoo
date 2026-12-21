@@ -1,4 +1,6 @@
+import { usePlugin } from "@odoo/owl";
 import { DynamicSnippetCarousel } from "@website/snippets/s_dynamic_snippet_carousel/dynamic_snippet_carousel";
+import { WebsitePagePlugin } from "@website/core/website_page_plugin";
 import { registry } from "@web/core/registry";
 
 export class DynamicSnippetProducts extends DynamicSnippetCarousel {
@@ -6,6 +8,7 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
 
     setup() {
         super.setup();
+        this.websitePage = usePlugin(WebsitePagePlugin);
         if (this.el.classList.contains("s_dynamic_snippet_products_grid")) {
             this.templateKey = "website_sale.s_dynamic_snippet.grid.layout";
         }
@@ -13,7 +16,7 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
 
     async willStart() {
         const superWillStart = super.willStart();
-        const mainObject = this.services.website_page.mainObject;
+        const mainObject = this.websitePage.mainObject;
         if (
             this.el.dataset.productCategoryId === "current" &&
             mainObject.model === "product.template"
@@ -37,7 +40,7 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
         if (productCategoryId && productCategoryId !== "all") {
             if (productCategoryId === "current") {
                 productCategoryId = this.categoryOfCurrentProduct;
-                const mainObject = this.services.website_page.mainObject;
+                const mainObject = this.websitePage.mainObject;
                 if (!productCategoryId) {
                     if (mainObject.model === "product.public.category") {
                         productCategoryId = mainObject.id;
@@ -132,7 +135,7 @@ export class DynamicSnippetProducts extends DynamicSnippetCarousel {
      * @override
      */
     getRpcParameters() {
-        const mainObject = this.services.website_page.mainObject;
+        const mainObject = this.websitePage.mainObject;
         return Object.assign(super.getRpcParameters(...arguments), {
             productTemplateId: mainObject.model === "product.template" ? mainObject.id : undefined,
         });

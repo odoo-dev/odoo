@@ -1,6 +1,5 @@
-import { Plugin, usePlugin } from "@odoo/owl";
+import { Plugin } from "@odoo/owl";
 import { jsToPyLocale } from "@web/core/l10n/utils";
-import { registry } from "@web/core/registry";
 import { services } from "@web/core/services";
 import { user } from "@web/core/user";
 
@@ -24,18 +23,3 @@ export class WebsitePagePlugin extends Plugin {
 }
 
 services.add(WebsitePagePlugin);
-
-/**
- * ----------------------------------------------------------------------------
- * @todo owl3 migration
- * Temporary - to remove when all uses of the "website_page" service are
- * removed
- * ----------------------------------------------------------------------------
- */
-export const websitePageService = {
-    start() {
-        return usePlugin(WebsitePagePlugin);
-    },
-};
-
-registry.category("services").add("website_page", websitePageService);
