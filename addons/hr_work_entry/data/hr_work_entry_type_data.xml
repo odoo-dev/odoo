@@ -633,6 +633,8 @@
         <field name="color">3</field>
         <field name="country_id" ref="base.be"/>
         <field name="count_as">absence</field>
+        <!-- Replaced by a payslip warning, kept for the payslips that used it -->
+        <field name="active" eval="False"/>
     </record>
 
     <record id="l10n_be_work_entry_type_solicitation_time_off" model="hr.work.entry.type">
