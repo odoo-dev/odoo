@@ -1059,9 +1059,10 @@ class HrLeave(models.Model):
                         if weekend_dates:
                             if start_date == end_date:
                                 # Count only the hours within the calendar working range
-                                day_hours = min(day_end, leave.request_hour_to) - max(day_start, leave.request_hour_from)
-                                hours += max(0, day_hours)
-                                days += day_hours / calendar.hours_per_day
+                                day_hours = max(0, min(day_end, leave.request_hour_to) - max(day_start, leave.request_hour_from))
+                                hours += day_hours
+                                # a variable schedule may declare no average day
+                                days += day_hours / (calendar.hours_per_day or HOURS_PER_DAY)
                                 weekend_dates.remove(start_date)
                             else:
                                 if start_date in weekend_dates:
