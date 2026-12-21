@@ -282,10 +282,16 @@ class StockMove(models.Model):
         moves_to_check = self.env['stock.move']
         for move in component_moves:
             parent_mo = move.raw_material_production_id
-            pickings = move.move_orig_ids.picking_id.filtered(lambda p: p.state != 'done' and p.move_ids - move.move_orig_ids)
+            # Origin moves merged for several components only lose the deleted quantity
+            shared_orig_moves = move.move_orig_ids.filtered(
+                lambda m: m.state not in ('done', 'cancel') and m.move_dest_ids - move
+            )
+            pickings = move.move_orig_ids.picking_id.filtered(
+                lambda p: p.state != 'done' and (p.move_ids - move.move_orig_ids or p.move_ids & shared_orig_moves)
+            )
             if pickings:
-                documents = {(picking, picking.user_id): [{move: (parent_mo, (0, move.product_uom_qty))}] for picking in pickings}
-                parent_mo.with_context(exception_on_picking=True)._log_manufacture_exception(documents)
+                documents = {(picking, picking.user_id): [({move: (parent_mo, (move.product_uom_qty, 0))}, [])] for picking in pickings}
+                parent_mo.with_context(is_child_mo_unlink=True)._log_manufacture_exception(documents)
             child_mos = move.move_orig_ids.production_id or move.move_orig_ids.created_production_id
             if not child_mos and move.warehouse_id.manufacture_steps != 'mrp_one_step' and parent_mo.mrp_production_child_count:
                 child_mos = Production.concat(
@@ -297,12 +303,9 @@ class StockMove(models.Model):
                     _unlink_child_mos(move, parent_mo, child_mos)
                 moves_to_keep = child_mos.move_finished_ids if child_mos else self.env['stock.move']
                 orig_moves = move.move_orig_ids - moves_to_keep
-                # Origin moves merged for several components only lose the deleted quantity
-                shared_orig_moves = orig_moves.filtered(lambda m: m.move_dest_ids - move)
+                shared_orig_moves &= orig_moves
                 move.write({'move_orig_ids': [Command.clear()]})
                 for orig_move in shared_orig_moves:
-                    if orig_move.state in ('done', 'cancel'):
-                        continue
                     qty = move.uom_id._compute_quantity(move.product_uom_qty, orig_move.uom_id)
                     orig_move.product_uom_qty = max(orig_move.product_uom_qty - qty, 0)
                 moves_to_unlink = move | (orig_moves - shared_orig_moves)

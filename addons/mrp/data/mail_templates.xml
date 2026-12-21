@@ -2,29 +2,13 @@
 <odoo>
     <template id="exception_on_mo">
         <div class="alert alert-warning" role="alert">
-            <t t-if="exception_on_picking">
-                Exception(s) occurred on the picking:
-            </t>
-            <t t-else="">
-                Exception(s) occurred on the manufacturing order(s):
-            </t>
+            Exception(s) occurred on the manufacturing order(s):
             <t t-out="production_order._get_html_link(title=production_order.name)"/>.
             Manual actions may be needed.
             <div class="mt16">
                 <p>Exception(s):</p>
                 <ul>
-                    <t t-if="exception_on_picking">
-                        <t t-set="move" t-value="moves_information[0][0]"/>
-                        <t t-set="qty" t-value="moves_information[0][1][1]"/>
-                        <li>
-                            <a href="#" data-oe-model="mrp.production" t-att-data-oe-id="production_order.id">
-                                <t t-out="production_order.name"/>
-                            </a>:
-                            <t t-out="qty"/> <t t-out="move.uom_id.name"/> of <t t-out="move.product_id.display_name"/>
-                            unlinked from the source manufacturing order
-                        </li>
-                    </t>
-                    <t t-else="" t-foreach="order_exceptions.items()" t-as="order_exception">
+                    <t t-foreach="order_exceptions.items()" t-as="order_exception">
                         <li>
                             <t t-set="move_raw_id" t-value="order_exception[0]"/>
                             <t t-set="exception" t-value="order_exception[1]"/>
