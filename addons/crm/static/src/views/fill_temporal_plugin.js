@@ -1,9 +1,8 @@
-import { registry } from "@web/core/registry";
 import {
     serializeDate,
     serializeDateTime,
 } from "@web/core/l10n/dates";
-import { Plugin, usePlugin } from "@odoo/owl";
+import { Plugin } from "@odoo/owl";
 import { services } from "@web/core/services";
 
 /**
@@ -304,16 +303,3 @@ export class FillTemporalPlugin extends Plugin {
 }
 
 services.add(FillTemporalPlugin);
-
-/**
- * ----------------------------------------------------------------------------
- * @todo owl3 migration
- * Temporary - to remove when all uses of the "fillTemporalService" service are
- * removed
- * ----------------------------------------------------------------------------
- */
-registry.category("services").add("fillTemporalService", {
-    start() {
-        return usePlugin(FillTemporalPlugin);
-    },
-});

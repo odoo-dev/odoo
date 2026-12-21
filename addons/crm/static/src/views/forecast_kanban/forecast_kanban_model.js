@@ -1,9 +1,11 @@
+import { usePlugin } from "@odoo/owl";
 import { CrmKanbanModel } from "@crm/views/crm_kanban/crm_kanban_model";
+import { FillTemporalPlugin } from "@crm/views/fill_temporal_plugin";
 
 export class ForecastKanbanModel extends CrmKanbanModel {
-    setup(params, { fillTemporalService }) {
+    setup(params) {
         super.setup(...arguments);
-        this.fillTemporalService = fillTemporalService;
+        this.fillTemporalService = usePlugin(FillTemporalPlugin);
         this.forceNextRecompute = !params.state?.groups;
         this.originalDomain = null;
         this.fillTemporalDomain = null;
@@ -74,5 +76,3 @@ export class ForecastKanbanModel extends CrmKanbanModel {
         });
     }
 }
-
-ForecastKanbanModel.services = [...CrmKanbanModel.services, "fillTemporalService"];
