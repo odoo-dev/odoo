@@ -8,6 +8,19 @@
                 Table <t t-out="tableTag" />
             </div>
         </xpath>
+        <xpath expr="//td[t[@t-if='order.presetTime']]" position="inside">
+            <t t-if="!order.finalized and !order.presetTime and !order.preset_id?.use_timing">
+                <t t-set="lastFiredCourse" t-value="order.firedCourses.at(-1)"/>
+                <div t-if="lastFiredCourse" class="d-flex align-items-center gap-2 text-muted">
+                    <t t-set="courseDuration" t-value="this.getLastFiredCourseDuration(lastFiredCourse)"/>
+                    <i class="oi fs-5" data-icon="timer"/>
+                    <div class="lh-sm small">
+                        <div t-out="lastFiredCourse.name"/>
+                        <div t-if="courseDuration" t-out="courseDuration"/>
+                    </div>
+                </div>
+            </t>
+        </xpath>
     </t>
 
 </templates>

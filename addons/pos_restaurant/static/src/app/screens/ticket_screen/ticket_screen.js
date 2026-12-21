@@ -1,7 +1,20 @@
+import { usePlugin } from "@odoo/owl";
+import { IntervalPlugin } from "@point_of_sale/app/plugins/interval_plugin";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
+import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 
 patch(TicketScreen.prototype, {
+    setup() {
+        super.setup();
+        this.interval = usePlugin(IntervalPlugin);
+        this.courseTick = this.interval.watch((now) => now, 60_000);
+    },
+    getLastFiredCourseDuration(course) {
+        this.courseTick();
+        const duration = course.getDuration();
+        return duration ? _t("%s ago", duration) : false;
+    },
     getTableTag(order) {
         return order.table_id?.table_number;
     },
