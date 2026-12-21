@@ -165,11 +165,12 @@ export class DateTimeField extends Component {
                 }
             },
         });
+        this.dateTimePicker = dateTimePicker;
         // Subscribes to changes made on the picker state
         this.state = proxy(dateTimePicker.state);
         this.picker = proxy({ activeInput: "" });
         this.openPicker = dateTimePicker.open.bind(dateTimePicker);
-        this.isPickerOpen = dateTimePicker.isOpen.bind(dateTimePicker);
+        this.isPickerOpen = dateTimePicker.isOpen;
 
         useLayoutEffect(
             () => {
@@ -195,7 +196,9 @@ export class DateTimeField extends Component {
         useLayoutEffect(
             () =>
                 effect(() => {
-                    this.state.value = this.getRecordValue();
+                    const [start, end = false] = ensureArray(this.getRecordValue());
+                    dateTimePicker.startValue.set(start);
+                    dateTimePicker.endValue.set(end);
                 }),
             () => []
         );
@@ -279,12 +282,14 @@ export class DateTimeField extends Component {
                 : values[1].minus({ hours: 1 });
 
             this.state.focusedDateIndex = 0;
-            this.state.value = values;
+            this.dateTimePicker.startValue.set(values[0]);
+            this.dateTimePicker.endValue.set(values[1]);
         } else {
             const mainFieldIndex = this.props.name === this.startDateField ? 0 : 1;
+            const { startValue, endValue } = this.dateTimePicker;
 
             this.state.focusedDateIndex = mainFieldIndex;
-            this.state.value[mainFieldIndex ? 0 : 1] = false;
+            (mainFieldIndex ? startValue : endValue).set(false);
         }
     }
 

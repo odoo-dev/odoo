@@ -1,15 +1,17 @@
 import {
+    computed,
     getDefault,
     getScope,
     immediateEffect,
-    markRaw,
     onMounted,
     onPatched,
     onWillDestroy,
     Plugin,
     proxy,
+    Scope,
     signal,
     untrack,
+    useImmediateEffect,
     usePlugin,
     useScope,
 } from "@odoo/owl";
@@ -24,11 +26,13 @@ import { makePopover } from "../popover/popover_hook";
 import { registry } from "../registry";
 import { ensureArray, zip } from "../utils/arrays";
 import { shallowEqual } from "../utils/objects";
+import { batched } from "../utils/timing";
 import { dateTimePickerProps } from "./datetime_picker";
 import { DateTimePickerPopover } from "./datetime_picker_popover";
 
 /**
  * @typedef {luxon["DateTime"]["prototype"]} DateTime
+ * @typedef {import("../l10n/dates").NullableDateTime} NullableDateTime
  *
  * @typedef {import("./datetime_picker").DateTimePickerProps} DateTimePickerProps
  * @typedef {import("../popover/popover_hook").PopoverHookReturnType} PopoverHookReturnType
@@ -78,7 +82,6 @@ function getPickerDefaults() {
 
 const FOCUS_CLASSNAME = "text-primary";
 
-const dateTimeManagerList = new Set();
 const formatters = {
     date: formatDate,
     datetime: formatDateTime,
@@ -90,26 +93,45 @@ const parsers = {
 };
 
 export class DateTimePickerManager {
+    /** @type {import("@odoo/owl").Signal<NullableDateTime>} */
+    startValue = signal(false);
+    /** @type {import("@odoo/owl").Signal<NullableDateTime>} */
+    endValue = signal(false);
+    /**
+     * Whether the picker is open (reactive)
+     *
+     * @type {() => boolean}
+     */
+    isOpen;
+
     #bottomSheetPlugin = usePlugin(BottomSheetPlugin);
     #popoverPlugin = usePlugin(PopoverPlugin);
     #uiPlugin = usePlugin(UIPlugin);
+    #scope = useScope();
     /** @type {DateTimePickerServiceParams} */
     #params;
+    #useOwlHooks = false;
     /** @type {DateTimePickerProps} */
     #pickerProps;
     /** @type {PopoverHookReturnType} */
     #popover;
-    #disposeEffect = () => {};
+    #disposeEffects = () => {};
+    // The start and end values are set one after the other: wait for both
+    #batchedApply = batched(() => this.#apply());
 
+    // Whether the value is a [start, end] pair, even when `range` is off
+    #hasEndValue = signal(false);
     /** @type {import("@odoo/owl").Signal<boolean[]>} */
     #inputsChanged = signal.Array([]);
     #lastAppliedStringValue = signal("");
     /** @type {import("@odoo/owl").Signal<HTMLElement[] | null>} */
     #previousInputs = signal(null);
     #shouldFocus = signal(false);
-    #strPickerProps = signal("");
     /** @type {import("@odoo/owl").Signal<Partial<Record<keyof DateTimePickerProps, string>>>} */
     #stringProps = signal({});
+    #value = computed(() =>
+        this.#hasEndValue() ? [this.startValue(), this.endValue()] : this.startValue()
+    );
 
     /**
      * @param {DateTimePickerServiceParams} params
@@ -117,6 +139,7 @@ export class DateTimePickerManager {
      */
     constructor(params, options) {
         this.#params = params;
+        this.#useOwlHooks = Boolean(options?.useOwlHooks);
 
         const createPopover = params.createPopover || this.#defaultCreatePopover.bind(this);
 
@@ -124,15 +147,10 @@ export class DateTimePickerManager {
         const defaults = {
             ...getPickerDefaults(),
             onReset: () => {
-                this.#updateValue(
-                    ensureArray(this.#pickerProps.value).length === 2 ? [false, false] : false,
-                    "date",
-                    "picker"
-                );
+                this.#updateValue(this.#hasEndValue() ? [false, false] : false, "date", "picker");
                 this.#saveAndClose();
             },
             onSelect: (value, unit) => {
-                value &&= markRaw(value);
                 this.#updateValue(value, unit, "picker");
                 if (!this.#pickerProps.range && this.#pickerProps.type === "date") {
                     this.#saveAndClose();
@@ -143,10 +161,17 @@ export class DateTimePickerManager {
         const rawPickerProps = params.pickerProps;
         const initialPickerProps = { ...defaults };
         for (const [key, value] of Object.entries(rawPickerProps)) {
-            if (value !== undefined) {
+            if (key !== "value" && value !== undefined) {
                 initialPickerProps[key] = value;
             }
         }
+        // Read-only view of the value signals for the picker. Being
+        // non-configurable, the proxy doesn't wrap the dates it returns.
+        Object.defineProperty(initialPickerProps, "value", {
+            enumerable: true,
+            get: () => this.#value(),
+        });
+        this.#setValue(rawPickerProps.value);
         this.#pickerProps = proxy(initialPickerProps);
         this.#popover = createPopover(DateTimePickerPopover, {
             useBottomSheet: this.#useBottomSheet(),
@@ -155,14 +180,13 @@ export class DateTimePickerManager {
                 if (abort) {
                     return;
                 }
-                this.#setFocusClass(null);
                 await this.#apply();
                 params.onClose?.();
             },
         });
-        this.#strPickerProps.set(JSON.stringify(this.#pickerProps));
+        this.isOpen = this.#popover.isOpen;
 
-        if (options?.useOwlHooks) {
+        if (this.#useOwlHooks) {
             onWillRender(() => this.#computeBasePickerProps());
 
             onMounted(() => this.#setup());
@@ -189,17 +213,16 @@ export class DateTimePickerManager {
     }
 
     destroy() {
-        dateTimeManagerList.delete(this);
-        this.#disposeEffect();
+        this.#disposeEffects();
+        // Without Owl hooks, the picker has its own scope
+        if (!this.#useOwlHooks) {
+            this.#scope.finalize();
+        }
     }
 
     /** @deprecated use {@link destroy} directly */
     enable() {
         return this.destroy.bind(this);
-    }
-
-    isOpen() {
-        return this.#popover.isOpen();
     }
 
     /**
@@ -209,9 +232,6 @@ export class DateTimePickerManager {
         this.#pickerProps.focusedDateIndex = inputIndex;
 
         if (!this.isOpen()) {
-            for (const manager of dateTimeManagerList) {
-                manager.close();
-            }
             this.#popover.open(this.#getPopoverTarget(), {
                 pickerProps: this.#pickerProps,
                 showResetButton: this.#params.showResetButton,
@@ -226,7 +246,7 @@ export class DateTimePickerManager {
      * value has changed, and set other internal variables accordingly.
      */
     async #apply() {
-        const { value } = this.#pickerProps;
+        const value = this.#value();
         const stringValue = JSON.stringify(value);
         if (
             stringValue === this.#lastAppliedStringValue() ||
@@ -260,7 +280,11 @@ export class DateTimePickerManager {
             if (value === undefined) {
                 continue;
             }
-            if (!areDatesEqual(this.#pickerProps[key], value)) {
+            if (key === "value") {
+                if (!areDatesEqual(untrack(this.#value), value)) {
+                    this.#setValue(value);
+                }
+            } else if (!areDatesEqual(this.#pickerProps[key], value)) {
                 this.#pickerProps[key] = value;
             }
         }
@@ -345,7 +369,7 @@ export class DateTimePickerManager {
     }
 
     #initInputs(...inputs) {
-        for (const [el, value] of zip(inputs, ensureArray(this.#pickerProps.value), true)) {
+        for (const [el, value] of zip(inputs, ensureArray(this.#value()), true)) {
             this.#updateInput(el, value);
             if (el && !el.disabled && !el.readOnly && !listenedElements.has(el)) {
                 listenedElements.add(el);
@@ -502,18 +526,38 @@ export class DateTimePickerManager {
     }
 
     #setup() {
-        dateTimeManagerList.add(this);
-
-        this.#disposeEffect = immediateEffect(() => {
-            const nextStrPickerProps = JSON.stringify(this.#pickerProps);
-            // Only the picker props are tracked, not what syncing the inputs reads
-            untrack(() => {
-                if (this.#strPickerProps() !== nextStrPickerProps) {
-                    this.#strPickerProps.set(nextStrPickerProps);
-                    this.#updateInputsFromValue();
-                }
-            });
+        let isFirstRun = true;
+        // Only what the inputs display is tracked: the value and its format
+        const disposeInputsEffect = immediateEffect(() => {
+            void this.#value();
+            void this.#pickerProps.type;
+            void this.#pickerProps.tz;
+            if (!isFirstRun) {
+                untrack(() => this.#updateInputsFromValue());
+            }
+            isFirstRun = false;
         });
+        // Highlights the input of the focused date while the picker is open
+        const disposeFocusEffect = immediateEffect(() => {
+            void this.isOpen();
+            const { focusedDateIndex } = this.#pickerProps;
+            untrack(() => this.#setFocusClass(this.#getInput(focusedDateIndex)));
+        });
+        this.#disposeEffects = () => {
+            disposeInputsEffect();
+            disposeFocusEffect();
+        };
+    }
+
+    /**
+     * @param {DateTimePickerProps["value"]} value
+     */
+    #setValue(value) {
+        const hasEndValue = Array.isArray(value);
+        const [start, end = false] = hasEndValue ? value : [value];
+        this.#hasEndValue.set(hasEndValue);
+        this.startValue.set(start);
+        this.endValue.set(end);
     }
 
     /**
@@ -531,17 +575,13 @@ export class DateTimePickerManager {
     }
 
     #updateInputsFromValue() {
-        for (const [el, value] of zip(
-            this.#getInputs(),
-            ensureArray(this.#pickerProps.value),
-            true
-        )) {
+        for (const [el, value] of zip(this.#getInputs(), ensureArray(this.#value()), true)) {
             if (el) {
                 this.#updateInput(el, value);
-                // Apply changes immediately if the popover is already closed.
+                // Apply changes if the popover is already closed.
                 // Otherwise ´apply()´ will be called later on close.
                 if (!this.isOpen()) {
-                    this.#apply();
+                    this.#batchedApply();
                 }
             }
         }
@@ -555,11 +595,9 @@ export class DateTimePickerManager {
      * @param {"input" | "picker"} source
      */
     #updateValue(value, unit, source) {
-        if (source === "input" && areDatesEqual(this.#pickerProps.value, value)) {
+        if (source === "input" && areDatesEqual(this.#value(), value)) {
             return;
         }
-
-        this.#pickerProps.value = value;
 
         if (this.#pickerProps.range && unit !== "time" && source === "picker") {
             if (!value[0]) {
@@ -575,9 +613,7 @@ export class DateTimePickerManager {
                 // - Set the DATE (year + month + day) of all values
                 // to the one that has been selected.
                 const { year, month, day } = value[this.#pickerProps.focusedDateIndex];
-                for (let i = 0; i < value.length; i++) {
-                    value[i] = value[i] && value[i].set({ year, month, day });
-                }
+                value = value.map((date) => date && date.set({ year, month, day }));
                 this.#pickerProps.focusedDateIndex = 1;
             } else {
                 // If selecting the second value after the first:
@@ -587,6 +623,11 @@ export class DateTimePickerManager {
             }
         }
 
+        this.#setValue(value);
+        if (!this.isOpen()) {
+            // Not batched, so that closing the popover doesn't wait for it
+            this.#apply();
+        }
         this.#params.onChange?.(value);
     }
 
@@ -603,7 +644,7 @@ export class DateTimePickerManager {
         // every value must be preserved as-is. Indexing an absent input
         // keeps the current value, so the just-selected value is never
         // wiped.
-        const values = ensureArray(this.#pickerProps.value).map((currentValue, i) => {
+        const values = ensureArray(this.#value()).map((currentValue, i) => {
             const el = inputs[i];
             if (!el || el.tagName?.toLowerCase() !== "input") {
                 return currentValue;
@@ -624,6 +665,8 @@ export class DateTimePickerManager {
 }
 
 export class DateTimePickerPlugin extends Plugin {
+    /** @type {import("@odoo/owl").Signal<Set<DateTimePickerManager>>} */
+    #pickers = signal.Set(new Set());
     #scope = useScope();
 
     /**
@@ -631,8 +674,38 @@ export class DateTimePickerPlugin extends Plugin {
      * @param {{ useOwlHooks?: boolean }} [options]
      */
     create(params, options) {
-        const scope = getScope() ?? this.#scope;
-        return scope.run(() => new DateTimePickerManager(params, options));
+        // Pickers without Owl hooks are destroyed by hand, with their scope
+        const scope = options?.useOwlHooks ? useScope() : this.#createScope();
+        return scope.run(() => {
+            const picker = new DateTimePickerManager(params, options);
+            this.#pickers().add(picker);
+            // Only one picker can be open at a time
+            useImmediateEffect(() => {
+                if (picker.isOpen()) {
+                    untrack(() => this.#closeOtherPickers(picker));
+                }
+            });
+            onWillDestroy(() => this.#pickers().delete(picker));
+            return picker;
+        });
+    }
+
+    /**
+     * @param {DateTimePickerManager} picker
+     */
+    #closeOtherPickers(picker) {
+        for (const otherPicker of this.#pickers()) {
+            if (otherPicker !== picker) {
+                otherPicker.close();
+            }
+        }
+    }
+
+    #createScope() {
+        const parentScope = getScope() ?? this.#scope;
+        const scope = new Scope(parentScope.app);
+        scope.pluginManager = parentScope.pluginManager;
+        return scope;
     }
 }
 

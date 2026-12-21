@@ -265,7 +265,7 @@ export class Form extends Interaction {
                     if (isDateTime && value) {
                         const snapped = clampDate(value, limits.minDate, limits.maxDate);
                         if (!snapped.equals(value)) {
-                            picker.state.value = snapped;
+                            picker.startValue.set(snapped);
                         }
                     }
                     inputEl.dispatchEvent(new Event("input", { bubbles: true }));
