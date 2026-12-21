@@ -75,7 +75,16 @@ class TestUi(PosHttpCommon):
             message = self.env['mail.message'].search([('model', '=', 'pos.order'), ('res_id', '=', order.id)], limit=1)
             self.assertEqual(len(message.attachment_ids), 2, "Should have 2 attachments when basic receipt is True")
 
+    def _load_partners_at_start(self, partners):
+        # The PoS loads only the first customers at start: extend the limit to reach `partners`.
+        icp = self.env['ir.config_parameter'].sudo()
+        limit = self.main_pos_config._get_limited_partner_count()
+        icp.set_int('point_of_sale.limited_customer_count', self.env['res.partner'].sudo().search_count([]))
+        ordered_ids = [row[0] for row in self.main_pos_config.get_limited_partners_loading()]
+        icp.set_int('point_of_sale.limited_customer_count', max(limit, *(ordered_ids.index(partner.id) + 1 for partner in partners)))
+
     def test_02_pos_with_invoiced(self):
+        self._load_partners_at_start(self.partner_test_1)
         self.pos_user.write({
             'group_ids': [
                 (4, self.env.ref('account.group_account_invoice').id),
@@ -97,6 +106,7 @@ class TestUi(PosHttpCommon):
         self.assertIn(self.main_pos_config.name, last_order.session_id.name)
 
     def test_05_ticket_screen(self):
+        self._load_partners_at_start(self.partner_test_1 | self.partner_test_2 | self.partner_test_3)
         self.env['res.lang']._lang_get(self.pos_user.lang).write({'date_format': '%m.%d.%Y', 'time_format': '%I:%M:%S %p'})
         self.pos_user.write({
             'group_ids': [
