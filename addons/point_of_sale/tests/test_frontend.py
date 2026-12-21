@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from freezegun import freeze_time
@@ -113,6 +114,21 @@ class TestUi(PosHttpCommon):
                 (4, self.env.ref('account.group_account_invoice').id),
             ]
         })
+        # The server dates a paid order to the second: give each paid order a later
+        # date than the previous one, so the Paid list order does not tie.
+        process_order = self.registry['pos.order']._process_order
+        last_paid_dates = []
+
+        def _process_order(model, order, existing_order):
+            order_id = process_order(model, order, existing_order)
+            if model.env.context.get('current_order_uuid') == order['uuid']:
+                paid_order = model.browse(order_id)
+                if last_paid_dates and paid_order.date_order <= last_paid_dates[-1]:
+                    paid_order.date_order = last_paid_dates[-1] + timedelta(seconds=1)
+                last_paid_dates.append(paid_order.date_order)
+            return order_id
+
+        self.patch(self.registry['pos.order'], '_process_order', _process_order)
         self.main_pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('TicketScreenTour')
         invoiced_order = self.env['pos.order'].search([
