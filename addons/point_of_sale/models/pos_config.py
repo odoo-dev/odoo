@@ -1091,6 +1091,7 @@ class PosConfig(models.Model):
                      SELECT   partner_id,
                               Count(partner_id) order_count
                      FROM     pos_order
+                     WHERE    company_id = %s
                      GROUP BY partner_id)
             SELECT    id
             FROM      res_partner AS partner
@@ -1103,7 +1104,7 @@ class PosConfig(models.Model):
             AND partner.active
             ORDER BY  COALESCE(pm.order_count, 0) DESC,
                       NAME, partner.id limit %s offset %s;
-        """, self.company_id.id, self._get_limited_partner_count(), offset))
+        """, self.company_id.id, self.company_id.id, self._get_limited_partner_count(), offset))
 
     def action_pos_config_modal_edit(self):
         return {
