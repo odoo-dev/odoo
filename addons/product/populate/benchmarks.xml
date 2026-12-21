@@ -199,7 +199,7 @@
         ==========================================================
         BENCHMARK 6: Category Hierarchy — nested category structure
         ==========================================================
-        Tests parent-child relationships, complete_name computation,
+        Tests parent-child relationships, display_name computation,
         and hierarchical searches.
     -->
     <record id="benchmark_category_hierarchy" model="populate.blueprint">

@@ -1773,7 +1773,7 @@ class StockMoveLine(models.Model):
         if self.picking_type_id.wave_group_by_product:
             description_items.append(self.product_id.display_name)
         if self.picking_type_id.wave_group_by_category:
-            description_items.append(self.product_id.categ_id.complete_name)
+            description_items.append(self.product_id.categ_id.display_name)
         if self.picking_type_id.wave_group_by_location:
             description_items.append(nearest_parent_location.complete_name)
         if self.picking_type_id.wave_group_by_date:

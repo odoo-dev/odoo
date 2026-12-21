@@ -13,18 +13,15 @@ class ProductCategory(models.Model):
     _description = "Product Category"
     _parent_name = "parent_id"
     _parent_store = True
-    _rec_name = 'complete_name'
     _order = 'parent_path'  # Make sure the deeper categories are last, so that pricelist rules
     # targeting deeper rules take precedence over more global one (thanks to the descending order)
-    # on categ_id field. It's more efficient than using the complete_name which is quite complex,
+    # on categ_id field. It's more efficient than using the display_name which is quite complex,
     # even with the compute_sql support.
 
     name = fields.Char('Name', index='trigram', required=True, translate=True)
-    complete_name = fields.Char(
-        string='Complete Name',
-        compute='_compute_complete_name',
-        search='_search_complete_name',
-        compute_sql='_compute_sql_complete_name',
+    display_name = fields.Char(
+        compute="_compute_display_name",
+        compute_sql='_compute_sql_display_name',
         recursive=True,
         compute_sudo=True,
     )
@@ -39,16 +36,17 @@ class ProductCategory(models.Model):
 
     # === COMPUTE METHODS === #
 
-    @api.depends('name', 'parent_id.complete_name')
-    @api.depends_context('lang')
-    def _compute_complete_name(self):
+    @api.depends('name', 'parent_id.display_name')
+    @api.depends_context('lang', 'hierarchical_naming')
+    def _compute_display_name(self):
+        hierarchical = self.env.context.get('hierarchical_naming', True)
         for category in self:
-            if category.parent_id:
-                category.complete_name = '%s / %s' % (category.parent_id.complete_name, category.name)
+            if hierarchical and category.parent_id:
+                category.display_name = '%s / %s' % (category.parent_id.display_name, category.name)
             else:
-                category.complete_name = category.name
+                category.display_name = category.name
 
-    def _compute_sql_complete_name(self, table):
+    def _compute_sql_display_name(self, table):
         model = table._model
         alias = Query.make_alias(self._table, 'ancestor')
         ancestor = Query(model, alias).table
@@ -67,13 +65,14 @@ class ProductCategory(models.Model):
             ancestor_alias=SQL.identifier(alias),
         )
 
-    def _search_complete_name(self, operator, value):
+    @api.model
+    def _search_display_name(self, operator, value):
         if operator in Domain.NEGATIVE_OPERATORS:
             return NotImplemented
         if self.env.context.get('import_file'):
-            complete_name = next(iter(value))
-            candidates = self.search([('name', '=', complete_name.split(' / ')[-1])])
-            return [('id', 'in', candidates.filtered(lambda c: c.complete_name == complete_name).ids)]
+            display_name = next(iter(value))
+            candidates = self.search([('name', '=', display_name.split(' / ')[-1])])
+            return [('id', 'in', candidates.filtered(lambda c: c.display_name == display_name).ids)]
         return [
             '|',
             ('name', operator, value),
@@ -88,13 +87,6 @@ class ProductCategory(models.Model):
             for sub_categ_id in categ.search([('id', 'child_of', categ.ids)]).ids:
                 product_count += group_data.get(sub_categ_id, 0)
             categ.product_count = product_count
-
-    @api.depends_context('hierarchical_naming')
-    def _compute_display_name(self):
-        if self.env.context.get('hierarchical_naming', True):
-            return super()._compute_display_name()
-        for record in self:
-            record.display_name = record.name
 
     # === CONSTRAINT METHODS === #
 
