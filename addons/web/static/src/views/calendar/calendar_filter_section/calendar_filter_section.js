@@ -96,24 +96,27 @@ export class CalendarFilterSection extends Component {
         });
     }
 
+    get searchSpecification() {
+        return { display_name: {} };
+    }
+
     async loadSource(request) {
         const resModel = this.section.resModel;
         const activeIds = this.section.filters.map((f) => f.value);
         const domain = this.getFilterDomain(activeIds);
-        const records = await this.orm.call(resModel, "name_search", [], {
+        const records = await this.orm.call(resModel, "web_name_search", [], {
             name: request,
             operator: "ilike",
             domain: domain,
             limit: 8,
             context: this.section.context,
+            specification: this.searchSpecification,
         });
 
-        const options = records.map((result) => ({
-            data: {
-                id: result[0],
-            },
-            label: result[1],
-            onSelect: () => this.onFilterSelected(result),
+        const options = records.map((record) => ({
+            data: { ...record },
+            label: record.display_name,
+            onSelect: () => this.onFilterSelected([record.id, record.display_name]),
         }));
 
         if (records.length > 7) {
