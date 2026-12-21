@@ -108,7 +108,7 @@ class GoogleEventSync(models.AbstractModel):
             # the original owner's Google calendar and let the new owner synchronize it to ensure the owner is correct on Google.
             # This also prevents potential access right issues if we tried to simply move the event to someone else's calendar.
             if self.env.user._get_google_sync_status() == "sync_active":
-                self.with_user(self._get_event_user())._google_delete(google_service, self.calendar_id.get_google_path(), self.google_id)
+                self.with_user(self._get_event_user())._google_delete(google_service, self._get_google_calendar_path(), self.google_id)
                 self.write({'google_id': False, 'last_google_calendar_sync_path': False, 'need_sync': True})
 
     @api.model_create_multi
@@ -487,7 +487,13 @@ class GoogleEventSync(models.AbstractModel):
     def _get_google_calendar_path(self):
         """ Events that do not belong to any calendar are synced to the primary calendar. """
         if self.calendar_id:
-            return self.calendar_id.get_google_path()
+            # A calendar is only 'primary' for its owner. When the request is sent with the token of the
+            # owner, read the path as them: the google_id of their primary calendar may not be set yet.
+            # sudo as the current user may be a visitor, who cannot read calendars.
+            calendar = self.calendar_id.sudo()
+            if self._get_event_user() == calendar.owner_id:
+                calendar = calendar.with_user(calendar.owner_id).sudo()
+            return calendar.get_google_path()
         return 'primary'
 
     def _is_draft(self):

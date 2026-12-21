@@ -6,11 +6,13 @@ from unittest.mock import patch
 
 from odoo.addons.google_calendar.utils.google_event import GoogleEvent
 from odoo.addons.google_calendar.utils.google_calendar_service import GoogleCalendarService
+from odoo.addons.google_calendar.models.google_event_sync import GoogleEventSync
 from odoo.addons.google_calendar.models.res_users import ResUsers
 from odoo.addons.google_calendar.tests.test_sync_common import TestSyncGoogle, patch_api
 from odoo.tests.common import users, warmup
 from odoo.tests import tagged
 from odoo import tools
+from odoo.fields import Command
 
 
 @tagged('odoo2google')
@@ -778,6 +780,46 @@ class TestSyncOdoo2Google(TestSyncOdoo2GoogleCommon):
             'summary': 'Draft Event',
             'attendees': [{'email': 'jean-luc@opoo.com', 'responseStatus': 'needsAction'}],
         }, timeout=3)
+
+    def test_requests_by_another_user_before_calendar_has_google_id(self):
+        """Changes by a visitor or a colleague must reach the organizer's Google Calendar even if their primary
+        calendar has no google_id yet, as after an upgrade to 20.0.
+        """
+        self.env['res.users.settings']._find_or_create_for_user(self.organizer_user).write({
+            'google_calendar_rtoken': 'organizer_rtoken',
+            'google_calendar_token': 'organizer_token',
+        })
+        self.organizer_user.primary_calendar_id.google_id = False
+        event_values = {
+            'name': 'Event',
+            'start': datetime(2020, 1, 15, 8, 0),
+            'stop': datetime(2020, 1, 15, 9, 0),
+            'user_id': self.organizer_user.id,
+        }
+        synced_values = {
+            **event_values,
+            'partner_ids': [Command.set((self.organizer_user + self.env.user).partner_id.ids)],
+            'need_sync': False,
+        }
+        reassigned_event, event_in_other_calendar = self.env['calendar.event'].create([
+            {**synced_values, 'google_id': 'reassigned'},
+            {**synced_values, 'calendar_id': self.env.user.primary_calendar_id.id},
+        ])
+        # patch_api records neither the user nor the calendar path of the requests
+        with patch.object(GoogleEventSync, '_google_insert', autospec=True) as google_insert, \
+             patch.object(GoogleEventSync, '_google_delete', autospec=True) as google_delete:
+            self.env['calendar.event'].with_user(self.env.ref('base.public_user')).sudo().create(event_values)
+            reassigned_event.user_id = self.env.user
+        self.assertEqual(
+            [(call.args[0].env.user, call.args[2]) for call in google_insert.call_args_list],
+            [(self.organizer_user, 'primary')],
+        )
+        self.assertEqual(
+            [(call.args[0].env.user, *call.args[2:4]) for call in google_delete.call_args_list],
+            [(self.organizer_user, 'primary', 'reassigned')],
+        )
+        # the organizer may have no access to the calendar of another user, so it must not be targeted
+        self.assertEqual(event_in_other_calendar._get_google_calendar_path(), 'primary')
 
     @patch_api
     def test_event_available_privacy(self):
