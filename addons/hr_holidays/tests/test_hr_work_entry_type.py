@@ -466,6 +466,27 @@ class TestHrWorkEntryType(TestHrHolidaysCommon):
             working_leave._get_durations()[working_leave.id], (0, 3.0),
             "Working days count no day outside the schedule, only the hours")
 
+        variable_calendar = self.env['resource.calendar'].create({
+            'name': 'Variable without average day',
+            'calendar_type': 'variable',
+            'days_per_week': 0,
+        })
+        self.assertEqual(
+            calendar_leave._get_durations(resource_calendar=variable_calendar)[calendar_leave.id], (0.375, 3.0),
+            "A schedule without average day counts the hours over the default day")
+
+        late_leave = self.env['hr.leave'].new({
+            'employee_id': calendar_leave.employee_id.id,
+            'work_entry_type_id': calendar_leave.work_entry_type_id.id,
+            'request_date_from': date(2024, 6, 8),
+            'request_date_to': date(2024, 6, 8),
+            'request_hour_from': 17,
+            'request_hour_to': 18,
+        })
+        self.assertEqual(
+            late_leave._get_durations()[late_leave.id][0], 0,
+            "No day is counted for the hours outside of the day")
+
     def test_duration_partial_day_flexible_employee(self):
         """A flexible employee takes the single day shortcut.
 
