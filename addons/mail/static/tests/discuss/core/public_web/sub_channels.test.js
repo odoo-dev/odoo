@@ -702,3 +702,77 @@ test("should temporarily repin unpinned thread while it is being viewed", async 
     await waitFor(".o-mail-NotificationItem:has(:text('Sub Channel 1')):count(1)");
     await waitFor(".o-mail-NotificationItem.o-active:has(:text('Sub Channel 2')):count(1)");
 });
+
+test("threads button shows a badge while a joined sub-thread has unread replies", async () => {
+    const pyEnv = await startServer();
+    const bobPartnerId = pyEnv["res.partner"].create({ name: "Bob" });
+    const bobUserId = pyEnv["res.users"].create({ name: "Bob", partner_id: bobPartnerId });
+    const channelId = pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: bobPartnerId }),
+        ],
+        name: "General",
+    });
+    const subChannelId = pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: bobPartnerId }),
+        ],
+        name: "Roadmap",
+        parent_channel_id: channelId,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor("button[title='Threads']:count(1)");
+    await waitForNone("button[title='Threads'] .badge");
+    await withUser(bobUserId, () =>
+        rpc("/mail/message/post", {
+            post_data: { body: "Ready for review", message_type: "comment" },
+            thread_id: subChannelId,
+            thread_model: "discuss.channel",
+        })
+    );
+    await waitFor("button[title='Threads'] .badge:count(1)");
+    await click("button[title='Threads']");
+    await click(".o-mail-SubChannelPreview-name:text('Roadmap')");
+    await mailContains(".o-mail-DiscussContent-threadName", { value: "Roadmap" });
+    await waitFor(".o-mail-Message:has(:text('Ready for review')):count(1)");
+    await waitForNone("button[title='Threads'] .badge");
+});
+
+test("threads button shows no badge for unread replies in a muted sub-thread", async () => {
+    const pyEnv = await startServer();
+    const bobPartnerId = pyEnv["res.partner"].create({ name: "Bob" });
+    const bobUserId = pyEnv["res.users"].create({ name: "Bob", partner_id: bobPartnerId });
+    const channelId = pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: bobPartnerId }),
+        ],
+        name: "General",
+    });
+    const subChannelId = pyEnv["discuss.channel"].create({
+        channel_member_ids: [
+            Command.create({
+                mute_until_dt: "9999-12-31 23:59:59",
+                partner_id: serverState.partnerId,
+            }),
+            Command.create({ partner_id: bobPartnerId }),
+        ],
+        name: "Roadmap",
+        parent_channel_id: channelId,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await click("button[title='Threads']");
+    await withUser(bobUserId, () =>
+        rpc("/mail/message/post", {
+            post_data: { body: "Ready for review", message_type: "comment" },
+            thread_id: subChannelId,
+            thread_model: "discuss.channel",
+        })
+    );
+    await waitFor(".o-mail-SubChannelPreview:has(:text('Ready for review')):count(1)");
+    await waitForNone("button[title='Threads'] .badge");
+});
