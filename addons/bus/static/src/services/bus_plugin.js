@@ -304,7 +304,7 @@ services.add(BusPlugin);
  * -----------------------------------------------------------------------------
  */
 export const busService = {
-    dependencies: ["multi_tab", "worker_service"],
+    dependencies: ["multi_tab"],
     start() {
         const busPlugin = usePlugin(BusPlugin);
         const busServiceWrapper = Object.create(busPlugin);

@@ -18,7 +18,6 @@ services.add(MultiTabPlugin);
  * -----------------------------------------------------------------------------
  */
 registry.category("services").add("multi_tab", {
-    dependencies: browser.SharedWorker ? ["worker_service"] : [],
     start() {
         return usePlugin(MultiTabPlugin);
     },

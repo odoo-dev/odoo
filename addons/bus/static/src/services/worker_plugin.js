@@ -1,5 +1,4 @@
 import { browser } from "@web/core/browser/browser";
-import { registry } from "@web/core/registry";
 import { session } from "@web/session";
 import { EventBus, Plugin, signal, usePlugin } from "@odoo/owl";
 import { BusParametersPlugin } from "@bus/bus_parameters_plugin";
@@ -201,15 +200,3 @@ export class WorkerPlugin extends Plugin {
 }
 
 services.add(WorkerPlugin);
-
-/**
- * -----------------------------------------------------------------------------
- * @todo owl3 migration
- * temporary - to remove when all use of the worker_service service are removed
- * -----------------------------------------------------------------------------
- */
-registry.category("services").add("worker_service", {
-    start() {
-        return usePlugin(WorkerPlugin);
-    },
-});
