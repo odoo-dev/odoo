@@ -35,6 +35,20 @@ class TestLinkTracker(common.TransactionCase, MockLinkTracker):
         # Validate the absolute url is the combination of system parameter and link tracker's url
         self.assertEqual(link_tracker.absolute_url, f'{self._web_base_url}/odoo')
 
+    def test_malformed_bracketed_url(self):
+        """A url with a malformed bracketed host makes urlsplit raise; the
+        absolute_url/redirected_url computes must keep the url as-is instead
+        of crashing.
+        """
+        link_tracker = self.env['link.tracker'].create({
+            'url': 'https://[URL]',
+            'title': 'Broken',
+        })
+        # the unparseable url is kept untouched by both computes, no crash
+        self.assertEqual(link_tracker.url, 'https://[URL]')
+        self.assertEqual(link_tracker.absolute_url, 'https://[URL]')
+        self.assertEqual(link_tracker.redirected_url, 'https://[URL]')
+
     def test_create(self):
         link_trackers = self.env['link.tracker'].create([
             {

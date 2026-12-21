@@ -69,7 +69,13 @@ class LinkTracker(models.Model):
     @api.depends("url")
     def _compute_absolute_url(self):
         for tracker in self:
-            url = urlsplit(tracker.url)
+            try:
+                url = urlsplit(tracker.url)
+            except ValueError:
+                # malformed URL (e.g. a bracketed non-IP host on which urlsplit
+                # raises); keep it as-is rather than raising
+                tracker.absolute_url = tracker.url
+                continue
             if url.scheme:
                 tracker.absolute_url = tracker.url
             else:
@@ -123,7 +129,12 @@ class LinkTracker(models.Model):
 
         for tracker in self:
             base_domain = urlsplit(tracker.get_base_url()).netloc
-            parsed = urlsplit(tracker.url)
+            try:
+                parsed = urlsplit(tracker.url)
+            except ValueError:
+                # malformed URL; can't add tracking params, redirect to it as-is
+                tracker.redirected_url = tracker.url
+                continue
             if no_external_tracking and parsed.netloc and parsed.netloc != base_domain:
                 tracker.redirected_url = parsed.geturl()
                 continue

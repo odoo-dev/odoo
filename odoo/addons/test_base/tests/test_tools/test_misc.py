@@ -588,6 +588,10 @@ class TestUrlValidate(BaseCase):
         self.assertEqual(validate_url('?debug=1'), 'http://?debug=1')
         self.assertEqual(validate_url('#model=project.task&id=3603607'), 'http://#model=project.task&id=3603607')
 
+        # a malformed bracketed host makes urlsplit raise; validate_url must not,
+        # and leaves the unvalidatable value untouched rather than mangling it
+        self.assertEqual(validate_url('https://[URL]'), 'https://[URL]')
+
 
 @tagged('at_install', '-post_install')
 class TestUrlJoin(BaseCase):

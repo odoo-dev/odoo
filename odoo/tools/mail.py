@@ -528,7 +528,15 @@ HTML_NEWLINES_REGEX = re.compile('<(div|p|br|tr)[^>]*>|\n')
 
 
 def validate_url(url):
-    if urlsplit(url).scheme not in ('http', 'https', 'ftp', 'ftps'):
+    try:
+        scheme = urlsplit(url).scheme
+    except ValueError:
+        # malformed URL (e.g. a bracketed non-IP host ``scheme://[...]`` on
+        # which urlsplit raises): can't validate it, leave it untouched rather
+        # than raising or mangling it into ``http://`` + url.
+        return url
+
+    if scheme not in ('http', 'https', 'ftp', 'ftps'):
         return 'http://' + url
 
     return url

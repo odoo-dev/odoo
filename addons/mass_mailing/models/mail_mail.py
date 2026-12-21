@@ -48,7 +48,12 @@ class MailMail(models.Model):
                 href = match[0]
                 url = match[1]
 
-                parsed = urlsplit(url, scheme='http')
+                try:
+                    parsed = urlsplit(url, scheme='http')
+                except ValueError:
+                    # malformed URL (e.g. a bracketed non-IP host on which
+                    # urlsplit raises); leave this href untouched
+                    continue
 
                 if parsed.scheme.startswith('http') and parsed.path.startswith('/r/'):
                     new_href = href.replace(url, f"{url}/m/{traces_sudo[0].id}")
