@@ -1,7 +1,9 @@
+import { usePlugin } from "@odoo/owl";
 import { convertNumericToUnit, getHtmlStyle } from "@html_editor/utils/formatting";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_utils";
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 
 export class FloatingBlocks extends Interaction {
     static selector = ".s_floating_blocks";
@@ -36,12 +38,13 @@ export class FloatingBlocks extends Interaction {
         this.boxesToAnimate = [];
         this.boxesScaleStep = [];
         this.boxesScaleProp = [];
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
     }
 
     start() {
         this.adaptToHeaderChange();
         this.registerCleanup(
-            this.services.website_menus.registerCallback(this.adaptToHeaderChange.bind(this))
+            this.websiteMenus.registerCallback(this.adaptToHeaderChange.bind(this))
         );
 
         if (this.boxesEls.length >= 2) {

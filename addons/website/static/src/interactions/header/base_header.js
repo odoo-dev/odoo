@@ -4,6 +4,7 @@ import { Interaction } from "@web/public/interaction";
 import { SIZES, utils as uiUtils } from "@web/core/ui/ui_utils";
 import { compensateScrollbar } from "@web/core/utils/scrolling";
 import { BootstrapInstance } from "@web/core/utils/bootstrap_plugin";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 
 export class BaseHeader extends Interaction {
     dynamicContent = {
@@ -48,6 +49,7 @@ export class BaseHeader extends Interaction {
 
     setup() {
         this.bootstrap = usePlugin(BootstrapInstance);
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
         this.topGap = 0;
         this.atTop = false;
 
@@ -83,7 +85,7 @@ export class BaseHeader extends Interaction {
     }
 
     start() {
-        this.services.website_menus.triggerCallbacks();
+        this.websiteMenus.triggerCallbacks();
         if (this.scrollingElement.scrollTop > 0) {
             this.adjustPosition();
         }
@@ -151,7 +153,7 @@ export class BaseHeader extends Interaction {
     //--------------------------------------------------------------
 
     adaptToHeaderChange() {
-        this.services.website_menus.triggerCallbacks();
+        this.websiteMenus.triggerCallbacks();
         this.adjustMainPadding();
     }
 

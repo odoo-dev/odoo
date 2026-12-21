@@ -1,6 +1,5 @@
-import { Plugin, usePlugin } from "@odoo/owl";
+import { Plugin } from "@odoo/owl";
 import { services } from "@web/core/services";
-import { registry } from "@web/core/registry";
 
 export class WebsiteMenusPlugin extends Plugin {
     updateCallbacks = new Set();
@@ -18,18 +17,3 @@ export class WebsiteMenusPlugin extends Plugin {
 }
 
 services.add(WebsiteMenusPlugin);
-
-/**
- * ----------------------------------------------------------------------------
- * @todo owl3 migration
- * Temporary - to remove when all uses of the "website_menus" service are
- * removed
- * ----------------------------------------------------------------------------
- */
-export const websiteMenusService = {
-    start() {
-        return usePlugin(WebsiteMenusPlugin);
-    },
-};
-
-registry.category("services").add("website_menus", websiteMenusService);

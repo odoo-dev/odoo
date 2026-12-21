@@ -5,6 +5,7 @@ import { BottomSheetPlugin } from "@web/core/bottom_sheet/bottom_sheet_plugin";
 import { registry } from "@web/core/registry";
 import { location } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 import { verifyHttpsUrl } from "@website/utils/misc";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_utils";
 import { BlogNavSheet } from "./components/blog_nav_sheet";
@@ -33,6 +34,7 @@ export class WebsiteBlog extends Interaction {
 
     setup() {
         this.bottomSheet = usePlugin(BottomSheetPlugin);
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
         this.defaultPosition = this._isCompactListOrSplitGridView() ? 0 : 16;
         // The sidebar becomes sticky once the scroll reaches the table of
         // content.
@@ -46,7 +48,7 @@ export class WebsiteBlog extends Interaction {
     start() {
         this._adaptToHeaderChange();
         this.registerCleanup(
-            this.services.website_menus.registerCallback(this._adaptToHeaderChange.bind(this))
+            this.websiteMenus.registerCallback(this._adaptToHeaderChange.bind(this))
         );
     }
 

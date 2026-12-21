@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 
 import { SIZES, utils as uiUtils } from "@web/core/ui/ui_utils";
 import { BootstrapInstance } from "@web/core/utils/bootstrap_plugin";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 
 export class CarouselProduct extends Interaction {
     static selector = "#o-carousel-product";
@@ -29,6 +30,7 @@ export class CarouselProduct extends Interaction {
 
     setup() {
         this.bootstrap = usePlugin(BootstrapInstance);
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
         this.top = undefined;
         this.indicatorJustify = "start";
     }
@@ -39,7 +41,9 @@ export class CarouselProduct extends Interaction {
             iframeEl.removeAttribute("src");
         }
         this.updateCarouselPosition();
-        this.registerCleanup(this.services.website_menus.registerCallback(this.updateCarouselPosition.bind(this)));
+        this.registerCleanup(
+            this.websiteMenus.registerCallback(this.updateCarouselPosition.bind(this))
+        );
         if (this.el.querySelector(".carousel-indicators")) {
             this.updateJustifyContent();
         }

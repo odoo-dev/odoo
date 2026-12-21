@@ -1,9 +1,11 @@
+import { usePlugin } from "@odoo/owl";
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
 
 import { patch } from "@web/core/utils/patch";
 import { closestScrollableY, isScrollableY } from "@web/core/utils/scrolling";
 import { isVisible } from "@web/core/utils/ui";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 import { AnchorSlide } from "@website/interactions/anchor_slide";
 
 const getSelector = (element) => {
@@ -70,14 +72,13 @@ export class TableOfContent extends Interaction {
             : this.scrollElement.ownerDocument.defaultView;
         this.tocElement = this.el.querySelector(".s_table_of_content_navbar");
         this.previousPosition = -1;
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
     }
 
     start() {
         this.updateTableOfContentNavbarPosition();
         this.registerCleanup(
-            this.services.website_menus.registerCallback(
-                this.updateTableOfContentNavbarPosition.bind(this)
-            )
+            this.websiteMenus.registerCallback(this.updateTableOfContentNavbarPosition.bind(this))
         );
 
         this.addListener(this.scrollTarget, "scroll", this.scrollBound, { passive: true });

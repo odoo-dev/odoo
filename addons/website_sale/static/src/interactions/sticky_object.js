@@ -1,5 +1,7 @@
+import { usePlugin } from "@odoo/owl";
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 
 export class WebsiteSaleStickyObject extends Interaction {
     static selector = ".o_wsale_sticky_object";
@@ -14,11 +16,14 @@ export class WebsiteSaleStickyObject extends Interaction {
 
     setup() {
         this.position = 16;
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
     }
 
     start() {
         this._adaptToHeaderChange();
-        this.registerCleanup(this.services.website_menus.registerCallback(this._adaptToHeaderChange.bind(this)));
+        this.registerCleanup(
+            this.websiteMenus.registerCallback(this._adaptToHeaderChange.bind(this))
+        );
     }
 
     //--------------------------------------------------------------------------

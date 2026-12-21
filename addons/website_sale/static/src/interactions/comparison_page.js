@@ -1,5 +1,7 @@
+import { usePlugin } from "@odoo/owl";
 import { Interaction } from '@web/public/interaction';
 import { registry } from '@web/core/registry';
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 import comparisonUtils from '@website_sale/js/comparison_utils';
 import { redirect } from '@web/core/utils/urls';
 
@@ -16,11 +18,14 @@ export class ComparisonPage extends Interaction {
 
     setup() {
         this.position = 0;
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
     }
 
     start() {
         this._adaptToHeaderChange();
-        this.registerCleanup(this.services.website_menus.registerCallback(this._adaptToHeaderChange.bind(this)));
+        this.registerCleanup(
+            this.websiteMenus.registerCallback(this._adaptToHeaderChange.bind(this))
+        );
         this._initMiniStickyComparison();
     }
 

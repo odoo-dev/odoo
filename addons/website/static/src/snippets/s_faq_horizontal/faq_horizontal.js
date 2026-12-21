@@ -1,5 +1,7 @@
+import { usePlugin } from "@odoo/owl";
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
+import { WebsiteMenusPlugin } from "@website/core/website_menus_plugin";
 
 export class FaqHorizontal extends Interaction {
     static selector = ".s_faq_horizontal";
@@ -14,12 +16,13 @@ export class FaqHorizontal extends Interaction {
 
     setup() {
         this.offset = 16;
+        this.websiteMenus = usePlugin(WebsiteMenusPlugin);
     }
 
     start() {
         this.updateTitlesPosition();
         this.registerCleanup(
-            this.services.website_menus.registerCallback(this.updateTitlesPosition.bind(this))
+            this.websiteMenus.registerCallback(this.updateTitlesPosition.bind(this))
         );
     }
 
