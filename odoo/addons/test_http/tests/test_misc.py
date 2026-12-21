@@ -75,6 +75,10 @@ class TestHttpMisc(TestHttpBase):
         self.assertEqual(local_redirect('www.example.com/hello?a=b'), '/www.example.com/hello?a=b')
         self.assertEqual(local_redirect('https://www.example.comhttps://www.example2.com/hello?a=b'), '/www.example2.com/hello?a=b')
         self.assertEqual(local_redirect('https://https://www.example.com/hello?a=b'), '/www.example.com/hello?a=b')
+        # Malformed bracketed hosts make ``urlsplit`` raise a ValueError (it
+        # validates ``[...]`` as an IPv6/IPv4 literal); fail closed to '/'.
+        self.assertEqual(local_redirect('https://[URL]'), '/')
+        self.assertEqual(local_redirect('//[bad]/hello?a=b'), '/')
         # https://infra.spec.whatwg.org/#c0-control
         cO_control = [chr(i) for i in range(0x20)]
         for char in cO_control:

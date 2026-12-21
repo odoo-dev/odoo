@@ -355,7 +355,14 @@ class Request:
 
     def redirect(self, location: str, code: int = 303, local: bool = True) -> Response:
         if local:
-            location = '/' + urlsplit(location)._replace(scheme='', netloc='').geturl().lstrip('/\\')
+            try:
+                location = '/' + urlsplit(location)._replace(scheme='', netloc='').geturl().lstrip('/\\')
+            except ValueError:
+                # ``urlsplit`` eagerly validates bracketed hosts (``scheme://[...]``)
+                # as IPv6/IPv4 literals and raises on malformed ones, where
+                # ``werkzeug.urls.url_parse`` used to be lenient. Fail closed to a
+                # local redirect rather than letting untrusted input raise a 500.
+                location = '/'
         if self.db:
             return self.env['ir.http']._redirect(location, code)
         return redirect(location, code, Response=Response)

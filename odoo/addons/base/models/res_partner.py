@@ -958,7 +958,13 @@ class ResPartner(models.Model):
             parent._update_address(addr_vals)
 
     def _clean_website(self, website):
-        url = urlsplit(website)
+        try:
+            url = urlsplit(website)
+        except ValueError:
+            # ``urlsplit`` raises on malformed bracketed hosts (``scheme://[...]``),
+            # which ``werkzeug.urls.url_parse`` tolerated. Leave an unparseable
+            # value untouched rather than raising on save.
+            return website
         if url.scheme and url.path.isdecimal() and not (url.netloc or url.query or url.fragment):
             # ``host:port``, not a scheme
             url = urlsplit(f'//{website}')

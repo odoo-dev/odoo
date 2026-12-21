@@ -207,6 +207,15 @@ class TestPartner(TransactionCaseWithUserDemo):
         self.assertFalse(self.env.ref('base.public_partner').active)
         self.assertTrue(self.env.ref('base.public_partner').is_public)
 
+    def test_clean_website(self):
+        Partner = self.env['res.partner']
+        # a scheme-less website gets an http:// prefix and host normalisation
+        self.assertEqual(Partner._clean_website('example.com'), 'http://example.com')
+        self.assertEqual(Partner._clean_website('https://example.com'), 'https://example.com')
+        # malformed bracketed hosts make ``urlsplit`` raise; the value must be
+        # left untouched rather than raising on save (ValueError -> 500)
+        self.assertEqual(Partner._clean_website('https://[URL]'), 'https://[URL]')
+
     def test_lang_computation_code(self):
         """ Check computation of lang: coming from installed languages, forced
         default value and propagation from parent."""
