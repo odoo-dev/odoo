@@ -97,3 +97,16 @@ class TestViewHistory(TransactionCase):
                 current, original, *_other = view.get_arch_history()
                 self.assertEqual(view.get_arch_revision(current['revision_id'])['content'], view.arch_db)
                 self.assertEqual(view.get_arch_revision(original['revision_id'])['content'], original_arch)
+
+    def test_unmodified_view(self):
+        arch = '<form>\n    <field name="name"/>\n</form>'
+        view = self.env['ir.ui.view'].create({
+            'name': 'Test unmodified view',
+            'model': 'res.partner',
+            'arch': f'<?xml version="1.0"?>\n{arch}\n            ',
+        })
+        view.arch_history = False
+        self.assertNotEqual(view.arch_prev, view.arch_db)
+        self.assertEqual(len(view.get_arch_history()), 1)
+        view.write({'arch_base': arch})
+        self.assertFalse(view.arch_history)

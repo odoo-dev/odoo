@@ -7,6 +7,7 @@ from lxml import etree
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools.translate import serialize_xml
 
 
 FILE_REVISION_ID = -1
@@ -70,12 +71,15 @@ class IrUiView(models.Model):
         if revisions := self.sudo().arch_history:
             return revisions
         revisions = [{'revision_id': INITIAL_REVISION_ID}]
-        if self.arch_prev and self.arch_prev != self.arch_db:
-            # Older copies can have a stringified translations dict in arch_prev.
-            with suppress(etree.XMLSyntaxError, ValueError):
-                etree.fromstring(self.arch_prev, parser=etree.XMLParser(resolve_entities=False))
-                revisions.append({'revision_id': 1, 'arch': self.arch_prev})
+        # Older copies can have a stringified translations dict in arch_prev.
+        with suppress(etree.XMLSyntaxError, ValueError):
+            if self.arch_prev and (arch_prev := self._normalize_arch(self.arch_prev)) != self.arch_db:
+                revisions.append({'revision_id': 1, 'arch': arch_prev})
         return revisions
+
+    def _normalize_arch(self, arch):
+        # arch_prev can hold the raw file content, whereas xml_translate serializes arch_db.
+        return serialize_xml(etree.fromstring(arch, parser=etree.XMLParser(resolve_entities=False)))
 
     def _get_file_arch(self):
         if self.arch_fs:
