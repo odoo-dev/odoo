@@ -1,14 +1,18 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import json
 import logging
 
 from datetime import datetime, timedelta
 from freezegun import freeze_time
 from unittest.mock import patch
 
+from odoo.api import call_kw
+from odoo.exceptions import AccessError
 from odoo.fields import Command
-from odoo.tests import tagged, TransactionCase
+from odoo.http import Request
+from odoo.tests import new_test_user, tagged, TransactionCase
 
 from odoo.addons.base.tests.common import TransactionCaseWithUserDemo, HttpCaseWithUserPortal
 from odoo.addons.website.tools import MockRequest
@@ -562,6 +566,82 @@ class TestWebsitePriceListAvailableGeoIP(TestWebsitePriceListAvailable):
 
 @tagged('post_install', '-at_install')
 class TestWebsitePriceListHttp(HttpCaseWithUserPortal):
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.website = cls.env['website'].get_current_website()
+        cls.other_website = cls.env['website'].create({'name': 'Other Website'})
+        cls.public_user = cls.env.ref('base.public_user')
+        other_pricelists = cls.env['product.pricelist'].search([])
+        (
+            cls.public_pricelist,
+            cls.selectable_pricelist,
+            cls.customer_pricelist,
+            cls.promo_pricelist,
+            cls.other_website_pricelist,
+            cls.backend_pricelist,
+        ) = cls.env['product.pricelist'].create([
+            {
+                'name': name,
+                'sequence': sequence,
+                'website_id': website.id,
+                'selectable': selectable,
+                'code': code,
+                'item_ids': [Command.create({
+                    'compute_price': 'percentage',
+                    'percent_price': sequence * 10,
+                })],
+            }
+            for sequence, (name, website, selectable, code) in enumerate([
+                ('Public Pricelist', cls.env['website'], True, False),
+                ('Selectable Pricelist', cls.website, True, False),
+                ('Customer Pricelist', cls.website, False, False),
+                ('Promo Pricelist', cls.website, False, 'PROMO40'),
+                ('Other Website Pricelist', cls.other_website, True, False),
+                ('Backend Pricelist', cls.env['website'], False, False),
+            ], start=1)
+        ])
+        other_pricelists.active = False
+        cls.product = cls.env['product.template'].create({
+            'name': 'Pricelist Access Product',
+            'list_price': 100.0,
+            'taxes_id': False,
+            'website_published': True,
+        })
+
+    def _get_shop_price(self):
+        """ Return the price of the product on its page, once checked against the shop page. """
+        response = self.url_open(
+            '/sale/get_combination_info_website',
+            data=json.dumps({'params': {
+                'product_template_id': self.product.id,
+                'product_id': self.product.product_variant_id.id,
+                'combination': [],
+                'add_qty': 1,
+                'pricelist_id': self.backend_pricelist.id,  # must be ignored
+                'context': {'pricelist': self.backend_pricelist.id},  # must be ignored
+            }}),
+            headers={'Content-Type': 'application/json'},
+        ).json()
+        self.assertNotIn('error', response)
+        price = response['result']['price']
+        for url in ('/shop?search=Pricelist+Access+Product', self.product.website_url):
+            page = self.url_open(url)
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(f'<span class="oe_currency_value">{price:.2f}</span>', page.text)
+        return price
+
+    def _get_cart_line(self):
+        order = self.env['sale.order'].search([('website_id', '=', self.website.id)], order='id desc', limit=1)
+        return order.order_line.filtered(lambda line: line.product_template_id == self.product)
+
+    def _add_to_cart(self):
+        self.url_open('/shop/cart/update', data={
+            'product_id': self.product.product_variant_id.id,
+            'csrf_token': Request.csrf_token(self),
+        }).raise_for_status()
+
     def test_get_pricelist_available_multi_company(self):
         ''' Test that the `property_product_pricelist` of `res.partner` is not
             computed as SUPERUSER_ID.
@@ -583,6 +663,131 @@ class TestWebsitePriceListHttp(HttpCaseWithUserPortal):
         self.authenticate('portal', 'portal')
         r = self.url_open('/shop')
         self.assertEqual(r.status_code, 200, "The page should not raise an access error because of reading pricelists from other companies")
+
+    def test_website_users_cannot_access_pricelists(self):
+        """ Check that portal and public users can neither read nor enumerate the pricelists and
+        their rules, whether these are available to them or not.
+        """
+        pricelists = self.env['product.pricelist'].search([])
+        self.partner_portal.property_product_pricelist = self.public_pricelist
+        for user in (self.user_portal, self.public_user):
+            for records in (pricelists, pricelists.item_ids):
+                records = records.with_user(user)
+                domain = [('id', 'in', records.ids)]
+                for method, args in (
+                    ('read', []),
+                    ('search', [domain]),
+                    ('search_count', [domain]),
+                    ('search_read', [domain]),
+                    ('read_group', [domain, ['id'], ['company_id']]),
+                    ('name_search', ['Backend']),
+                ):
+                    with self.subTest(user=user.login, model=records._name, method=method):
+                        records.invalidate_model()
+                        with self.assertRaises(AccessError):
+                            getattr(records, method)(*args)
+
+    def test_website_users_cannot_price_with_arbitrary_pricelist(self):
+        """ Check that portal and public users cannot get the price given by the pricelist of
+        their choice.
+        """
+        for user in (self.user_portal, self.public_user):
+            with self.subTest(user=user.login), self.assertRaises(AccessError):
+                call_kw(
+                    self.env['product.template'].with_user(user),
+                    'get_contextual_price',
+                    [self.product.ids],
+                    {'context': {'pricelist': self.backend_pricelist.id}},
+                )
+            with self.subTest(user=user.login, website=True):
+                product = self.product.with_user(user).with_context(pricelist=self.backend_pricelist.id)
+                with MockRequest(product.env, website=self.website.with_env(product.env)):
+                    self.assertEqual(product._get_contextual_price(), 90.0)
+
+    def test_website_users_cannot_search_pricelists_from_website(self):
+        """ Check that portal and public users cannot guess the content of the pricelists with the
+        domain they send to a page of the website.
+        """
+        self.product.website_id = self.website
+        for login in (None, 'portal'):
+            self.authenticate(login, login)
+            for path in ('name', 'item_ids.percent_price'):
+                with self.subTest(login=login, path=path):
+                    response = self.url_open(
+                        '/website/snippet/filters',
+                        data=json.dumps({'params': {
+                            'filter_id': self.env.ref('website_sale.dynamic_filter_newest_products').id,
+                            'template_key': 'website_sale.dynamic_filter_template_product_product_add_to_cart',
+                            'search_domain': [(f'website_id.all_pricelist_ids.{path}', '!=', False)],
+                        }}),
+                        headers={'Content-Type': 'application/json'},
+                    ).json()
+                    self.assertEqual(response['error']['data']['name'], 'odoo.exceptions.AccessError')
+
+    def test_shop_prices_authorized_pricelists(self):
+        """ Check that anonymous and portal shops show the price of their default pricelist, then
+        the one of the pricelist they select.
+        """
+        for login in (None, 'portal'):
+            with self.subTest(login=login):
+                self.authenticate(login, login)
+                self.assertEqual(self._get_shop_price(), 90.0)
+                self._add_to_cart()
+                self.url_open(f'/shop/change_pricelist/{self.selectable_pricelist.id}').raise_for_status()
+                self.assertEqual(self._get_shop_price(), 80.0)
+                self.assertEqual(self._get_cart_line().price_unit, 80.0)
+
+    def test_shop_cannot_select_unauthorized_pricelist(self):
+        """ Check that selecting a pricelist of the backend, of another website or of another
+        customer does not apply it.
+        """
+        for login in (None, 'portal'):
+            self.authenticate(login, login)
+            for pricelist in (self.backend_pricelist, self.other_website_pricelist, self.customer_pricelist):
+                with self.subTest(login=login, pricelist=pricelist.name):
+                    self.url_open(f'/shop/change_pricelist/{pricelist.id}').raise_for_status()
+                    self.assertEqual(self._get_shop_price(), 90.0)
+
+    def test_shop_price_promotion_code(self):
+        """ Check that anonymous and portal shops apply the pricelist of a promotion code. """
+        for login in (None, 'portal'):
+            with self.subTest(login=login):
+                self.authenticate(login, login)
+                self._add_to_cart()
+                self.assertEqual(self._get_cart_line().price_unit, 90.0)
+                self.url_open('/shop/pricelist', data={
+                    'promo': 'PROMO40',
+                    'csrf_token': Request.csrf_token(self),
+                }).raise_for_status()
+                self.assertEqual(self._get_shop_price(), 60.0)
+                self.assertEqual(self._get_cart_line().price_unit, 60.0)
+
+    def test_shop_price_partner_pricelist(self):
+        """ Check that a customer gets the prices of the pricelist assigned to them, even if it
+        cannot be selected on the website.
+        """
+        self.partner_portal.property_product_pricelist = self.customer_pricelist
+        self.authenticate('portal', 'portal')
+        self.assertEqual(self._get_shop_price(), 70.0)
+        self._add_to_cart()
+        self.assertEqual(self._get_cart_line().price_unit, 70.0)
+
+    def test_internal_users_keep_pricelist_access(self):
+        """ Check that internal users can still read the pricelists and their rules, and that
+        sales managers can still edit them.
+        """
+        internal_user, manager = (
+            new_test_user(self.env, login=group, groups=group)
+            for group in ('base.group_user', 'sales_team.group_sale_manager')
+        )
+        for user in (internal_user, manager):
+            pricelist = self.backend_pricelist.with_user(user)
+            self.assertIn(pricelist, pricelist.search([]))
+            self.assertEqual(pricelist.item_ids.read(['percent_price'])[0]['percent_price'], 60.0)
+        with self.assertRaises(AccessError):
+            self.backend_pricelist.with_user(internal_user).item_ids.percent_price = 65.0
+        self.backend_pricelist.with_user(manager).item_ids.percent_price = 65.0
+        self.assertEqual(self.backend_pricelist.item_ids.percent_price, 65.0)
 
 
 @tagged('post_install', '-at_install')
