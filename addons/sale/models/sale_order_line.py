@@ -2156,12 +2156,8 @@ class SaleOrderLine(models.Model):
         """
         self.ensure_one()
 
-        billable_lines = self.order_id.order_line.filtered(
-            lambda line: (
-                not line.display_type
-                and line.product_type != "combo"
-                and self._is_line_in_section(line)
-            )
+        billable_lines = self._get_section_lines().filtered(
+            lambda line: not line.display_type and line.product_type != "combo"
         )
 
         if display_taxes:
@@ -2210,7 +2206,28 @@ class SaleOrderLine(models.Model):
 
     def _get_section_lines(self):
         self.ensure_one()
-        return self.order_id.order_line.filtered(self._is_line_in_section)
+        return self._filter_section_lines(self.order_id.order_line)
+
+    def _filter_section_lines(self, lines):
+        """Return the lines of this section or subsection among all the lines of its order.
+        """
+        self.ensure_one()
+        cache = self.env.cr.cache.setdefault("lines_by_section", {})
+        grouped_ids, lines_by_section = cache.get(self._name, (None, None))
+        # The ORM makes a new tuple of ids when lines are added, removed or read again.
+        if grouped_ids is not lines._ids:
+            lines_by_section = defaultdict(list)
+            for line in lines:
+                parent = line.parent_id
+                if parent:
+                    lines_by_section[parent.id].append(line.id)
+                if (
+                    parent.display_type == "line_subsection"
+                    and parent.parent_id.display_type == "line_section"
+                ):
+                    lines_by_section[parent.parent_id.id].append(line.id)
+            cache[self._name] = lines._ids, lines_by_section
+        return self.browse(lines_by_section.get(self.id, ()))
 
     # === CORE METHODS OVERRIDES ===#
 
