@@ -133,9 +133,9 @@
                                     <t t-call="web.HistoryDialog.LoadingSpinner"/>
                                 </t>
                                 <t t-elif="this.state.revision.comparison?.length or this.state.revision.comparisonSplit?.length">
-                                    <div t-if="this.props.enableSplit" class="history-comparison-split"
+                                    <div t-if="this.props.enableSplit" class="history-comparison-split position-relative"
                                          t-att-class="{'d-none': !this.state.isComparisonSplit}" t-out="this.state.revision.comparisonSplit"/>
-                                    <div class="history-comparison-unified" t-att-class="{'d-none': this.state.isComparisonSplit}">
+                                    <div class="history-comparison-unified position-relative" t-att-class="{'d-none': this.state.isComparisonSplit}">
                                         <t t-call-slot="comparison" value="this.state.revision.comparison">
                                             <t t-out="this.state.revision.comparison"/>
                                         </t>
