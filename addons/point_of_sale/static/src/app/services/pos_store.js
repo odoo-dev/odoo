@@ -41,6 +41,7 @@ import { PresetSlotsPopup } from "@point_of_sale/app/components/popups/preset_sl
 import { DebugWidget } from "../utils/debug/debug_widget";
 import OrderPaymentValidation from "../utils/order_payment_validation";
 import { logPosMessage } from "../utils/pretty_console_log";
+import { showConnectionLostWarning } from "../utils/error_handlers";
 import { initLNA } from "../utils/init_lna";
 import { ScaleScreen } from "@point_of_sale/app/screens/scale_screen/scale_screen";
 import { Domain } from "@web/core/domain";
@@ -162,6 +163,9 @@ export class PosStore extends WithLazyGetterTrap {
         this.syncingOrders = new Set();
         this.deletingOrders = new Set();
         await this.initServerData();
+        if (this.data.network.offline) {
+            showConnectionLostWarning(this, this.dialog);
+        }
 
         this.closeOtherTabs();
         this.syncAllOrdersDebounced = debounce(this.syncAllOrders, 100);
