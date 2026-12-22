@@ -5,6 +5,7 @@ import { childNodes, getCommonAncestor } from "@html_editor/utils/dom_traversal"
 import { omit, pick } from "@web/core/utils/objects";
 import { toggleClass } from "@html_editor/utils/dom";
 import { withSequence } from "@html_editor/utils/resource";
+import { HISTORY_COMMIT_TYPES } from "@html_editor/core/history_plugin";
 
 /**
  * @type { MutationObserverInit }
@@ -30,6 +31,8 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
     ADD: "add",
     REMOVE: "remove",
 });
+
+const { SAVEPOINT, UNDO, REDO, RESTORE } = HISTORY_COMMIT_TYPES;
 
 /**
  * @typedef { typeof NATIVE_MUTATION_TYPES[keyof typeof NATIVE_MUTATION_TYPES] } NativeMutationType
@@ -65,11 +68,11 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  * @template { EditorMutationType } [T=EditorMutationType]
  * @typedef { { isAutomatic?: boolean }
  *   & Extract<|
- *      (NativeMutation<"attributes"> | { value: string })
- *    | (Omit<NativeMutation<"attributes">, "attributeName" | "attributeNamespace" | "type"> & { type: "classList", className: string, value: boolean })
- *    | (NativeMutation<"characterData"> | { value: string })
- *    | (Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling"> | { tree: Tree, parent: Node } & { type: "add" })
- *    | (Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling"> | { tree: Tree, parent: Node } & { type: "remove" })
+ *      (Omit<NativeMutation<"attributes">, "attributeNamespace"> & { value: string })
+ *    | (Omit<NativeMutation<"attributes">, "attributeName" | "attributeNamespace" | "type" | "oldValue"> & { type: "classList", className: string, value: boolean, oldValue: boolean })
+ *    | (NativeMutation<"characterData"> & { value: string })
+ *    | (Partial<Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling">> & { tree: Tree, parent: Node } & { type: "add" })
+ *    | (Partial<Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling">> & { tree: Tree, parent: Node } & { type: "remove" }),
  * { type: T }
  * > } EditorMutation
  */
@@ -91,8 +94,8 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  *     | (Omit<EditorMutation<"classList">, "target">)
  *     | (Omit<EditorMutation<"characterData">, "target">)
  *     | (Omit<EditorMutation<"classList">, "target">)
- *     | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId })
- *     | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId }),
+ *     | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId?: NodeId | null, nextNodeId?: NodeId | null, serializedNode: SerializedNode | null, parentNodeId: NodeId })
+ *     | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId?: NodeId | null, nextNodeId?: NodeId | null, serializedNode: SerializedNode | null, parentNodeId: NodeId }),
  *     { type: T }
  *   > } SerializedMutation
  */
@@ -101,21 +104,25 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
 
 /**
  * @typedef { ((root: HTMLElement) => void)[] } on_content_updated_handlers
- * @typedef { (() => void)[] } on_pending_mutations_normalized_handlers
- * @typedef { ((mutations: SerializedMutation[]) => void)[] } on_pending_mutations_staged_handlers
+ * @typedef { (() => void)[] } on_staged_mutations_normalized_handlers
+ * @typedef { ((mutations: SerializedMutation[]) => void)[] } on_mutations_staged_handlers
  * @typedef { ((mutations: NativeMutation[]) => void)[] } on_will_filter_mutations_handlers
  *
  * @typedef { ((node: Node, attributeName: string, attributeValue: string) => boolean)[] } set_attribute_overrides
  *
- * @typedef { ((value: string, params: { mutation: NativeMutation<"attributes"> }) => string)[] } attributes_mutation_value_processors
+ * @typedef { ((value: string, params: { mutation: SerializedMutation<"attributes"> }) => string)[] } attributes_mutation_value_processors
  *
  * @typedef { ((mutation: NativeMutation) => boolean | undefined)[] } is_mutation_savable_predicates
  * @typedef { ((mutation: EditorMutation<"classList">) => boolean | undefined)[] } is_classlist_mutation_savable_predicates
  */
 
+/**
+ * @typedef { SerializedMutation } mutations_history_changes
+ */
+
 export class DomObserverPlugin extends Plugin {
     static id = "domObserver";
-    static dependencies = ["dom", "domReferenceMap"];
+    static dependencies = ["dom", "domReferenceMap", "history"];
     static shared = shared([
         "ignore",
         "hasStagedMutations",
@@ -124,7 +131,14 @@ export class DomObserverPlugin extends Plugin {
     ]);
     /** @type {import("plugins").EditorResources} */
     resources = {
-        history_commit_data_properties: ["mutations"],
+        // Applied before the other data, which can depend on the DOM.
+        history_changes_properties: withSequence(0, {
+            mutations: {
+                apply: (mutation) => this.replayMutations([mutation]),
+                revert: (mutation) => this.replayMutations(reverseMutations([mutation])),
+                takeSnapshot: this.takeSnapshot.bind(this),
+            },
+        }),
 
         // Handlers
         // --------
@@ -137,122 +151,77 @@ export class DomObserverPlugin extends Plugin {
             withSequence(Infinity, () => this.triggerContentUpdated(this.editable)),
         ],
         on_will_reset_history_handlers: this.reset.bind(this),
-        on_committed_to_history_handlers: () => {
-            this.triggerContentUpdated();
-            this.clearStage();
+        on_committed_to_history_handlers: (commit) => {
+            const root = this.getMutationsCommonAncestor(commit.changes.mutations ?? []);
+            this.triggerContentUpdated(root);
         },
-        on_will_normalize_handlers: () => {
-            this.flush();
-            this.isNormalizing = true;
+        on_will_normalize_handlers: (root) => {
+            if (this.editable.contains(root)) {
+                this.stageMutations();
+                this.isNormalizing = true;
+            }
         },
-        on_normalized_handlers: () => {
-            this.flush();
-            this.isNormalizing = false;
+        on_normalized_handlers: (root) => {
+            if (this.editable.contains(root)) {
+                this.stageMutations();
+                this.isNormalizing = false;
+            }
         },
 
         // Remote / Rebase
-        on_will_rebase_history_handlers: () => {
-            /** Applying remote changes to the history (resetting from commits
-            or adding a remote commit) shouldn't produce new mutations or
-            affect the `oldValue` state. We will restore the observer
-            afterwards, via { @see on_history_rebased_handlers }. */
-            this.disconnect();
-        },
-        on_history_rebased_handlers: () => {
-            /** @see on_will_rebase_history_handlers */
-            this.observe();
-            this.triggerContentUpdated(this.editable);
-        },
+        on_history_rebased_handlers: () => this.triggerContentUpdated(this.editable),
         on_remote_history_commit_applied_handlers: (newCommit) => {
             const root =
-                this.getMutationsCommonAncestor(newCommit.data.mutations || []) || this.editable;
+                this.getMutationsCommonAncestor(newCommit.changes.mutations || []) || this.editable;
             this.dependencies.dom.normalize(root);
         },
 
-        // Apply / Revert
-        on_will_capture_history_changes_handlers: () => {
-            this.isCapturingHistoryChanges = true;
-        },
-        on_history_changes_captured_handlers: () => {
-            this.isCapturingHistoryChanges = false;
-        },
-        on_apply_history_commit_handlers: (commit) => {
-            if (commit.data.mutations) {
-                this.applyMutations(commit.data.mutations);
+        // Replay
+        on_will_replay_history_handlers: () => {
+            if (this.isIgnoring) {
+                // Inside `ignore`, an undo, redo or restore commit holds no
+                // mutations, and undoing a later local change to what a rebase
+                // changed brings back the value from before the rebase.
+                console.warn("The DOM observer won't track history replays inside `ignore`.");
             }
+            // Stage the mutations made before the replay.
+            this.stageMutations();
         },
-        on_revert_history_commit_handlers: (commit) => {
-            if (commit.data.mutations) {
-                this.revertMutations(commit.data.mutations);
-            }
-        },
-        on_will_invalidate_pending_changes_handlers: () => this.discardPendingMutations(),
+        // Stage what replaying the data of other properties changed in the
+        // DOM, like any change, without announcing it: what plugins did in
+        // reaction to those changes when they were first made is part of what
+        // is replayed.
+        on_history_replayed_handlers: () => this.withoutAnnouncing(() => this.stageMutations()),
+        // Stage the pending mutations, so that the history discards them. They
+        // are not announced, as discarding reverts them.
+        on_will_discard_staged_changes_handlers: () =>
+            this.withoutAnnouncing(() => this.stageMutations()),
+        // Process what changed while the history doesn't stage changes before
+        // it does again, so that those changes aren't staged as new ones.
+        on_will_resume_history_recording_handlers: () => this.stageMutations(),
 
         // Preview
-        on_history_commit_restored_handlers: () => {
-            // Process and stage mutations so that the attribute comparison for
-            // the state change is done with the intermediate attribute value
-            // and not with the final value in the DOM after all commits were
-            // reverted then applied again.
-            this.flush();
-        },
-        on_irreversible_history_commit_applied_handlers: () => {
-            this.flush();
-        },
-        on_savepoint_restored_handlers: withSequence(0, (savePoint) => {
-            // Apply draft mutations to recover the same mutations state as before.
-            this.applyMutations(savePoint.data.mutations);
-            this.stagePendingMutations();
-            this.triggerContentUpdated();
-        }),
-        on_pending_changes_unstashed_handlers: (stashedCommit) => {
-            if (stashedCommit.data.mutations && !this.isObserving) {
-                // Make sure the unstashed mutations are recorded.
-                this.stage(stashedCommit.data.mutations);
-            }
-        },
+        on_savepoint_restored_handlers: () => this.triggerContentUpdated(),
         on_prepare_drag_handlers: this.disableHasStagedMutationsWarning.bind(this),
 
-        // Processors
-        // ----------
-
-        pending_history_commit_data_processors: withSequence(0, (data) =>
-            this.processPendingData(data)
+        // Stage the pending mutations before anything else, as normalizing them
+        // changes the DOM.
+        on_will_create_history_commit_handlers: withSequence(0, (type) =>
+            this.prepareMutationsForCollection(type)
         ),
-        snapshot_history_commit_data_processors: (data) => {
-            data.mutations = childNodes(this.editable)
-                .filter((node) => this.dependencies.domReferenceMap.hasNode(node))
-                .map((node) => ({
-                    type: EDITOR_MUTATION_TYPES.ADD,
-                    parentNodeId: "root",
-                    nodeId: this.dependencies.domReferenceMap.getNodeId(node),
-                    serializedNode: this.dependencies.domReferenceMap.serializeTree(
-                        nodeToTree(node)
-                    ),
-                    nextNodeId: null,
-                }));
-            return data;
-        },
-        save_point_history_commit_data_processors: (data) => {
-            this.stagePendingMutations();
-            return { ...data, mutations: [...this.mutations] };
-        },
-
-        // Predicates
-        // ----------
-
-        has_history_commit_changes_predicates: (commit) => {
-            if (commit.data.mutations?.length) {
-                return true;
-            }
-        },
     };
 
     setup() {
         this.mutationFilteredClasses = new Set(this.getResource("system_classes"));
         this.mutationFilteredAttributes = new Set(this.getResource("system_attributes"));
-        this.observer = new MutationObserver((mutations) => this.stagePendingMutations(mutations));
+        this.observer = new MutationObserver((mutations) => this.stageMutations(mutations));
         this.ignoreMutationsIds = new Set();
+        /**
+         * Whether the mutations staged now can be announced, which they can't
+         * in a call of `withoutAnnouncing` ({ @see stageMutations } for the
+         * other conditions).
+         */
+        this.canAnnounceMutations = true;
         this._cleanups.push(() => {
             this.observer.disconnect();
             this.isObserverConnected = false;
@@ -261,10 +230,9 @@ export class DomObserverPlugin extends Plugin {
     }
 
     /**
-     * Reset the staged mutations and the `oldValue` manager.
+     * Reset the `oldValue` manager.
      */
     reset() {
-        this.clearStage();
         if (this.oldValueManager) {
             this.oldValueManager.reset();
         } else {
@@ -288,7 +256,7 @@ export class DomObserverPlugin extends Plugin {
      * Disconnect the observer to stop observing mutations.
      */
     disconnect() {
-        this.stagePendingMutations();
+        this.stageMutations();
         this.observer.disconnect();
         this.isObserverConnected = false;
     }
@@ -309,14 +277,14 @@ export class DomObserverPlugin extends Plugin {
     ignore(callback) {
         const ignoreId = Math.floor(Math.random() * Math.pow(2, 52)).toString();
         this.ignoreMutationsIds.add(ignoreId);
-        this.stagePendingMutations();
+        this.stageMutations();
         this.isIgnoring = true;
         try {
             return callback();
         } finally {
             this.ignoreMutationsIds.delete(ignoreId);
             if (!this.ignoreMutationsIds.size) {
-                this.stagePendingMutations();
+                this.stageMutations();
                 this.isIgnoring = false;
             }
         }
@@ -350,103 +318,128 @@ export class DomObserverPlugin extends Plugin {
     // =======
 
     /**
-     * Stage the given serialized mutation(s).
+     * The mutations staged in the history.
      *
-     * @param { SerializedMutation | SerializedMutation[] } mutations
+     * @returns { SerializedMutation[] }
      */
-    stage(mutations) {
-        mutations = Array.isArray(mutations) ? mutations : [mutations];
-        this.mutations.push(...mutations);
+    get mutations() {
+        return this.dependencies.history.getStaged("mutations") ?? [];
     }
 
-    /**
-     * Clears the stage of all mutations.
-     */
-    clearStage() {
-        /** @type { SerializedMutation[] } */
-        this.mutations = [];
+    takeSnapshot() {
+        return childNodes(this.editable)
+            .filter((node) => this.dependencies.domReferenceMap.hasNode(node))
+            .map((node) => ({
+                type: EDITOR_MUTATION_TYPES.ADD,
+                parentNodeId: "root",
+                nodeId: this.dependencies.domReferenceMap.getNodeId(node),
+                serializedNode: this.dependencies.domReferenceMap.serializeTree(nodeToTree(node)),
+                nextNodeId: null,
+            }));
     }
 
     /**
      * Process the given native mutation records (or take the observer's current
-     * mutation records by default) and stage them, then notify plugins.
+     * records by default) and stage them, then notify plugins if needed.
      *
      * Note: this is meant to handle new mutations from the observer. The only
      * reason it accepts mutations as argument is for the observer's callback to
      * be able to use it.
      *
      * @param { NativeMutation[] } [mutations = this.observer.takeRecords()]
-     * @returns { SerializedMutation[] }
+     * @returns { SerializedMutation[] } the staged mutations
      */
-    stagePendingMutations(mutations = this.observer.takeRecords()) {
-        const serializedMutations = this.flush(mutations);
-        if (serializedMutations.length) {
-            // TODO modify `handleMutations` of web_studio to handle `undoOperation`.
-            this.trigger("on_pending_mutations_staged_handlers", serializedMutations);
-            // Process potential new mutations caused by the handlers.
-            this.flush();
-        }
-        return serializedMutations;
-    }
-
-    /**
-     * Process the given native mutation records (or take the observer's current
-     * mutation records by default) and stage them. Will not notify plugins.
-     *
-     * Note: this is meant to handle new mutations from the observer. The only
-     * reason it accepts mutations as argument is for the observer's callback to
-     * be able to use it.
-     *
-     * @param { NativeMutation[] } [mutations = this.observer.takeRecords()]
-     * @returns { SerializedMutation[] }
-     */
-    flush(mutations = this.observer.takeRecords()) {
+    stageMutations(mutations = this.observer.takeRecords()) {
         const processedMutations = this.processNativeMutations(mutations);
         const serializedMutations = this.serializeEditorMutations(processedMutations);
-        this.stage(serializedMutations);
+        if (!serializedMutations.length) {
+            return [];
+        }
+        for (const mutation of serializedMutations) {
+            this.dependencies.history.stage("mutations", mutation, { isApplied: true });
+        }
+        if (
+            this.dependencies.history.getIsRecording() &&
+            this.canAnnounceMutations &&
+            !this.isNormalizing &&
+            !this.dependencies.history.getIsReplaying()
+        ) {
+            // The changes made by the handlers respond to the announced ones,
+            // rather than being new.
+            this.withoutAnnouncing(() => {
+                // TODO modify `handleMutations` of web_studio to handle `undoOperation`.
+                this.trigger("on_mutations_staged_handlers", serializedMutations);
+                this.stageMutations();
+            });
+        }
         return serializedMutations;
     }
 
     /**
-     * Process and stage all pending mutations then include all staged mutations
-     * into the provided `data` object before returning it.
+     * Call the given function, staging the mutations it stages without
+     * announcing them, as plugins must not react to them.
      *
-     * @typedef { import("./history_plugin").HistoryCommitData } HistoryCommitData
-     * @param { HistoryCommitData } data
-     * @returns { HistoryCommitData & { mutations: SerializedMutation[] } }
+     * @template T
+     * @param { () => T } callback
+     * @returns { T }
      */
-    processPendingData(data) {
-        const hasRelatedCommit = !!data.relatedCommit;
-        // Stage the observer's current changes.
-        if (hasRelatedCommit) {
-            this.flush();
-        } else {
-            this.stagePendingMutations();
+    withoutAnnouncing(callback) {
+        const canAnnounceMutations = this.canAnnounceMutations;
+        this.canAnnounceMutations = false;
+        try {
+            return callback();
+        } finally {
+            this.canAnnounceMutations = canAnnounceMutations;
         }
-        const currentMutationsCount = this.mutations.length;
-        if (currentMutationsCount) {
-            if (!hasRelatedCommit) {
-                // Normalize the mutated nodes. Note: this can cause other commits
-                // to be written. The state restored by reverting a commit is
-                // already normalized, so normalization is skipped if there is
-                // a related commit.
-                const commitRoot = this.getMutationsCommonAncestor(this.mutations) || this.editable;
-                this.dependencies.dom.normalize(commitRoot);
-                this.trigger("on_pending_mutations_normalized_handlers");
-                this.flush();
-            }
-        }
-        return { ...data, mutations: [...this.mutations] };
     }
 
     /**
-     * Process and revert all pending mutations.
+     * Stage all pending mutations before the history creates a commit of the
+     * given type from the staged data, normalizing the mutated nodes of a
+     * commit.
+     *
+     * @typedef { import("./history_plugin").HistoryCommitType } HistoryCommitType
+     * @param { HistoryCommitType } type
      */
-    discardPendingMutations() {
-        this.flush();
-        this.revertMutations([...this.mutations]);
-        this.observer.takeRecords();
-        this.clearStage();
+    prepareMutationsForCollection(type) {
+        if (type === SAVEPOINT) {
+            this.stageMutations();
+        } else if ([UNDO, REDO, RESTORE].includes(type)) {
+            // The state restored by reverting a commit is already normalized,
+            // and plugins must not react to what remains to stage after the
+            // replay either.
+            this.withoutAnnouncing(() => this.stageMutations());
+        } else {
+            this.stageMutations();
+            if (this.mutations.length) {
+                // Normalize the mutated nodes. Note: this can cause other
+                // commits to be written. The changes made from here on complete
+                // the commit, after its changes were announced.
+                this.withoutAnnouncing(() => {
+                    const commitRoot =
+                        this.getMutationsCommonAncestor(this.mutations) || this.editable;
+                    this.dependencies.dom.normalize(commitRoot);
+                    this.trigger("on_staged_mutations_normalized_handlers");
+                    this.stageMutations();
+                });
+            }
+        }
+    }
+
+    /**
+     * Apply the given mutations and return the resulting mutations.
+     *
+     * @param { SerializedMutation[] } mutations
+     * @returns { SerializedMutation[] }
+     */
+    replayMutations(mutations) {
+        if (this.isObserverConnected && this.dependencies.history.getIsRecording()) {
+            this.prepareClassListMutationsForCapture(mutations);
+        }
+        this.applyMutations(mutations);
+        const newMutations = this.observer.takeRecords();
+        const processedMutations = this.processNativeMutations(newMutations);
+        return this.serializeEditorMutations(processedMutations);
     }
 
     /**
@@ -634,16 +627,16 @@ export class DomObserverPlugin extends Plugin {
                     .filter((classRecord) => classRecord.value !== classRecord.oldValue)
             );
         } else {
-            const value = this.processThrough(
-                "attributes_mutation_value_processors",
-                mutation.target.getAttribute(mutation.attributeName),
-                { mutation: this.serializeAttributesMutation(mutation) }
-            );
             /** @type { EditorMutation<"attributes"> } */
             let processedMutation = {
                 ...pick(mutation, "type", "target", "attributeName", "oldValue"),
-                value,
+                value: mutation.target.getAttribute(mutation.attributeName),
             };
+            processedMutation.value = this.processThrough(
+                "attributes_mutation_value_processors",
+                processedMutation.value,
+                { mutation: this.serializeValueMutation(processedMutation) }
+            );
             processedMutation = this.oldValueManager.apply(processedMutation);
             if (processedMutation.value === processedMutation.oldValue) {
                 // Filter out no-op.
@@ -666,10 +659,10 @@ export class DomObserverPlugin extends Plugin {
      */
     processCharacterDataMutation(mutation) {
         const processedMutation = this.oldValueManager.apply(
-            /** @type { EditorMutation<"characterData"> } */ {
+            /** @type { EditorMutation<"characterData"> } */ ({
                 ...pick(mutation, "type", "target", "oldValue"),
                 value: mutation.target.textContent,
-            }
+            })
         );
         // Filter out no-ops.
         return processedMutation.value === processedMutation.oldValue ? false : processedMutation;
@@ -857,7 +850,7 @@ export class DomObserverPlugin extends Plugin {
          * after it and the child list modifications
          *
          * @param { Node[] } childListAfter
-         * @param { NativeMutation } record
+         * @param { NativeMutation<"childList"> } record
          * @returns { Node[] }
          */
         const reconstructChildList = (childListAfter, record) => {
@@ -898,7 +891,7 @@ export class DomObserverPlugin extends Plugin {
                 case EDITOR_MUTATION_TYPES.CHARACTER_DATA:
                 case EDITOR_MUTATION_TYPES.CLASS_LIST:
                 case EDITOR_MUTATION_TYPES.ATTRIBUTES: {
-                    return this.serializeAttributesMutation(mutation);
+                    return this.serializeValueMutation(mutation);
                 }
                 case EDITOR_MUTATION_TYPES.ADD:
                 case EDITOR_MUTATION_TYPES.REMOVE: {
@@ -930,12 +923,14 @@ export class DomObserverPlugin extends Plugin {
     }
 
     /**
-     * Take an attributes mutation, serialize it and return the result.
+     * Take an attributes, classList or characterData mutation, serialize it and
+     * return the result.
      *
-     * @param { EditorMutation<"attributes"> | NativeMutation<"attributes"> } mutation
-     * @returns { SerializedMutation<"attributes"> }
+     * @template { EditorMutation<"attributes" | "classList" | "characterData"> } T
+     * @param { T } mutation
+     * @returns { SerializedMutation<T["type"]> }
      */
-    serializeAttributesMutation(mutation) {
+    serializeValueMutation(mutation) {
         const nodeId = this.dependencies.domReferenceMap.getNodeId(mutation.target);
         return { ...omit(mutation, "target"), nodeId };
     }
@@ -950,9 +945,6 @@ export class DomObserverPlugin extends Plugin {
      * @param { SerializedMutation[] } mutations
      */
     applyMutations(mutations) {
-        if (this.isCapturingHistoryChanges) {
-            this.prepareClassListMutationsForCapture(mutations);
-        }
         for (const mutation of mutations) {
             switch (mutation.type) {
                 case EDITOR_MUTATION_TYPES.CHARACTER_DATA: {
@@ -1071,30 +1063,6 @@ export class DomObserverPlugin extends Plugin {
     }
 
     /**
-     * Take a batch of serialized mutations, reverse both their effect and their
-     * order, then apply that.
-     *
-     * @param { SerializedMutation[] } mutations
-     */
-    revertMutations(mutations) {
-        const reversedMutations = mutations.map((mutation) => {
-            switch (mutation.type) {
-                case EDITOR_MUTATION_TYPES.CHARACTER_DATA:
-                case EDITOR_MUTATION_TYPES.CLASS_LIST:
-                case EDITOR_MUTATION_TYPES.ATTRIBUTES:
-                    return { ...mutation, value: mutation.oldValue, oldValue: mutation.value };
-                case EDITOR_MUTATION_TYPES.REMOVE:
-                    return { ...mutation, type: EDITOR_MUTATION_TYPES.ADD };
-                case EDITOR_MUTATION_TYPES.ADD:
-                    return { ...mutation, type: EDITOR_MUTATION_TYPES.REMOVE };
-                default:
-                    throw new Error(`Unknown mutation type: ${mutation.type}`);
-            }
-        });
-        this.applyMutations(reversedMutations.toReversed());
-    }
-
-    /**
      * When applying mutations for a new commit, we expect them to produce
      * observable mutations, which will then be stored in a new commit. However,
      * there are situations where applying a classList mutation would not
@@ -1111,7 +1079,7 @@ export class DomObserverPlugin extends Plugin {
      * recorded history before applying a mutation, that is, oldValue (as
      * oldValue is always !value for staged classList records).
      *
-     * @param { EditorMutation[] } mutations
+     * @param { SerializedMutation[] } mutations
      */
     prepareClassListMutationsForCapture(mutations) {
         const isFirstOcurrence = trackOccurrencesPair();
@@ -1143,7 +1111,7 @@ export class DomObserverPlugin extends Plugin {
     /**
      * Returns the deepest common ancestor element of the given mutations.
      *
-     * @param { (EditorMutation)[] } mutations - The array of mutations.
+     * @param { SerializedMutation[] } mutations - The array of mutations.
      * @returns { HTMLElement | null } - The common ancestor element.
      */
     getMutationsCommonAncestor(mutations) {
@@ -1173,6 +1141,36 @@ export class DomObserverPlugin extends Plugin {
             this.trigger("on_content_updated_handlers", root);
         }
     }
+}
+
+/**
+ * Return the mutations that revert the given ones: their reverse effects, in
+ * reverse order.
+ *
+ * @param { SerializedMutation[] } mutations
+ * @returns { SerializedMutation[] }
+ */
+function reverseMutations(mutations) {
+    return mutations
+        .map((mutation) => {
+            switch (mutation.type) {
+                case EDITOR_MUTATION_TYPES.CHARACTER_DATA:
+                case EDITOR_MUTATION_TYPES.CLASS_LIST:
+                case EDITOR_MUTATION_TYPES.ATTRIBUTES:
+                    return {
+                        ...mutation,
+                        value: mutation.oldValue,
+                        oldValue: mutation.value,
+                    };
+                case EDITOR_MUTATION_TYPES.REMOVE:
+                    return { ...mutation, type: EDITOR_MUTATION_TYPES.ADD };
+                case EDITOR_MUTATION_TYPES.ADD:
+                    return { ...mutation, type: EDITOR_MUTATION_TYPES.REMOVE };
+                default:
+                    throw new Error(`Unknown mutation type: ${mutation.type}`);
+            }
+        })
+        .toReversed();
 }
 
 /**
@@ -1244,9 +1242,9 @@ class OldValueManager {
      * Get the stored `oldValue` for the given mutation and return the mutation
      * object updated with that `oldValue` if found, unchanged otherwise.
      *
-     * @template { NativeMutationType } T
-     * @param { EditorMutation<T>} mutation
-     * @returns { EditorMutation<T> }
+     * @template { EditorMutation<"attributes" | "classList" | "characterData"> } T
+     * @param { T } mutation
+     * @returns { T }
      */
     apply(mutation) {
         const oldValues = this.state.get(mutation.target) || this.addTarget(mutation.target);
@@ -1268,7 +1266,7 @@ class OldValueManager {
     /**
      * Return the `OldValues` map key for the given mutation according to its type.
      *
-     * @param { NativeMutation<"attributes"|"characterData"> | EditorMutation<"classList"> } mutation
+     * @param { NativeMutation<"attributes"|"characterData"> | EditorMutation<"attributes"|"classList"|"characterData"> } mutation
      * @returns { string }
      */
     getMutationKey(mutation) {

@@ -40,6 +40,7 @@ import {
     deleteForward,
     ensureDistinctHistoryCommit,
     redo,
+    splitBlock,
     undo,
 } from "./_helpers/user_actions";
 import { execCommand } from "./_helpers/userCommands";
@@ -192,6 +193,70 @@ test("should not revert the commit of another peer", async () => {
         },
     });
 });
+test("redo should restore text added by a collaborator after the undone change", async () => {
+    const peerInfos = await setupMultiEditor({
+        peerIds: ["c1", "c2"],
+        contentBefore: "<p>a[c1}{c1][c2}{c2]</p>",
+    });
+    const [e1, e2] = [peerInfos.c1.editor, peerInfos.c2.editor];
+    const expectSameHtml = (html) =>
+        [e1, e2].forEach((editor) => expect(editor.editable.innerHTML).toBe(html));
+
+    // c1 adds "b" to the text node, then c2 adds "c" to the same one.
+    e1.editable.querySelector("p").firstChild.textContent += "b";
+    e1.shared.history.commit();
+    mergePeersCommits(peerInfos);
+    e2.editable.querySelector("p").firstChild.textContent += "c";
+    e2.shared.history.commit();
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>abc</p>");
+
+    // Undoing "b" sets the text back to what it was before it: "c" goes too.
+    undo(e1);
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>a</p>");
+
+    // Redoing it restores the text as it was right before the undo.
+    redo(e1);
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>abc</p>");
+});
+test("redo should restore what a collaborator typed in a block removed by undo", async () => {
+    const peerInfos = await setupMultiEditor({
+        peerIds: ["c1", "c2"],
+        contentBefore: "<p>a[c1}{c1][c2}{c2]</p>",
+    });
+    const [e1, e2] = [peerInfos.c1.editor, peerInfos.c2.editor];
+    const expectSameHtml = (html) =>
+        [e1, e2].forEach((editor) => expect(editor.editable.innerHTML).toBe(html));
+
+    // c1 adds a paragraph, then c2 types in it.
+    splitBlock(e1);
+    mergePeersCommits(peerInfos);
+    const newParagraph = e2.editable.querySelectorAll("p")[1];
+    e2.shared.selection.setSelection({ anchorNode: newParagraph, anchorOffset: 0 });
+    insert(e2, "b");
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>a</p><p>b</p>");
+
+    // Undoing the new paragraph removes it, along with what c2 typed in it.
+    undo(e1);
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>a</p>");
+
+    const snapshotAfterUndo = e1.shared.history.createSnapshotCommit();
+
+    // Redoing it restores the paragraph as it was right before the undo.
+    redo(e1);
+    mergePeersCommits(peerInfos);
+    expectSameHtml("<p>a</p><p>b</p>");
+
+    // The redo commit includes the serialized paragraph with what c2 typed in
+    // it, so it can be reconstructed even with a fresh DOM reference map.
+    const redoCommit = e1.shared.history.getCommits().at(-1);
+    e2.shared.history.reset(JSON.parse(JSON.stringify([snapshotAfterUndo, redoCommit])));
+    expectSameHtml("<p>a</p><p>b</p>");
+});
 describe("collaborative makeSavePoint", () => {
     test("After a savePoint, local commits should be discarded in collaboration and remote commits should not", async () => {
         const peerInfos = await setupMultiEditor({
@@ -256,6 +321,49 @@ describe("history insertRemoteCommit", () => {
         // was not adjusted properly when receiving the remote commit
         expect(getContent(peerInfos.c1.editor.editable)).toBe(`<p>ia[]b</p>`);
         expect(getContent(peerInfos.c2.editor.editable)).toBe(`<p>ia[]b</p>`);
+    });
+    test("undoing an uncommitted change made before a remote commit should restore the remote change", async () => {
+        const peerInfos = await setupMultiEditor({
+            peerIds: ["c1", "c2"],
+            contentBefore: `<p>a[c1}{c1][c2}{c2]</p>`,
+        });
+        const [e1, e2] = [peerInfos.c1.editor, peerInfos.c2.editor];
+        const [p1, p2] = [e1, e2].map((editor) => editor.editable.querySelector("p"));
+
+        // c1 changes an attribute without committing it,
+        // while c2 changes the same attribute and commits it.
+        p1.dataset.value = "1"; // <p data-value="1">a</p>
+        p2.dataset.value = "2"; // <p data-value="2">a</p>
+        e2.shared.history.commit();
+
+        // c1 receives c2's commit under its uncommitted change, which now
+        // replaces c2's value.
+        mergePeersCommits(peerInfos);
+        expect(e1.shared.history.getCommits().at(-1)).toMatchObject(
+            {
+                state: { peer_id: "c2" },
+                changes: {
+                    mutations: [{ attributeName: "data-value", oldValue: null, value: "2" }],
+                },
+            },
+            { message: "c2's commit sits at the top of c1's history." }
+        );
+        expect(e1.shared.history.getStaged("mutations")).toMatchObject(
+            [{ attributeName: "data-value", oldValue: "2", value: "1" }],
+            { message: "c1's change sits uncommitted above c2's commit." }
+        );
+
+        // c1 commits its change, replacing c2's.
+        e1.shared.history.commit();
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.value).toBe("1");
+        expect(p2.dataset.value).toBe("1");
+
+        // Undoing c1's change gives back c2's value, which it replaced.
+        undo(e1);
+        mergePeersCommits(peerInfos);
+        expect(p1.dataset.value).toBe("2");
+        expect(p2.dataset.value).toBe("2");
     });
 });
 test("wrapInlinesInBlocks should not create impossible mutations in a collaborative commit", async () => {
@@ -453,7 +561,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -478,7 +586,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -505,7 +613,7 @@ describe("sanitize", () => {
                     peerInfos.c1.historyPlugin.commits[1],
                 ]);
                 // Change the peer in order to be undone from peer 2
-                peerInfos.c1.historyPlugin.commits[2].data.peerId = "c2";
+                peerInfos.c1.historyPlugin.commits[2].state.peer_id = "c2";
                 peerInfos.c2.collaborationPlugin.insertRemoteHistoryCommits([
                     peerInfos.c1.historyPlugin.commits[2],
                 ]);
@@ -1288,12 +1396,12 @@ describe("Collaboration with embedded components", () => {
             editor.shared.history
                 .getCommits()
                 .at(-1)
-                .data.embeddedStateChanges.map(({ previous, next }) => {
+                .changes.embedded_state.map(({ before, after }) => {
                     if (key) {
-                        previous = previous[key];
-                        next = next[key];
+                        before = before[key];
+                        after = after[key];
                     }
-                    return `${JSON.stringify(previous)} -> ${JSON.stringify(next)}`;
+                    return `${JSON.stringify(before)} -> ${JSON.stringify(after)}`;
                 });
         test("A peer change to the embedded state is properly applied for every other collaborator", async () => {
             const peerInfos = await setupMultiEditor({

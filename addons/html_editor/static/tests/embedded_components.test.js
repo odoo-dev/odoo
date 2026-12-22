@@ -1428,11 +1428,11 @@ describe("Embedded state", () => {
             `<p><span data-embedded="counter" data-embedded-props='{"baseValue":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
         const stateCommit = editor.shared.history.getCommits().at(-1);
-        expect(stateCommit.data.embeddedStateChanges).toEqual([
+        expect(stateCommit.changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(counter.props.host),
-                previous: { baseValue: 0 },
-                next: { baseValue: 2 },
+                before: { baseValue: 0 },
+                after: { baseValue: 2 },
             },
         ]);
 
@@ -1465,11 +1465,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p><span data-embedded="counter" data-oe-protected="true" contenteditable="false" data-embedded-props='{"value":1}'><span class="counter">Counter:1</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(counter.props.host),
-                previous: {},
-                next: { value: 1 },
+                before: {},
+                after: { value: 1 },
             },
         ]);
         expect(counter.embeddedState).toEqual({ value: 1 });
@@ -1498,11 +1498,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p><span data-embedded="counter" data-embedded-props="{}" data-oe-protected="true" contenteditable="false"><span class="counter">Counter:0</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(counter.props.host),
-                previous: { value: 1 },
-                next: {},
+                before: { value: 1 },
+                after: {},
             },
         ]);
         expect(counter.embeddedState).toEqual({});
@@ -1550,11 +1550,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 1 },
-                next: { value: 2 },
+                before: { value: 1 },
+                after: { value: 2 },
             },
         ]);
         undo(editor);
@@ -1562,11 +1562,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":1}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:1</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 2 },
-                next: { value: 1 },
+                before: { value: 2 },
+                after: { value: 1 },
             },
         ]);
         redo(editor);
@@ -1574,11 +1574,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 1 },
-                next: { value: 2 },
+                before: { value: 1 },
+                after: { value: 2 },
             },
         ]);
         await click(".counter");
@@ -1586,11 +1586,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":3}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:3</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 2 },
-                next: { value: 3 },
+                before: { value: 2 },
+                after: { value: 3 },
             },
         ]);
         undo(editor);
@@ -1598,11 +1598,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 3 },
-                next: { value: 2 },
+                before: { value: 3 },
+                after: { value: 2 },
             },
         ]);
         redo(editor);
@@ -1610,11 +1610,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":3}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:3</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 2 },
-                next: { value: 3 },
+                before: { value: 2 },
+                after: { value: 3 },
             },
         ]);
     });
@@ -1637,11 +1637,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":3}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:3</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 2 },
-                next: { value: 3 },
+                before: { value: 2 },
+                after: { value: 3 },
             },
         ]);
         deleteForward(editor);
@@ -1651,11 +1651,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 3 },
-                next: { value: 2 },
+                before: { value: 3 },
+                after: { value: 2 },
             },
         ]);
         savepoint1();
@@ -1669,10 +1669,10 @@ describe("Embedded state", () => {
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":1}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:1</span></span></p>`
         );
         const nodeId = editor.shared.domReferenceMap.getNodeId(host);
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
-            { nodeId, previous: { value: 2 }, next: { value: 3 } },
-            { nodeId, previous: { value: 3 }, next: { value: 2 } },
-            { nodeId, previous: { value: 2 }, next: { value: 1 } },
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
+            { nodeId, before: { value: 2 }, after: { value: 3 } },
+            { nodeId, before: { value: 3 }, after: { value: 2 } },
+            { nodeId, before: { value: 2 }, after: { value: 1 } },
         ]);
     });
 
@@ -1690,11 +1690,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">Counter:2</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { value: 1 },
-                next: { value: 2 },
+                before: { value: 1 },
+                after: { value: 2 },
             },
         ]);
         // Launch click sequence without awaiting it
@@ -1743,11 +1743,11 @@ describe("Embedded state", () => {
         expect(getContent(el)).toBe(
             `<p>a[]<span data-embedded="counter" data-embedded-props='{"name":"customName","value":2}' data-oe-protected="true" contenteditable="false"><span class="counter">customName:7</span></span></p>`
         );
-        expect(editor.shared.history.getCommits().at(-1).data.embeddedStateChanges).toEqual([
+        expect(editor.shared.history.getCommits().at(-1).changes.embedded_state).toEqual([
             {
                 nodeId: editor.shared.domReferenceMap.getNodeId(host),
-                previous: { baseValue: 3, value: 1 },
-                next: { baseValue: 5, value: 2 },
+                before: { baseValue: 3, value: 1 },
+                after: { baseValue: 5, value: 2 },
             },
         ]);
         deleteForward(editor);
@@ -1771,25 +1771,28 @@ describe("Embedded state", () => {
                 counter = this;
             },
         });
-        const { editor, plugins } = await setupEditor(
+        const { editor } = await setupEditor(
             `<p><span data-embedded="counter" data-embedded-props='{"value":1}'></span></p>`,
             { config: getConfig([savedCounter]) }
         );
-        const embeddedComponentPlugin = plugins.get("embeddedComponents");
         const nodeId = editor.shared.domReferenceMap.getNodeId(counter.props.host);
 
-        // 1 -> 2 -> 3
-        const changes = [
-            { nodeId, previous: { value: 1 }, next: { value: 2 } },
-            { nodeId, previous: { value: 2 }, next: { value: 3 } },
-        ];
-
         // Apply 1 -> 2 -> 3.
-        embeddedComponentPlugin.applyStateChanges(changes);
+        editor.shared.history.stage("embedded_state", {
+            nodeId,
+            before: { value: 1 },
+            after: { value: 2 },
+        });
+        editor.shared.history.stage("embedded_state", {
+            nodeId,
+            before: { value: 2 },
+            after: { value: 3 },
+        });
+        editor.shared.history.commit();
         expect(counter.embeddedState).toEqual({ value: 3 });
 
-        // Reverse apply 1 -> 2 -> 3 starting from 3 => 3 -> 2 -> 1.
-        embeddedComponentPlugin.applyStateChanges(changes, { reverse: true });
+        // Undo 1 -> 2 -> 3 starting from 3 => 3 -> 2 -> 1.
+        undo(editor);
         expect(counter.embeddedState).toEqual({ value: 1 });
     });
 
@@ -1802,25 +1805,30 @@ describe("Embedded state", () => {
             },
         });
 
-        const { editor, plugins } = await setupEditor(
+        const { editor } = await setupEditor(
             `<p><span data-embedded="counter" data-embedded-props='{"value":3}'></span></p>`,
             { config: getConfig([savedCounter]) }
         );
 
-        const embeddedComponentPlugin = plugins.get("embeddedComponents");
         const nodeId = editor.shared.domReferenceMap.getNodeId(counter.props.host);
 
         // Say we arrived at 3 by doing 1 -> 2 -> 3.
-        embeddedComponentPlugin.pendingStateChanges.push(
-            { nodeId, previous: { value: 1 }, next: { value: 2 } },
-            { nodeId, previous: { value: 2 }, next: { value: 3 } }
+        editor.shared.history.stage(
+            "embedded_state",
+            { nodeId, before: { value: 1 }, after: { value: 2 } },
+            { isApplied: true }
+        );
+        editor.shared.history.stage(
+            "embedded_state",
+            { nodeId, before: { value: 2 }, after: { value: 3 } },
+            { isApplied: true }
         );
 
         editor.shared.history.stash();
 
         // History was stashed -> we reverted from 3 to 1 by doing 3 -> 2 -> 1.
         expect(counter.embeddedState).toEqual({ value: 1 });
-        expect(embeddedComponentPlugin.pendingStateChanges).toEqual([]);
+        expect(editor.shared.history.getStaged("embedded_state")).toBe(undefined);
 
         editor.shared.history.unstash();
 

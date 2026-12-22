@@ -1,7 +1,17 @@
 import { Plugin, shared } from "@html_editor/plugin";
+import { beforeAfterHistoryProperty } from "@html_editor/core/history_plugin";
 import { registry } from "@web/core/registry";
 import { StyleAction } from "@html_builder/core/core_builder_action_plugin";
 import { BuilderAction } from "@html_builder/core/builder_action";
+
+/**
+ * @typedef { Object } PortalCards
+ * @property {{ id: number, name: string, sequence: number, show_in_portal: boolean }[]} entries
+ * @property { boolean } [hasPendingChanges]
+ *
+ * @typedef {{ before: PortalCards, after: PortalCards }} portal_cards_history_changes
+ * @typedef {{ before: string, after: string }} portal_gap_history_changes
+ */
 
 export class PortalOptionPlugin extends Plugin {
     static id = "portalOption";
@@ -9,6 +19,12 @@ export class PortalOptionPlugin extends Plugin {
     static shared = shared(["getPortalCards", "loadPortalCards", "updatePortalCards"]);
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        history_changes_properties: {
+            portal_cards: beforeAfterHistoryProperty((value) => this.setPortalCards(value)),
+            portal_gap: beforeAfterHistoryProperty((value) =>
+                this.document.documentElement.style.setProperty("--portal-card-gap", value)
+            ),
+        },
         builder_actions: {
             SetStylePortalCardAction,
             SetPortalCardGapAction,
@@ -47,20 +63,23 @@ export class PortalOptionPlugin extends Plugin {
     }
 
     async updatePortalCards(entries) {
-        const previousEntries = this.portalCards;
-        const hadPendingChanges = this.hasPendingChanges;
-        this.dependencies.history.stageCustomOperation({
-            apply: () => {
-                this.portalCards = entries;
-                this.hasPendingChanges = true;
-                this.applyPortalCardsToDOM(entries);
-            },
-            revert: () => {
-                this.portalCards = previousEntries;
-                this.hasPendingChanges = hadPendingChanges;
-                this.applyPortalCardsToDOM(previousEntries);
-            },
-        });
+        const before = { entries: this.portalCards, hasPendingChanges: this.hasPendingChanges };
+        const after = { entries, hasPendingChanges: true };
+        this.dependencies.history.stage("portal_cards", { before, after });
+    }
+
+    /**
+     * Restore the portal card state and update the cards in the DOM.
+     *
+     * @param {Object} state
+     * @param {{id: number, name: string, sequence: number, show_in_portal: boolean}[]} state.entries
+     * @param {boolean} [state.hasPendingChanges]
+     * @returns {void}
+     */
+    setPortalCards({ entries, hasPendingChanges }) {
+        this.portalCards = entries;
+        this.hasPendingChanges = hasPendingChanges;
+        this.applyPortalCardsToDOM(entries);
     }
 
     applyPortalCardsToDOM(entries) {
@@ -123,14 +142,10 @@ export class SetPortalCardGapAction extends BuilderAction {
 
     apply({ value }) {
         const previousValue = this.getValue();
-        this.dependencies.history.stageCustomOperation({
-            apply: () => this.setGap(value),
-            revert: () => this.setGap(previousValue),
+        this.dependencies.history.stage("portal_gap", {
+            before: previousValue,
+            after: value,
         });
-    }
-
-    setGap(value) {
-        this.document.documentElement.style.setProperty("--portal-card-gap", value);
     }
 }
 

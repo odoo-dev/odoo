@@ -1,6 +1,6 @@
 declare module "plugins" {
     import { CarouselOptionPlugin } from "@website/builder/plugins/carousel_option_plugin";
-    import { CustomizeWebsitePlugin, on_website_color_updated_handlers } from "@website/builder/plugins/customize_website_plugin";
+    import { CustomizeWebsitePlugin, on_website_color_updated_handlers, body_background_history_changes, body_background_position_history_changes, views_on_save_history_changes, website_custom_value_history_changes } from "@website/builder/plugins/customize_website_plugin";
     import { on_content_manually_updated_handlers, EditInteractionPlugin } from "@website/builder/plugins/edit_interaction_plugin";
     import { floating_snippet_scope_providers, floating_snippets_selectors, FloatingSnippetsPlugin } from "@website/builder/plugins/floating_snippets_plugin";
     import { WebsiteFontPlugin } from "@website/builder/plugins/font/font_plugin";
@@ -24,8 +24,8 @@ declare module "plugins" {
     import { PortalOptionPlugin } from "@website/builder/plugins/options/portal_option_plugin";
     import { searchbar_option_order_by_items } from "@website/builder/plugins/options/searchbar_option_plugin";
     import { SocialMediaOptionPlugin } from "@website/builder/plugins/options/social_media_option_plugin";
-    import { on_visibility_toggled_handlers, visibility_selector_parameters } from "@website/builder/plugins/options/visibility_option_plugin";
-    import { WebsitePageConfigOptionPlugin } from "@website/builder/plugins/options/website_page_config_option_plugin";
+    import { device_visibility_history_changes, on_visibility_toggled_handlers, visibility_selector_parameters } from "@website/builder/plugins/options/visibility_option_plugin";
+    import { page_visibility_history_changes, WebsitePageConfigOptionPlugin } from "@website/builder/plugins/options/website_page_config_option_plugin";
     import { PopupVisibilityPlugin } from "@website/builder/plugins/popup_visibility_plugin";
     import { SwitchableViewsPlugin } from "@website/builder/plugins/switchable_views_plugin";
     import { theme_options, ThemeTabPlugin } from "@website/builder/plugins/theme/theme_tab_plugin";
@@ -34,8 +34,10 @@ declare module "plugins" {
     import { on_nodes_marked_translatable_handlers, TranslationPlugin } from "@website/builder/plugins/translation/translation_plugin";
     import { save_element_context_processors } from "@website/builder/plugins/website_save_plugin";
     import { force_background_translation_state_selectors } from "@website/builder/plugins/translation/repeat_translation_state_plugin";
-    import { ValueHistoryPlugin } from "@website/builder/plugins/value_history_plugin";
+    import { form_value_history_changes, ValueHistoryPlugin } from "@website/builder/plugins/value_history_plugin";
     import { WebsiteBridgePlugin } from "@website/builder/plugins/website_bridge_plugin";
+    import { popup_visibility_history_changes } from "@website/builder/plugins/options/popup_option_plugin";
+    import { portal_cards_history_changes, portal_gap_history_changes } from "@website/builder/plugins/options/portal_option_plugin";
 
     interface SharedMethods {
         animateOption: SharedOf<typeof AnimateOptionPlugin>;
@@ -71,6 +73,19 @@ declare module "plugins" {
         websitePageConfigOptionPlugin: SharedOf<typeof WebsitePageConfigOptionPlugin>;
         websiteParallaxPlugin: SharedOf<typeof WebsiteParallaxPlugin>;
         websiteBridge: SharedOf<typeof WebsiteBridgePlugin>;
+    }
+
+    interface HistoryChanges {
+        body_background: body_background_history_changes;
+        body_background_position: body_background_position_history_changes;
+        device_visibility: device_visibility_history_changes;
+        form_value: form_value_history_changes;
+        page_visibility: page_visibility_history_changes;
+        popup_visibility: popup_visibility_history_changes;
+        portal_cards: portal_cards_history_changes;
+        portal_gap: portal_gap_history_changes;
+        views_on_save: views_on_save_history_changes;
+        website_custom_value: website_custom_value_history_changes;
     }
 
     interface GlobalResources extends WebsiteResourcesAccess {}

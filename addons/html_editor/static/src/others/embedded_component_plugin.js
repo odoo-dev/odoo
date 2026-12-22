@@ -9,14 +9,15 @@ import { NATIVE_MUTATION_TYPES } from "@html_editor/core/dom_observer_plugin";
 
 /**
  * @typedef { import("../core/dom_reference_map_plugin").NodeId } NodeId
- * @typedef { import("../core/history_plugin").HistoryCommitData } HistoryCommitData
  */
 
 /**
- * @typedef { Object } StateChange
- * @property { NodeId } nodeId
- * @property { Object } previous
- * @property { Object } next
+ * @typedef {{
+ *     nodeId: NodeId,
+ *     before: Object,
+ *     after: Object,
+ * }} embedded_state_history_changes a change of the state of the embedded component hosted by
+ *                   the node, from `before` to `after`
  */
 
 /**
@@ -40,61 +41,28 @@ export class EmbeddedComponentPlugin extends Plugin {
     static shared = shared(["renderBlueprintToElement"]);
     /** @type {import("plugins").EditorResources} */
     resources = {
-        history_commit_data_properties: ["embeddedStateChanges"],
+        // The commits created by replays hold the state changes that replaying
+        // them actually made rather than a copy of them (see
+        // `replayStateChange`), so that redoing restores the state as it was
+        // right before the undo, including collaborators' changes.
+        history_changes_properties: {
+            embedded_state: {
+                apply: (data) => this.replayStateChange(data),
+                revert: (data) =>
+                    this.replayStateChange({ ...data, after: data.before, before: data.after }),
+            },
+        },
 
         /** Handlers */
-        on_savepoint_restored_handlers: (savePoint) => {
-            /** @type { StateChange[] } */
-            const changes = savePoint.data.embeddedStateChanges;
-            if (changes?.length) {
-                this.applyStateChanges(changes);
-                this.pendingStateChanges.push(...changes);
-            }
-            this.handleComponents(this.editable);
-        },
-        on_will_reset_history_handlers: this.resetPendingStateChanges.bind(this),
+        on_savepoint_restored_handlers: () => this.handleComponents(this.editable),
         on_history_reset_handlers: () => this.handleComponents(this.editable),
         on_history_rebased_handlers: () => this.handleComponents(this.editable),
         on_committed_to_history_handlers: (commit) => {
             const root =
                 this.dependencies.domObserver.getMutationsCommonAncestor(
-                    commit.data.mutations || []
+                    commit.changes.mutations || []
                 ) || this.editable;
             this.handleComponents(root);
-            this.resetPendingStateChanges();
-        },
-        on_apply_history_commit_handlers: (commit) => {
-            /** @type { StateChange[] } */
-            const changes = commit.data.embeddedStateChanges;
-            if (changes?.length) {
-                this.applyStateChanges(changes);
-            }
-        },
-        on_revert_history_commit_handlers: (commit) => {
-            /** @type { StateChange[] } */
-            const changes = commit.data.embeddedStateChanges;
-            if (changes?.length) {
-                this.applyStateChanges(changes, { reverse: true });
-            }
-        },
-        on_will_invalidate_pending_changes_handlers: () => {
-            /** @type { StateChange[] } */
-            const changes = [...this.pendingStateChanges];
-            this.resetPendingStateChanges();
-            this.applyStateChanges(changes, { reverse: true });
-        },
-        on_pending_changes_unstashed_handlers: (stashedCommit) => {
-            /** @type { StateChange[] } */
-            const changes = stashedCommit.data.embeddedStateChanges;
-            if (changes?.length) {
-                this.pendingStateChanges.push(...changes);
-            }
-        },
-        on_will_capture_history_changes_handlers: () => {
-            this.isCapturingHistoryChanges = true;
-        },
-        on_history_changes_captured_handlers: () => {
-            this.isCapturingHistoryChanges = false;
         },
 
         /** Processors */
@@ -103,16 +71,9 @@ export class EmbeddedComponentPlugin extends Plugin {
         before_sanitize_processors: this.preProcessSanitizedElem.bind(this),
         after_sanitize_processors: this.postProcessSanitizedElem.bind(this),
         serializable_descendants_processors: this.processDescendantsToSerialize.bind(this),
-        pending_history_commit_data_processors: this.processCommitData.bind(this),
-        save_point_history_commit_data_processors: this.processCommitData.bind(this),
 
         /** Predicates */
         is_mutation_savable_predicates: this.isMutationSavable.bind(this),
-        has_history_commit_changes_predicates: (commit) => {
-            if (commit.data.embeddedStateChanges?.length) {
-                return true;
-            }
-        },
 
         /** Selectors */
         move_node_whitelist_selectors: "[data-embedded]",
@@ -121,7 +82,6 @@ export class EmbeddedComponentPlugin extends Plugin {
     rootComponents = useRootComponents();
 
     setup() {
-        this.resetPendingStateChanges();
         this.components = new Set();
         // map from node to component info
         this.nodeMap = new WeakMap();
@@ -142,25 +102,6 @@ export class EmbeddedComponentPlugin extends Plugin {
         // when on_editor_started_handlers are called.
     }
 
-    resetPendingStateChanges() {
-        /** @type {StateChange[]} */
-        this.pendingStateChanges = [];
-    }
-
-    /**
-     * Add the currently pending state changes to the given commit data and
-     * return it.
-     *
-     * @param {HistoryCommitData} data
-     * @returns {HistoryCommitData & {embeddedStateChanges: StateChange[]}}
-     */
-    processCommitData(data) {
-        return {
-            ...data,
-            embeddedStateChanges: [...this.pendingStateChanges],
-        };
-    }
-
     /**
      * @param {import("@html_editor/core/dom_observer_plugin").NativeMutation} mutation
      * @returns {boolean | undefined}
@@ -172,7 +113,7 @@ export class EmbeddedComponentPlugin extends Plugin {
             mutation.attributeName === "data-embedded-props"
         ) {
             // This attribute is determined independently for each user
-            // through `embeddedStateChanges`.
+            // through the `embedded_state` history changes.
             return false;
         }
     }
@@ -232,11 +173,15 @@ export class EmbeddedComponentPlugin extends Plugin {
             const config = {
                 host,
                 stageStateChange: (previous, next) => {
-                    this.pendingStateChanges.push({
-                        nodeId: this.dependencies.domReferenceMap.getNodeId(host),
-                        previous,
-                        next,
-                    });
+                    this.dependencies.history.stage(
+                        "embedded_state",
+                        {
+                            nodeId: this.dependencies.domReferenceMap.getNodeId(host),
+                            before: previous,
+                            after: next,
+                        },
+                        { isApplied: true }
+                    );
                 },
                 commitStateChanges: () => this.dependencies.history.commit(),
             };
@@ -248,26 +193,36 @@ export class EmbeddedComponentPlugin extends Plugin {
     }
 
     /**
-     * Apply (or revert if `reverse` is true) the given state changes.
+     * Apply a state change that the history holds. Return the change that
+     * applying it actually made, for the history to stage rather than a copy
+     * of the given one when it replays it: redoing then restores the state as
+     * it was right before the undo.
      *
-     * @param {StateChange[]} changes
-     * @param {Object} [options = {}]
-     * @param {boolean} [reverse = false]
+     * @param {embedded_state_history_changes} stateChange
+     * @returns {embedded_state_history_changes[]}
      */
-    applyStateChanges(changes, { reverse = false } = {}) {
-        const orderedChanges = reverse ? changes.toReversed() : changes;
-        for (const { nodeId, previous, next } of orderedChanges) {
-            const host = this.dependencies.domReferenceMap.getNodeById(nodeId);
-            const manager = host && this.getStateChangeManager(host);
-            if (manager) {
-                const { before, after } = manager.applyStateChange(
-                    reverse ? next : previous,
-                    reverse ? previous : next
-                );
-                const hasStateChanged = JSON.stringify(before) !== JSON.stringify(after);
-                if (this.isCapturingHistoryChanges && hasStateChanged) {
-                    this.pendingStateChanges.push({ nodeId, previous: before, next: after });
-                }
+    replayStateChange({ nodeId, before, after }) {
+        const change = this.applyStateChange(nodeId, before, after);
+        return change ? [change] : [];
+    }
+
+    /**
+     * Change the state of the embedded component hosted by the node of the
+     * given id from `previous` to `next`. Return the change actually made,
+     * unless it changed nothing.
+     *
+     * @param {NodeId} nodeId
+     * @param {Object} previous
+     * @param {Object} next
+     * @returns {embedded_state_history_changes | undefined}
+     */
+    applyStateChange(nodeId, previous, next) {
+        const host = this.dependencies.domReferenceMap.getNodeById(nodeId);
+        const manager = host && this.getStateChangeManager(host);
+        if (manager) {
+            const { before, after } = manager.applyStateChange(previous, next);
+            if (JSON.stringify(before) !== JSON.stringify(after)) {
+                return { nodeId, before, after };
             }
         }
     }

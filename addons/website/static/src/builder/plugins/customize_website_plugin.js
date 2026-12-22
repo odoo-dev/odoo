@@ -4,6 +4,7 @@ import {
     getBgImageURLFromEl,
 } from "@html_builder/utils/utils_css";
 import { Plugin, shared } from "@html_editor/plugin";
+import { beforeAfterHistoryProperty } from "@html_editor/core/history_plugin";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
 import { parseHTML } from "@html_editor/utils/html";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
@@ -25,6 +26,38 @@ import { loadImage } from "@html_editor/utils/image_processing";
 
 export const NO_IMAGE_SELECTION = Symbol.for("NoImageSelection");
 
+/**
+ * @typedef { Object } BodyBackgroundConfig
+ * @property { string } type
+ * @property { string } image
+ *
+ * @typedef { Object } ViewsOnSave
+ * @property { string[] } enable
+ * @property { string[] } disable
+ *
+ * @typedef {{
+ *     actionId: string,
+ *     params: import("@html_builder/core/builder_action").ActionParams,
+ *     loadResult?: import("@html_builder/core/builder_action").LoadResult,
+ *     nodeId?: import("@html_editor/core/dom_reference_map_plugin").NodeId,
+ *     before: import("@html_builder/core/builder_action").ActionValue,
+ *     after: import("@html_builder/core/builder_action").ActionValue,
+ * }} website_custom_value_history_changes
+ *
+ * @typedef {{
+ *     before: BodyBackgroundConfig,
+ *     after: BodyBackgroundConfig,
+ * }} body_background_history_changes
+ *
+ * @typedef {{
+ *     nodeId: import("@html_editor/core/dom_reference_map_plugin").NodeId,
+ *     before: string,
+ *     after: string,
+ * }} body_background_position_history_changes
+ *
+ * @typedef {{ before: ViewsOnSave, after: ViewsOnSave }} views_on_save_history_changes
+ */
+
 export class CustomizeWebsitePlugin extends Plugin {
     static id = "customizeWebsite";
     static dependencies = [
@@ -34,6 +67,7 @@ export class CustomizeWebsitePlugin extends Plugin {
         "websiteBridge",
         "history",
         "builderOverlay",
+        "domReferenceMap",
     ];
     static shared = shared([
         "customizeWebsiteColors",
@@ -42,6 +76,7 @@ export class CustomizeWebsitePlugin extends Plugin {
         "makeSCSSCusto",
         "toggleTemplate",
         "withCustomHistory",
+        "replayBackgroundPosition",
         "populateCache",
         "loadConfigKey",
         "getConfigKey",
@@ -56,6 +91,20 @@ export class CustomizeWebsitePlugin extends Plugin {
 
     /** @type {import("plugins").WebsiteResources} */
     resources = {
+        history_changes_properties: {
+            website_custom_value: beforeAfterHistoryProperty((value, data) =>
+                this.replayCustomValue(data, value)
+            ),
+            body_background: beforeAfterHistoryProperty((value) =>
+                this.dependencies.builderActions
+                    .getAction("toggleBodyBgImage")
+                    .applyConfigWithLoader(value)
+            ),
+            body_background_position: beforeAfterHistoryProperty((value, { nodeId }) =>
+                this.replayBackgroundPosition(nodeId, value)
+            ),
+            views_on_save: beforeAfterHistoryProperty((value) => this.restoreViewsOnSave(value)),
+        },
         builder_actions: {
             CustomizeWebsiteVariableAction,
             CustomizeWebsiteSubVariablesAction,
@@ -349,23 +398,59 @@ export class CustomizeWebsitePlugin extends Plugin {
     }
 
     withCustomHistory(action) {
-        const applyFn = action.apply.bind(action);
+        action.historyApply = action.apply.bind(action);
         action.apply = async (arg) => {
-            const oldValue = action.getValue(arg);
-            const { value } = arg;
-            const blockedApply = (v) => {
-                this.services.ui.block({ delay: 2500 });
-                return applyFn({ ...arg, value: v })
-                    .then(() => {
-                        this.trigger("on_dom_updated_handlers");
-                    })
-                    .finally(() => this.services.ui.unblock());
+            const data = {
+                actionId: action.constructor.id,
+                params: arg.params,
+                loadResult: arg.loadResult,
+                nodeId:
+                    arg.editingElement &&
+                    this.dependencies.domReferenceMap.register(arg.editingElement),
+                before: action.getValue(arg),
+                after: arg.value,
             };
-            await this.dependencies.history.stageCustomOperation({
-                apply: () => blockedApply(value),
-                revert: () => blockedApply(oldValue),
-            });
+            this.dependencies.history.stage("website_custom_value", data, { isApplied: true });
+            await this.replayCustomValue(data, data.after);
         };
+    }
+
+    /**
+     * Replay a recorded builder action with its stored context and value.
+     *
+     * @param {Object} operation
+     * @param {string} operation.actionId
+     * @param {import("@html_builder/core/builder_action").ActionParams} operation.params
+     * @param {import("@html_builder/core/builder_action").LoadResult} [operation.loadResult]
+     * @param {import("@html_editor/core/dom_reference_map_plugin").NodeId} [operation.nodeId]
+     * @param {import("@html_builder/core/builder_action").ActionValue} value
+     * @returns {Promise<void>}
+     */
+    async replayCustomValue({ actionId, params, loadResult, nodeId }, value) {
+        this.services.ui.block({ delay: 2500 });
+        try {
+            await this.dependencies.builderActions.getAction(actionId).historyApply({
+                params,
+                loadResult,
+                value,
+                editingElement: nodeId && this.dependencies.domReferenceMap.getNodeById(nodeId),
+            });
+            this.trigger("on_dom_updated_handlers");
+        } finally {
+            this.services.ui.unblock();
+        }
+    }
+
+    /**
+     * Restore the body background position and clear its temporary inline style.
+     *
+     * @param {import("@html_editor/core/dom_reference_map_plugin").NodeId} nodeId
+     * @param {string} value The CSS background-position value.
+     * @returns {Promise<void>}
+     */
+    async replayBackgroundPosition(nodeId, value) {
+        await this.customizeWebsiteVariables({ "body-image-background-position": value });
+        this.dependencies.domReferenceMap.getNodeById(nodeId).style.backgroundPosition = "";
     }
 
     async loadTemplateKey(key) {
@@ -414,25 +499,44 @@ export class CustomizeWebsitePlugin extends Plugin {
         });
     }
     setViewsOnSave(views, to_enable) {
-        const initialViewsToEnableOnSave = new Set(this.viewsToEnableOnSave);
-        const initialViewsToDisableOnSave = new Set(this.viewsToDisableOnSave);
+        const before = this.getViewsOnSave();
+        const viewsToEnable = new Set(before.enable);
+        const viewsToDisable = new Set(before.disable);
         for (let view of views) {
             const toEnable = view.startsWith("!") ? !to_enable : to_enable;
             view = view.startsWith("!") ? view.substring(1) : view;
             if (toEnable) {
-                this.viewsToEnableOnSave.add(view);
-                this.viewsToDisableOnSave.delete(view);
+                viewsToEnable.add(view);
+                viewsToDisable.delete(view);
             } else {
-                this.viewsToDisableOnSave.add(view);
-                this.viewsToEnableOnSave.delete(view);
+                viewsToDisable.add(view);
+                viewsToEnable.delete(view);
             }
         }
-        return () => {
-            // "Undo" callback
-            this.viewsToEnableOnSave = initialViewsToEnableOnSave;
-            this.viewsToDisableOnSave = initialViewsToDisableOnSave;
-        };
+        const after = { enable: [...viewsToEnable], disable: [...viewsToDisable] };
+        this.dependencies.history.stage("views_on_save", { before, after });
     }
+
+    /**
+     * Snapshot the view keys queued for activation or deactivation on save.
+     *
+     * @returns {{enable: string[], disable: string[]}}
+     */
+    getViewsOnSave() {
+        return { enable: [...this.viewsToEnableOnSave], disable: [...this.viewsToDisableOnSave] };
+    }
+
+    /**
+     * Restore the queued view changes from a history snapshot.
+     *
+     * @param {{enable: string[], disable: string[]}} state
+     * @returns {void}
+     */
+    restoreViewsOnSave({ enable, disable }) {
+        this.viewsToEnableOnSave = new Set(enable);
+        this.viewsToDisableOnSave = new Set(disable);
+    }
+
     isPluginDestroyed() {
         return this.isDestroyed;
     }
@@ -552,10 +656,12 @@ export class ToggleBodyBgImageAction extends BuilderAction {
         };
     }
     async applyConfig(oldConfig, newConfig) {
-        await this.dependencies.history.stageCustomOperation({
-            apply: () => this.applyConfigWithLoader(newConfig),
-            revert: () => this.applyConfigWithLoader(oldConfig),
-        });
+        this.dependencies.history.stage(
+            "body_background",
+            { before: oldConfig, after: newConfig },
+            { isApplied: true }
+        );
+        await this.applyConfigWithLoader(newConfig);
     }
     async apply({ editingElement: el } = {}) {
         await this.dependencies.media.openMediaDialog(
@@ -605,6 +711,7 @@ export class BodyBgPositionOverlayAction extends BuilderAction {
         "backgroundPositionOption",
         "customizeWebsite",
         "history",
+        "domReferenceMap",
     ];
     setup() {
         this.withLoadingEffect = false;
@@ -616,12 +723,6 @@ export class BodyBgPositionOverlayAction extends BuilderAction {
             // Remove inline position used for preview once value is stored in
             // variables.
             editingElement.style.backgroundPosition = "";
-        };
-        const setBackgroundPosition = async (value) => {
-            await this.dependencies.customizeWebsite.customizeWebsiteVariables({
-                "body-image-background-position": value,
-            });
-            clearInlinePosition();
         };
         const bgPosition = await new Promise((resolve) => {
             const removeOverlay = this.services.overlay.add(ImagePositionOverlay, {
@@ -646,10 +747,13 @@ export class BodyBgPositionOverlayAction extends BuilderAction {
                 this.dependencies.customizeWebsite.getWebsiteVariableValue(
                     "body-image-background-position"
                 ) || "";
-            this.dependencies.history.stageCustomOperation({
-                apply: () => setBackgroundPosition(bgPosition),
-                revert: () => setBackgroundPosition(currentPosition),
-            });
+            const nodeId = this.dependencies.domReferenceMap.register(editingElement);
+            this.dependencies.history.stage(
+                "body_background_position",
+                { nodeId, before: currentPosition, after: bgPosition },
+                { isApplied: true }
+            );
+            await this.dependencies.customizeWebsite.replayBackgroundPosition(nodeId, bgPosition);
         } else {
             clearInlinePosition();
         }
@@ -856,13 +960,7 @@ export class PreviewableWebsiteConfigAction extends BuilderAction {
         }
         if (!isPreviewing) {
             const viewsToApply = params["views"] || [];
-            let revert;
-            this.dependencies.history.stageCustomOperation({
-                apply: () => {
-                    revert = this.dependencies.customizeWebsite.setViewsOnSave(viewsToApply, true);
-                },
-                revert: () => revert(),
-            });
+            this.dependencies.customizeWebsite.setViewsOnSave(viewsToApply, true);
         }
     }
     clean({ editingElement: el, isPreviewing, params }) {
@@ -871,13 +969,7 @@ export class PreviewableWebsiteConfigAction extends BuilderAction {
         }
         if (!isPreviewing) {
             const viewsToClean = params["views"] || [];
-            let revert;
-            this.dependencies.history.stageCustomOperation({
-                apply: () => {
-                    revert = this.dependencies.customizeWebsite.setViewsOnSave(viewsToClean, false);
-                },
-                revert: () => revert(),
-            });
+            this.dependencies.customizeWebsite.setViewsOnSave(viewsToClean, false);
         }
     }
 }

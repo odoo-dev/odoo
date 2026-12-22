@@ -1,6 +1,6 @@
 import { Plugin, shared } from "../plugin";
 import { hasTouch } from "@web/core/browser/feature_detection";
-import { withSequence } from "@html_editor/utils/resource";
+import { makeFrozenStringifyableClone, withSequence } from "@html_editor/utils/resource";
 import { _t } from "@web/core/l10n/translation";
 
 /**
@@ -9,40 +9,67 @@ import { _t } from "@web/core/l10n/translation";
  * @property { Function } preview
  * @property { Function } revert
  */
+
 /**
- * @template [T=any]
- * @typedef { Object } CustomOperation<T>
- * @property { () => T } apply
- * @property { () => void } revert
+ * @typedef { import("plugins").HistoryChanges } HistoryChanges
+ * @typedef { import("plugins").HistoryState } HistoryState
+ * @typedef { keyof HistoryChanges } HistoryChangesId
+ * @typedef { keyof HistoryState } HistoryStateId
  */
 
 /**
- * @typedef { string[] } history_commit_data_properties
+ * Changes properties define handlers for history changes data matching their
+ * id. Changes that holds `before` and `after` values can be declared with
+ * { @see beforeAfterHistoryProperty }, which records reverting it as applying
+ * it with these values swapped.
+ *
+ * @template { HistoryChangesId } T
+ * @typedef { Object } HistoryChangesProperty
+ * @property { (data: HistoryChanges[T]) => HistoryChanges[T] | HistoryChanges[T][] | void } apply
+ * @property { (data: HistoryChanges[T]) => HistoryChanges[T] | HistoryChanges[T][] | void } revert
+ * @property { () => HistoryChanges[T][] } [takeSnapshot]
+ */
+
+/**
+ * State properties define handlers for history state data matching their id.
+ *
+ * State data describes a commit rather than a change. It is kept when changes
+ * are discarded, and save points restore it as is.
+ *
+ * @template { HistoryStateId } T
+ * @typedef { Object } HistoryStateProperty
+ * @property { T } id
+ * @property { (value: HistoryState[T]) => void } [apply]
+ * @property { (value: HistoryState[T]) => void } [revert]
+ * @property { () => HistoryState[T] } [takeSnapshot]
+ */
+
+/**
+ * @typedef { number } author_timestamp_history_state When the author started making the staged changes.
+ */
+
+/**
+ * @typedef { { [Id in HistoryChangesId]?: HistoryChangesProperty<Id> }[] } history_changes_properties
+ * @typedef { (HistoryStateId | { [Id in HistoryStateId]: HistoryStateProperty<Id> }[HistoryStateId])[] } history_state_properties
+ *
  * @typedef { ((commit: HistoryCommit, options: { restoreSelection: boolean }) => void)[] } on_apply_history_commit_handlers
- * @typedef { (() => void)[] } on_will_capture_history_changes_handlers
- * @typedef { (() => void)[] } on_history_changes_captured_handlers
  * @typedef { ((commit: HistoryCommit) => void)[] } on_committed_to_history_handlers
- * @typedef { (() => void)[] } on_history_commit_restored_handlers
  * @typedef { ((lastCommitUndone: HistoryCommit<"standard" | "redo"> | undefined) => void)[] } on_history_commit_undone_handlers
  * @typedef { ((lastCommitRedone: HistoryCommit<"undo"> | undefined) => void)[] } on_history_commit_redone_handlers
  * @typedef { (() => void)[] } on_history_rebased_handlers
+ * @typedef { (() => void)[] } on_history_replayed_handlers
  * @typedef { (() => void)[] } on_history_reset_handlers
- * @typedef { (() => void)[] } on_irreversible_history_commit_applied_handlers
- * @typedef { ((stashedCommit: HistoryCommit<"stash">) => void)[] } on_pending_changes_unstashed_handlers
  * @typedef { ((newCommit: HistoryCommit) => void)[] } on_remote_history_commit_applied_handlers
  * @typedef { ((commit: HistoryCommit, options: { restoreFocus: boolean }) => void)[] } on_revert_history_commit_handlers
  * @typedef { ((savePoint: HistoryCommit<"savePoint">) => void)[] } on_savepoint_restored_handlers
- * @typedef { (() => void)[] } on_will_invalidate_pending_changes_handlers
+ * @typedef { ((type: HistoryCommitType) => void)[] } on_will_create_history_commit_handlers
+ * @typedef { (() => void)[] } on_will_discard_staged_changes_handlers
  * @typedef { (() => void)[] } on_will_preview_handlers
- * @typedef { (() => void)[] } on_will_rebase_history_handlers
+ * @typedef { (() => void)[] } on_will_replay_history_handlers
  * @typedef { (() => void)[] } on_will_reset_history_handlers
+ * @typedef { (() => void)[] } on_will_resume_history_recording_handlers
  *
- * @typedef { ((commit: HistoryCommit) => boolean | undefined)[] } has_history_commit_changes_predicates
  * @typedef { ((commit: HistoryCommit) => boolean | undefined)[] } is_history_commit_reversible_predicates
- *
- * @typedef { ((data: HistoryCommitData) => HistoryCommitData)[] } pending_history_commit_data_processors
- * @typedef { ((data: HistoryCommitData<"savePoint">) => HistoryCommitData<"savePoint">)[] } save_point_history_commit_data_processors
- * @typedef { ((data: HistoryCommitData<"standard"> & { authorTimestamp: number }) => HistoryCommitData<"standard">)[] } snapshot_history_commit_data_processors
  */
 
 export const COMMIT_DEBOUNCE_DELAY = 250;
@@ -54,6 +81,33 @@ export const HISTORY_COMMIT_TYPES = /** @type {const} */ ({
     SAVEPOINT: "savePoint",
     STASH: "stash",
 });
+export const HISTORY_REPLAY_DIRECTIONS = /** @type {const} */ ({
+    APPLY: "apply",
+    REVERT: "revert",
+});
+
+/**
+ * Declare a changes property whose data includes `before` and `after` values.
+ * Applying it calls the given callback with the `after` value, and reverting it
+ * applies the data with these values swapped, which is what the history stages.
+ *
+ * @template { unknown } T
+ * @template { { before: T, after: T, ...otherData: any } } U
+ * @param { (value: T, data: U) => void } callback
+ * @returns { { apply: (data: U) => void, revert: (data: U) => U } }
+ */
+export function beforeAfterHistoryProperty(callback) {
+    return {
+        apply: (data) => {
+            callback(data.after, data);
+        },
+        revert: (data) => {
+            const swappedData = { ...data, before: data.after, after: data.before };
+            callback(swappedData.after, swappedData);
+            return swappedData;
+        },
+    };
+}
 
 export class HistoryPlugin extends Plugin {
     static id = "history";
@@ -66,11 +120,16 @@ export class HistoryPlugin extends Plugin {
         "redo",
         "canUndo",
         "canRedo",
-        "stageCustomOperation",
+        "stage",
+        "getStaged",
         "getCommits",
         "reset",
         "createSnapshotCommit",
         "insertRemoteCommit",
+
+        // State
+        "getIsReplaying",
+        "getIsRecording",
 
         // Preview
         "getIsPreviewing",
@@ -118,61 +177,58 @@ export class HistoryPlugin extends Plugin {
             { hotkey: "control+y", commandId: "historyRedo", global: true },
             { hotkey: "control+shift+z", commandId: "historyRedo", global: true },
         ],
-        history_commit_data_properties: [
-            "authorTimestamp",
-            "commitTimestamp",
-            "batchable",
-            "previousCommitId",
-            "relatedCommit",
-        ],
 
         on_editor_started_handlers: () => {
             this.reset();
         },
-        on_will_reset_history_handlers: this.resetAuthorTimestamp.bind(this),
-        on_committed_to_history_handlers: () => {
-            this.resetAuthorTimestamp();
-            this.currentStage = [];
-        },
 
-        // Stage custom operation
+        // Data
 
-        pending_history_commit_data_processors: this.addStagedData.bind(this),
-        save_point_history_commit_data_processors: this.addStagedData.bind(this),
-        // Custom callbacks can depend on attributes restored by the DOM
-        // observer. Make sure to apply/revert them after those.
-        on_apply_history_commit_handlers: withSequence(20, (commit) => {
-            commit.data.custom?.forEach(this.stageCustomOperation.bind(this));
-        }),
-        on_revert_history_commit_handlers: withSequence(20, (commit) => {
-            commit.data.custom?.toReversed().forEach(({ apply, revert }) =>
-                // Redo reverts the undo commit, so record the inverse operation.
-                this.stageCustomOperation({ apply: revert, revert: apply })
-            );
-        }),
-        on_will_invalidate_pending_changes_handlers: () => {
-            this.currentStage.toReversed().forEach(({ revert }) => revert());
-            this.currentStage = [];
-        },
-        on_savepoint_restored_handlers: (savePoint) => {
-            savePoint.data.custom?.forEach(this.stageCustomOperation.bind(this));
-        },
-        has_history_commit_changes_predicates: (commit) => {
-            if (commit.data.custom?.length) {
-                return true;
-            }
+        history_state_properties: {
+            id: "author_timestamp",
+            takeSnapshot: () => this.getStaged("author_timestamp"),
         },
     };
 
     setup() {
-        /** @type { CustomOperation[] } */
-        this.currentStage = [];
-        this.resetAuthorTimestamp();
+        // Initialize the data properties maps and the stage.
+        /** @type {Map<HistoryChangesId, HistoryChangesProperty<HistoryChangesId>>} */
+        this.changesProperties = new Map();
+        /** @type {Map<HistoryStateId, Omit<HistoryStateProperty<HistoryStateId>, "id">>} */
+        this.stateProperties = new Map();
+        const addProperty = (properties, id, handlers) => {
+            if (this.changesProperties.has(id) || this.stateProperties.has(id)) {
+                throw new Error(`Duplicate history data: ${id}`);
+            }
+            properties.set(id, handlers);
+        };
+        for (const properties of this.getResource("history_changes_properties")) {
+            for (const [id, handlers] of Object.entries(properties)) {
+                addProperty(this.changesProperties, id, handlers);
+            }
+        }
+        for (const property of this.getResource("history_state_properties")) {
+            const { id, ...handlers } = typeof property === "string" ? { id: property } : property;
+            addProperty(this.stateProperties, id, handlers);
+        }
+        this.resetStage();
+
         this._onKeyupResetContenteditableNodes = [];
         this.addDomListener(this.document, "beforeinput", this.onDocumentBeforeInput.bind(this));
         this.addDomListener(this.document, "input", this.onDocumentInput.bind(this));
         /** @type { HistoryCommit<"stash">[] } */
         this.currentStash = [];
+
+        /**
+         * Whether the changes being made are staged. State data is staged either way.
+         * @type { boolean }
+         */
+        this.isRecording = true;
+        /**
+         * Whether the history is currently replaying changes.
+         * @type { boolean }
+         */
+        this.isReplaying = false;
     }
 
     /**
@@ -182,6 +238,7 @@ export class HistoryPlugin extends Plugin {
      * @param { HistoryCommit[] } [commits]
      */
     reset(commits) {
+        this.resetStage();
         this.trigger("on_will_reset_history_handlers");
         this.commits = commits || [this.createSnapshotCommit()];
         /** @type {Set<HistoryCommitId>} Commits reverted by undo/redo operations */
@@ -189,12 +246,19 @@ export class HistoryPlugin extends Plugin {
         /** @type {Set<HistoryCommitId>} Commits reverted by restoring to a save point */
         this.discardedCommits = new Set();
         if (commits) {
-            this.rebase(() => {
+            this.withoutRecording(() => {
                 this.editable.replaceChildren();
                 commits.forEach(this.applyCommit.bind(this));
             });
+            this.trigger("on_history_rebased_handlers");
         }
         this.trigger("on_history_reset_handlers");
+    }
+
+    resetStage() {
+        /** @type { Partial<HistoryChanges | HistoryState> } */
+        this.stagedData = {};
+        this.stage("author_timestamp", Date.now());
     }
 
     // ===============
@@ -202,21 +266,19 @@ export class HistoryPlugin extends Plugin {
     // ===============
 
     /**
-     * Create a commit from data and write it to history.
+     * Write a standard commit of the staged data to history.
      *
-     * @param { HistoryCommitData<"standard"> } [initialData = {}]
+     * @param { Partial<HistoryCommitHeaders<"standard">> } [initialHeaders = {}]
      * @returns { HistoryCommit<"standard"> | false }
      */
-    commit(initialData = {}) {
+    commit(initialHeaders = {}) {
         // Set the type of the commit here. That way, the state of undo and redo
         // is truly accessible when executing the `onChange` callback. It is
         // useful for external components if they execute `can(Undo|Redo)`.
-        const data = this.processCommitData({
-            batchable: false, // possibly overridden by `initialData`
-            ...initialData,
-            authorTimestamp: this.authorTimestamp,
+        const commit = this.createCommit(HISTORY_COMMIT_TYPES.STANDARD, {
+            batchable: false, // possibly overridden by `initialHeaders`
+            ...initialHeaders,
         });
-        const commit = new HistoryCommit({ data });
         return this.appendCommit(commit);
     }
 
@@ -236,17 +298,11 @@ export class HistoryPlugin extends Plugin {
 
     /**
      * Gather all staged changes and add them to the stash for later use. Then
-     * trigger `on_will_invalidate_pending_changes_handlers` to allow plugins to
      * discard those changes.
      */
     stash() {
-        const stashCommit = new HistoryCommit({
-            type: HISTORY_COMMIT_TYPES.STASH,
-            /** @type { HistoryCommitData<"stash"> }*/
-            data: this.processCommitData(),
-        });
-        this.currentStash.push(stashCommit);
-        this.trigger("on_will_invalidate_pending_changes_handlers");
+        this.currentStash.push(this.createCommit(HISTORY_COMMIT_TYPES.STASH));
+        this.discard();
     }
 
     /**
@@ -261,23 +317,76 @@ export class HistoryPlugin extends Plugin {
         if (this.currentStash.length > index) {
             const stashedCommit = this.currentStash.splice(index, 1)[0];
             this.applyCommit(stashedCommit);
-            this.trigger("on_pending_changes_unstashed_handlers", stashedCommit);
         }
     }
 
     /**
-     * Apply and stage an operation to be included in the next commit. Its
-     * `apply` callback is immediately called and will be called when applying
-     * the commit, and its `revert` callback will be called when reverting the
-     * commit. The return value of `apply` is returned.
+     * Stage data for a property (by id), to be collected into the next commit:
+     * - state data to set or replace a previously staged state;
+     * - or changes data to apply (unless it already is) then append to
+     *   previously staged changes (unless @see isRecording is falsy).
      *
-     * @template T
-     * @param { CustomOperation<T> } operation
-     * @returns {T}
+     * The data is staged as a frozen copy so that it can't be altered once
+     * staged. It must be stringifyable, as collaboration sends it as JSON.
+     *
+     * @template { HistoryChangesId | HistoryStateId } T
+     * @param {T} id
+     * @param {T extends HistoryChangesId ? HistoryChanges[T] : HistoryState[T & HistoryStateId]} data
+     * @param {{Object}} [options]
+     * @param {boolean} [options.isApplied = false] if true, don't apply the
+     *                  changes (useful if the caller applies the changes to
+     *                  stage itself). Only for changes data.
      */
-    stageCustomOperation({ apply = () => {}, revert = () => {} }) {
-        this.currentStage.push({ apply, revert });
-        return apply();
+    stage(id, data, { isApplied = false } = {}) {
+        const changesProperty = this.changesProperties.get(id);
+        if (changesProperty || this.stateProperties.has(id)) {
+            try {
+                data = makeFrozenStringifyableClone(data);
+            } catch {
+                console.warn(`The data staged for history property ${id} can't be stringified.`);
+            }
+            if (changesProperty) {
+                // Handle a change.
+                if (this.isRecording) {
+                    (this.stagedData[id] ??= []).push(data);
+                }
+                if (!isApplied) {
+                    changesProperty.apply(data);
+                }
+            } else {
+                // Handle a state.
+                this.stagedData[id] = data;
+            }
+        } else {
+            console.warn(`Cannot stage unknown history data: ${id}`);
+        }
+    }
+
+    /**
+     * Return a copy of the staged data for the registered data property matching the given id.
+     *
+     * @template { HistoryChangesId | HistoryStateId } T
+     * @param {T} id
+     * @returns {(T extends HistoryChangesId ? HistoryChanges[T][] : HistoryState[T & HistoryStateId]) | undefined}
+     */
+    getStaged(id) {
+        if (this.changesProperties.has(id)) {
+            return this.stagedData[id] && [...this.stagedData[id]];
+        } else if (this.stateProperties.has(id)) {
+            return this.stagedData[id];
+        } else {
+            console.warn(`Cannot get the data for an unknown history property: ${id}`);
+        }
+    }
+
+    /**
+     * Return whether the given commit has changes.
+     *
+     * @param { HistoryCommit } commit
+     * @returns { boolean }
+     */
+    hasChanges(commit) {
+        return [...this.changesProperties.keys()].some((id) => commit.changes[id]?.length);
     }
 
     /**
@@ -294,64 +403,66 @@ export class HistoryPlugin extends Plugin {
     // ====================
 
     /**
-     * Perform an operation while capturing the changes it causes. Return the
-     * processed changes in the form of commit data.
+     * Call the given operation without staging the changes it causes.
      *
-     * @template { WritableHistoryCommitType } [T="standard"]
-     * @param { Function } operation
-     * @param { HistoryCommitData<T> } [initialData = {}]
-     * @returns { HistoryCommitData<T> }
+     * @param { () => void } operation
      */
-    captureChanges(operation, initialData = {}) {
-        this.trigger("on_will_capture_history_changes_handlers");
-        operation();
-        const data = this.processCommitData(initialData);
-        this.trigger("on_history_changes_captured_handlers");
-        return data;
-    }
-
-    /**
-     * Return a complete `HistoryCommitData` object made of any pending data
-     * in plugins that subscribe to `pending_history_commit_data_processors`, as
-     * well as metadata provided by this plugin.
-     *
-     * @template { WritableHistoryCommitType } [T="standard"]
-     * @param { HistoryCommitData<T> } [data = {}]
-     * @returns { HistoryCommitData<T> }
-     */
-    processCommitData(data = {}) {
-        // Set the timestamp of the commit or keep the timestamp of the commit
-        // it reverts:
-        data.commitTimestamp ??= Date.now();
-        data.authorTimestamp ??= this.authorTimestamp;
-        data.previousCommitId = this.commits?.at(-1)?.id;
-        return this.processThrough("pending_history_commit_data_processors", data);
-    }
-
-    /**
-     * Reset the staged timestamp.
-     */
-    resetAuthorTimestamp() {
-        this.authorTimestamp = Date.now();
-    }
-
-    /**
-     * Add the current staged data to the given data object's `custom` property.
-     *
-     * @param {HistoryCommitData} data
-     * @returns {HistoryCommitData}
-     */
-    addStagedData(data = {}) {
-        if (this.currentStage.length) {
-            data.custom ??= [];
-            data.custom.push(...this.currentStage);
+    withoutRecording(operation) {
+        const wasRecording = this.isRecording;
+        this.isRecording = false;
+        try {
+            operation();
+            if (wasRecording) {
+                this.trigger("on_will_resume_history_recording_handlers");
+            }
+        } finally {
+            this.isRecording = wasRecording;
         }
-        return data;
+    }
+
+    /**
+     * Return whether the changes made now are staged (see
+     * `withoutRecording`).
+     *
+     * @returns { boolean }
+     */
+    getIsRecording() {
+        return this.isRecording;
     }
 
     // =======================
     // Commit creation/writing
     // =======================
+
+    /**
+     * Create a commit of the given type: let plugins stage what they still have
+     * to (see `on_will_create_history_commit_handlers`), then copy the staged
+     * data into the new commit.
+     *
+     * @template { HistoryCommitType } [T="standard"]
+     * @param { T } type The type of the commit or savepoint.
+     * @param { Partial<HistoryCommitHeaders<T>> } [headers = {}]
+     * @returns { HistoryCommit<T> }
+     */
+    createCommit(type, headers = {}) {
+        // Set the timestamp of the commit or keep the timestamp of the commit
+        // it replays:
+        headers.timestamp ??= Date.now();
+        headers.previous_commit_id = this.commits?.at(-1)?.id;
+        const commit = new HistoryCommit({ type, headers });
+        this.trigger("on_will_create_history_commit_handlers", type);
+        for (const id of this.changesProperties.keys()) {
+            if (this.stagedData[id] !== undefined) {
+                commit.changes[id] = [...this.stagedData[id]];
+            }
+        }
+        for (const id of this.stateProperties.keys()) {
+            if (this.stagedData[id] !== undefined) {
+                commit.state[id] = this.stagedData[id];
+            }
+        }
+        return commit;
+    }
 
     /**
      * Record the given commit in the history, if it contains any changes.
@@ -370,10 +481,12 @@ export class HistoryPlugin extends Plugin {
         // this._resetLinkZws();
         // @todo @phoenix sanitize plugin
         // this.sanitize();
-        if (this.checkPredicates("has_history_commit_changes_predicates", commit) ?? false) {
+
+        if (this.hasChanges(commit)) {
             this.commits.push(commit);
             // @todo @phoenix add this in the linkzws plugin.
             // this._setLinkZws();
+            this.resetStage();
             // Notify of changes.
             this.trigger("on_committed_to_history_handlers", commit);
             this.config.onChange?.({ isPreviewing: this.isPreviewing });
@@ -389,39 +502,161 @@ export class HistoryPlugin extends Plugin {
      * @returns { HistoryCommit<"standard"> }
      */
     createSnapshotCommit() {
-        /** @type { HistoryCommitData<"standard"> } */
-        const data = this.processThrough("snapshot_history_commit_data_processors", {
-            authorTimestamp: this.authorTimestamp,
-        });
-        return new HistoryCommit({ id: this.commits?.at(-1)?.id, data });
+        const changes = /** @type { HistoryCommitChanges } */ ({});
+        for (const [id, { takeSnapshot }] of this.changesProperties) {
+            if (takeSnapshot) {
+                changes[id] = takeSnapshot();
+            }
+        }
+        const state = /** @type { HistoryCommitState } */ ({});
+        for (const [id, { takeSnapshot }] of this.stateProperties) {
+            if (takeSnapshot) {
+                state[id] = takeSnapshot();
+            }
+        }
+        return new HistoryCommit({ id: this.commits?.at(-1)?.id, changes, state });
     }
 
     // ===========================
-    // Commit application/reversal
+    // Application/reversal
     // ===========================
 
     /**
-     * Delegate the application of the changes in the given commit to the
-     * plugins that subscribe to `on_apply_history_commit_handlers`.
+     * Apply of revert (depending on the direction argument) the given changes.
+     * If { @see isRecording } is true, stage the data that was applied or
+     * returned by the handler.
+     *
+     * @param { HistoryCommitChanges } changes
+     * @param { typeof HISTORY_REPLAY_DIRECTIONS[keyof typeof HISTORY_REPLAY_DIRECTIONS] } direction
+     */
+    replay(changes, direction) {
+        const isRevert = direction === HISTORY_REPLAY_DIRECTIONS.REVERT;
+        this.trigger("on_will_replay_history_handlers");
+        this.isReplaying = true;
+        try {
+            for (const [id, property] of this.changesProperties) {
+                const dataList = changes[id] ?? [];
+                for (const data of isRevert ? dataList.toReversed() : dataList) {
+                    let appliedData = isRevert ? property.revert(data) : property.apply(data);
+                    if (appliedData instanceof Promise) {
+                        throw new TypeError(
+                            `The \`${direction}\` handler of the history property "${id}" ` +
+                                "must be synchronous, but returned a promise."
+                        );
+                    }
+                    if (this.isRecording) {
+                        if (appliedData === undefined) {
+                            if (isRevert) {
+                                // The data needs to be inverted and it's
+                                // impossible to guess how, so `revert` must
+                                // return the data to stage.
+                                throw new Error(
+                                    `Reverting data of the history property "${id}" can't be recorded: ` +
+                                        "its `revert` handler returned no data to stage."
+                                );
+                            }
+                            // If `apply` didn't return data to stage, stage the
+                            // data that was applied instead.
+                            appliedData = [data];
+                        }
+                        appliedData = Array.isArray(appliedData) ? appliedData : [appliedData];
+                        for (const stagedData of appliedData) {
+                            this.stage(id, stagedData, { isApplied: true });
+                        }
+                    }
+                }
+            }
+        } finally {
+            this.isReplaying = false;
+            this.trigger("on_history_replayed_handlers");
+        }
+    }
+
+    /**
+     * Return true if changes are currently being replayed, false otherwise.
+     * @see replay
+     *
+     * @returns { boolean }
+     */
+    getIsReplaying() {
+        return this.isReplaying;
+    }
+
+    /**
+     * Apply the changes of the given commit, then notify plugins.
      *
      * @param { HistoryCommit } commit
      * @param { Object } [params = {}]
      * @param { boolean } [params.restoreSelection = false]
+     * @param { boolean } [params.applyState = false] true to also call the
+     *        `apply` hooks of the state properties with the commit's state (when
+     *        applying it creates a new commit)
      */
-    applyCommit(commit, { restoreSelection = false } = {}) {
+    applyCommit(commit, { restoreSelection = false, applyState = false } = {}) {
+        this.applyChanges(commit.changes);
         this.trigger("on_apply_history_commit_handlers", commit, { restoreSelection });
+        if (applyState) {
+            for (const [id, { apply }] of this.stateProperties) {
+                if (id in commit.state) {
+                    apply?.(commit.state[id]);
+                }
+            }
+        }
     }
 
     /**
-     * Delegate the reversal of the changes in the given commit to the plugins
-     * that subscribe to `on_revert_history_commit_handlers`.
+     * Revert the changes of the given commit, then notify plugins.
      *
      * @param { HistoryCommit } commit
      * @param { Object } [params = {}]
      * @param { boolean } [params.restoreFocus = true]
+     * @param { boolean } [params.revertState = false] true to also call the
+     *        `revert` hooks of the state properties with the commit's state (when
+     *        reverting it creates a new commit)
      */
-    revertCommit(commit, { restoreFocus = true } = {}) {
+    revertCommit(commit, { restoreFocus = true, revertState = false } = {}) {
+        this.revertChanges(commit.changes);
         this.trigger("on_revert_history_commit_handlers", commit, { restoreFocus });
+        if (revertState) {
+            for (const [id, { revert }] of this.stateProperties) {
+                if (id in commit.state) {
+                    revert?.(commit.state[id]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Apply the given changes.
+     *
+     * @param { HistoryCommitChanges } changes
+     */
+    applyChanges(changes) {
+        this.replay(changes, HISTORY_REPLAY_DIRECTIONS.APPLY);
+    }
+
+    /**
+     * Revert the given changes.
+     *
+     * @param { HistoryCommitChanges } changes
+     */
+    revertChanges(changes) {
+        this.replay(changes, HISTORY_REPLAY_DIRECTIONS.REVERT);
+    }
+
+    /**
+     * Discard the staged changes: notify plugins to stage anything they need
+     * discarded, then revert the changes and clear the stage of changes. State
+     * properties remain staged.
+     */
+    discard() {
+        this.trigger("on_will_discard_staged_changes_handlers");
+        const stagedChanges = /** @type { HistoryCommitChanges } */ ({});
+        for (const id of this.changesProperties.keys()) {
+            stagedChanges[id] = this.stagedData[id];
+            delete this.stagedData[id];
+        }
+        this.withoutRecording(() => this.revertChanges(stagedChanges));
     }
 
     // ============================
@@ -435,7 +670,7 @@ export class HistoryPlugin extends Plugin {
      * @param {T} type
      */
     reverse(type) {
-        this.trigger("on_will_invalidate_pending_changes_handlers");
+        this.discard();
         const commitsToReverse = this.getNextCommitsToReverse(type);
         if (!commitsToReverse.length) {
             return;
@@ -443,14 +678,15 @@ export class HistoryPlugin extends Plugin {
         /** @type { type extends "undo" ? HistoryCommit<"standard" | "redo"> : HistoryCommit<"undo"> } */
         let reversedCommit;
         for (reversedCommit of commitsToReverse) {
-            /** @type { HistoryCommitData<T> } */
-            const commitData = this.captureChanges(() => this.revertCommit(reversedCommit), {
-                batchable: reversedCommit.data.batchable,
-                commitTimestamp: reversedCommit.data.commitTimestamp,
-                relatedCommit: reversedCommit,
-            });
+            this.revertCommit(reversedCommit, { revertState: true });
             this.revertedCommits.add(reversedCommit.id);
-            this.appendCommit(new HistoryCommit({ type, data: commitData }));
+            this.appendCommit(
+                this.createCommit(type, {
+                    batchable: reversedCommit.headers.batchable,
+                    timestamp: reversedCommit.headers.timestamp,
+                    related_commit_id: reversedCommit.id,
+                })
+            );
         }
         this.trigger(
             type === HISTORY_COMMIT_TYPES.UNDO
@@ -556,29 +792,16 @@ export class HistoryPlugin extends Plugin {
     canCommitsBeBatched(index1, index2) {
         const commit1 = this.commits[index1];
         const commit2 = this.commits[index2];
-        if (!commit1.data.batchable || !commit2.data.batchable) {
+        if (!commit1.headers.batchable || !commit2.headers.batchable) {
             return false;
         }
         // Keep only if close enough in time.
         if (
-            Math.abs(commit1.data.commitTimestamp - commit2.data.commitTimestamp) >
-            COMMIT_DEBOUNCE_DELAY
+            Math.abs(commit1.headers.timestamp - commit2.headers.timestamp) > COMMIT_DEBOUNCE_DELAY
         ) {
             return false;
         }
         return true;
-    }
-
-    /**
-     * Perform an operation that has the effect of rebasing the history. Notify
-     * plugins before starting and after completion.
-     *
-     * @param { Function } operation
-     */
-    rebase(operation) {
-        this.trigger("on_will_rebase_history_handlers");
-        operation();
-        this.trigger("on_history_rebased_handlers");
     }
 
     // ===========================
@@ -592,10 +815,10 @@ export class HistoryPlugin extends Plugin {
      * @param { number } index
      */
     insertRemoteCommit(newCommit, index) {
-        this.rebase(() => {
-            // The last commit is an uncommited draft, revert it first.
-            this.stash();
-            const commitsAfterNewCommit = this.commits.slice(index);
+        // The last commit is an uncommited draft, revert it first.
+        this.stash();
+        const commitsAfterNewCommit = this.commits.slice(index);
+        this.withoutRecording(() => {
             for (const commitToRevert of commitsAfterNewCommit.slice().reverse()) {
                 this.revertCommit(commitToRevert);
             }
@@ -605,10 +828,11 @@ export class HistoryPlugin extends Plugin {
             for (const commitToApply of commitsAfterNewCommit) {
                 this.applyCommit(commitToApply);
             }
-            // Reapply the uncommitted draft, since this is not an operation that
-            // should cancel it.
-            this.unstash();
         });
+        // Reapply the uncommitted draft, since this is not an operation that
+        // should cancel it.
+        this.unstash();
+        this.trigger("on_history_rebased_handlers");
     }
 
     /**
@@ -633,65 +857,59 @@ export class HistoryPlugin extends Plugin {
      * @returns { Function }
      */
     makeSavePoint() {
-        const savePoint = new HistoryCommit({
-            type: HISTORY_COMMIT_TYPES.SAVEPOINT,
-            data: this.processThrough("save_point_history_commit_data_processors", {
-                relatedCommit: this.commits.at(-1),
-                hasBeenRestored: false,
-            }),
-        });
+        const savePoint = this.createCommit(HISTORY_COMMIT_TYPES.SAVEPOINT);
+        // The last commit when the savepoint is made, which restoring it goes
+        // back to.
+        const relatedCommitId = this.commits.at(-1).id;
+        let hasBeenRestored = false;
         return () => {
-            if (savePoint.data.hasBeenRestored) {
+            if (hasBeenRestored) {
                 return;
             }
-            this.trigger("on_will_invalidate_pending_changes_handlers");
-            /** @type { HistoryCommit } */
-            const relatedCommit = savePoint.data.relatedCommit;
-            const isLastCommit = relatedCommit === this.commits.at(-1);
-            const index = this.commits.findLastIndex((commit) => commit?.id === relatedCommit.id);
+            this.discard();
+            const isLastCommit = relatedCommitId === this.commits.at(-1).id;
+            const index = this.commits.findLastIndex((commit) => commit?.id === relatedCommitId);
             const commitsToRestore = this.commits.slice(index === -1 ? 1 : index + 1).reverse();
             /** @type { HistoryCommit[] } */
             const irreversibleCommits = [];
-            const restoreData = this.captureChanges(
-                () => {
-                    for (const commitToRestore of commitsToRestore) {
-                        const isReversible = this.isCommitReversible(commitToRestore);
-                        // Savepoint restoration is used for previews so keep
-                        // focus on the external UI (eg, the color picker) while
-                        // reverting the underlying history commit.
-                        this.revertCommit(commitToRestore, {
-                            restoreFocus: false,
-                        });
-                        this.trigger("on_history_commit_restored_handlers");
-                        if (isReversible) {
-                            this.discardedCommits.add(commitToRestore.id);
-                            savePoint.data.lastRevertedChanges = commitToRestore.data;
-                        } else {
-                            irreversibleCommits.unshift(commitToRestore);
-                        }
-                    }
-                    // Re-apply every non reversible commit (typically
-                    // collaborators commits).
-                    for (const irreversibleCommit of irreversibleCommits) {
-                        this.applyCommit(irreversibleCommit, {
-                            restoreSelection: true,
-                        });
-                        this.trigger("on_irreversible_history_commit_applied_handlers");
-                    }
-                },
-                { relatedCommit }
-            );
+            for (const commitToRestore of commitsToRestore) {
+                const isReversible = this.isCommitReversible(commitToRestore);
+                // Savepoint restoration is used for previews so keep focus on
+                // the external UI (eg, the color picker) while reverting the
+                // underlying history commit.
+                this.revertCommit(commitToRestore, {
+                    restoreFocus: false,
+                    revertState: true,
+                });
+                if (isReversible) {
+                    this.discardedCommits.add(commitToRestore.id);
+                } else {
+                    irreversibleCommits.unshift(commitToRestore);
+                }
+            }
+            // Re-apply every non reversible commit (typically collaborators commits).
+            for (const irreversibleCommit of irreversibleCommits) {
+                this.applyCommit(irreversibleCommit, {
+                    restoreSelection: true,
+                    applyState: true,
+                });
+            }
             if (!isLastCommit) {
-                // Register resulting mutations as a new "restore" commit
+                // Register the restoration as a new "restore" commit
                 // (prevent undo).
                 /** @type { HistoryCommit<"restore"> } */
-                const restoreCommit = new HistoryCommit({
-                    type: HISTORY_COMMIT_TYPES.RESTORE,
-                    data: restoreData,
+                const restoreCommit = this.createCommit(HISTORY_COMMIT_TYPES.RESTORE, {
+                    related_commit_id: relatedCommitId,
                 });
                 this.appendCommit(restoreCommit);
             }
-            savePoint.data.hasBeenRestored = true;
+            // Bring back what was staged when the save point was made, which
+            // `discard` reverted so that the restore commit doesn't include it.
+            this.applyChanges(savePoint.changes);
+            for (const id of this.stateProperties.keys()) {
+                this.stage(id, savePoint.state[id]);
+            }
+            hasBeenRestored = true;
             this.trigger("on_savepoint_restored_handlers", savePoint);
         };
     }
@@ -756,6 +974,7 @@ export class HistoryPlugin extends Plugin {
                     revertSavePoint();
                 };
                 this.isPreviewing = true;
+                this.trigger("on_will_preview_handlers");
                 try {
                     await operation(...args);
                 } catch (error) {
@@ -858,34 +1077,28 @@ export class HistoryPlugin extends Plugin {
  * @typedef { Exclude<HistoryCommitType, "savePoint" | "stash"> } WritableHistoryCommitType
  */
 /**
+ * The changes of a commit: the data of its changes properties, which applying
+ * the commit applies.
+ *
+ * @typedef { { [Id in HistoryChangesId]?: HistoryChanges[Id][] } } HistoryCommitChanges
+ */
+/**
+ * Information about a commit..
+ *
  * @template { HistoryCommitType } [T=WritableHistoryCommitType]
- * @typedef { Record<string, any> & {
- *   authorTimestamp?: number,
- *   commitTimestamp?: number,
- *   previousCommitId?: HistoryCommitId,
- *   custom?: CustomOperation,
+ * @typedef { { timestamp?: number, previous_commit_id?: HistoryCommitId,
  * } & (
  *   T extends "savePoint" | "restore" | "stash"
  *     ? {}
  *     : { batchable: boolean }
  * ) & (
- *   T extends "standard" | "stash"
+ *   T extends "standard" | "stash" | "savePoint"
  *     ? {}
- *     : {
- *         relatedCommit: HistoryCommit<(
- *           T extends "undo"
- *             ? "standard" | "redo"
- *             : ( T extends "redo" ? "undo" : WritableHistoryCommitType )
- *         )>
- *       }
- * ) & (
- *   T extends "savePoint"
- *     ? {
- *         hasBeenRestored: boolean,
- *         lastRevertedChanges?: HistoryCommitData<WritableHistoryCommitType>,
- *       }
- *     : {}
- * ) } HistoryCommitData<T>
+ *     : { related_commit_id: HistoryCommitId }
+ * ) } HistoryCommitHeaders<T>
+ */
+/**
+ * @typedef { { [Id in HistoryStateId]?: HistoryState[Id] } } HistoryCommitState
  */
 
 /**
@@ -896,15 +1109,27 @@ export class HistoryCommit {
      * @param { Object } [params = {}]
      * @param { HistoryCommitId } [params.id = this.generateId()]
      * @param { T } [params.type = HISTORY_COMMIT_TYPES.STANDARD]
-     * @param { HistoryCommitData<T> } [params.data = {}]
+     * @param { HistoryCommitHeaders<T> } [params.headers = {}]
+     * @param { HistoryCommitChanges } [params.changes = {}]
+     * @param { HistoryCommitState } [params.state = {}]
      */
-    constructor({ id = this.generateId(), type = HISTORY_COMMIT_TYPES.STANDARD, data = {} } = {}) {
+    constructor({
+        id = this.generateId(),
+        type = HISTORY_COMMIT_TYPES.STANDARD,
+        headers = {},
+        changes = {},
+        state = {},
+    } = {}) {
         /** @type { HistoryCommitId } */
         this.id = id;
         /** @type { T } */
         this.type = type;
-        /** @type { HistoryCommitData<T> } */
-        this.data = data;
+        /** @type { HistoryCommitHeaders<T> } */
+        this.headers = headers;
+        /** @type { HistoryCommitChanges } */
+        this.changes = changes;
+        /** @type { HistoryCommitState } */
+        this.state = state;
     }
 
     /**

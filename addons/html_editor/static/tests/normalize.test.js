@@ -83,7 +83,7 @@ test("should flag mutations from normalization", async () => {
     const expectedM = [];
     const step = (callback, ...newMutations) => {
         callback();
-        domObserverPlugin.flush();
+        domObserverPlugin.stageMutations();
         expectedM.push(...newMutations);
         const mutations = domObserverPlugin.mutations;
         const received = mutations.map(({ type, isAutomatic = false }) => ({ type, isAutomatic }));
@@ -98,6 +98,42 @@ test("should flag mutations from normalization", async () => {
 
     // Checking the result for good measure.
     expect(getContent(el)).toBe('<p class="blue" style="color: blue;">abc[]d</p>');
+});
+
+test("should notify of changes made before normalizing a root outside the editable", async () => {
+    const notified = [];
+    const resources = {
+        on_mutations_staged_handlers: (mutations) => notified.push(...mutations),
+    };
+    const { editor, el } = await setupEditor("<p>a[]</p>", { config: { resources } });
+
+    el.firstChild.setAttribute("title", "b");
+
+    // Like the content of an insertion, normalized before it is inserted (see `dom.insert`).
+    editor.shared.dom.normalize(editor.document.createElement("p"));
+    editor.shared.history.commit();
+
+    expect(notified.map(({ type, attributeName }) => ({ type, attributeName }))).toEqual([
+        { type: "attributes", attributeName: "title" },
+    ]);
+});
+
+test("should notify of changes made before normalizing a root in the editable", async () => {
+    const notified = [];
+    const resources = {
+        on_mutations_staged_handlers: (mutations) => notified.push(...mutations),
+    };
+    const { editor, el } = await setupEditor("<p>a[]</p>", { config: { resources } });
+
+    el.firstChild.setAttribute("title", "b");
+
+    // Like content normalized right after it is inserted.
+    editor.shared.dom.normalize(el.firstChild);
+    editor.shared.history.commit();
+
+    expect(notified.map(({ type, attributeName }) => ({ type, attributeName }))).toEqual([
+        { type: "attributes", attributeName: "title" },
+    ]);
 });
 
 test("should not distribute table color to tds of a nested table", async () => {
