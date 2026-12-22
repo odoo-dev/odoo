@@ -18,7 +18,47 @@ patch(OrderPaymentValidation.prototype, {
             });
             return false;
         }
+        if (isOrderValid) {
+            return await this.checkLotsAvailability();
+        }
         return isOrderValid;
+    },
+
+    async checkLotsAvailability() {
+        const lotLines = this.order.lines.flatMap((line) =>
+            line.pack_lot_ids
+                .filter((packLot) => packLot.lot_name)
+                .map((packLot) => [
+                    line.product_id.id,
+                    packLot.lot_name,
+                    line.product_id.tracking === "serial" ? Math.sign(line.qty) : line.qty,
+                ])
+        );
+        if (!lotLines.length || this.pos.data.network.offline) {
+            return true;
+        }
+        let unavailableLots = [];
+        try {
+            unavailableLots = await this.pos.data.call("pos.order.line", "get_unavailable_lots", [
+                this.pos.config.id,
+                this.order.uuid,
+                lotLines,
+            ]);
+        } catch {
+            // Do not block the sale when the server cannot be reached, it is checked again at sync.
+            return true;
+        }
+        if (unavailableLots.length) {
+            this.pos.dialog.add(AlertDialog, {
+                title: _t("Lot/Serial number already sold"),
+                body: _t(
+                    "The following lot/serial numbers have already been sold from another PoS order and are no longer available: %s. Please select other ones.",
+                    unavailableLots.join(", ")
+                ),
+            });
+            return false;
+        }
+        return true;
     },
 
     shouldAskForPartner() {

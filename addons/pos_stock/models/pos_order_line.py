@@ -1,3 +1,5 @@
+import math
+from collections import defaultdict
 from datetime import UTC
 
 from odoo import Command, api, fields, models
@@ -18,6 +20,10 @@ class PosOrderLine(models.Model):
         self.ensure_one()
         return self.qty
 
+    def _get_qty_per_lot(self):
+        self.ensure_one()
+        return math.copysign(1, self.qty) if self.product_id.tracking == 'serial' else self.qty
+
     def write(self, vals):
         if vals.get('pack_lot_line_ids'):
             for pl in vals.get('pack_lot_ids'):
@@ -30,21 +36,22 @@ class PosOrderLine(models.Model):
     def get_existing_lots(self, company_id, config_id, product_id):
         """
         Return the lots that are still available in the given company.
-        The lot is available if its quantity in the corresponding stock_quant and pos stock location is > 0.
+        The lot is available if its quantity in the corresponding stock_quant and pos stock location is > 0,
+        once the quantities used by PoS orders whose picking is not created yet are deducted.
         """
         self.check_access('read')
         pos_config = self.env['pos.config'].browse(config_id)
         if not pos_config:
             raise UserError(self.env._('No PoS configuration found'))
 
-        src_loc = pos_config.picking_type_id.default_location_src_id
-
+        product = self.env['product.product'].browse(product_id)
+        locations = pos_config.picking_type_id.default_location_src_id.child_internal_location_ids
         domain = [
             '|',
             ('company_id', '=', False),
             ('company_id', '=', company_id),
             ('product_id', '=', product_id),
-            ('location_id', 'in', src_loc.child_internal_location_ids.ids),
+            ('location_id', 'in', locations.ids),
             ('quantity', '>', 0),
             ('lot_id', '!=', False),
         ]
@@ -54,19 +61,86 @@ class PosOrderLine(models.Model):
             groupby=['lot_id'],
             aggregates=['quantity:sum'],
         )
+        pending_qties = self._get_pending_pos_lot_qties(product, locations)
 
         result = []
         has_lot_expiration_date = 'expiration_date' in self.env['stock.lot']._fields
         for lot_recordset, total_quantity in groups:
-            if lot_recordset:
+            available_quantity = total_quantity - pending_qties.get((product, lot_recordset.name), 0)
+            if lot_recordset and product.uom_id.compare(available_quantity, 0) > 0:
                 result.append({
                     'id': lot_recordset.id,
                     'name': lot_recordset.name,
-                    'product_qty': total_quantity,
+                    'product_qty': available_quantity,
                     'expiration_date': lot_recordset.expiration_date if has_lot_expiration_date else False,
                 })
 
         return result
+
+    @api.model
+    def get_unavailable_lots(self, config_id, order_uuid, lot_lines):
+        self.check_access('read')
+        pos_config = self.env['pos.config'].browse(config_id).exists()
+        if not pos_config:
+            raise UserError(self.env._('No PoS configuration found'))
+        requested_qties = defaultdict(float)
+        for product_id, lot_name, qty in lot_lines:
+            requested_qties[self.env['product.product'].browse(product_id), lot_name] += qty
+        excluded_orders = self.env['pos.order'].sudo().search([('uuid', '=', order_uuid)]) if order_uuid else None
+        conflicts = self._get_pos_lot_conflicts(requested_qties, pos_config, excluded_orders)
+        return [lot_name for _product, lot_name in conflicts]
+
+    @api.model
+    def _get_pending_pos_lot_qties(self, products, locations, excluded_orders=None):
+        """Return the lot quantities sold by PoS orders that do not have a picking yet,
+        e.g. when the stock is only updated at the session closing.
+
+        :return: dict {(product.product, lot_name): quantity}
+        """
+        domain = [
+            ('product_id', 'in', products.ids),
+            ('lot_name', '!=', False),
+            ('order_id.state', 'in', ['paid', 'done']),
+            ('order_id.picking_ids', '=', False),
+            ('order_id.session_id.state', '!=', 'closed'),
+            ('order_id.config_id.picking_type_id.default_location_src_id', 'in', locations.ids),
+        ]
+        if excluded_orders:
+            domain.append(('order_id', 'not in', excluded_orders.ids))
+        pending_qties = defaultdict(float)
+        for pack_lot in self.env['pos.pack.operation.lot'].sudo().search(domain):
+            line = pack_lot.pos_order_line_id
+            pending_qties[line.product_id, pack_lot.lot_name] += line._get_qty_per_lot()
+        return pending_qties
+
+    @api.model
+    def _get_pos_lot_conflicts(self, requested_qties, pos_config, excluded_orders=None):
+        """Return the (product.product, lot_name) keys of ``requested_qties`` that are already
+        sold by other PoS orders whose picking is not created yet, with not enough stock left.
+        """
+        products = self.env['product.product'].union(*(product for product, _lot_name in requested_qties))
+        locations = pos_config.picking_type_id.default_location_src_id.child_internal_location_ids
+        pending_qties = self._get_pending_pos_lot_qties(products, locations, excluded_orders)
+        if not pending_qties:
+            return []
+        quant_groups = self.env['stock.quant'].sudo()._read_group(
+            domain=[
+                ('company_id', 'in', [False, pos_config.company_id.id]),
+                ('product_id', 'in', products.ids),
+                ('location_id', 'in', locations.ids),
+                ('lot_id', '!=', False),
+            ],
+            groupby=['product_id', 'lot_id'],
+            aggregates=['quantity:sum'],
+        )
+        on_hand_qties = {(product, lot.name): quantity for product, lot, quantity in quant_groups}
+        conflicts = []
+        for key, requested_qty in requested_qties.items():
+            pending_qty = pending_qties.get(key, 0)
+            product = key[0]
+            if product.uom_id.compare(pending_qty, 0) > 0 and product.uom_id.compare(requested_qty, on_hand_qties.get(key, 0) - pending_qty) > 0:
+                conflicts.append(key)
+        return conflicts
 
     @api.model
     def _load_pos_data_fields(self, config):

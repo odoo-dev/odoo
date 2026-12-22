@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from odoo import api, fields, models
 
 
@@ -108,7 +110,24 @@ class PosOrder(models.Model):
     def _set_product_qty_available(self):
         super()._set_product_qty_available()
         for order in self:
+            order._notify_pending_lot_conflicts()
             order._create_order_picking()
+
+    def _notify_pending_lot_conflicts(self):
+        self.ensure_one()
+        requested_qties = defaultdict(float)
+        for line in self.lines.filtered(lambda l: l.product_id.tracking in ['lot', 'serial']):
+            for pack_lot in line.pack_lot_ids.filtered('lot_name'):
+                requested_qties[line.product_id, pack_lot.lot_name] += line._get_qty_per_lot()
+        if not requested_qties:
+            return
+        conflicts = self.env['pos.order.line']._get_pos_lot_conflicts(requested_qties, self.config_id, self)
+        if conflicts:
+            self.message_post(body=self.env._(
+                "The following lot/serial numbers are also used by other PoS orders whose stock is not moved yet: %(lots)s. "
+                "Please check them before closing the session.",
+                lots=", ".join(f"{product.display_name} ({lot_name})" for product, lot_name in conflicts),
+            ))
 
     @api.model
     def _should_update_quantity_on_product(self):
