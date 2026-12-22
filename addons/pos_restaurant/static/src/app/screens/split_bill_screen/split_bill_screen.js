@@ -1,12 +1,17 @@
-import { Component, onWillDestroy, useProps, proxy, t } from "@odoo/owl";
+import { Component, onWillDestroy, useProps, proxy, signal, t } from "@odoo/owl";
 import { OrderDisplay } from "@point_of_sale/app/components/order_display/order_display";
 import { Orderline } from "@point_of_sale/app/components/orderline/orderline";
 import { PriceFormatter } from "@point_of_sale/app/components/price_formatter/price_formatter";
 import { usePos } from "@point_of_sale/app/hooks/pos_hook";
 import { useRouterParamsChecker } from "@point_of_sale/app/hooks/pos_router_hook";
+import { PartnerList } from "@point_of_sale/app/screens/partner_list/partner_list";
+import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
+import { useDraggable } from "@web/core/utils/draggable";
 import { _t } from "@web/core/l10n/translation";
 import { localeCompare } from "@web/core/l10n/utils";
 import { registry } from "@web/core/registry";
+
+const GUEST_COLOR_COUNT = 11;
 
 export class SplitBillScreen extends Component {
     static template = "pos_restaurant.SplitBillScreen";
@@ -17,14 +22,40 @@ export class SplitBillScreen extends Component {
         orderUuid: t.string(),
     });
 
+    root = signal.ref();
+
     setup() {
         this.pos = usePos();
         this.ui = this.pos.ui;
-        this.qtyTracker = proxy({});
-        this.priceTracker = proxy({});
+        this.guests = proxy([]);
+        this.state = proxy({ activeGuestIndex: 0, dropGuestIndex: null });
         this.isTransferred = false;
 
         useRouterParamsChecker(this.constructor.name);
+        if (this.currentOrder) {
+            this.restoreGuests();
+            this.selectGuest(0);
+        }
+        useDraggable({
+            ref: this.root,
+            elements: ".o_split_draggable",
+            onDragStart: ({ addStyle, element, x, y }) => {
+                if (element.classList.contains("o_split_line_card")) {
+                    const { left, top } = element.getBoundingClientRect();
+                    addStyle(element, {
+                        transform: "scale(0.5) rotate(-2deg)",
+                        "transform-origin": `${x - left}px ${y - top}px`,
+                    });
+                }
+            },
+            onDrag: ({ x, y }) => {
+                this.state.dropGuestIndex = this.getGuestIndexAt(x, y);
+            },
+            onDrop: ({ element, x, y }) => this.onDropLine(element, x, y),
+            onDragEnd: () => {
+                this.state.dropGuestIndex = null;
+            },
+        });
 
         onWillDestroy(() => {
             // Removing on all lines because the current order change during the split
@@ -44,8 +75,250 @@ export class SplitBillScreen extends Component {
         return Object.values(this.priceTracker).reduce((a, b) => a + b, 0);
     }
 
-    getNumberOfProducts() {
-        return Object.values(this.qtyTracker).reduce((a, b) => a + b, 0);
+    getNumberOfProducts(qtyTracker = this.qtyTracker) {
+        return Object.values(qtyTracker).reduce((a, b) => a + b, 0);
+    }
+
+    addGuest(number = Math.max(0, ...this.guests.map((guest) => guest.number)) + 1) {
+        this.guests.push({ number, partnerId: false, qtyTracker: {}, priceTracker: {} });
+        return this.guests.at(-1);
+    }
+
+    restoreGuests() {
+        const order = this.currentOrder;
+        const savedGuests = order.uiState.splitGuests;
+        delete order.uiState.splitGuests;
+        if (savedGuests && this.areSavedGuestsValid(savedGuests)) {
+            for (const { number, partnerId, qtyTracker } of savedGuests) {
+                const guest = this.addGuest(number);
+                guest.partnerId = partnerId;
+                for (const [uuid, qty] of Object.entries(qtyTracker)) {
+                    guest.qtyTracker[uuid] = qty;
+                    guest.priceTracker[uuid] = this.getSplitPrice(this.getLine(uuid), qty);
+                }
+            }
+            return;
+        }
+        this.addGuest();
+        this.addGuest();
+    }
+
+    // The order can be edited between two visits of the screen.
+    areSavedGuestsValid(savedGuests) {
+        const assignedQty = {};
+        for (const { qtyTracker } of savedGuests) {
+            for (const [uuid, qty] of Object.entries(qtyTracker)) {
+                assignedQty[uuid] = (assignedQty[uuid] || 0) + qty;
+            }
+        }
+        return Object.entries(assignedQty).every(([uuid, qty]) => {
+            const line = this.getLine(uuid);
+            return line && qty <= line.getQuantity();
+        });
+    }
+
+    saveOtherGuests(order) {
+        const otherGuests = this.guests.filter(
+            (guest, index) =>
+                index !== this.state.activeGuestIndex &&
+                (this.getNumberOfProducts(guest.qtyTracker) || guest.partnerId)
+        );
+        if (otherGuests.length) {
+            order.uiState.splitGuests = otherGuests.map(({ number, partnerId, qtyTracker }) => ({
+                number,
+                partnerId,
+                qtyTracker: { ...qtyTracker },
+            }));
+        }
+    }
+
+    selectGuest(index) {
+        const guest = this.guests[index];
+        this.state.activeGuestIndex = index;
+        this.qtyTracker = guest.qtyTracker;
+        this.priceTracker = guest.priceTracker;
+        this.refreshLinesQtyStr();
+    }
+
+    getGuestLabel(guest) {
+        return _t("Guest %s", guest.number);
+    }
+
+    getGuestName(guest) {
+        return this.getGuestPartner(guest)?.name || this.getGuestLabel(guest);
+    }
+
+    getGuestInitials(guest) {
+        const words = (this.getGuestPartner(guest)?.name || "").split(/\s+/).filter(Boolean);
+        if (!words.length) {
+            return String(guest.number);
+        }
+        return words
+            .slice(0, 2)
+            .map((word) => word[0].toUpperCase())
+            .join("");
+    }
+
+    getGuestPartner(guest) {
+        return guest.partnerId && this.pos.models["res.partner"].get(guest.partnerId);
+    }
+
+    async selectGuestPartner(index) {
+        const guest = this.guests[index];
+        const partner = await makeAwaitable(this.pos.dialog, PartnerList, {
+            partner: this.getGuestPartner(guest) || null,
+        });
+        if (partner !== undefined) {
+            guest.partnerId = partner?.id || false;
+        }
+    }
+
+    clearGuestPartner(index) {
+        this.guests[index].partnerId = false;
+    }
+
+    applyGuestPartner(order, guest) {
+        const partner = this.getGuestPartner(guest);
+        if (partner) {
+            order.setPartner(partner);
+        }
+    }
+
+    getActiveGuest() {
+        return this.guests[this.state.activeGuestIndex];
+    }
+
+    getGuestColor(guest) {
+        return ((guest.number - 1) % GUEST_COLOR_COUNT) + 1;
+    }
+
+    getGuestTotal(guest) {
+        return Object.values(guest.priceTracker).reduce((a, b) => a + b, 0);
+    }
+
+    getGuestLines(guest) {
+        return this.orderlines.filter(
+            (line) => guest.qtyTracker[line.uuid] > 0 && this.getSplitGroup(line)[0] === line
+        );
+    }
+
+    getLineGuests(line) {
+        return this.guests
+            .filter((guest) => guest.qtyTracker[line.uuid] > 0)
+            .map((guest) => ({ guest, qty: guest.qtyTracker[line.uuid] }));
+    }
+
+    // The draggable hook disables pointer events on the body while dragging, so
+    // the guest under the pointer is found from the card positions.
+    getGuestIndexAt(x, y) {
+        const isUnderPointer = (el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return x >= left && x <= right && y >= top && y <= bottom;
+        };
+        const guestsEl = this.root()?.querySelector(".o_split_guests");
+        if (!guestsEl || !isUnderPointer(guestsEl)) {
+            return null;
+        }
+        const guestEl = [...guestsEl.querySelectorAll(".o_split_guest")].find(isUnderPointer);
+        return guestEl ? Number(guestEl.dataset.guestIndex) : null;
+    }
+
+    getLine(uuid) {
+        return this.currentOrder.lines.find((line) => line.uuid === uuid);
+    }
+
+    // Lines that always go to the same guest together; the first one is shown on the guest.
+    getSplitGroup(line) {
+        return line.getAllLinesInCombo();
+    }
+
+    isSplittableLine(line) {
+        const productId = line.product_id.id;
+        return (
+            productId !== this.pos.config.discount_product_id?.id &&
+            productId !== this.currentOrder.preset_id?.service_fee_product_id?.id
+        );
+    }
+
+    getLineImageUrl(line) {
+        return this.pos.config.show_product_images && line.product_id.product_tmpl_id.getImageUrl();
+    }
+
+    getSplitPrice(line, qty) {
+        return line.qty ? (line.prices.total_included / line.qty) * qty : 0;
+    }
+
+    getUnassignedQty(line) {
+        const assignedQty = this.guests.reduce(
+            (sum, guest) => sum + (guest.qtyTracker[line.uuid] || 0),
+            0
+        );
+        return line.getQuantity() - assignedQty;
+    }
+
+    getAvailableQty(line) {
+        return this.getUnassignedQty(line) + (this.qtyTracker[line.uuid] || 0);
+    }
+
+    getUnassignedTotal() {
+        return this.orderlines
+            .filter((line) => this.isSplittableLine(line))
+            .reduce((sum, line) => sum + this.getSplitPrice(line, this.getUnassignedQty(line)), 0);
+    }
+
+    hasUnassignedLines() {
+        return this.orderlines.some(
+            (line) => this.isSplittableLine(line) && this.getUnassignedQty(line) > 0
+        );
+    }
+
+    hasAssignedLines() {
+        return this.guests.some((guest) => this.getNumberOfProducts(guest.qtyTracker));
+    }
+
+    onDropLine(element, x, y) {
+        const line = this.getLine(element.dataset.lineUuid);
+        if (!line) {
+            return;
+        }
+        const targetIndex = this.getGuestIndexAt(x, y);
+        const { guestIndex } = element.dataset;
+        if (guestIndex === undefined) {
+            if (targetIndex !== null) {
+                this.assignLine(line, targetIndex);
+            }
+        } else if (Number(guestIndex) !== targetIndex) {
+            this.moveLine(line, Number(guestIndex), targetIndex);
+        }
+    }
+
+    assignLine(line, guestIndex) {
+        this.selectGuest(guestIndex);
+        if (this.getUnassignedQty(line) > 0) {
+            this.onClickLine(line);
+        }
+    }
+
+    moveLine(line, fromIndex, toIndex = null) {
+        const fromGuest = this.guests[fromIndex];
+        const toGuest = toIndex === null ? null : this.guests[toIndex];
+        for (const groupLine of this.getSplitGroup(line)) {
+            const uuid = groupLine.uuid;
+            const qty = fromGuest.qtyTracker[uuid];
+            if (!qty) {
+                continue;
+            }
+            delete fromGuest.qtyTracker[uuid];
+            delete fromGuest.priceTracker[uuid];
+            if (toGuest) {
+                toGuest.qtyTracker[uuid] = (toGuest.qtyTracker[uuid] || 0) + qty;
+                toGuest.priceTracker[uuid] = this.getSplitPrice(
+                    groupLine,
+                    toGuest.qtyTracker[uuid]
+                );
+            }
+        }
+        this.refreshLinesQtyStr();
     }
 
     onClickLine(line) {
@@ -54,7 +327,7 @@ export class SplitBillScreen extends Component {
         const rootQty = comboRootLine.getQuantity();
 
         for (const line of lines) {
-            const maxQty = line.getQuantity();
+            const maxQty = this.getAvailableQty(line);
             const uuid = line.uuid;
             const currentQty = this.qtyTracker[uuid] || 0;
 
@@ -69,8 +342,7 @@ export class SplitBillScreen extends Component {
 
                 this.qtyTracker[uuid] = nextQty;
             }
-            this.priceTracker[uuid] =
-                (line.prices.total_included / line.qty) * this.qtyTracker[uuid];
+            this.priceTracker[uuid] = this.getSplitPrice(line, this.qtyTracker[uuid]);
             this.setLineQtyStr(line);
         }
     }
@@ -116,10 +388,18 @@ export class SplitBillScreen extends Component {
 
         if (selectedQty > 0 && selectedQty < totalQty) {
             const originalOrder = this.currentOrder;
+            this.saveOtherGuests(originalOrder);
             await this.createSplittedOrder();
             originalOrder.setScreenData({ name: "SplitBillScreen" });
+        } else {
+            this.applyGuestPartner(this.currentOrder, this.getActiveGuest());
         }
         this.pos.pay();
+    }
+
+    payGuest(index) {
+        this.selectGuest(index);
+        return this.paySplittedOrder();
     }
 
     async transferSplittedOrder(event) {
@@ -156,8 +436,51 @@ export class SplitBillScreen extends Component {
     linkSplitLines(_newLines) {}
 
     async createSplittedOrder() {
-        const curOrderUuid = this.currentOrder.uuid;
-        const originalOrder = this.pos.models["pos.order"].find((o) => o.uuid === curOrderUuid);
+        const originalOrder = this.currentOrder;
+        const { newOrder, prepLinePairs } = await this._splitLinesToNewOrder(
+            originalOrder,
+            this.qtyTracker
+        );
+        this.applyGuestPartner(newOrder, this.getActiveGuest());
+        await this.pos.syncAllOrders({ orders: [originalOrder, newOrder] });
+        await this.pos.onPrepLinesSynced(prepLinePairs);
+        this._openSplitOrder(originalOrder, newOrder);
+        return newOrder;
+    }
+
+    // The last guest keeps the original order when nothing is left on it.
+    async splitByGuests() {
+        const originalOrder = this.currentOrder;
+        const guests = this.guests.filter((guest) => this.getNumberOfProducts(guest.qtyTracker));
+        if (guests.length && !this.hasUnassignedLines()) {
+            this.applyGuestPartner(originalOrder, guests.pop());
+        }
+        if (!guests.length) {
+            this.back();
+            return;
+        }
+        const newOrders = [];
+        const prepLinePairs = [];
+        for (const guest of guests) {
+            const split = await this._splitLinesToNewOrder(originalOrder, guest.qtyTracker);
+            this.applyGuestPartner(split.newOrder, guest);
+            newOrders.push(split.newOrder);
+            prepLinePairs.push(...split.prepLinePairs);
+        }
+        await this.pos.syncAllOrders({ orders: [originalOrder, ...newOrders] });
+        await this.pos.onPrepLinesSynced(prepLinePairs);
+        this._openSplitOrder(originalOrder, newOrders[0]);
+    }
+
+    _openSplitOrder(originalOrder, newOrder) {
+        originalOrder.setScreenData({ name: "ProductScreen" });
+        this.pos.selectedOrderUuid = null;
+        this.pos.setOrder(newOrder);
+        this.back();
+    }
+
+    async _splitLinesToNewOrder(originalOrder, qtyTracker) {
+        const curOrderUuid = originalOrder.uuid;
         const originalOrderName = this._getOrderName(originalOrder);
         const newOrderName = this._getSplitOrderName(originalOrderName);
 
@@ -183,7 +506,7 @@ export class SplitBillScreen extends Component {
         const newCourses = new Map();
         const prepLinePairs = [];
         for (const line of originalOrder.lines) {
-            if (this.qtyTracker[line.uuid]) {
+            if (qtyTracker[line.uuid]) {
                 let newCourse;
                 if (line.course_id) {
                     // Create courses in the new order
@@ -209,7 +532,7 @@ export class SplitBillScreen extends Component {
                 const newLine = this.pos.models["pos.order.line"].create(
                     {
                         ...data,
-                        qty: this.qtyTracker[line.uuid],
+                        qty: qtyTracker[line.uuid],
                         order_id: newOrder.id,
                         course_id: newCourse?.id,
                     },
@@ -230,15 +553,15 @@ export class SplitBillScreen extends Component {
                     newLine.combo_parent_id = comboMap.get(line.uuid);
                 }
 
-                if (line.getQuantity() === this.qtyTracker[line.uuid]) {
+                if (line.getQuantity() === qtyTracker[line.uuid]) {
                     lineToDel.push(line);
                 } else {
-                    const newQty = line.getQuantity() - this.qtyTracker[line.uuid];
+                    const newQty = line.getQuantity() - qtyTracker[line.uuid];
                     line.update({ qty: newQty });
                 }
                 if (prepOrder) {
                     const prepLines = line.prep_line_ids;
-                    let toTransfer = this.qtyTracker[line.uuid];
+                    let toTransfer = qtyTracker[line.uuid];
                     for (const prepLine of prepLines) {
                         const preparedQty = prepLine.quantity - prepLine.cancelled;
                         const transferredQty = Math.min(preparedQty, toTransfer);
@@ -269,13 +592,7 @@ export class SplitBillScreen extends Component {
         await this.handleDiscountLines(originalOrder, newOrder);
         await this.handleServiceFeeLines(originalOrder, newOrder);
         originalOrder.setCustomerCount(originalOrder.getCustomerCount() - 1);
-        await this.pos.syncAllOrders({ orders: [originalOrder, newOrder] });
-        await this.pos.onPrepLinesSynced(prepLinePairs);
-        originalOrder.setScreenData({ name: "ProductScreen" });
-        this.pos.selectedOrderUuid = null;
-        this.pos.setOrder(newOrder);
-        this.back();
-        return newOrder;
+        return { newOrder, prepLinePairs };
     }
 
     setLineQtyStr(line) {
@@ -283,20 +600,20 @@ export class SplitBillScreen extends Component {
         line.uiState.splitQty = `${splitQty} / ${line.getQuantityStr().unitPart}`;
     }
 
+    refreshLinesQtyStr() {
+        for (const line of this.orderlines) {
+            if (line.uuid in this.qtyTracker) {
+                this.setLineQtyStr(line);
+            } else {
+                line.uiState.splitQty = false;
+            }
+        }
+    }
+
     back() {
         this.pos.navigate("ProductScreen", {
             orderUuid: this.pos.selectedOrderUuid,
         });
-    }
-    adjustFontSize(amount) {
-        const length = amount.toString().length;
-        if (length > 11) {
-            return "6vw";
-        } else if (length > 9) {
-            return "8vw";
-        } else {
-            return "10vw";
-        }
     }
 }
 

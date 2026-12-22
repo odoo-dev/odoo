@@ -2,7 +2,7 @@
 <templates id="template" xml:space="preserve">
 
     <t t-name="pos_restaurant.SplitBillScreen">
-        <div class="splitbill-screen screen h-100">
+        <div t-ref="this.root" class="splitbill-screen screen h-100">
             <div class="contents d-flex flex-column flex-nowrap h-100 my-0 mx-auto">
                 <div class="top-content d-flex align-items-center p-2 border-bottom text-center bg-view position-relative">
                     <button class="button back back-button btn btn-secondary lh-lg" t-on-click="this.back">
@@ -14,54 +14,151 @@
                 </div>
 
                 <div class="main d-flex flex-column flex-lg-row flex-grow-1 overflow-hidden">
-                    <div class="flex-grow-1 w-100 w-lg-50 border-end border-bottom bg-view overflow-auto" t-att-style="!this.ui.isSmall() ? 'font-size: x-large;' : ''">
-                        <OrderDisplay mode="'receipt'" order="this.currentOrder" t-slot-scope="scope">
-                            <t t-set="line" t-value="scope.line" />
-                             <Orderline line="line"
-                                mode="'split'"
-                                t-if="line.product_id.id != this.pos.config?.discount_product_id?.id and line.product_id.id != this.currentOrder.preset_id?.service_fee_product_id?.id"
-                                t-on-click="() => this.onClickLine(line)"
-                                class="{'selected active': this.qtyTracker[line.uuid] and this.qtyTracker[line.uuid] !== 0}" />
-                        </OrderDisplay>
+                    <div class="d-flex flex-column flex-grow-1 w-100 w-lg-50 border-end border-bottom bg-view overflow-hidden">
+                        <div class="o_split_hint d-flex align-items-center gap-2 px-3 py-2 border-bottom text-muted">
+                            <i class="oi" data-icon="drag_indicator" aria-hidden="true"/>
+                            <span>Drag items onto a guest, or tap them to add them to the selected guest.</span>
+                        </div>
+                        <div class="o_split_lines d-flex flex-column flex-grow-1 overflow-hidden">
+                            <OrderDisplay mode="'receipt'" order="this.currentOrder" t-slot-scope="scope">
+                                <t t-set="line" t-value="scope.line" />
+                                <div t-if="this.isSplittableLine(line) and !line.combo_parent_id"
+                                    class="o_split_draggable o_split_line_card card position-relative overflow-hidden cursor-pointer"
+                                    t-att-class="{'o_split_line_selected border-primary': this.qtyTracker[line.uuid], 'opacity-50': !this.qtyTracker[line.uuid] and this.getUnassignedQty(line) &lt;= 0}"
+                                    t-att-data-line-uuid="line.uuid"
+                                    t-on-click="() => this.onClickLine(line)">
+                                    <t t-set="imageUrl" t-value="this.getLineImageUrl(line)" />
+                                    <div t-if="imageUrl" class="ratio ratio-4x3">
+                                        <img class="w-100 object-fit-cover bg-200 pe-none" t-att-src="imageUrl" t-att-alt="line.getFullProductName()" draggable="false" />
+                                    </div>
+                                    <Orderline line="line"
+                                        mode="'split'"
+                                        class="{'selected active': this.qtyTracker[line.uuid] and this.qtyTracker[line.uuid] !== 0}" />
+                                    <t t-foreach="line.getAllLinesInCombo().slice(1)" t-as="comboLine" t-key="comboLine.uuid">
+                                        <Orderline line="comboLine"
+                                            mode="'split'"
+                                            class="{'selected active': this.qtyTracker[comboLine.uuid] and this.qtyTracker[comboLine.uuid] !== 0}" />
+                                    </t>
+                                    <t t-set="lineGuests" t-value="this.getLineGuests(line)" />
+                                    <t t-set="remainingQty" t-value="this.getUnassignedQty(line)" />
+                                    <div t-if="lineGuests.length or remainingQty &gt; 0" class="d-flex align-items-end gap-1 px-2 pb-2 mt-auto">
+                                        <div class="d-flex flex-wrap gap-1 flex-grow-1 overflow-hidden">
+                                            <span t-foreach="lineGuests" t-as="entry" t-key="entry.guest.number"
+                                                class="o_split_guest_color o_split_line_guest badge rounded-pill text-truncate"
+                                                t-attf-class="o_tag_color_{{this.getGuestColor(entry.guest)}}">
+                                                <t t-out="this.getGuestName(entry.guest)" /> × <t t-out="entry.qty" />
+                                            </span>
+                                        </div>
+                                        <span t-if="remainingQty &gt; 0"
+                                            class="o_split_line_remaining flex-shrink-0 px-2 rounded bg-black text-white fs-5 fw-bolder"
+                                            title="Left to assign"
+                                            t-out="remainingQty" />
+                                    </div>
+                                </div>
+                            </OrderDisplay>
+                        </div>
                     </div>
-                    <div class="controls d-flex flex-column flex-nowrap w-100 w-lg-50 p-1">
-                        <div class="order-info m-auto py-3 py-lg-4 rounded-3 text-center">
-                            <div class="d-flex flex-row justify-content-center align-items-baseline border-bottom">
-                                <t t-set="price" t-value="this.pos.formatCurrency(this.newOrderPrice)" />
-                                <span class="subtotal text-dark fw-bold"
-                                    t-att-style="'font-size:' + this.adjustFontSize(price)"
-                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-1' : '' }}">
-                                    <PriceFormatter price="price" />
-                                </span>
-                                <span class="text-dark text-start ms-2"
-                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-6' : 'fs-2' }}">
-                                    / <PriceFormatter price="this.pos.formatCurrency(this.currentOrder.priceIncl)" />
-                                </span>
-                            </div>
-                            <div class="text-dark mt-2"
-                                t-attf-class="{{ this.ui.isSmall() ? 'fs-4' : 'fs-2' }}"><t t-out="this.getNumberOfProducts()" /> product(s) selected</div>
-                            <t t-set="discountPc" t-value="this.currentOrder.globalDiscountPc" />
-                            <div t-if="discountPc.value" class="discount text-dark"
-                                t-attf-class="{{ this.ui.isSmall() ? 'fs-6' : 'fs-2' }}">
-                                With <t t-out="discountPc.type === 'percent' ? `${discountPc.value}%` : this.pos.formatCurrency(discountPc.value)" /> discount
+                    <div class="controls d-flex flex-column flex-nowrap w-100 w-lg-50 p-3 gap-3 overflow-hidden">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <span class="fs-3 fw-bold">Guests</span>
+                            <button class="o_split_add_guest btn btn-outline-primary" t-on-click="() => this.addGuest()">
+                                <i class="oi me-1" data-icon="person_add" aria-hidden="true" />Add Guest
+                            </button>
+                        </div>
+
+                        <div class="o_split_guests flex-grow-1 overflow-auto">
+                            <div t-foreach="this.guests" t-as="guest" t-key="guest.number"
+                                class="o_split_guest card cursor-pointer"
+                                t-att-class="{'o_split_guest_active border-primary shadow': guest_index === this.state.activeGuestIndex, 'o_split_guest_drop': guest_index === this.state.dropGuestIndex}"
+                                t-att-data-guest-index="guest_index"
+                                t-on-click="() => this.selectGuest(guest_index)">
+                                <t t-set="partner" t-value="this.getGuestPartner(guest)" />
+                                <t t-set="guestTotal" t-value="this.pos.formatCurrency(this.getGuestTotal(guest))" />
+                                <t t-set="guestLines" t-value="this.getGuestLines(guest)" />
+                                <div class="card-body d-flex flex-column gap-2 p-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button class="o_split_guest_avatar o_split_guest_color btn rounded-circle position-relative p-0 d-flex flex-shrink-0 align-items-center justify-content-center fw-bold fs-4"
+                                            t-attf-class="o_tag_color_{{this.getGuestColor(guest)}}"
+                                            title="Select a customer" aria-label="Select a customer"
+                                            t-on-click.stop="() => this.selectGuestPartner(guest_index)">
+                                            <t t-out="this.getGuestInitials(guest)" />
+                                            <span class="o_split_guest_avatar_badge position-absolute bottom-0 end-0 rounded-circle bg-view border d-flex align-items-center justify-content-center">
+                                                <i class="oi" t-att-data-icon="partner ? 'edit' : 'person_add'" aria-hidden="true" />
+                                            </span>
+                                        </button>
+                                        <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+                                            <span class="fw-bold fs-5 text-truncate" t-out="this.getGuestName(guest)" />
+                                            <span t-if="partner" class="d-flex align-items-center gap-1 text-muted">
+                                                <t t-out="this.getGuestLabel(guest)" />
+                                                <button class="btn btn-link p-0 lh-1 text-reset" title="Remove customer" aria-label="Remove customer"
+                                                    t-on-click.stop="() => this.clearGuestPartner(guest_index)">
+                                                    <i class="oi" data-icon="close_small" aria-hidden="true" />
+                                                </button>
+                                            </span>
+                                            <button t-else="" class="btn btn-link p-0 text-start text-decoration-none"
+                                                t-on-click.stop="() => this.selectGuestPartner(guest_index)">
+                                                Select a customer
+                                            </button>
+                                        </div>
+                                        <span class="o_split_guest_total fs-3 fw-bold text-nowrap" t-out="guestTotal" />
+                                    </div>
+                                    <div class="o_split_guest_items d-flex flex-wrap align-content-start gap-1 rounded-3 p-2 flex-grow-1">
+                                        <span t-foreach="guestLines" t-as="line" t-key="line.uuid"
+                                            class="o_split_draggable o_split_guest_item badge rounded-pill text-bg-light border d-inline-flex align-items-center gap-1 fs-6 fw-normal py-2 px-3"
+                                            t-att-data-line-uuid="line.uuid"
+                                            t-att-data-guest-index="guest_index">
+                                            <span class="fw-bold" t-out="guest.qtyTracker[line.uuid]" /> × <span class="text-truncate" t-out="line.getFullProductName()" />
+                                            <button class="btn btn-link p-0 lh-1 text-reset" title="Remove" aria-label="Remove"
+                                                t-on-click.stop="() => this.moveLine(line, guest_index)">
+                                                <i class="oi" data-icon="close_small" aria-hidden="true" />
+                                            </button>
+                                        </span>
+                                        <span t-if="!guestLines.length" class="m-auto text-muted">Drag items here</span>
+                                    </div>
+                                    <button class="o_split_guest_pay btn btn-primary w-100"
+                                        t-att-disabled="!guestLines.length"
+                                        t-on-click.stop="() => this.payGuest(guest_index)">
+                                        Pay <t t-out="guestTotal" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="pay-button w-100 w-lg-100 mt-2">
+                        <div class="order-info d-flex flex-wrap align-items-baseline justify-content-between gap-2 border-top pt-3">
+                            <div class="d-flex align-items-baseline gap-2">
+                                <span class="text-muted fs-4" t-out="this.getGuestName(this.getActiveGuest())" />
+                                <span class="subtotal text-dark fw-bold fs-2">
+                                    <PriceFormatter price="this.pos.formatCurrency(this.newOrderPrice)" />
+                                </span>
+                                <span class="text-dark fs-4">
+                                    / <PriceFormatter price="this.pos.formatCurrency(this.currentOrder.priceIncl)" />
+                                </span>
+                            </div>
+                            <div class="d-flex flex-column align-items-end text-muted fs-5">
+                                <span><t t-out="this.getNumberOfProducts()" /> product(s) selected</span>
+                                <span><t t-out="this.pos.formatCurrency(this.getUnassignedTotal())" /> left to assign</span>
+                                <t t-set="discountPc" t-value="this.currentOrder.globalDiscountPc" />
+                                <span t-if="discountPc.value" class="discount text-dark">
+                                    With <t t-out="discountPc.type === 'percent' ? `${discountPc.value}%` : this.pos.formatCurrency(discountPc.value)" /> discount
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="pay-button w-100">
                             <button class="btn btn-lg btn-primary w-100 pay-split-order"
-                                t-attf-class="{{ this.ui.isSmall() ? 'fs-4 py-2' : 'fs-1 py-4' }}"
+                                t-attf-class="{{ this.ui.isSmall() ? 'fs-4 py-2' : 'fs-3 py-3' }}"
                                 t-on-click="this.paySplittedOrder">
                                 Payment
                             </button>
                             <div class="d-flex gap-2 w-100 mt-2">
                                 <button class="btn btn-lg btn-secondary w-100 split-order-button"
-                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-5 py-2' : 'fs-1 py-4' }}"
-                                    t-att-disabled="!this.getNumberOfProducts()"
-                                    t-on-click="this.createSplittedOrder">
+                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-5 py-2' : 'fs-4 py-3' }}"
+                                    t-att-disabled="!this.hasAssignedLines()"
+                                    t-on-click="this.splitByGuests">
                                     Split Order
                                 </button>
                                 <button class="btn btn-lg btn-secondary w-100 transfer-split-order"
-                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-5 py-2' : 'fs-1 py-4' }}"
+                                    t-attf-class="{{ this.ui.isSmall() ? 'fs-5 py-2' : 'fs-4 py-3' }}"
                                     t-att-disabled="this.pos.disableForSelfOrder"
                                     t-on-click="this.transferSplittedOrder">
                                     Transfer

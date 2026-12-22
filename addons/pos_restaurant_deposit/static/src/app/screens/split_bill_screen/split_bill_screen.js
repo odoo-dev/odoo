@@ -4,7 +4,16 @@ import { SplitBillScreen } from "@pos_restaurant/app/screens/split_bill_screen/s
 patch(SplitBillScreen.prototype, {
     setup() {
         super.setup(...arguments);
-        this.depositLineUuids = new Set();
+        this.depositLineUuids = new Set(
+            this.currentOrder?.lines
+                .filter((line) => line.deposit_main_line_id)
+                .map((line) => line.uuid)
+        );
+    },
+
+    getSplitGroup(line) {
+        const productLines = super.getSplitGroup(line.deposit_main_line_id || line);
+        return [...productLines, ...productLines.flatMap((l) => l.deposit_line_ids)];
     },
 
     onClickLine(line) {
@@ -22,11 +31,11 @@ patch(SplitBillScreen.prototype, {
         }
     },
 
-    getNumberOfProducts() {
+    getNumberOfProducts(qtyTracker = this.qtyTracker) {
         // Deposit lines can be deleted while splitting, so they are tracked by uuid.
         return [...this.depositLineUuids].reduce(
-            (count, uuid) => count - (this.qtyTracker[uuid] || 0),
-            super.getNumberOfProducts()
+            (count, uuid) => count - (qtyTracker[uuid] || 0),
+            super.getNumberOfProducts(qtyTracker)
         );
     },
 

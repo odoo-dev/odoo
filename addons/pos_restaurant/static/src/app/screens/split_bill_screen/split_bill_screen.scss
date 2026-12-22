@@ -1,0 +1,91 @@
+.splitbill-screen {
+    .o_split_draggable {
+        cursor: grab;
+
+        &.o_dragged {
+            cursor: grabbing;
+            background-color: var(--bs-body-bg);
+            border-radius: var(--bs-border-radius-lg);
+            box-shadow: var(--bs-box-shadow-lg);
+        }
+    }
+
+    .o_split_lines .order-container {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+        align-content: start;
+        gap: 0.75rem;
+        padding: 0.75rem;
+
+        > :not(.o_split_line_card) {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .o_split_line_card {
+        border-width: 2px;
+
+        &.o_split_line_selected {
+            background-color: var(--bs-primary-bg-subtle);
+        }
+
+        .orderline {
+            background-color: transparent;
+
+            .qty {
+                flex-shrink: 0;
+                white-space: nowrap;
+            }
+        }
+    }
+
+    .o_split_guests {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+        align-content: start;
+        gap: 1rem;
+    }
+
+    .o_split_guest {
+        border-width: 2px;
+        transition: border-color 0.15s, background-color 0.15s, transform 0.15s;
+
+        &.o_split_guest_drop {
+            border-style: dashed;
+            border-color: var(--bs-primary);
+            background-color: var(--bs-primary-bg-subtle);
+            transform: scale(1.02);
+        }
+    }
+
+    .o_split_guest_items {
+        min-height: 4.5rem;
+        border: 1px dashed var(--bs-border-color);
+        background-color: var(--bs-tertiary-bg);
+    }
+
+    .o_split_guest_item {
+        max-width: 100%;
+    }
+
+    .o_split_guest_avatar {
+        width: 3.5rem;
+        height: 3.5rem;
+    }
+
+    .o_split_guest_avatar_badge {
+        width: 1.4rem;
+        height: 1.4rem;
+        font-size: 0.9rem;
+    }
+
+    .o_split_guest_color {
+        background-color: var(--o-colorlist-bg-subtle, var(--bs-secondary-bg));
+        border: 1px solid var(--o-colorlist-border, var(--bs-border-color));
+        color: var(--o-colorlist-text-emphasis, var(--bs-body-color));
+    }
+
+    .o_split_line_guest {
+        max-width: 12rem;
+    }
+}
