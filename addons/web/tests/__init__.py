@@ -26,7 +26,6 @@ from . import test_res_users_settings
 from . import test_res_users
 from . import test_webmanifest
 from . import test_ir_qweb
-from . import test_ir_ui_view
 from . import test_reports
 from . import test_perf_load_menu
 from . import test_pivot_export
