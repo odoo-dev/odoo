@@ -144,7 +144,7 @@ class L10n_Kr_EdiDocument(models.Model):
                 company,
                 'CASHBILL',
                 'GetCashBillsPrintURL',
-                UserID=company.sudo().l10n_kr_edi_barobill_id,
+                UserID=company._l10n_kr_edi_get_barobill_id(),
                 MgtKeyList={'string': mgt_nums},
             )
         else:
@@ -153,7 +153,7 @@ class L10n_Kr_EdiDocument(models.Model):
                 'TI',
                 'GetTaxInvoicesPrintURL',
                 MgtKeyList={'string': mgt_nums},
-                ID=company.sudo().l10n_kr_edi_barobill_id,
+                ID=company._l10n_kr_edi_get_barobill_id(),
             )
         if error:
             raise UserError(error)
@@ -190,7 +190,7 @@ class L10n_Kr_EdiDocument(models.Model):
                 company,
                 'CASHBILL',
                 'GetCashBillStates',
-                UserID=company.sudo().l10n_kr_edi_barobill_id,
+                UserID=company._l10n_kr_edi_get_barobill_id(),
                 MgtKeyList={'string': mgt_nums},
             )
         else:
@@ -379,7 +379,7 @@ class L10n_Kr_EdiDocument(models.Model):
             move.company_id,
             'CASHBILL',
             operation,
-            UserID=move.company_id.sudo().l10n_kr_edi_barobill_id,
+            UserID=move.company_id._l10n_kr_edi_get_barobill_id(),
             SMSSendYN=False,
             MailTitle='',
             **values,
@@ -485,7 +485,7 @@ class L10n_Kr_EdiDocument(models.Model):
         invoicer = self._prepare_party_values(company_partner, company_partner)
         invoicer.update({
             'MgtNum': mgt_num,
-            'ContactID': move.company_id.sudo().l10n_kr_edi_barobill_id or '',
+            'ContactID': move.company_id._l10n_kr_edi_get_barobill_id(),
             'ContactName': (move.invoice_user_id or self.env.user).name,
         })
         invoicee = self._prepare_party_values(move.commercial_partner_id, move.partner_id)
@@ -651,7 +651,7 @@ class L10n_Kr_EdiDocument(models.Model):
             'MgtKey': mgt_num,
             'NTSConfirmNum': '',
             'FranchiseCorpNum': franchise['CorpNum'],
-            'FranchiseMemberID': move.company_id.sudo().l10n_kr_edi_barobill_id or '',
+            'FranchiseMemberID': move.company_id._l10n_kr_edi_get_barobill_id(),
             'FranchiseCorpName': franchise['CorpName'],
             'FranchiseCEOName': franchise['CEOName'],
             'FranchiseAddr': franchise['Addr'],

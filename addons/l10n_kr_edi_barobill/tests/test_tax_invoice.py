@@ -334,6 +334,20 @@ class TestL10nKrEdiTaxInvoice(TestL10nKrEdiCommon):
             'ID': 'barobill_user',
         })])
 
+    def test_print_tax_invoice_with_user_barobill_id(self):
+        invoice = self._create_invoice_one_line(product_id=self.product_a, quantity=2, post=True)
+        self._create_kr_document(invoice)
+        other_company = self.env['res.company'].create({'name': "Other Company"})
+        self.env.user.with_company(other_company).l10n_kr_edi_barobill_id = 'other_company_user'
+        print_url = 'https://testws.baroservice.com/print/tax_invoices'
+
+        with self._patch_barobill({'GetTaxInvoicesPrintURL': print_url}) as calls:
+            invoice.action_l10n_kr_edi_print('tax_invoice')
+            self.env.user.with_company(self.company).l10n_kr_edi_barobill_id = 'own_user'
+            invoice.action_l10n_kr_edi_print('tax_invoice')
+
+        self.assertEqual([kwargs['ID'] for _operation, kwargs in calls], ['barobill_user', 'own_user'])
+
     def test_print_errors(self):
         invoice = self._create_invoice_one_line(product_id=self.product_a, quantity=2, post=True)
         unissued_invoice = self._create_invoice_one_line(product_id=self.product_a, quantity=2, post=True)

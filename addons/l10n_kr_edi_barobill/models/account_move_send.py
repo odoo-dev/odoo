@@ -10,15 +10,12 @@ class AccountMoveSend(models.AbstractModel):
 
     @api.model
     def _is_kr_edi_sendable(self, move):
-        company = move.company_id.sudo()
         return (
-            move.country_code == 'KR'
+            move.company_id._l10n_kr_edi_is_activated()
             and move.move_type in ('out_invoice', 'out_refund')
             and move.state == 'posted'
             and move.l10n_kr_edi_status not in L10N_KR_EDI_ACTIVE_STATES
             and (move.l10n_kr_edi_status or not move.l10n_kr_edocument_number)
-            and company.l10n_kr_edi_barobill_id
-            and company.l10n_kr_edi_certificate_key
         )
 
     @api.model
