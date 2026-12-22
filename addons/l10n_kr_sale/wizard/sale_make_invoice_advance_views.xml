@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_sale_advance_payment_inv" model="ir.ui.view">
+        <field name="name">sale.advance.payment.inv.form.inherit.l10n_kr_sale</field>
+        <field name="model">sale.advance.payment.inv</field>
+        <field name="inherit_id" ref="sale.view_sale_advance_payment_inv"/>
+        <field name="arch" type="xml">
+            <group name="regular_specification" position="before">
+                <group name="l10n_kr_monthly_consolidation" string="Tax Invoice" invisible="not l10n_kr_is_monthly_consolidation">
+                    <field name="l10n_kr_supply_up_to" required="l10n_kr_is_monthly_consolidation"/>
+                    <field name="l10n_kr_split_by_tax_group"/>
+                    <div class="alert alert-warning" role="alert" colspan="2"
+                         invisible="not l10n_kr_has_uninvoiced_previous_supply">
+                        Some supplies from previous months are not invoiced yet and will be included in these invoices.
+                        A monthly consolidated tax invoice should only cover the supplies of a single month.
+                    </div>
+                </group>
+            </group>
+        </field>
+    </record>
+</odoo>

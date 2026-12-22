@@ -10,6 +10,7 @@ Bridge module between the Korean localization and Sales, exposing the proof of i
     'auto_install': True,
     'data': [
         'views/sale_order_views.xml',
+        'wizard/sale_make_invoice_advance_views.xml',
     ],
     'author': 'Odoo S.A.',
     'license': 'LGPL-3',
