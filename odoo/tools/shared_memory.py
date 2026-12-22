@@ -77,9 +77,10 @@ hashtable tries the old one, with the old layout: the values not
 overwritten yet (by the new slots or values) are recovered, the others
 fail the signature.
 
-The header values are atomic integers: a writer reserves its bytes of the
-ring with a compare-and-swap of ``written``, and a single process resizes
-the hashtable, by a compare-and-swap of ``resized`` from 0.
+A writer reserves its bytes of the ring with a compare-and-swap of
+``written``, and a process resizes the hashtable by a compare-and-swap of
+``resized`` from 0. These are not atomic between the processes: two of them
+may reserve the same bytes or both resize, which ends like the other races.
 
 No lock: every other race (concurrent or late writes) ends in a signature
 mismatch, i.e. a miss. The values are pickled (see :class:`_Pickler`) and
@@ -88,7 +89,7 @@ unpickled only once their signature checks.
 
 from __future__ import annotations
 
-import ctypes.util
+import ctypes
 import hashlib
 import hmac
 import io
@@ -104,7 +105,7 @@ from .misc import frozendict
 
 _logger = logging.getLogger(__name__)
 
-# header: 3 atomic unsigned 64-bit integers
+# header: 3 unsigned 64-bit integers
 WRITTEN = 0                     # absolute position of the next value in the ring
 SLOTS = 8                       # number of hashtable slots
 RESIZED = 16                    # 0, then the slots of the old hashtable while it is read, then slots
@@ -124,71 +125,6 @@ MIN_GROWTH = 1.25               # do not resize for a few slots
 DEFAULT_HASHTABLE_RATIO = 0.05  # initial size of the hashtable, ratio of the mapping
 MAX_VALUE_RATIO = 10            # a value takes at most a tenth of the ring
 REFRESH_RATIO = 0.2             # a value read in the oldest half of the ring is written again
-
-
-# Using libatomic if we can to avoid race conditions when updating the header.
-# This is just a performance optimization to avoid conflicting writes.
-try:
-    _libatomic = ctypes.util.find_library('atomic')
-    _libatomic = ctypes.CDLL(_libatomic) if _libatomic else None
-except OSError:
-    _libatomic = None
-if _libatomic is not None:
-    ATOMIC_SEQ_CST = 5  # __ATOMIC_SEQ_CST
-    u64, ptr, order = ctypes.c_uint64, ctypes.c_void_p, ctypes.c_int
-    _atomic_load = _libatomic.__atomic_load_8
-    _atomic_load.argtypes, _atomic_load.restype = [ptr, order], u64
-    _atomic_store = _libatomic.__atomic_store_8
-    _atomic_store.argtypes, _atomic_store.restype = [ptr, u64, order], None
-    _atomic_compare_exchange = _libatomic.__atomic_compare_exchange_8
-    _atomic_compare_exchange.argtypes = [ptr, ctypes.POINTER(u64), u64, order, order]
-    _atomic_compare_exchange.restype = ctypes.c_bool
-    del u64, ptr, order
-
-    class AtomicInt:
-        """ An unsigned 64-bit integer of the shared buffer, at an offset
-        aligned on 8 bytes, read and modified atomically by the processes
-        with GCC's libatomic. """
-        __slots__ = ('__address', '__value')
-
-        def __init__(self, buffer, offset: int):
-            self.__value = ctypes.c_uint64.from_buffer(buffer, offset)  # holds an export of the buffer
-            self.__address = ctypes.addressof(self.__value)
-
-        def load(self) -> int:
-            return _atomic_load(self.__address, ATOMIC_SEQ_CST)
-
-        def store(self, value: int) -> None:
-            _atomic_store(self.__address, value, ATOMIC_SEQ_CST)
-
-        def compare_exchange(self, expected: int, desired: int) -> int:
-            """ Set ``desired`` if the value is ``expected``; return the
-            previous value, i.e. ``expected`` on success. """
-            current = ctypes.c_uint64(expected)
-            _atomic_compare_exchange(self.__address, ctypes.byref(current), desired, ATOMIC_SEQ_CST, ATOMIC_SEQ_CST)
-            return current.value
-
-else:
-    _logger.info("libatomic not found: the shared memory is not safe between processes")
-
-    class AtomicInt:
-        """ The fallback without libatomic: not atomic. """
-        __slots__ = ('__value',)
-
-        def __init__(self, buffer, offset: int):
-            self.__value = ctypes.c_uint64.from_buffer(buffer, offset)
-
-        def load(self) -> int:
-            return self.__value.value
-
-        def store(self, value: int) -> None:
-            self.__value.value = value
-
-        def compare_exchange(self, expected: int, desired: int) -> int:
-            current = self.__value.value
-            if current == expected:
-                self.__value.value = desired
-            return current
 
 
 class _Pickler(pickle.Pickler):
@@ -225,12 +161,13 @@ class SharedMemory:
             raise ValueError(f"Shared memory size too small: {size}, needs 64k")
         self.size = size  # from --shared-memory config
         self.buffer = mmap.mmap(-1, size)  # anonymous and MAP_SHARED: inherited by the forked processes
-        self.written = AtomicInt(self.buffer, WRITTEN)
-        self.slots = AtomicInt(self.buffer, SLOTS)
-        self.resized = AtomicInt(self.buffer, RESIZED)
-        self.written.store(1)
-        self.slots.store(int(size * DEFAULT_HASHTABLE_RATIO) // SLOT_SIZE)
-        self.resized.store(0)
+        # the header
+        self.written = ctypes.c_uint64.from_buffer(self.buffer, WRITTEN)
+        self.slots = ctypes.c_uint64.from_buffer(self.buffer, SLOTS)
+        self.resized = ctypes.c_uint64.from_buffer(self.buffer, RESIZED)
+        self.written.value = 1
+        self.slots.value = int(size * DEFAULT_HASHTABLE_RATIO) // SLOT_SIZE
+        self.resized.value = 0
         # in the memory of the processes only, never in the shared memory
         self.__secret = os.urandom(32)
 
@@ -268,12 +205,12 @@ class SharedMemory:
     def _resize_hashtable(self) -> None:
         """ Called once by _set__(), when it replaces an alive slot or the ring
         is full for the first time. """
-        if self.resized.load():
+        if self.resized.value:
             return  # done by another process
 
         # average size of the values: from the alive slots, no counter needed
-        written = self.written.load()
-        slots = self.slots.load()
+        written = self.written.value
+        slots = self.slots.value
         ring_size = self._ring_size(slots)
         with memoryview(self.buffer)[HEADER_SIZE:HEADER_SIZE + slots * SLOT_SIZE] as view:
             lens = [length for _hash, length, pos, _sign in HASHTABLE_SLOT.iter_unpack(view)
@@ -291,11 +228,12 @@ class SharedMemory:
         # values read with the wrong layout fail the signature (the bytes of
         # the ring now in the hashtable too, no need to zero it); slots does
         # not change while resized is 0
-        if self.resized.compare_exchange(0, slots) != 0:
+        if self.resized.value:
             return  # done by another process meanwhile
+        self.resized.value = slots
         if new_slots < slots * MIN_GROWTH:
             return  # too small a change
-        self.slots.store(new_slots)
+        self.slots.value = new_slots
 
         _logger.info("shared memory: hashtable %d -> %d slots (avg value %d bytes)", slots, new_slots, avg)
 
@@ -303,14 +241,14 @@ class SharedMemory:
         """ Return the value of ``key``, or raise ``KeyError``. Raise
         ``TypeError`` if the key can not be shared. """
         key_bytes, key_hash = self._hash(key)
-        written = self.written.load()
-        slots = self.slots.load()
+        written = self.written.value
+        slots = self.slots.value
         found = self._get__(key_bytes, key_hash, written, slots)
         if found is not None:
             data, sign, pos = found
             refresh = pos < written - self._ring_size(slots) * REFRESH_RATIO
         else:
-            resized = self.resized.load()
+            resized = self.resized.value
             if resized and resized != slots:
                 # the values of the old hashtable, while it is read (see _set__)
                 found = self._get__(key_bytes, key_hash, written, resized)
@@ -356,15 +294,13 @@ class SharedMemory:
         known. A refresh gives ``stale_pos``, the position of the value read:
         the same value at another position is not written again. """
         buffer = self.buffer
-        slots = self.slots.load()
+        slots = self.slots.value
         ring_size = self._ring_size(slots)
         length = len(data)
         if length > ring_size // MAX_VALUE_RATIO:
             return
 
-        resized = self.resized.load()
-        written = self.written.load()
-
+        written = self.written.value
         candidate = None
         oldest_pos = None
         for slot in self._slots(key_hash, slots):
@@ -384,6 +320,7 @@ class SharedMemory:
             if oldest_pos is None or slot_pos < oldest_pos:
                 oldest_pos, candidate = slot_pos, slot
 
+        resized = self.resized.value
         if not resized and (oldest_pos is not None or written + length > ring_size):
             # once, when an alive slot is replaced or after the first turn: the
             # alive values give their average size
@@ -397,13 +334,14 @@ class SharedMemory:
                 pos = written - written % ring_size + ring_size  # no room left at the end: next turn
             else:
                 pos = written
-            current = self.written.compare_exchange(written, pos + length)
+            current = self.written.value
             if current == written:
+                self.written.value = pos + length
                 break
             written = current  # reserved by another process meanwhile
         if resized and resized != slots and pos > (resized + slots) * SLOT_SIZE:
             # far enough from the resizing: stop reading the old hashtable
-            self.resized.store(slots)
+            self.resized.value = slots
         at = self.size - ring_size + pos % ring_size
         buffer[at:at + length] = data
         HASHTABLE_SLOT.pack_into(buffer, candidate, key_hash, length, pos, sign)
@@ -414,8 +352,8 @@ class SharedMemory:
         return mac.digest()[:SIGN_SIZE]
 
     def report(self) -> str:
-        written = self.written.load()
-        slots = self.slots.load()
+        written = self.written.value
+        slots = self.slots.value
         ring_size = self._ring_size(slots)
         return f"{slots} slots, ring {min(written - 1, ring_size) >> 20}/{ring_size >> 20} MB"
 

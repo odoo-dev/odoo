@@ -1,9 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-import mmap
 import os
 import struct
-import sys
-import unittest
 import warnings
 from functools import partial
 from unittest.mock import patch
@@ -17,7 +14,7 @@ from odoo.exceptions import MissingError, ValidationError
 from odoo.tests.common import BaseCase, TransactionCase
 from odoo.tools.lru import LRU
 from odoo.tools import shared_memory
-from odoo.tools.shared_memory import HASHTABLE_SLOT, AtomicInt, SharedMemory, deserialize, serialize
+from odoo.tools.shared_memory import HASHTABLE_SLOT, SharedMemory, deserialize, serialize
 
 HEADER = struct.Struct('=QQQ')  # written, slots, resized
 
@@ -37,7 +34,7 @@ def slot_of(shm, k):
     """ The offset of the slot holding the key ``k``. """
     _k_bytes, k_hash = shm._hash(k)
     return next(
-        slot for slot in shm._slots(k_hash, shm.slots.load())
+        slot for slot in shm._slots(k_hash, shm.slots.value)
         if HASHTABLE_SLOT.unpack_from(shm.buffer, slot)[0] == k_hash
     )
 
@@ -92,19 +89,19 @@ class TestSharedMemory(BaseCase):
         hashtable are recovered until the write position passes the size of
         both hashtables. """
         shm = SharedMemory(1 << 20)
-        slots = shm.slots.load()
+        slots = shm.slots.value
         i = 0
-        while not shm.resized.load():
+        while not shm.resized.value:
             shm.set__(key(i), i)
             i += 1
         before = [n for n in range(i - 1) if get(shm, key(n)) == n]
-        new_slots, resized = shm.slots.load(), shm.resized.load()
+        new_slots, resized = shm.slots.value, shm.resized.value
         self.assertEqual(resized, slots, "the old hashtable is still read")
         self.assertGreater(new_slots, slots)
         self.assertGreater(len(before), (i - 1) * 0.9, "recovered from the old hashtable")
 
         n = i
-        while shm.resized.load() != new_slots:  # the old hashtable is not read anymore
+        while shm.resized.value != new_slots:  # the old hashtable is not read anymore
             shm.set__(key(('turn', n)), bytes(1000))
             n += 1
         self.assertLessEqual(n - i, (resized + new_slots) * HASHTABLE_SLOT.size // 1000 + 1)
@@ -136,7 +133,7 @@ class TestSharedMemory(BaseCase):
         s = slot_of(shm, a)
         _hash, length, pos, sign = HASHTABLE_SLOT.unpack_from(shm.buffer, s)
         HASHTABLE_SLOT.pack_into(shm.buffer, s, shm._hash(b)[1], length, pos, sign)
-        for s in shm._slots(shm._hash(b)[1], shm.slots.load()):
+        for s in shm._slots(shm._hash(b)[1], shm.slots.value):
             shm.buffer[s:s + HASHTABLE_SLOT.size] = other.buffer[slot_of(other, b):slot_of(other, b) + HASHTABLE_SLOT.size]
         self.assertIsNone(get(shm, b))
 
@@ -187,94 +184,65 @@ class TestSharedMemory(BaseCase):
 
 
 class RacingInt:
-    """ An atomic integer of the header, modified by "another process" just
-    before the next compare-and-swap of this one. """
+    """ An integer of the header, modified by "another process" just before
+    it is read the second time, i.e. by the compare-and-swap. """
 
-    def __init__(self, atomic, other_process):
-        self.atomic = atomic
+    def __init__(self, value, other_process):
+        self.int = value
         self.other_process = other_process
+        self.reads = 0
 
-    def load(self):
-        return self.atomic.load()
+    @property
+    def value(self):
+        self.reads += 1
+        if self.reads == 2:
+            self.other_process(self.int)
+        return self.int.value
 
-    def store(self, value):
-        self.atomic.store(value)
-
-    def compare_exchange(self, expected, desired):
-        if self.other_process:
-            self.other_process, other_process = None, self.other_process
-            other_process(self.atomic)
-        return self.atomic.compare_exchange(expected, desired)
+    @value.setter
+    def value(self, value):
+        self.int.value = value
 
 
-class TestSharedMemoryAtomic(BaseCase):
-    """ The header of the shared memory: atomic integers. """
+class TestSharedMemoryHeader(BaseCase):
+    """ The header of the shared memory. """
 
     def test_header(self):
         shm = SharedMemory(1 << 20)
-        self.assertIsInstance(shm.written, AtomicInt)
         self.assertEqual(HEADER.unpack_from(shm.buffer), (1, 819, 0), "written, slots, resized")
         shm.set__(key('a'), b'value a')
         length = len(serialize(b'value a'))
         self.assertEqual(HEADER.unpack_from(shm.buffer), (1 + length, 819, 0), "in the mapping itself")
 
-    def test_atomic_int(self):
-        buffer = mmap.mmap(-1, 64)
-        value = AtomicInt(buffer, 8)
-        self.assertEqual(value.load(), 0)
-        value.store(8)
-        self.assertEqual(int.from_bytes(buffer[8:16], sys.byteorder), 8, "at its offset")
-        self.assertEqual(value.compare_exchange(7, 1), 8, "not the expected value: unchanged")
-        self.assertEqual(value.load(), 8)
-        self.assertEqual(value.compare_exchange(8, 1), 8)
-        self.assertEqual(value.load(), 1)
-        value.store(2 ** 64 - 1)
-        self.assertEqual(value.load(), 2 ** 64 - 1, "unsigned 64-bit")
-
-    @unittest.skipIf(shared_memory._libatomic is None, "no libatomic")
-    def test_atomic_int_forked(self):
-        """ No lost update between the forked processes. """
-        value = AtomicInt(mmap.mmap(-1, 64), 0)
-
-        def add():
-            for _i in range(5000):
-                current = value.load()
-                while (previous := value.compare_exchange(current, current + 1)) != current:
-                    current = previous
-            return 0
-
-        self.assertEqual(run_forked(add, add, add, add), [0, 0, 0, 0])
-        self.assertEqual(value.load(), 20_000)
-
     def test_reservation_retry(self):
         """ Another process reserved bytes of the ring meanwhile: the value
         goes after them. """
         shm = SharedMemory(1 << 20)
-        self.patch(shm, 'written', RacingInt(shm.written, lambda written: written.store(written.load() + 1000)))
+        self.patch(shm, 'written', RacingInt(shm.written, lambda written: setattr(written, 'value', written.value + 1000)))
         a = key('a')
         shm.set__(a, b'value a')
         length = len(serialize(b'value a'))
-        self.assertEqual(shm.written.load(), 1 + 1000 + length)
+        self.assertEqual(shm.written.value, 1 + 1000 + length)
         self.assertEqual(HASHTABLE_SLOT.unpack_from(shm.buffer, slot_of(shm, a))[2], 1001, "pos")
         self.assertEqual(shm.get__(a), b'value a')
 
     def test_reservation_next_turn(self):
         """ No room left at the end of the ring: the reservation skips it. """
         shm = SharedMemory(1 << 20)
-        slots = shm.slots.load()
-        shm.resized.store(slots)  # already resized
+        slots = shm.slots.value
+        shm.resized.value = slots  # already resized
         ring_size = shm._ring_size(slots)
-        shm.written.store(2 * ring_size - 5)
+        shm.written.value = 2 * ring_size - 5
         a = key('a')
         shm.set__(a, b'value a')
-        self.assertEqual(shm.written.load(), 2 * ring_size + len(serialize(b'value a')))
+        self.assertEqual(shm.written.value, 2 * ring_size + len(serialize(b'value a')))
         self.assertEqual(shm.get__(a), b'value a')
 
     def test_concurrent_writers(self):
         """ The processes writing at the same time reserve distinct bytes. """
         with patch('odoo.tools.shared_memory.DEFAULT_HASHTABLE_RATIO', 0.2):
             shm = SharedMemory(16 << 20)  # ~2 % of the slots used: no collision
-        shm.resized.store(shm.slots.load())  # no resizing
+        shm.resized.value = shm.slots.value  # no resizing
         values = {key((p, i)): bytes([i % 256]) * (50 + i) for p in range(4) for i in range(300)}
 
         def write(p):
@@ -283,7 +251,7 @@ class TestSharedMemoryAtomic(BaseCase):
             return 0
 
         self.assertEqual(run_forked(*(partial(write, p) for p in range(4))), [0, 0, 0, 0])
-        self.assertEqual(shm.written.load(), 1 + sum(len(serialize(v)) for v in values.values()))
+        self.assertEqual(shm.written.value, 1 + sum(len(serialize(v)) for v in values.values()))
         self.assertEqual({k: get(shm, k) for k in values}, values)
 
     def test_single_resizer(self):
@@ -291,7 +259,7 @@ class TestSharedMemoryAtomic(BaseCase):
         shm = SharedMemory(1 << 20)
         for i in range(100):
             shm.set__(key(i), i)
-        slots = shm.slots.load()
+        slots = shm.slots.value
 
         def resize():
             with patch.object(shared_memory._logger, 'info') as info:
@@ -299,8 +267,8 @@ class TestSharedMemoryAtomic(BaseCase):
             return info.call_count
 
         self.assertEqual(sum(run_forked(resize, resize, resize, resize)), 1)
-        self.assertEqual(shm.resized.load(), slots)
-        self.assertGreater(shm.slots.load(), slots)
+        self.assertEqual(shm.resized.value, slots)
+        self.assertGreater(shm.slots.value, slots)
 
     def test_resized_by_another_process(self):
         """ Another process resized between the check and the compare-and-swap:
@@ -308,11 +276,11 @@ class TestSharedMemoryAtomic(BaseCase):
         shm = SharedMemory(1 << 20)
         for i in range(100):
             shm.set__(key(i), i)
-        slots = shm.slots.load()
-        self.patch(shm, 'resized', RacingInt(shm.resized, lambda resized: resized.store(slots)))
+        slots = shm.slots.value
+        self.patch(shm, 'resized', RacingInt(shm.resized, lambda resized: setattr(resized, 'value', slots)))
         with self.assertNoLogs(shared_memory._logger, 'INFO'):
             shm._resize_hashtable()
-        self.assertEqual(shm.slots.load(), slots)
+        self.assertEqual(shm.slots.value, slots)
         self.assertEqual([get(shm, key(i)) for i in range(100)], list(range(100)))
 
 
@@ -499,14 +467,14 @@ class TestSharedQwebCode(TransactionCase):
         self.assertFalse(self.wrote_shared())
 
     def wrote_shared(self):
-        return self.shm.written.load() != 1 or self.code_shm.written.load() != 1  # the positions of the rings
+        return self.shm.written.value != 1 or self.code_shm.written.value != 1  # the positions of the rings
 
     def test_compiled_code_shared_once(self):
         """ The cache 'templates' shares the version and the info of the
         template only, its code is in the memo. """
         self.render()
-        self.assertLess(self.shm.written.load() - 1, 1024)
-        self.assertGreater(self.code_shm.written.load() - 1, 1024)
+        self.assertLess(self.shm.written.value - 1, 1024)
+        self.assertGreater(self.code_shm.written.value - 1, 1024)
 
     def test_server_action_cannot_load_code(self):
         action_values = {'name': 'load', 'model_id': self.env.ref('base.model_res_partner').id, 'state': 'code'}
