@@ -114,7 +114,7 @@ class PaymentProvider(models.Model):
                 domain = provider._get_journal_domain()
                 provider.journal_id = self.env["account.journal"].search(domain, limit=1)
                 # Don't create the payment method line on read-only cursors (e.g. web reads).
-                if provider.id and not self.env.cr.readonly:
+                if provider.id and not self.env.cr.readonly and self.env['account.payment.method.line'].has_access('create'):
                     provider._ensure_payment_method_line()
 
     def _get_journal_domain(self):
