@@ -218,12 +218,8 @@ class shmcache(ormcache):
             start = time.monotonic()
             value = self.method(*args, **kwargs)
             counter.gen_time += time.monotonic() - start
-            store = functools.partial(cache.set__, key, value)
-            # a transaction that wrote may compute values from uncommitted data
-            if transaction._wrote__:
-                model.env.cr.postcommit.add(store)
-            else:
-                store()
+            if not transaction.wrote__:
+                cache.set__(key, value)
         else:
             counter.hit += 1
         return value

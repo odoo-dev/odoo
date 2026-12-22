@@ -13,12 +13,22 @@ below 2**56: its first byte, 0, ends the scope), then ``repr(data)``; the end
 of a key longer than LMDB supports is replaced by its hash.
 
 The file takes memory up to its largest size, as it never shrinks: deleted
-entries free pages that LMDB reuses for new entries. So, when a value is
-stored, a few entries of the older generations of its scope are deleted, and
-the new generation reuses their pages: the file stays close to the size of
-the entries in use. When the entries take more than 85% of the map, entries
-are evicted down to 70%: the lowest keys of the scope of the value first (its
-older generations first), then the lowest keys of the cache.
+entries free pages that LMDB reuses for new entries. When the entries take
+more than 85% of the map, the least recently used entries are evicted (see
+below), the stale generations among them, as they are not read anymore.
+
+The time of the LRU is ``clock_write``, the number of values stored, an
+integer in the statistics. Each value starts with its clock, the time of its
+last write or read (a 64-bit integer). A read only rewrites its value when its
+clock is older than ``clock_write - REFRESH_RATIO * entries``: the recently
+used entries are read without writing.
+
+An eviction deletes the entries whose clock is older than ``last + (now -
+last) * (1 - EVICT_TARGET)``, where ``now`` is ``clock_write`` and ``last`` is
+``clock_evict``, the ``clock_write`` of the last eviction, in the statistics:
+in a single pass on the entries, without sorting them. While the entries take
+more than 70% of the map, it does more passes, with ``last`` the limit of the
+previous pass.
 
 The cache is only shared by the workers of a multi-process server (more than
 one worker), with the library ``lmdb``, which creates it with
@@ -37,6 +47,7 @@ import os
 import shutil
 import struct
 import time
+import uuid
 
 try:
     import lmdb
@@ -45,17 +56,29 @@ except ImportError:
 
 _logger = logging.getLogger(__name__)
 
-# evict when the entries take more than EVICT_START of the map, down to
-# EVICT_TARGET: LMDB needs free space, as its free pages get fragmented (a value
-# needs contiguous pages), and a full map cannot even delete entries
-EVICT_START = 0.85
-EVICT_TARGET = 0.70
+# evict when the entries take more than EVICT_START of the map, down to about
+# EVICT_TARGET (see SharedCache._evict): LMDB needs free space, as its free
+# pages get fragmented (a value needs contiguous pages), and a full map cannot
+# even delete entries
+EVICT_START = 0.80
+EVICT_TARGET = 0.60
+
+# a read rewrites its value with the current clock_write when its clock is
+# older than clock_write - REFRESH_RATIO * entries
+REFRESH_RATIO = EVICT_TARGET
+
+CLOCK = struct.Struct('>Q')  # the clocks: 64-bit integers
+CLOCK_KEYS = (b'clock_write', b'clock_evict')  # the clocks in the statistics
+
+# the number of pages of the metadata in LMDB
+META_PAGES = 2
 
 
 class SharedCache:
     """ The cache: the entries are in the LMDB database ``data``, and the
-    statistics of its evictions, shared by all the processes, in the database
-    ``stats`` (see :meth:`stats`), only written by evictions. """
+    statistics, shared by all the processes, in the database ``stats`` (see
+    :meth:`stats`). A value is its clock (see :data:`CLOCK`), then its
+    marshaled data. """
 
     def __init__(self, map_size: int):
         # the processes cannot share an LMDB environment across fork(): the
@@ -66,9 +89,10 @@ class SharedCache:
         self._owner_pid = os.getpid()
         base = os.environ.get('ODOO_SHARED_CACHE_DIR') or '/dev/shm'
         os.makedirs(base, exist_ok=True)
-        self.path = os.path.join(base, f'odoo-server-cache-{self._owner_pid}')
+        db_id = str(uuid.uuid4())
+        self.path = os.path.join(base, f'odoo-server-cache-{db_id}')
         self._env = None
-        self._data = self._stats = None
+        self._main = self._data = self._stats = None
         atexit.register(self.remove)
 
     @property
@@ -76,7 +100,7 @@ class SharedCache:
         if self._env is None:
             env = lmdb.open(self.path, map_size=self.map_size, max_dbs=2, max_readers=1024, sync=False, metasync=False)
             env.reader_check()  # free the reader slots of dead processes, e.g. recycled workers
-            self._data, self._stats = env.open_db(b'data'), env.open_db(b'stats')
+            self._main, self._data, self._stats = env.open_db(), env.open_db(b'data'), env.open_db(b'stats')
             self._env = env
         return self._env
 
@@ -84,7 +108,7 @@ class SharedCache:
         if self._env is not None:
             self._env.close()
             self._env = None
-            self._data = self._stats = None
+            self._main = self._data = self._stats = None
 
     def remove(self) -> None:
         """ Close the cache, and remove its path if created by the
@@ -105,45 +129,49 @@ class SharedCache:
             result = result[:max_size - len(digest)] + digest
         return result
 
-    @staticmethod
-    def _split_key(key: bytes) -> tuple[bytes, bytes]:
-        """ The prefixes of the LMDB key ``key`` (see :meth:`make_key`) shared
-        by the keys of its scope, and by those of its generation. The scope
-        ends at the first NUL, which is the first byte of the generation. """
-        end = key.index(b'\0')
-        return key[:end + 1], key[:end + 8]
-
     def get__(self, key, default=None):
         key = self.make_key(key)
+        # read, then update the clock of the value in a write transaction if
+        # it is too old (see REFRESH_RATIO)
+        data = None
         with self.env.begin(buffers=True) as txn:
             value = txn.get(key, db=self._data)
-            return default if value is None else marshal.loads(value)
+            if value is None:
+                return default
+            result = marshal.loads(value[CLOCK.size:])
+            clock_write = txn.get(b'clock_write', db=self._stats)
+            if clock_write is not None:
+                clock_write = CLOCK.unpack(clock_write)[0]
+                clock = CLOCK.unpack(value[:CLOCK.size])[0]
+                if clock < clock_write - txn.stat(self._data)['entries'] * REFRESH_RATIO:
+                    # copy the buffer (only valid in the transaction), with the new clock
+                    data = bytearray(value)
+                    CLOCK.pack_into(data, 0, clock_write)
+        if data is not None:
+            try:
+                with self.env.begin(write=True, buffers=True) as txn:
+                    # unless evicted meanwhile
+                    if txn.get(key, db=self._data) is not None:
+                        txn.put(key, data, db=self._data)
+            except lmdb.MapFullError:
+                pass  # only the LRU is less accurate
+        return result
 
     def set__(self, key, value) -> None:
         key = self.make_key(key)
         data = marshal.dumps(value)
-        eviction = None
         try:
-            with self.env.begin(write=True) as txn:
-                self._delete_older_generations(txn, key)
-                used = self._used_size(txn) + len(key) + len(data)
-                if used > self.map_size * EVICT_START:
-                    start = time.monotonic()
-                    self.env.reader_check()  # free the slots of dead readers, so that their pages can be reused
-                    entries, size = self._evict(txn, self._split_key(key)[0], used - int(self.map_size * EVICT_TARGET))
-                    eviction = (entries, size, time.monotonic() - start, used, self._used_size(txn))
-                    self._record_eviction(txn)
-                txn.put(key, data, db=self._data)
+            with self.env.begin(write=True, buffers=True) as txn:
+                clock = self._tick(txn)
+                self._evict(txn, CLOCK.unpack(clock)[0])
+                txn.put(key, clock + data, db=self._data)
         except lmdb.MapFullError:
             try:
                 self.clear()
                 _logger.warning("Shared cache %s was full: cleared", self.path)
             except lmdb.MapFullError:
-                _logger.warning("Shared cache %s is full and cannot be cleared", self.path)
-        if eviction:
-            entries, size, duration, before, after = eviction
-            _logger.info("Shared cache: %d entries (%d MB) evicted in %d ms, from %.0f%% to %.0f%% of the map",
-                         entries, size >> 20, duration * 1000, before * 100 / self.map_size, after * 100 / self.map_size)
+                # XXX this fails indefinitely
+                _logger.error("Shared cache %s is full and cannot be cleared", self.path)
 
     def clear(self) -> None:
         with self.env.begin(write=True) as txn:
@@ -152,22 +180,30 @@ class SharedCache:
     def stats(self) -> dict:
         """ The size of the cache, and its evictions by all the processes:
 
-        - ``map_size``, ``used``: the size of the map, and of the pages of the
-          entries, in bytes;
+        - ``map_size``, ``used``: the size of the map, and an estimation of
+          its size in use (see :meth:`_used_size`), in bytes;
         - ``memory``: the memory taken by the file, in bytes;
         - ``entries``: the number of entries;
+        - ``clock_write``: the time of the LRU, the number of values stored;
+        - ``clock_evict``: the ``clock_write`` of the last eviction;
         - ``evictions``: the number of evictions;
         - ``first_eviction``, ``last_eviction``: the time of the first and of
           the last eviction (timestamps), or ``None``.
         """
         with self.env.begin() as txn:
-            stat = txn.stat(self._data)
-            counters = {key.decode(): marshal.loads(value) for key, value in txn.cursor(db=self._stats)}
+            used = self._used_size(txn)
+            entries = txn.stat(self._data)['entries']
+            counters = {
+                key.decode(): CLOCK.unpack(value)[0] if key in CLOCK_KEYS else marshal.loads(value)
+                for key, value in txn.cursor(db=self._stats)
+            }
         return {
             'map_size': self.map_size,
-            'used': (stat['branch_pages'] + stat['leaf_pages'] + stat['overflow_pages']) * stat['psize'],
-            'memory': os.stat(self.path).st_blocks * 512,
-            'entries': stat['entries'],
+            'used': used,
+            'memory': os.stat(os.path.join(self.path, 'data.mdb')).st_blocks * 512,
+            'entries': entries,
+            'clock_write': 0,
+            'clock_evict': 0,
             'evictions': 0,
             'first_eviction': None,
             'last_eviction': None,
@@ -186,48 +222,82 @@ class SharedCache:
             f"{stats['memory'] / mb:.1f} MB of memory, {stats['entries']} entries; {evictions}"
         )
 
-    def _record_eviction(self, txn) -> None:
+    def _tick(self, txn) -> bytes:
+        """ Increment ``clock_write`` (the write count), and return it,
+        packed. """
+        clock = txn.get(b'clock_write', db=self._stats)
+        clock = CLOCK.pack(CLOCK.unpack(clock)[0] + 1 if clock else 1)
+        txn.put(b'clock_write', clock, db=self._stats)
+        return clock
+
+    def _used_size(self, txn) -> int:
+        """ An estimation of the size of the map that new pages cannot use,
+        in the transaction: the metadata, the pages of the databases (with
+        the changes of the transaction, unlike ``env.stat()``), and the pages
+        of the freelist itself, that stores a page number per free page.
+
+        It does not count the free pages that LMDB cannot reuse yet: those
+        still visible to the snapshot of a reader, and those freed by the
+        current transaction, only reusable after its commit. Nor does it count the fragmentation of the
+        free pages, as a value larger than a page needs contiguous pages:
+        ``EVICT_START`` leaves room for them. """
+        psize = txn.stat(self._data)['psize']
+        pages = META_PAGES + sum(
+            stat['branch_pages'] + stat['leaf_pages'] + stat['overflow_pages']
+            for stat in map(txn.stat, (self._main, self._data, self._stats))
+        )
+        # the free pages, from the size of the file at the last commit
+        free = max(self.env.info()['last_pgno'] + 1 - pages, 0)
+        pages += -(-free * 8 // psize)
+        return pages * psize
+
+    def _evict(self, txn, clock: int) -> None:
+        """ Delete the least recently used entries, until the entries take at
+        most ``EVICT_TARGET`` of the map, in passes on the entries. A pass
+        deletes the entries whose clock is older than ``limit + (clock -
+        limit) * (1 - EVICT_TARGET)``, where ``limit`` is the limit of the
+        previous pass, initially the time of the last eviction
+        (``clock_evict``). Record ``clock`` as the time of this eviction, and
+        update the eviction statistics. Return the number of entries deleted. """
+        used = self._used_size(txn)
+        if used <= self.map_size * EVICT_START:
+            return
+        self.env.reader_check()  # free the slots of dead readers, so that their pages can be reused
+        limit = txn.get(b'clock_evict', db=self._stats)
+        limit = CLOCK.unpack(limit)[0] if limit is not None else 0
         now = marshal.dumps(time.time())
         count = txn.get(b'evictions', db=self._stats)
         txn.put(b'evictions', marshal.dumps(marshal.loads(count) + 1 if count else 1), db=self._stats)
         txn.put(b'first_eviction', now, db=self._stats, overwrite=False)
         txn.put(b'last_eviction', now, db=self._stats)
-
-    def _delete_older_generations(self, txn, key: bytes, count: int = 10) -> None:
-        # a few entries per write, to keep the write lock short: a new
-        # generation brings about as many writes as the stale ones it
-        # replaces, and reuses their pages
-        scope, generation = self._split_key(key)
-        with txn.cursor(db=self._data) as cursor:
-            if cursor.set_range(scope):
-                # delete() moves to the next entry
-                while count and (k := cursor.key()).startswith(scope) and k < generation and cursor.delete():
-                    count -= 1
-
-    def _used_size(self, txn) -> int:
-        """ The size of the pages of the entries, in the transaction (unlike
-        ``env.stat()``, it includes the deletions of the transaction). """
-        stat = txn.stat(self._data)
-        return (stat['branch_pages'] + stat['leaf_pages'] + stat['overflow_pages']) * stat['psize']
-
-    def _evict(self, txn, scope: bytes, size: int) -> tuple[int, int]:
-        """ Delete entries of about ``size`` bytes: the lowest keys of the
-        scope prefix ``scope`` (its older generations first), then those of
-        the cache.
-        Return the number of entries deleted, and their size. """
-        entries = deleted = 0
-        with txn.cursor(db=self._data) as cursor:
-            for prefix in (scope, b''):  # XXX biased, removing always the same cache
-                if not cursor.set_range(prefix):
-                    continue
-                # delete() moves to the next entry
-                while deleted < size and (key := cursor.key()).startswith(prefix) and key:
-                    entry_size = len(key) + len(cursor.value())
-                    if not cursor.delete():
+        while True:
+            # at least 1, so that the passes end
+            limit = min(limit + 1 + int((clock - limit) * (1 - EVICT_TARGET)), clock)
+            txn.put(b'clock_evict', CLOCK.pack(limit), db=self._stats)
+            if limit == clock:
+                txn.clear()
+                _logger.info("Shared cache: eviction of all entries")
+                return
+            # delete the entries whose clock is older than limit, in a single
+            # pass on the entries
+            t = time.monotonic()
+            entries = 0
+            with txn.cursor(db=self._data) as cursor:
+                cursor.first()
+                # the key is empty after the last entry; the buffers are
+                # invalidated by deletions, so read again after each one
+                while len(cursor.key()):
+                    if CLOCK.unpack(cursor.value()[:CLOCK.size])[0] < limit:
+                        cursor.delete()  # moves to the next entry
+                        entries += 1
+                    elif not cursor.next():
                         break
-                    entries += 1
-                    deleted += entry_size
-        return entries, deleted
+            new_used = self._used_size(txn)
+            _logger.info("Shared cache: eviction of %d entries older than %d (clock %d), from %.0f%% to %.0f%% of the map in %.0fms",
+                         entries, limit, clock, used * 100 / self.map_size, new_used * 100 / self.map_size, (time.monotonic() - t) * 1000)
+            if new_used <= self.map_size * EVICT_TARGET:
+                return
+            used = new_used
 
 
 _shared_cache: SharedCache | None = None
