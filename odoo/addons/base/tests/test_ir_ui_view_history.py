@@ -4,11 +4,11 @@ from unittest.mock import patch
 
 from lxml import etree
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase
 from odoo.tools import config
 
-from odoo.addons.base.models import ir_ui_view
+from odoo.addons.base.models import ir_ui_view, ir_ui_view_history
 
 
 class TestViewHistory(TransactionCase):
@@ -29,7 +29,6 @@ class TestViewHistory(TransactionCase):
         revisions = view.get_arch_history()
         self.assertEqual(len(revisions), 3)
         self.assertEqual(revisions[-1]['create_uid'], admin.id)
-        self.assertNotIn('arch_history', view.read()[0])
         revision = view.get_arch_revision(original_id)
         self.assertEqual(revision['content'], original_arch)
         self.assertIn('-    <field name="name"', revision['diff'])
@@ -48,13 +47,14 @@ class TestViewHistory(TransactionCase):
         modified_arch = view.arch_base
         legacy_arch = '<form><field name="ref_id"/></form>'
         # Simulate a view edited before the revision history was introduced.
-        view.write({'arch_history': False, 'arch_prev': legacy_arch})
+        view._get_arch_revisions().unlink()
+        view.arch_prev = legacy_arch
 
         _current, previous, file_version = view.get_arch_history()
         self.assertEqual(view.get_arch_revision(previous['revision_id'])['content'], legacy_arch)
         self.assertEqual(view.get_arch_revision(file_version['revision_id'])['content'], file_arch)
         view.write({'arch_base': modified_arch})
-        self.assertEqual(len(view.get_arch_history()), 3)
+        _current, previous, file_version = view.get_arch_history()
         view.restore_arch_revision(file_version['revision_id'], file_arch)
         self.assertEqual(view.arch_base, file_arch)
         self.assertFalse(view.arch_updated)
@@ -105,8 +105,30 @@ class TestViewHistory(TransactionCase):
             'model': 'res.partner',
             'arch': f'<?xml version="1.0"?>\n{arch}\n            ',
         })
-        view.arch_history = False
+        view._get_arch_revisions().unlink()
         self.assertNotEqual(view.arch_prev, view.arch_db)
         self.assertEqual(len(view.get_arch_history()), 1)
         view.write({'arch_base': arch})
-        self.assertFalse(view.arch_history)
+        self.assertEqual(len(view.get_arch_history()), 1)
+
+    def test_revision_limit(self):
+        view = self.env['ir.ui.view'].create({
+            'name': 'Test limited view',
+            'model': 'res.partner',
+            'arch_base': '<form/>',
+        })
+        with patch.object(ir_ui_view_history, 'ARCH_HISTORY_LIMIT', 3):
+            for index in range(4):
+                view.write({'arch_base': f'<form string="{index}"/>'})
+            contents = [
+                view.get_arch_revision(revision['revision_id'])['content']
+                for revision in view.get_arch_history()
+            ]
+        self.assertEqual(contents, ['<form string="3"/>', '<form string="2"/>', '<form string="1"/>'])
+
+    def test_revision_access(self):
+        view = self.env.ref('base.view_view_custom_form')
+        with self.assertRaises(AccessError):
+            view._get_arch_revisions().with_user(self.env.ref('base.user_admin')).read(['arch'])
+        view.unlink()
+        self.assertFalse(view._get_arch_revisions())
