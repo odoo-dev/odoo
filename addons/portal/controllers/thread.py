@@ -115,8 +115,7 @@ class PortalWebClientController(WebclientController):
         if request.env.user._is_public():
             portal_partner_by_thread = {
                 thread: get_portal_partner(
-                    # need to use sudo because public users might not have the right to read the portal partner
-                    thread.sudo(),
+                    thread,
                     access_params.get("hash"),
                     access_params.get("pid"),
                     access_params.get("token"),
