@@ -1695,6 +1695,8 @@ class AccountMoveLine(models.Model):
             line.count_reconciled_lines_excluding_exchange_diff = len(line.reconciled_lines_excluding_exchange_diff_ids)
 
     def _compute_parent_id(self):
+        # The parents change: drop the lines grouped by section in `_filter_section_lines`.
+        self.env.cr.cache.pop((self._name, '_filter_section_lines'), None)
         parent_id_vals_to_lines = defaultdict(list)
         for move, lines in self.grouped('move_id').items():
             if not move:
@@ -4102,7 +4104,7 @@ class AccountMoveLine(models.Model):
         """Return a formatted list of dicts representing the child lines of the given section or subsection."""
         self.ensure_one()
 
-        children_lines = self.move_id.invoice_line_ids.filtered(lambda l: self in {l.parent_id, l.parent_id.parent_id}).sorted('sequence')
+        children_lines = self._get_section_lines().sorted('sequence')
         subsection_lines = children_lines.filtered(lambda l: l.display_type == 'line_subsection')
         direct_children_lines = children_lines.filtered(lambda l: l.parent_id == self and l.display_type != 'line_subsection')
 
@@ -4121,7 +4123,7 @@ class AccountMoveLine(models.Model):
 
     def _get_section_lines(self):
         self.ensure_one()
-        return self.move_id.invoice_line_ids.filtered(self._is_line_in_section)
+        return self._filter_section_lines(self.move_id.invoice_line_ids)
 
     # -------------------------------------------------------------------------
     # PUBLIC ACTIONS

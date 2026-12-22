@@ -1719,6 +1719,8 @@ class SaleOrderLine(models.Model):
             line.product_uom_readonly = line.ids and line.state in ["sale", "cancel"]
 
     def _compute_parent_id(self):
+        # The parents change: drop the lines grouped by section in `_filter_section_lines`.
+        self.env.cr.cache.pop((self._name, "_filter_section_lines"), None)
         sale_order_lines = set(self)
         for order, lines in self.grouped("order_id").items():
             if not order:
@@ -2184,12 +2186,8 @@ class SaleOrderLine(models.Model):
         """
         self.ensure_one()
 
-        billable_lines = self.order_id.order_line.filtered(
-            lambda line: (
-                not line.display_type
-                and line.product_type != "combo"
-                and self._is_line_in_section(line)
-            )
+        billable_lines = self._get_section_lines().filtered(
+            lambda line: not line.display_type and line.product_type != "combo"
         )
 
         if display_taxes:
@@ -2238,7 +2236,7 @@ class SaleOrderLine(models.Model):
 
     def _get_section_lines(self):
         self.ensure_one()
-        return self.order_id.order_line.filtered(self._is_line_in_section)
+        return self._filter_section_lines(self.order_id.order_line)
 
     # === CORE METHODS OVERRIDES ===#
 

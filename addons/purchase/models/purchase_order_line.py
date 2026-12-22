@@ -686,6 +686,8 @@ class PurchaseOrderLine(models.Model):
         return price_unit
 
     def _compute_parent_id(self):
+        # The parents change: drop the lines grouped by section in `_filter_section_lines`.
+        self.env.cr.cache.pop((self._name, '_filter_section_lines'), None)
         purchase_order_lines = set(self)
         for order, lines in self.grouped('order_id').items():
             if not order:
@@ -949,9 +951,8 @@ class PurchaseOrderLine(models.Model):
         return self.uom_id.rounding
 
     def _get_section_totals(self):
-        section_lines = self.order_id.order_line.filtered(self._is_line_in_section)
-        return sum(section_lines.mapped('price_subtotal'))
+        return sum(self._get_section_lines().mapped('price_subtotal'))
 
     def _get_section_lines(self):
         self.ensure_one()
-        return self.order_id.order_line.filtered(self._is_line_in_section)
+        return self._filter_section_lines(self.order_id.order_line)

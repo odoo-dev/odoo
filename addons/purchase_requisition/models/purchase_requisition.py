@@ -209,6 +209,8 @@ class PurchaseRequisitionLine(models.Model):
             line.price_subtotal = 0.0 if line.display_type else line.product_qty * line.price_unit
 
     def _compute_parent_id(self):
+        # The parents change: drop the lines grouped by section in `_filter_section_lines`.
+        self.env.cr.cache.pop((self._name, '_filter_section_lines'), None)
         purchase_requisition_lines = set(self)
         for requisition, lines in self.grouped('requisition_id').items():
             if not requisition:
@@ -348,7 +350,7 @@ class PurchaseRequisitionLine(models.Model):
 
     def _get_section_lines(self):
         self.ensure_one()
-        return self.requisition_id.line_ids.filtered(self._is_line_in_section)
+        return self._filter_section_lines(self.requisition_id.line_ids)
 
     def _is_line_in_section(self, line):
         """Return whether the line is a direct or indirect child of the section."""
@@ -361,6 +363,29 @@ class PurchaseRequisitionLine(models.Model):
             and line.parent_id.parent_id == self
         )
         return is_direct_child or is_indirect_child
+
+    def _filter_section_lines(self, lines):
+        """Return the lines of this section or subsection among all the lines of its document."""
+        self.ensure_one()
+        # Compute the parents missing from the cache, e.g. after an invalidation: computing them
+        # drops the grouping kept below, see `_compute_parent_id`.
+        lines.mapped('parent_id')
+        cache_key = (self._name, '_filter_section_lines')
+        grouped_ids, lines_by_section = self.env.cr.cache.get(cache_key, (None, None))
+        # The ORM makes a new tuple of ids when lines are added, removed or read again.
+        if grouped_ids is not lines._ids:
+            lines_by_section = defaultdict(list)
+            for line in lines:
+                parent = line.parent_id
+                if parent:
+                    lines_by_section[parent.id].append(line.id)
+                if (
+                    parent.display_type == 'line_subsection'
+                    and parent.parent_id.display_type == 'line_section'
+                ):
+                    lines_by_section[parent.parent_id.id].append(line.id)
+            self.env.cr.cache[cache_key] = lines._ids, lines_by_section
+        return self.browse(lines_by_section.get(self.id, ())).with_prefetch(lines._prefetch_ids)
 
     def _prepare_purchase_order_line(self, name, product_qty=0.0, price_unit=0.0, taxes_ids=False):
         self.ensure_one()
