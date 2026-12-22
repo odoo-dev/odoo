@@ -7,7 +7,7 @@ from lxml import etree
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools.translate import serialize_xml
+from odoo.tools.translate import StoredTranslations, serialize_xml, xml_translate
 
 
 # Versions that are not stored as revisions
@@ -29,7 +29,7 @@ class IrUiViewRevision(models.Model):
     author_id = fields.Many2one('res.users', string='Author', ondelete='set null')
     date = fields.Datetime()
     arch = fields.Text(
-        string='Architecture', prefetch=False,
+        string='Architecture', prefetch=False, translate=xml_translate,
         help="Architecture of a replaced version. It is empty for the current version, which is stored on the view.",
     )
 
@@ -51,13 +51,13 @@ class IrUiView(models.Model):
             return super().write(vals)
 
         views = self._with_arch_history_context().filtered('arch_db')
-        old_archs = {view: view.arch_db for view in views}
+        old_archs = {view: (view.arch_db, view._get_stored_translations('arch_db')) for view in views}
         for view in views:
             view._init_arch_revisions()
         result = super().write(vals)
-        for view, old_arch in old_archs.items():
+        for view, (old_arch, old_translations) in old_archs.items():
             if view.arch_db != old_arch:
-                view._add_arch_revision(old_arch)
+                view._add_arch_revision(old_translations)
         return result
 
     def _init_arch_revisions(self):
@@ -71,9 +71,9 @@ class IrUiView(models.Model):
             vals_list.insert(0, {'view_id': self.id, 'arch': arch_prev})
         self.env['ir.ui.view.revision'].sudo().create(vals_list)
 
-    def _add_arch_revision(self, old_arch):
+    def _add_arch_revision(self, old_translations):
         revisions = self._get_arch_revisions()
-        revisions[0].arch = old_arch
+        revisions[0].arch = old_translations
         revisions[ARCH_HISTORY_LIMIT - 1:].unlink()
         revisions.create({'view_id': self.id, 'author_id': self.write_uid.id, 'date': self.write_date})
 
@@ -83,7 +83,7 @@ class IrUiView(models.Model):
     def _get_arch_revisions(self):
         """ Return the stored versions, newest first. The first one is the current version. """
         # Access is checked on the view. Revisions are internal to the model.
-        return self.env['ir.ui.view.revision'].sudo().search([('view_id', '=', self.id)])
+        return self.with_context(lang=None).env['ir.ui.view.revision'].sudo().search([('view_id', '=', self.id)])
 
     def _get_previous_arch(self):
         # Older copies can have a stringified translations dict in arch_prev.
@@ -171,4 +171,21 @@ class IrUiView(models.Model):
         if revision_id == FILE_REVISION_ID:
             view.reset_arch('hard')
         else:
+            replaced_arch = view.arch_db
             view.write({'arch_base': arch})
+            view._restore_arch_translations(revision_id, replaced_arch)
+
+    def _restore_arch_translations(self, revision_id, replaced_arch):
+        """ Translate the terms that were missing from the replaced version. The
+        other ones keep their latest translations.
+        """
+        revision = self._get_arch_revisions().filtered(lambda revision: revision.id == revision_id)
+        translations = revision and revision._get_stored_translations('arch')
+        if not translations:
+            return
+        field = self._fields['arch_db']
+        replaced_terms = StoredTranslations._get_translation_dictionary(field, replaced_arch, {})
+        self._update_field_translations('arch_db', {
+            lang: {term: value for term, value in terms.items() if term not in replaced_terms}
+            for lang, terms in translations.extract_term_translations(self.env, field, 'en_US').items()
+        })

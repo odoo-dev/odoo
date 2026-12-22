@@ -132,3 +132,30 @@ class TestViewHistory(TransactionCase):
             view._get_arch_revisions().with_user(self.env.ref('base.user_admin')).read(['arch'])
         view.unlink()
         self.assertFalse(view._get_arch_revisions())
+
+    def test_restore_translations(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        view = self.env['ir.ui.view'].create({
+            'name': 'Test translated view',
+            'type': 'qweb',
+            'arch_base': '<div><p>Hello world</p><p>Goodbye</p></div>',
+        })
+        view._update_field_translations('arch_db', {
+            'fr_FR': {'Hello world': 'Bonjour le monde', 'Goodbye': 'Adieu'},
+        })
+        original_arch = view.arch_base
+        original_id = view.get_arch_history()[0]['revision_id']
+        view.write({'arch_base': '<div><p>Goodbye</p></div>'})
+        view._update_field_translations('arch_db', {'fr_FR': {'Goodbye': 'Au revoir'}})
+        self.assertEqual(len(view.get_arch_history()), 2)
+
+        for lang in ('en_US', 'fr_FR'):
+            content = view.with_context(lang=lang).get_arch_revision(original_id)['content']
+            self.assertEqual(content, original_arch)
+        view.with_context(lang='fr_FR').restore_arch_revision(original_id, original_arch)
+        self.assertEqual(view.with_context(lang='en_US').arch_db, original_arch)
+        self.assertEqual(
+            view.with_context(lang='fr_FR').arch_db,
+            '<div><p>Bonjour le monde</p><p>Au revoir</p></div>',
+        )
+        self.assertEqual(len(view.get_arch_history()), 3)
