@@ -1,5 +1,6 @@
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
+import { rpcBus } from "@web/core/network/rpc";
 import { registry } from "@web/core/registry";
 import { FormController } from "@web/views/form/form_controller";
 import { formView } from "@web/views/form/form_view";
@@ -51,6 +52,7 @@ class IrUiViewFormController extends FormController {
                         context: record.context,
                     }
                 );
+                rpcBus.trigger("CLEAR-CACHES", "get_views");
                 await record.load();
                 close();
             },
