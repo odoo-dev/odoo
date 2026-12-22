@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_advance_payment_inv_timesheet_view_form" model="ir.ui.view">
+        <field name="name">sale.advance.payment.inv.form.inherit.l10n_kr_sale_timesheet</field>
+        <field name="model">sale.advance.payment.inv</field>
+        <field name="inherit_id" ref="sale_timesheet.sale_advance_payment_inv_timesheet_view_form"/>
+        <field name="arch" type="xml">
+            <group name="timesheet_invoice_date_range" position="attributes">
+                <attribute name="invisible" add="l10n_kr_is_monthly_consolidation" separator=" or "/>
+            </group>
+        </field>
+    </record>
+</odoo>
