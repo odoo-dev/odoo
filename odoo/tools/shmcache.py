@@ -6,10 +6,11 @@ and values are any :mod:`marshal`-able value; values are decoded directly
 from the memory map (``buffers=True``).
 
 There is no invalidation: keys must fully determine their value. A key is
-``(scope, generation, ...)``: a new generation of a scope (e.g. a database,
+``(scope, generation, *data)``: a new generation of a scope (e.g. a database,
 after signaling) makes its older generations stale. LMDB keys are ordered:
-the 4-byte hash of the scope, then the generation (big-endian), then the hash
-of the whole key.
+the scope (a string without NUL), then the generation (big-endian 64-bit,
+below 2**56: its first byte, 0, ends the scope), then ``repr(data)``; the end
+of a key longer than LMDB supports is replaced by its hash.
 
 The file takes memory up to its largest size, as it never shrinks: deleted
 entries free pages that LMDB reuses for new entries. So, when a value is
@@ -20,23 +21,22 @@ are evicted down to 70%: the lowest keys of the scope of the value first (its
 older generations first), then the lowest keys of the cache.
 
 The cache is only shared by the workers of a multi-process server (more than
-one worker), with the library ``lmdb``: otherwise, there is nothing to share,
-and :class:`odoo.orm.cache.shmcache` falls back on ``ormcache``.
+one worker), with the library ``lmdb``, which creates it with
+:func:`init_shared_cache`: otherwise, there is nothing to share, and
+:class:`odoo.orm.cache.shmcache` falls back on ``ormcache``.
 
-The cache is a file in ``/dev/shm`` (tmpfs): it survives the server processes
-and is only freed when deleted, or at reboot. Run the server as a systemd
-service with ``TemporaryFileSystem=/dev/shm:mode=1777`` to free it when the
-service stops (see ``debian/odoo.service``), or set ``ODOO_SHARED_CACHE_DIR``.
+The cache is a file in a new directory in ``/dev/shm`` (tmpfs), or in
+``ODOO_SHARED_CACHE_DIR``: each cache starts empty, and its directory is
+removed when the process that created it exits.
 """
+import atexit
 import hashlib
 import logging
 import marshal
 import os
+import shutil
 import struct
-import sys
 import time
-
-from .config import config
 
 try:
     import lmdb
@@ -45,7 +45,6 @@ except ImportError:
 
 _logger = logging.getLogger(__name__)
 
-MAP_SIZE = 1024 * 1024 * 1024  # the maximum size of the file
 # evict when the entries take more than EVICT_START of the map, down to
 # EVICT_TARGET: LMDB needs free space, as its free pages get fragmented (a value
 # needs contiguous pages), and a full map cannot even delete entries
@@ -59,24 +58,23 @@ class SharedCache:
     ``stats`` (see :meth:`stats`), only written by evictions. """
 
     def __init__(self, map_size: int):
-        self.directory = os.environ.get('ODOO_SHARED_CACHE_DIR') or f'/dev/shm/odoo-shmcache-{os.getuid()}'
-        self.path = os.path.join(self.directory, 'cache')
+        # the processes cannot share an LMDB environment across fork(): the
+        # workers need to open the files by name, so they stay in a directory,
+        # new so that the database starts empty, and removed at exit
+        # XXX what about other processes tampering with the file?
         self.map_size = map_size
+        self._owner_pid = os.getpid()
+        base = os.environ.get('ODOO_SHARED_CACHE_DIR') or '/dev/shm'
+        os.makedirs(base, exist_ok=True)
+        self.path = os.path.join(base, f'odoo-server-cache-{self._owner_pid}')
         self._env = None
         self._data = self._stats = None
-
-    @property
-    def enabled(self) -> bool:
-        """ Whether the processes share the cache: the workers of a
-        multi-process server, if ``lmdb`` is installed, except when running
-        tests, which roll back data and signaling sequences. """
-        return lmdb is not None and config['workers'] > 1 and not config['test_enable']
+        atexit.register(self.remove)
 
     @property
     def env(self) -> 'lmdb.Environment':
         if self._env is None:
-            os.makedirs(self.directory, mode=0o700, exist_ok=True)
-            env = lmdb.open(self.path, subdir=False, map_size=self.map_size, max_dbs=2, max_readers=1024, sync=False, metasync=False)
+            env = lmdb.open(self.path, map_size=self.map_size, max_dbs=2, max_readers=1024, sync=False, metasync=False)
             env.reader_check()  # free the reader slots of dead processes, e.g. recycled workers
             self._data, self._stats = env.open_db(b'data'), env.open_db(b'stats')
             self._env = env
@@ -88,22 +86,42 @@ class SharedCache:
             self._env = None
             self._data = self._stats = None
 
-    def make_key(self, key) -> bytes:
-        scope, generation = key[:2]
-        tag = hashlib.blake2b(marshal.dumps(scope), digest_size=4).digest()
-        return tag + struct.pack('>Q', generation) + hashlib.blake2b(marshal.dumps((sys.hexversion, key)), digest_size=16).digest()
+    def remove(self) -> None:
+        """ Close the cache, and remove its path if created by the
+        current process (not by the processes it forked). """
+        self.close()
+        if os.getpid() == self._owner_pid:
+            shutil.rmtree(self.path, ignore_errors=True)
 
-    def get(self, key, default=None):
+    def make_key(self, key) -> bytes:
+        """ The LMDB key of ``key``: its scope, its generation, then the
+        ``repr`` of the rest of the key, whose end is replaced by its hash if
+        too long for LMDB. """
+        scope, generation, *data = key
+        assert '\0' not in scope and 0 <= generation < 1 << 56, "invalid scope or generation"
+        result = scope.encode() + struct.pack('>Q', generation) + repr(data).encode()
+        if len(result) > (max_size := self.env.max_key_size()):
+            digest = hashlib.blake2b(result, digest_size=32).digest()
+            result = result[:max_size - len(digest)] + digest
+        return result
+
+    @staticmethod
+    def _split_key(key: bytes) -> tuple[bytes, bytes]:
+        """ The prefixes of the LMDB key ``key`` (see :meth:`make_key`) shared
+        by the keys of its scope, and by those of its generation. The scope
+        ends at the first NUL, which is the first byte of the generation. """
+        end = key.index(b'\0')
+        return key[:end + 1], key[:end + 8]
+
+    def get__(self, key, default=None):
+        key = self.make_key(key)
         with self.env.begin(buffers=True) as txn:
-            value = txn.get(self.make_key(key), db=self._data)
+            value = txn.get(key, db=self._data)
             return default if value is None else marshal.loads(value)
 
-    def set(self, key, value) -> None:
-        try:
-            data = marshal.dumps(value)
-        except ValueError:
-            return  # not marshallable: not cached
+    def set__(self, key, value) -> None:
         key = self.make_key(key)
+        data = marshal.dumps(value)
         eviction = None
         try:
             with self.env.begin(write=True) as txn:
@@ -112,7 +130,7 @@ class SharedCache:
                 if used > self.map_size * EVICT_START:
                     start = time.monotonic()
                     self.env.reader_check()  # free the slots of dead readers, so that their pages can be reused
-                    entries, size = self._evict(txn, key[:4], used - int(self.map_size * EVICT_TARGET))
+                    entries, size = self._evict(txn, self._split_key(key)[0], used - int(self.map_size * EVICT_TARGET))
                     eviction = (entries, size, time.monotonic() - start, used, self._used_size(txn))
                     self._record_eviction(txn)
                 txn.put(key, data, db=self._data)
@@ -179,11 +197,11 @@ class SharedCache:
         # a few entries per write, to keep the write lock short: a new
         # generation brings about as many writes as the stale ones it
         # replaces, and reuses their pages
-        tag, generation = key[:4], key[:12]
+        scope, generation = self._split_key(key)
         with txn.cursor(db=self._data) as cursor:
-            if cursor.set_range(tag):
+            if cursor.set_range(scope):
                 # delete() moves to the next entry
-                while count and (k := cursor.key())[:4] == tag and k < generation and cursor.delete():
+                while count and (k := cursor.key()).startswith(scope) and k < generation and cursor.delete():
                     count -= 1
 
     def _used_size(self, txn) -> int:
@@ -192,13 +210,14 @@ class SharedCache:
         stat = txn.stat(self._data)
         return (stat['branch_pages'] + stat['leaf_pages'] + stat['overflow_pages']) * stat['psize']
 
-    def _evict(self, txn, tag: bytes, size: int) -> tuple[int, int]:
+    def _evict(self, txn, scope: bytes, size: int) -> tuple[int, int]:
         """ Delete entries of about ``size`` bytes: the lowest keys of the
-        scope ``tag`` (its older generations first), then those of the cache.
+        scope prefix ``scope`` (its older generations first), then those of
+        the cache.
         Return the number of entries deleted, and their size. """
         entries = deleted = 0
         with txn.cursor(db=self._data) as cursor:
-            for prefix in (tag, b''):
+            for prefix in (scope, b''):  # XXX biased, removing always the same cache
                 if not cursor.set_range(prefix):
                     continue
                 # delete() moves to the next entry
@@ -211,22 +230,33 @@ class SharedCache:
         return entries, deleted
 
 
-_shared_cache = SharedCache(MAP_SIZE)
-# an LMDB environment must not be used across fork(), nor be closed in the
-# child process, as it would release the parent's reader slots: the parent
-# closes it, and the child does not inherit its map
-os.register_at_fork(before=_shared_cache.close)
+_shared_cache: SharedCache | None = None
 
 
-def get_shared_cache() -> SharedCache:
+def init_shared_cache(size: int) -> bool:
+    """ Create the cache shared by the processes: called by a multi-process
+    server, if ``lmdb`` is installed. """
+    global _shared_cache  # noqa: PLW0603
+    if lmdb is None:
+        return False
+    _shared_cache = SharedCache(size)
+    # an LMDB environment must not be used across fork(), nor be closed in the
+    # child process, as it would release the parent's reader slots: the parent
+    # closes it, and the child does not inherit its map
+    os.register_at_fork(before=_shared_cache.close)
+    return True
+
+
+def get_shared_cache() -> SharedCache | None:
+    """ The cache shared by the processes, or ``None`` if not shared. """
     return _shared_cache
 
 
-def mapped_size(*, reserve: bool = False) -> int:
+def shared_memory_size(*, reserve: bool = False) -> int:
     """ Return the virtual memory of the map of the shared cache in the current
     process, if opened, or with ``reserve``, if it may be opened later. A map
     takes its whole size of address space, but only its pages in use take
     memory, shared by all the processes: it is not the memory of the process. """
-    if _shared_cache._env is not None or (reserve and _shared_cache.enabled):
+    if _shared_cache is not None and (reserve or _shared_cache._env is not None):
         return _shared_cache.map_size
     return 0

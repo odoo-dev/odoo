@@ -12,7 +12,8 @@ from odoo.addons.base.models.ir_qweb import QWebError, render as mock_render
 from odoo.tools import file_open, misc, mute_logger
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.orm.cache import is_cache_shared
-from odoo.tools.shmcache import SharedCache, get_shared_cache
+from odoo.tools import shmcache
+from odoo.tools.shmcache import SharedCache
 from odoo.exceptions import UserError, MissingError
 
 unsafe_eval = eval
@@ -2743,11 +2744,12 @@ class TestQwebSharedCache(TransactionCase):
 
         # simulate a transaction that does not modify anything, in a server with workers
         layer = transaction.ormcaches__['templates.code']
-        with patch.object(SharedCache, 'enabled', True), \
+        shared_cache = SharedCache(1 << 24)
+        self.addCleanup(shared_cache.remove)
+        with patch.object(shmcache, '_shared_cache', shared_cache), \
              patch.object(layer, 'parent', transaction._registry_caches__['templates.code'][1]), \
              patch.object(transaction, '_wrote__', False), \
              patch.object(IrQweb, '_generate_code', _generate_code):
-            get_shared_cache().clear()
             self.assertEqual(str(self.env['ir.qweb']._render(view.id, {'value': 1})), '<div><span>1.0</span></div>')
             self.assertEqual(compiled, [view.id], "compiled and stored in the shared cache")
 
@@ -2779,7 +2781,7 @@ class TestQwebSharedCache(TransactionCase):
             return generate_code(self, template)
 
         transaction = self.env.transaction
-        with patch.object(SharedCache, 'get', side_effect=AssertionError("shared cache used")), \
+        with patch.object(SharedCache, 'get__', side_effect=AssertionError("shared cache used")), \
              patch.object(transaction.ormcaches__['templates.code'], 'parent', transaction._registry_caches__['templates.code'][1]), \
              patch.object(transaction, '_wrote__', False), \
              patch.object(IrQweb, '_generate_code', _generate_code):

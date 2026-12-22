@@ -5,18 +5,13 @@ from __future__ import annotations
 from collections import defaultdict
 from inspect import signature, Parameter
 import functools
-import hashlib
 import logging
-import marshal
-import os
-import sys
 import signal
 import threading
 import time
 import typing
-import weakref
 
-from odoo.tools.misc import SENTINEL, OrderedSet, get_object_size
+from odoo.tools.misc import SENTINEL, get_object_size
 from odoo.tools.shmcache import get_shared_cache
 
 if typing.TYPE_CHECKING:
@@ -192,8 +187,7 @@ class shmcache(ormcache):
     all processes (see :mod:`odoo.tools.shmcache`), without local copy. Keys
     and values must be marshal-able. The values are invalidated like those of
     :class:`ormcache`: the key includes the database and the signaling
-    sequences of the caches that invalidate ``cache``, and the code of the
-    model (see :func:`get_code_fingerprint`).
+    sequences of the caches that invalidate ``cache``.
 
     Without shared cache (a single process or worker, or ``lmdb`` is not
     installed), this is :class:`ormcache`. """
@@ -205,7 +199,7 @@ class shmcache(ormcache):
     def lookup(self, *args, **kwargs):
         from .registry import _CACHES_BY_KEY  # noqa: PLC0415
         cache = get_shared_cache()
-        if not cache.enabled:
+        if cache is None:
             return super().lookup(*args, **kwargs)
         model: BaseModel = args[0]
         transaction = model.env.transaction
@@ -214,17 +208,17 @@ class shmcache(ormcache):
         sequences = tuple(transaction._registry_caches__[name][0] for name, names in _CACHES_BY_KEY.items() if self.cache_name in names)
         # the sum of the sequences grows with each signaling: the generation;
         # the model and the method of the key are replaced by the qualname
-        key = ((get_database_identity(model.env), self.qualname), sum(sequences), sequences,
-               get_code_fingerprint(type(model)), *self.key(*args, **kwargs)[2:])
+        key = (f'{model.pool.db_name}:{self.qualname}', sum(sequences), sequences,
+               *self.key(*args, **kwargs)[2:])
         counter = _COUNTERS[model.pool.db_name, self.method]
         counter.cache_name = f'shm:{self.cache_name}'
-        value = cache.get(key, SENTINEL)
+        value = cache.get__(key, SENTINEL)
         if value is SENTINEL:
             counter.miss += 1
             start = time.monotonic()
             value = self.method(*args, **kwargs)
             counter.gen_time += time.monotonic() - start
-            store = functools.partial(cache.set, key, value)
+            store = functools.partial(cache.set__, key, value)
             # a transaction that wrote may compute values from uncommitted data
             if transaction._wrote__:
                 model.env.cr.postcommit.add(store)
@@ -245,33 +239,6 @@ def is_cache_shared(transaction, cache_name: str) -> bool:
     while isinstance(layer, CacheLayer) and layer is not root:
         layer = layer.parent
     return layer is root
-
-
-def get_code_fingerprint(cls) -> bytes:
-    """ Identify the code of a model class: the files of its classes and
-    their modification times, which change when modules are (un)installed or
-    modified, as the shared cache survives server restarts. """
-    if (fingerprint := _FINGERPRINTS.get(cls)) is None:
-        files = OrderedSet(getattr(sys.modules.get(klass.__module__), '__file__', None) for klass in cls.__mro__)
-        code = marshal.dumps(tuple((file, os.stat(file).st_mtime_ns) for file in files if file))
-        fingerprint = _FINGERPRINTS[cls] = hashlib.blake2b(code, digest_size=16).digest()
-    return fingerprint
-
-
-_FINGERPRINTS: weakref.WeakKeyDictionary[type, bytes] = weakref.WeakKeyDictionary()
-
-
-def get_database_identity(env) -> tuple:
-    """ Identify the database: its name is not enough, as a database can be
-    dropped and recreated (or restored) with the same name. """
-    registry = env.registry
-    if (identity := getattr(registry, '_database_identity', None)) is None:
-        env.cr.execute("""
-            SELECT current_database(), oid, (SELECT value FROM ir_config_parameter WHERE key = 'database.uuid')
-              FROM pg_database WHERE datname = current_database()
-        """)
-        identity = registry._database_identity = env.cr.fetchone()
-    return identity
 
 
 def log_ormcache_stats(sig=None, frame=None):    # noqa: ARG001 (arguments are there for signals)
@@ -345,7 +312,7 @@ def log_ormcache_stats(sig=None, frame=None):    # noqa: ARG001 (arguments are t
 
             # Output the stats
             log_msgs = ['Caches stats:']
-            if (shared_cache := get_shared_cache()).enabled:
+            if (shared_cache := get_shared_cache()) is not None:
                 log_msgs.append(shared_cache.format_stats())
             size_column_info = (
                 f"{'Memory %':>10},"

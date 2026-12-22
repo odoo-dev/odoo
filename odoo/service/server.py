@@ -63,7 +63,7 @@ from odoo.release import nt_service_name
 from odoo.tools import OrderedSet, config, gc, osutil, profiler
 from odoo.tools.misc import dumpstacks, mute_logger, stripped_sys_argv
 from odoo.tools.osutil import memory_info
-from odoo.tools.shmcache import lmdb, mapped_size
+from odoo.tools.shmcache import init_shared_cache, shared_memory_size
 
 _logger = logging.getLogger(__name__)
 
@@ -80,8 +80,8 @@ def set_limit_memory_hard():
         limit_memory_hard = config['limit_memory_hard_gevent']
     if limit_memory_hard:
         # the maps of the shared caches take address space, but not memory of
-        # the process (see mapped_size)
-        limit_memory_hard += mapped_size(reserve=True)
+        # the process (see shared_memory_size)
+        limit_memory_hard += shared_memory_size(reserve=True)
         rlimit = resource.RLIMIT_AS
         _soft, hard = resource.getrlimit(rlimit)
         resource.setrlimit(rlimit, (limit_memory_hard, hard))
@@ -90,7 +90,7 @@ def set_limit_memory_hard():
 def process_memory() -> int:
     """ The memory used by the current process, to check the limits: without
     the maps of the shared caches, which are not its own. """
-    return memory_info(psutil.Process(os.getpid())) - mapped_size()
+    return memory_info(psutil.Process(os.getpid())) - shared_memory_size()
 
 
 def pipe_new():
@@ -974,9 +974,6 @@ class PreforkServer(CommonServer):
                 raise
 
     def start(self):
-        if lmdb is None and config['workers'] > 1:
-            _logger.warning("The workers do not share their cache of compiled templates, "
-                            "as the Python library lmdb is not installed (pip install lmdb).")
         # wakeup pipe, python doesn't throw EINTR when a syscall is interrupted
         # by a signal simulating a pseudo SA_RESTART. We write to a pipe in the
         # signal handler to overcome this behaviour
@@ -991,6 +988,8 @@ class PreforkServer(CommonServer):
         signal.signal(signal.SIGQUIT, dumpstacks)
         signal.signal(signal.SIGUSR1, log_ormcache_stats)
         signal.signal(signal.SIGUSR2, log_ormcache_stats)
+
+        init_shared_cache(1 << 30)  # 1G
 
         if config['http_enable']:
             if os.environ.get('ODOO_HTTP_SOCKET_FD'):
