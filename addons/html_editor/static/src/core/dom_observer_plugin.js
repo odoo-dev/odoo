@@ -65,11 +65,11 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  * @template { EditorMutationType } [T=EditorMutationType]
  * @typedef { { isAutomatic?: boolean }
  *   & Extract<|
- *      (NativeMutation<"attributes"> | { value: string })
- *    | (Omit<NativeMutation<"attributes">, "attributeName" | "attributeNamespace" | "type"> & { type: "classList", className: string, value: boolean })
- *    | (NativeMutation<"characterData"> | { value: string })
- *    | (Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling"> | { tree: Tree, parent: Node } & { type: "add" })
- *    | (Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling"> | { tree: Tree, parent: Node } & { type: "remove" })
+ *      (Omit<NativeMutation<"attributes">, "attributeNamespace"> & { value: string })
+ *    | (Omit<NativeMutation<"attributes">, "attributeName" | "attributeNamespace" | "type" | "oldValue"> & { type: "classList", className: string, value: boolean, oldValue: boolean })
+ *    | (NativeMutation<"characterData"> & { value: string })
+ *    | (Partial<Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling">> & { tree: Tree, parent: Node } & { type: "add" })
+ *    | (Partial<Pick<NativeMutation<"childList">, "previousSibling" | "nextSibling">> & { tree: Tree, parent: Node } & { type: "remove" }),
  * { type: T }
  * > } EditorMutation
  */
@@ -91,8 +91,8 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  *     | (Omit<EditorMutation<"classList">, "target">)
  *     | (Omit<EditorMutation<"characterData">, "target">)
  *     | (Omit<EditorMutation<"classList">, "target">)
- *     | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId })
- *     | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId: NodeId, nextNodeId: NodeId, serializedNode: SerializedNode, parentNodeId: NodeId }),
+ *     | (Omit<EditorMutation<"add">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId?: NodeId | null, nextNodeId?: NodeId | null, serializedNode: SerializedNode | null, parentNodeId: NodeId })
+ *     | (Omit<EditorMutation<"remove">, "target" | "previousSibling" | "nextSibling" | "tree" | "parent"> & { previousNodeId?: NodeId | null, nextNodeId?: NodeId | null, serializedNode: SerializedNode | null, parentNodeId: NodeId }),
  *     { type: T }
  *   > } SerializedMutation
  */
@@ -107,7 +107,7 @@ export const EDITOR_MUTATION_TYPES = /** @type {const} */ ({
  *
  * @typedef { ((node: Node, attributeName: string, attributeValue: string) => boolean)[] } set_attribute_overrides
  *
- * @typedef { ((value: string, params: { mutation: NativeMutation<"attributes"> }) => string)[] } attributes_mutation_value_processors
+ * @typedef { ((value: string, params: { mutation: SerializedMutation<"attributes"> }) => string)[] } attributes_mutation_value_processors
  *
  * @typedef { ((mutation: NativeMutation) => boolean | undefined)[] } is_mutation_savable_predicates
  * @typedef { ((mutation: EditorMutation<"classList">) => boolean | undefined)[] } is_classlist_mutation_savable_predicates
@@ -634,16 +634,16 @@ export class DomObserverPlugin extends Plugin {
                     .filter((classRecord) => classRecord.value !== classRecord.oldValue)
             );
         } else {
-            const value = this.processThrough(
-                "attributes_mutation_value_processors",
-                mutation.target.getAttribute(mutation.attributeName),
-                { mutation: this.serializeAttributesMutation(mutation) }
-            );
             /** @type { EditorMutation<"attributes"> } */
             let processedMutation = {
                 ...pick(mutation, "type", "target", "attributeName", "oldValue"),
-                value,
+                value: mutation.target.getAttribute(mutation.attributeName),
             };
+            processedMutation.value = this.processThrough(
+                "attributes_mutation_value_processors",
+                processedMutation.value,
+                { mutation: this.serializeValueMutation(processedMutation) }
+            );
             processedMutation = this.oldValueManager.apply(processedMutation);
             if (processedMutation.value === processedMutation.oldValue) {
                 // Filter out no-op.
@@ -666,10 +666,10 @@ export class DomObserverPlugin extends Plugin {
      */
     processCharacterDataMutation(mutation) {
         const processedMutation = this.oldValueManager.apply(
-            /** @type { EditorMutation<"characterData"> } */ {
+            /** @type { EditorMutation<"characterData"> } */ ({
                 ...pick(mutation, "type", "target", "oldValue"),
                 value: mutation.target.textContent,
-            }
+            })
         );
         // Filter out no-ops.
         return processedMutation.value === processedMutation.oldValue ? false : processedMutation;
@@ -857,7 +857,7 @@ export class DomObserverPlugin extends Plugin {
          * after it and the child list modifications
          *
          * @param { Node[] } childListAfter
-         * @param { NativeMutation } record
+         * @param { NativeMutation<"childList"> } record
          * @returns { Node[] }
          */
         const reconstructChildList = (childListAfter, record) => {
@@ -898,7 +898,7 @@ export class DomObserverPlugin extends Plugin {
                 case EDITOR_MUTATION_TYPES.CHARACTER_DATA:
                 case EDITOR_MUTATION_TYPES.CLASS_LIST:
                 case EDITOR_MUTATION_TYPES.ATTRIBUTES: {
-                    return this.serializeAttributesMutation(mutation);
+                    return this.serializeValueMutation(mutation);
                 }
                 case EDITOR_MUTATION_TYPES.ADD:
                 case EDITOR_MUTATION_TYPES.REMOVE: {
@@ -930,12 +930,14 @@ export class DomObserverPlugin extends Plugin {
     }
 
     /**
-     * Take an attributes mutation, serialize it and return the result.
+     * Take an attributes, classList or characterData mutation, serialize it and
+     * return the result.
      *
-     * @param { EditorMutation<"attributes"> | NativeMutation<"attributes"> } mutation
-     * @returns { SerializedMutation<"attributes"> }
+     * @template { EditorMutation<"attributes" | "classList" | "characterData"> } T
+     * @param { T } mutation
+     * @returns { SerializedMutation<T["type"]> }
      */
-    serializeAttributesMutation(mutation) {
+    serializeValueMutation(mutation) {
         const nodeId = this.dependencies.domReferenceMap.getNodeId(mutation.target);
         return { ...omit(mutation, "target"), nodeId };
     }
@@ -1111,7 +1113,7 @@ export class DomObserverPlugin extends Plugin {
      * recorded history before applying a mutation, that is, oldValue (as
      * oldValue is always !value for staged classList records).
      *
-     * @param { EditorMutation[] } mutations
+     * @param { SerializedMutation[] } mutations
      */
     prepareClassListMutationsForCapture(mutations) {
         const isFirstOcurrence = trackOccurrencesPair();
@@ -1143,7 +1145,7 @@ export class DomObserverPlugin extends Plugin {
     /**
      * Returns the deepest common ancestor element of the given mutations.
      *
-     * @param { (EditorMutation)[] } mutations - The array of mutations.
+     * @param { SerializedMutation[] } mutations - The array of mutations.
      * @returns { HTMLElement | null } - The common ancestor element.
      */
     getMutationsCommonAncestor(mutations) {
@@ -1244,9 +1246,9 @@ class OldValueManager {
      * Get the stored `oldValue` for the given mutation and return the mutation
      * object updated with that `oldValue` if found, unchanged otherwise.
      *
-     * @template { NativeMutationType } T
-     * @param { EditorMutation<T>} mutation
-     * @returns { EditorMutation<T> }
+     * @template { EditorMutation<"attributes" | "classList" | "characterData"> } T
+     * @param { T } mutation
+     * @returns { T }
      */
     apply(mutation) {
         const oldValues = this.state.get(mutation.target) || this.addTarget(mutation.target);
@@ -1268,7 +1270,7 @@ class OldValueManager {
     /**
      * Return the `OldValues` map key for the given mutation according to its type.
      *
-     * @param { NativeMutation<"attributes"|"characterData"> | EditorMutation<"classList"> } mutation
+     * @param { NativeMutation<"attributes"|"characterData"> | EditorMutation<"attributes"|"classList"|"characterData"> } mutation
      * @returns { string }
      */
     getMutationKey(mutation) {
