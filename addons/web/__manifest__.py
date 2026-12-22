@@ -288,6 +288,10 @@ This module provides the core of the Odoo Web Client.
             'web/static/src/webclient/actions/reports/reset.min.css',
         ],
 
+        'web.assets_history_diff': [
+            'web/static/lib/diff2html/diff2html.min.css',
+            'web/static/lib/diff2html/diff2html.min.js',
+        ],
         'web.ace_lib': [
             "web/static/lib/ace/ace.js",
             "web/static/lib/ace/ext-searchbox.js",

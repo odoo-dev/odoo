@@ -5,7 +5,10 @@
         <field name="model">ir.ui.view</field>
         <field name="inherit_id" ref="base.view_view_form"/>
         <field name="arch" type="xml">
-        	<xpath expr="//sheet/div[hasclass('alert-info')]" position="after">
+            <form position="attributes">
+                <attribute name="js_class">ir_ui_view_form</attribute>
+            </form>
+            <xpath expr="//sheet/div[hasclass('alert-info')]" position="after">
                 <div class="alert alert-danger" role="alert" invisible="not invalid_locators">
                     Please note that your view includes invalid locators.<br/>
                     These nodes could not be anchored to the parent view and have no effect.<br/>
@@ -18,5 +21,9 @@
                 <attribute name="widget">code_ir_ui_view</attribute>
             </xpath>
         </field>
+    </record>
+
+    <record id="base.reset_view_arch_wizard_action" model="ir.actions.act_window">
+        <field name="binding_view_types">list,kanban</field>
     </record>
 </odoo>
