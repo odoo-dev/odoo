@@ -1,252 +1,326 @@
-/** Finds dates and times in a text: "Friday 4:30 pm", "tomorrow 9am", "4-5 pm", "Nov 26-28". */
+/**
+ * Finds meetings in a text: a day, a time, or both.
+ * - days: "today", "tomorrow", "Friday", "Fri 4pm", "Nov 28", "28 novembre", "28/11 at 2pm"
+ * - times: "4pm", "16:30", "16h", "15.00", ranges "8AM to 11", "4-5pm"
+ * Not "8-11" alone, nor "24/7".
+ *
+ * Names come from the browser in the given locales and any short word may join the parts
+ * ("at", "de", "à", "kl.", "um"), so nothing is translated here.
+ */
 
 const { DateTime, Info } = luxon;
 
-/** Range words also meaning "at": "de 14h à 16h", "du lundi au mercredi". */
-const AT_RANGE_WORDS = String.raw`à|a(?:\s+las)?|às|au|al|alle`;
-/** Range words: "4 to 5 pm", "14 bis 16 Uhr", "desde las 14:00 hasta las 16:00". */
-const RANGE_WORDS = String.raw`to|till|until|through|bis|tot|hasta(?:\s+las)?|até`;
-/** Between the first and the last day of a range: "Monday - Wednesday", "26.11. bis 28.11." */
-const DAY_RANGE_REGEX = new RegExp(
-    String.raw`^\.?\s*[-\u2013]\s*$|^\.?\s+(?:${RANGE_WORDS}|${AT_RANGE_WORDS})\s+$`,
-    "iu"
-);
-/** Accents and Arabic vowel marks, often not typed: "miercoles", "غدا". */
-const DIACRITICS_REGEX = /[\u0300-\u036f\u064b-\u065f]/g;
-const SEPARATOR_REGEX = new RegExp(
-    String.raw`^(?:\s*[.,])?\s+(?:(?:${AT_RANGE_WORDS}|at|from|around|about|vers|um|om|on)\s+|@\s*){0,2}$`,
-    "iu"
-);
-/** Between an abbreviated weekday and its time, blanks only: "Fri 5pm", not "I sat at 5pm". */
-const TIGHT_SEPARATOR_REGEX = /^[.,]?\s+$/;
-const OTHER_MERIDIEM = { am: "pm", pm: "am" };
-const grammars = {};
+const LETTER = String.raw`[\p{L}\p{M}\p{N}]`;
+const BEFORE = String.raw`(?<!${LETTER})`;
+/** Not glued to a letter, a digit or a date: "Friday" but not "Fridays", "16" but not "16.11". */
+const END = String.raw`(?!${LETTER}|[.:/]\d)`;
+const grammars = new Map();
 
-/** Regex alternation of the names. Not `escapeRegExp`: its "\-" is invalid in a unicode regex. */
-function alternation(names) {
-    return Array.from(names.keys(), (name) =>
-        name.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&").replaceAll("'", "['\\u2019]")
-    ).join("|");
+function normalize(name) {
+    return name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\.$/, "");
 }
 
-/** One regex for every token: a time or a range, a date, a relative day, a weekday. */
+/** The names as a regex, as written and without accents ("miércoles", "miercoles"). */
+function alternation(names) {
+    const forms = new Set();
+    for (const name of names) {
+        forms.add(name.toLowerCase().replace(/\.$/, "")).add(normalize(name));
+    }
+    return [...forms]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length)
+        .map((form) => form.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"))
+        .join("|");
+}
+
+/** Two letter names are words too ("do", "ma"), except relative days ("कल"). */
+function keepNames(names) {
+    const lookup = new Map();
+    for (const [name, value] of names) {
+        const key = normalize(name);
+        if (key.length >= 3) {
+            lookup.set(key, value);
+        } else if (value.offset !== undefined) {
+            lookup.set(key, { ...value, short: true });
+        }
+    }
+    const kept = [...names.keys()].filter((name) => lookup.has(normalize(name)));
+    return { lookup, pattern: alternation(kept) };
+}
+
 function buildGrammar(locales, dateFormat) {
-    const weekdays = new Map();
+    const days = new Map();
     const months = new Map();
-    const relativeDays = new Map();
+    // "AM" and "PM" come with "en"
     const meridiems = new Map([
         ["a.m.", "am"],
         ["p.m.", "pm"],
     ]);
-    const add = (names, name, value) => {
-        const bare = name.normalize("NFD").replace(DIACRITICS_REGEX, "").normalize("NFC");
-        names.set(normalize(name), value).set(normalize(bare), value);
-    };
+    // "and", "or": two days, not a range of days; "or": two times, not a range of times
+    const lists = new Set();
+    const ors = new Set();
     for (const locale of locales) {
-        for (const length of ["long", "short"]) {
-            // short weekdays are words too ("sat", "mer": sea in French): days only next to a time
-            const short = length === "short";
-            Info.weekdays(length, { locale }).forEach((name, i) => {
-                if (!short || (normalize(name).length >= 3 && !weekdays.has(normalize(name)))) {
-                    add(weekdays, name, { weekday: i + 1, alone: !short, short });
+        try {
+            const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+            [0, 1].forEach((offset) => days.set(relative.format(offset, "day"), { offset }));
+            for (const short of [true, false]) {
+                const length = short ? "short" : "long";
+                Info.weekdays(length, { locale }).forEach((name, i) =>
+                    days.set(name, { weekday: i + 1, short })
+                );
+                for (const list of ["months", "monthsFormat"]) {
+                    Info[list](length, { locale }).forEach((name, i) =>
+                        months.set(name, { month: i + 1 })
+                    );
                 }
-            });
-            Info.months(length, { locale }).forEach((name, i) => {
-                // Short abbreviations are common words; full names can be short in CJK locales.
-                if (length === "long" || normalize(name).length >= 3) {
-                    add(months, name, i + 1);
+            }
+            Info.meridiems({ locale }).forEach((name, i) =>
+                meridiems.set(name.toLowerCase(), i ? "pm" : "am")
+            );
+            for (const type of ["conjunction", "disjunction"]) {
+                const list = new Intl.ListFormat(locale, { type }).format(["a", "b"]);
+                const joiner = list.slice(1, -1).trim().toLowerCase();
+                lists.add(joiner);
+                if (type === "disjunction") {
+                    ors.add(joiner);
                 }
-            });
+            }
+        } catch {
+            // a locale unknown to the browser has no names
         }
-        const [am, pm] = Info.meridiems({ locale });
-        meridiems.set(am.toLowerCase(), "am").set(pm.toLowerCase(), "pm");
-        const relativeTimeFormat = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-        [0, 1].forEach((days) => add(relativeDays, relativeTimeFormat.format(days, "day"), days));
     }
-    const [weekday, month, meridiem] = [weekdays, months, meridiems].map(alternation);
-    // "16h", "16 Uhr", "16 uur" are 24-hour times
-    const clock = String.raw`\s?(?:h|uhr|uur)(?![\p{L}\p{N}])`;
-    // Dotted times need a clock word to distinguish them from dates and amounts.
-    const minuteSeparator = String.raw`(?::|\s?h\s?|\.(?=\d{2}${clock}))`;
+    const dayNames = keepNames(days);
+    const monthNames = keepNames(months);
+    const meridiem = alternation(meridiems.keys());
+    // any short word: "at", "kl.", "um", "को"
+    const word = String.raw`[\p{L}\p{M}]{1,6}\.?\s+`;
+    const gap = String.raw`(?:[\s.,()]*(?:${word}){0,2}|\s?@\s?)`;
+    const range = String.raw`(?:\s*[-\u2013~]\s*|\s*(?!(?:${alternation(ors)})\s)(?:${word}){1,2})`;
     const time = (n) =>
-        String.raw`(?<value${n}>(?<hour${n}>\d{1,2})(?:${minuteSeparator}(?<minute${n}>\d{2}))?(?:\s?(?<meridiem${n}>${meridiem})(?![\p{L}\p{N}])|${clock})?)`;
-    // a bare number is no time: it needs minutes, am/pm or a clock word
-    const marked = String.raw`(?=\d{1,2}(?:${minuteSeparator}\d{2}|\s?(?:${meridiem})(?![\p{L}\p{N}])|${clock}))`;
-    // the words also meaning "at" need a marked start: "de 14h à 16h", not "le 12 à 16h"
-    const range = String.raw`\s?[-\u2013]\s?|\s+(?:${RANGE_WORDS})\s+|(?<=[:.h]\s?\d{2}|\p{L}\.?)\s+(?:${AT_RANGE_WORDS})\s+`;
-    const lastDay = (n) =>
-        String.raw`(?:\s?[-\u2013]\s?(?<lastDay${n}>\d{1,2})(?:st|nd|rd|th|er)?\.?)?`;
-    const separator = dateFormat.match(/[/.-]/)?.[0] ?? "/";
-    const [first, second] = /d.*M/.test(dateFormat) ? ["day", "month"] : ["month", "day"];
-    const dayMonth = String.raw`(?<${first}>\d{1,2})[${separator}](?<${second}>\d{1,2})`;
-    const numeric = dateFormat.startsWith("y")
-        ? String.raw`(?<year>\d{4})[${separator}]${dayMonth}`
-        : String.raw`${dayMonth}(?:[${separator}](?<year>\d{4}))?`;
-    // the order decides between tokens starting at the same place: "4 pm November" is a time
-    const tokens = [
-        `(?<time>(?:${time(0)}(?:${range}))?${marked}${time(1)})|(?<namedTime>noon|midnight)`,
-        String.raw`(?:(?:${weekday}),?\s+)?(?:(?<monthName1>${month})\.?\s+(?<day1>\d{1,2})(?:st|nd|rd|th)?${lastDay(1)}|(?:the\s+)?(?<day2>\d{1,2})(?:st|nd|rd|th|er)?\.?${lastDay(2)}\s+(?:\p{L}{1,2}\s+)?(?<monthName2>${month})\.?)(?:,?\s+(?<namedYear>\d{4}))?`,
-        String.raw`(?<isoYear>\d{4})-(?<isoMonth>\d{2})-(?<isoDay>\d{2})`,
-        numeric,
-        `(?<relative>${alternation(relativeDays)})`,
-        `(?<weekday>${weekday})`,
-    ];
+        String.raw`(?<value${n}>(?<hour${n}>\d{1,2})` +
+        String.raw`(?:(?::|\.(?=\d{2}(?!\.))|\s?h\s?)(?<minute${n}>\d{2}))?` +
+        String.raw`(?:\s?(?<meridiem${n}>${meridiem}))?h?)${END}`;
+    // numeric dates in the order of the user's date format: "28/11" or "11/28"
+    const [first, second] = /d.*M/.test(dateFormat) ? ["d", "m"] : ["m", "d"];
+    const month = (n) => String.raw`(?<!\d)(?<month${n}>${monthNames.pattern})\.?`;
+    // as in invitations: "Thursday, December 17, 2026", "Thu 17 Dec 2026"
+    const weekday = String.raw`(?:(?:${dayNames.pattern})\.?,?\s+)?`;
+    const year = (n) => String.raw`(?:,?\s(?<y${n}>20\d{2}))?`;
+    const day = [
+        String.raw`${weekday}(?<d1>\d{1,2})\p{L}{0,2}\.?\s*(?:\p{L}{1,2}\s+)?${month(1)}${year(1)}`,
+        String.raw`${weekday}${month(2)}\s*(?<d2>\d{1,2})\p{L}{0,2}${year(2)}`,
+        String.raw`(?<${first}>\d{1,2})[/.](?<${second}>\d{1,2})(?:[/.](?<y>\d{4}))?`,
+        String.raw`(?<name>${dayNames.pattern})\.?`,
+    ].join("|");
     const regex = new RegExp(
-        String.raw`(?<![\p{L}\p{N}:/.])(?:${tokens.join("|")})(?![\p{L}\p{N}]|[:/.-]\d)`,
+        String.raw`${BEFORE}(?=[\p{L}\p{N}])(?:(?<day>${day})${END}(?:${gap})?)?` +
+            String.raw`(?<time>${time(0)}(?:${range}${time(1)})?)?`,
         "giu"
     );
-    return { meridiems, months, relativeDays, weekdays, regex };
+    return { regex, meridiems, lists, days: dayNames.lookup, months: monthNames.lookup };
 }
 
 /**
  * @param {string} text
  * @param {Object} options
  * @param {DateTime} options.anchor when the text was written
- * @param {string[]} options.locales locales of the names of days and months, English included
+ * @param {string[]} options.locales locales of the names of days and months
  * @param {string} options.dateFormat luxon format giving the order of numeric dates
+ * @param {boolean} [options.title] in a title, bare hours are a time range: "9-10 workshop"
  * @returns {{ index, length, start: DateTime, stop?: DateTime, allDay: boolean }[]} the slots
  */
-export function findDatetimes(text, { anchor, locales, dateFormat }) {
-    const grammar = (grammars[`${locales}|${dateFormat}`] ??= buildGrammar(locales, dateFormat));
-    const tokens = [];
-    for (const match of text.matchAll(grammar.regex)) {
-        const { groups, index } = match;
-        const time = (groups.time || groups.namedTime) && parseTime(groups, grammar);
-        if (time !== null) {
-            const day = time ? undefined : parseDay(groups, grammar);
-            tokens.push({ index, end: index + match[0].length, time, day });
-        }
+export function findDatetimes(text, { anchor, locales, dateFormat, title = false }) {
+    const key = `${locales}|${dateFormat}`;
+    if (!grammars.has(key)) {
+        grammars.set(key, buildGrammar(locales, dateFormat));
     }
+    const grammar = grammars.get(key);
+    const { regex } = grammar;
     const slots = [];
-    for (let i = 0; i < tokens.length; i++) {
-        let { index, end, day, time } = tokens[i];
-        const next = tokens[i + 1];
-        const gap = next && text.slice(end, next.index);
-        const separator = (day ?? next?.day)?.short ? TIGHT_SEPARATOR_REGEX : SEPARATOR_REGEX;
-        if (next && Boolean(time) !== Boolean(next.time) && separator.test(gap)) {
-            day = day ?? next.day;
-            time = time ?? next.time;
-            end = next.end;
-            i++;
-        } else if (day && next?.time && /^[\s.,:'\u2019\p{L}@]+$/u.test(gap)) {
-            i++;
+    regex.lastIndex = 0;
+    let found;
+    while ((found = regex.exec(text))) {
+        const { 0: match, index, groups } = found;
+        if (!match) {
+            regex.lastIndex++;
             continue;
         }
-        const start = resolveStart(day, anchor, time?.start);
-        if (!start) {
+        const second = groups.value1 ? match.lastIndexOf(groups.value1) : 0;
+        const joiner = match.slice(groups.value0?.length, second);
+        // a word joins bare hours after a day only: "Friday 8 to 11", not "le 12 à 16h"
+        // but "and" does: "between 2 and 4pm"
+        const isAnd = grammar.lists.has(joiner.trim().toLowerCase());
+        const isBare = !groups.day && !title && !isMarked(groups, 0);
+        if (second && isBare && /\p{L}/u.test(joiner) && !isAnd) {
+            regex.lastIndex = index + second;
             continue;
+        }
+        let day = groups.day && readDay(groups, grammar);
+        let time = parseTimes(groups, grammar.meridiems);
+        const timeIndex = groups.time ? match.lastIndexOf(groups.time) : match.length;
+        // a short day needs its time right after it: "Fri 4pm", but "I sat at 5pm" is a time
+        if (day?.short && /\p{L}/u.test(match.slice(groups.day.length, timeIndex))) {
+            day = undefined;
+        }
+        if (day?.date && !time?.marked) {
+            time = null; // "Nov 5 to 10" is a range of days, not 10:00
+            regex.lastIndex = index + groups.day.length; // "Nov 28 to Dec 2" reads "Dec 2"
+        }
+        const from = index + (day || !groups.day ? 0 : timeIndex);
+        const before = text.slice(0, from);
+        const number = /(?<![\d:])\d+(\p{L}{0,2})[-\s,.]*(?:[\p{L}\p{M}]{1,6}\s+)?$/u.exec(before);
+        if (
+            // a time alone needs a clock: "8AM", "14:00", "14h", not "8-11"
+            (!day && !time?.marked && !(title && time?.stop)) ||
+            // a time after a number is on a date not read here: "Nov 26-28 at 4pm", "the 15th"
+            (!day && number && !grammar.meridiems.has(number[1].toLowerCase())) ||
+            // a short day needs a time: "Sat 5pm", not "sat down"
+            (day?.short && !time) ||
+            // a numeric date needs a time or a year: "28/11 at 2pm", not "24/7"
+            (day?.numeric && !day.year && !time) ||
+            // part of a longer run of numbers: "Nov 26-28", "19-3-2026"
+            /^[-\u2013~]\d/.test(text.slice(index + match.length))
+        ) {
+            continue;
+        }
+        const start = resolveStart(day, time, anchor);
+        if (!start) {
+            continue; // "31/02"
         }
         let stop = time?.stop && start.set(time.stop);
         if (stop && stop <= start) {
-            stop = stop.plus({ days: 1 });
+            stop = stop.plus({ days: 1 }); // "11pm-1am"
         }
-        if (day?.lastDay) {
-            const endTime = time?.stop ?? time?.start;
-            stop = start.set({ month: day.date.month, day: Number(day.lastDay), ...endTime });
-        }
-        const previous = slots.at(-1);
-        if (
-            previous &&
-            !previous.stop &&
-            !stop &&
-            previous.allDay === !time &&
-            DAY_RANGE_REGEX.test(text.slice(previous.index + previous.length, index))
-        ) {
-            // the last day comes after the first: "Monday to Wednesday" written on Monday
-            const last =
-                start > previous.start ? start : resolveStart(day, previous.start, time?.start);
-            if (last > previous.start) {
-                Object.assign(previous, { length: end - previous.index, stop: last, alone: true });
-                continue;
-            }
-        }
-        const alone = Boolean(time) || day.alone;
-        slots.push({ index, length: end - index, start, stop, allDay: !time, alone });
+        // an invalid time ("Friday 25:00") leaves the day alone
+        const to = index + (time ? match.length : groups.day.length);
+        slots.push({ index: from, length: to - from, start, stop, allDay: !time, dated: !!day });
     }
-    // a numeric date without year is a day only in a range: "11/26 - 11/28", not "24/7"
-    return slots.filter((slot) => slot.alone);
+    return joinSlots(text, slots, grammar.lists);
 }
 
-function normalize(name) {
-    return name.toLowerCase().replaceAll("\u2019", "'").replace(/\.$/, "");
+/**
+ * A time and its day are one slot: "3pm on Friday", "2:30pm today". Two days joined by a dash or
+ * a word are a range: "Monday to Wednesday", but not "Monday and Wednesday".
+ */
+function joinSlots(text, slots, lists) {
+    for (let i = slots.length - 2; i >= 0; i--) {
+        const [first, last] = [slots[i], slots[i + 1]];
+        const joiner = text
+            .slice(first.index + first.length, last.index)
+            .trim()
+            .toLowerCase();
+        const isWord = /^\p{L}{1,8}$/u.test(joiner) && !lists.has(joiner);
+        const length = last.index + last.length - first.index;
+        const [day, time] = first.dated ? [first, last] : [last, first];
+        if (day.dated && day.allDay && !time.dated && (isWord || /^,?$/.test(joiner))) {
+            const shift = {
+                days: Math.round(day.start.diff(time.start.startOf("day"), "days").days),
+            };
+            const [start, stop] = [time.start.plus(shift), time.stop?.plus(shift)];
+            slots.splice(i, 2, { ...time, index: first.index, length, start, stop, dated: true });
+            continue;
+        }
+        let stop = last.start;
+        if (stop <= first.start && first.start.diff(stop, "days").days < 7) {
+            stop = stop.plus({ weeks: 1 }); // "Monday to Friday" written on a Thursday
+        }
+        const isRange = isWord || /^[-\u2013~]$/.test(joiner);
+        if (isRange && first.allDay === last.allDay && !first.stop && stop > first.start) {
+            slots.splice(i, 2, { ...first, length, stop: last.stop ?? stop });
+        }
+    }
+    return slots;
 }
 
-/** The day of a token, `alone` when it is a day even without a time. */
-function parseDay(groups, { months, relativeDays, weekdays }) {
-    if (groups.relative) {
-        // not "morgen", "mañana" which also mean "morning"
-        return { offset: relativeDays.get(normalize(groups.relative)), alone: false };
+/** What the day of a match is: a relative day, a weekday or a date. */
+function readDay(groups, { days, months }) {
+    if (groups.name) {
+        return days.get(normalize(groups.name));
     }
-    if (groups.weekday) {
-        return weekdays.get(normalize(groups.weekday));
-    }
-    const monthName = groups.monthName1 ?? groups.monthName2;
+    const month = groups.month1 ?? groups.month2;
     const date = {
-        day: Number(groups.isoDay ?? groups.day ?? groups.day1 ?? groups.day2),
-        month: Number(groups.isoMonth ?? groups.month ?? months.get(normalize(monthName))),
-        year: Number(groups.isoYear ?? groups.year ?? groups.namedYear) || undefined,
+        day: Number(groups.d ?? groups.d1 ?? groups.d2),
+        month: month ? months.get(normalize(month))?.month : Number(groups.m),
     };
-    const lastDay = groups.lastDay1 ?? groups.lastDay2;
-    return { date, lastDay, alone: Boolean(date.year || !groups.day) };
+    const year = Number(groups.y ?? groups.y1 ?? groups.y2) || undefined;
+    return { date, year, numeric: Boolean(groups.d) };
 }
 
-function parseTime(groups, { meridiems }) {
-    if (groups.namedTime) {
-        // midnight ends the day: "Friday midnight" is the night from Friday to Saturday
-        const hour = normalize(groups.namedTime) === "noon" ? 12 : 24;
-        return { start: { hour, minute: 0 } };
-    }
-    const readTime = (n) => ({
-        hour: Number(groups[`hour${n}`]),
-        minute: Number(groups[`minute${n}`] ?? 0),
-        meridiem: meridiems.get(groups[`meridiem${n}`]?.toLowerCase()),
-        clock: /^0|\d\s?h|uhr|uur/i.test(groups[`value${n}`]) || Number(groups[`hour${n}`]) > 12,
-    });
-    const from = readTime(groups.hour0 ? 0 : 1);
-    const to = groups.hour0 && readTime(1);
-    if (to && Boolean(from.meridiem) !== Boolean(to.meridiem)) {
-        // "4-5 pm" is in the afternoon, "11-1 pm" from 11 am
-        const [bare, marked] = from.meridiem ? [to, from] : [from, to];
-        if (!bare.clock) {
-            const [start, stop] = [from, to].map(({ hour, minute }) => (hour % 12) * 60 + minute);
-            bare.meridiem = start > stop ? OTHER_MERIDIEM[marked.meridiem] : marked.meridiem;
-        }
-    }
-    const clock = from.clock || to?.clock;
-    const start = toTime(from, clock);
-    const stop = to && toTime(to, clock);
-    return start && stop !== null ? { start, stop } : null;
-}
-
-/** Start of the day at the time (midnight without one), undefined when the date does not exist. */
-function resolveStart(day, anchor, time = {}) {
+/** The start of the slot: the next weekday or time, the nearest date without a year. */
+function resolveStart(day, time, anchor) {
     const today = anchor.startOf("day");
-    if (day?.weekday) {
-        const start = today.plus({ days: (day.weekday - anchor.weekday + 7) % 7 }).set(time);
-        // the weekday of the anchor is next week's once its time is past
-        return start > anchor ? start : start.plus({ weeks: 1 });
+    let start = today;
+    if (day?.date) {
+        const years = day.year ? [day.year] : [-1, 0, 1].map((n) => anchor.year + n);
+        start = years
+            .map((year) => DateTime.fromObject({ ...day.date, year }, { zone: anchor.zone }))
+            .filter((candidate) => candidate.isValid)
+            .sort((a, b) => Math.abs(a - today) - Math.abs(b - today))[0];
+    } else if (day) {
+        start = today.plus({ days: day.offset ?? (day.weekday - anchor.weekday + 7) % 7 });
     }
-    if (!day?.date) {
-        return today.plus({ days: day?.offset ?? 0 }).set(time);
+    start = start?.set(time?.start ?? {});
+    if (start && (!day || day.weekday) && start <= anchor) {
+        // the next one: "Monday 9am" or "9am" written on Monday afternoon
+        start = start.plus(day ? { weeks: 1 } : { days: 1 });
     }
-    // without a year, the nearest date: "Jan 5" written on Dec 20 is next year's
-    const [date] = (day.date.year ? [day.date.year] : [-1, 0, 1].map((n) => anchor.year + n))
-        .map((year) => DateTime.fromObject({ ...day.date, year }, { zone: anchor.zone }))
-        .filter((date) => date.isValid)
-        .sort((a, b) => Math.abs(a - today) - Math.abs(b - today));
-    if (day.lastDay && (day.lastDay <= date?.day || day.lastDay > date?.daysInMonth)) {
-        return;
-    }
-    return date?.set(time);
+    return start;
 }
 
-/** Unmarked hours are business hours: "4:30" is pm, "9:00" am. */
-function toTime({ hour, minute, meridiem }, clock) {
-    if (!meridiem && !clock && hour >= 1 && hour <= 12) {
-        meridiem = hour < 7 || hour === 12 ? "pm" : "am";
+/** The possible hours of a time, the business hour first: "4" is 16:00 or 4:00. */
+function readTime(groups, n, meridiems) {
+    const value = groups[`value${n}`];
+    if (!value) {
+        return undefined;
     }
-    if (minute > 59 || hour > (meridiem ? 12 : 23) || (meridiem && hour < 1)) {
+    const hour = Number(groups[`hour${n}`]);
+    const minute = Number(groups[`minute${n}`] ?? 0);
+    const word = groups[`meridiem${n}`];
+    const meridiem = meridiems.get(word?.toLowerCase());
+    const pm = (h) => (h % 12) + 12;
+    let hours = [hour]; // "08:00", "16h", "16:00" are 24-hour clocks
+    if (meridiem) {
+        hours = hour >= 1 && hour <= 12 ? [meridiem === "pm" ? pm(hour) : hour % 12] : [];
+    } else if (hour >= 1 && hour <= 12 && !/^0|h/i.test(value)) {
+        hours = hour < 7 || hour === 12 ? [pm(hour), hour % 12] : [hour, pm(hour)];
+    }
+    if (minute > 59 || !hours.length || hours[0] > 23) {
         return null;
     }
-    return { hour: meridiem ? (hour % 12) + (meridiem === "pm" ? 12 : 0) : hour, minute };
+    return { hours, minute, marked: isMarked(groups, n) };
+}
+
+/** A time alone needs a clock: "8AM", "14:00", "14h", not "8". */
+function isMarked(groups, n) {
+    const value = groups[`value${n}`];
+    return Boolean(groups[`meridiem${n}`] || groups[`minute${n}`] || /h/i.test(value));
+}
+
+/** The start and stop of the times, null when there is none or one is invalid. */
+function parseTimes(groups, meridiems) {
+    const from = readTime(groups, 0, meridiems);
+    const to = readTime(groups, 1, meridiems);
+    if (!from || to === null) {
+        return null;
+    }
+    let best = { start: { hour: from.hours[0], minute: from.minute } };
+    let shortest = Infinity;
+    // the shortest meeting, business hours first: "4-5pm", "11-1pm", "5pm to 10", "5 to 10"
+    for (const stop of to?.hours ?? []) {
+        for (const start of from.hours) {
+            const minutes = (stop * 60 + to.minute - start * 60 - from.minute + 1440) % 1440;
+            if ((minutes || 1440) < shortest) {
+                shortest = minutes || 1440;
+                best = {
+                    start: { hour: start, minute: from.minute },
+                    stop: { hour: stop, minute: to.minute },
+                };
+            }
+        }
+    }
+    return { ...best, marked: from.marked || to?.marked };
 }

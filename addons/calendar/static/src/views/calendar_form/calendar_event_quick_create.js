@@ -3,6 +3,9 @@ import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { CalendarEventFormView } from "./calendar_event_form_view";
 import { CalendarEventFormController } from "./calendar_event_form_controller";
 import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
+import { localization } from "@web/core/l10n/localization";
+import { user } from "@web/core/user";
+import { findDatetimes } from "@calendar/core/web/message_datetime/message_datetime_parser";
 
 export const QUICK_CREATE_CALENDAR_EVENT_FIELDS = {
     name: { type: "string" },
@@ -66,6 +69,26 @@ export class CalendarEventQuickCreateFormController extends CalendarEventFormCon
                 },
             }
         );
+    }
+
+    /** A time typed in the title of an all day event sets it: "9am meeting", "9-10 workshop". */
+    onRecordChanged(record, changes) {
+        super.onRecordChanged(...arguments);
+        const { name, allday, start, start_date } = record.data;
+        if (!("name" in changes) || !name || !allday || !this.props.context.is_quick_create_form) {
+            return;
+        }
+        const [slot] = findDatetimes(name, {
+            anchor: (start_date || start).startOf("day"),
+            locales: [user.lang, "en"],
+            dateFormat: localization.dateFormat,
+            title: true,
+        });
+        if (slot && !slot.allDay) {
+            const stop = slot.stop ?? slot.start.plus({ hours: 1 });
+            // not awaited: this hook runs in the update queue that record.update waits for
+            record.update({ allday: false, start: slot.start, stop });
+        }
     }
 
     /**

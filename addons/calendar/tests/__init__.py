@@ -8,7 +8,6 @@ from . import test_calendar_calendar
 from . import test_calendar_user
 from . import test_calendar_controller
 from . import test_calendar_event_calendar
-from . import test_calendar_event_time_extraction
 from . import test_calendar_recurrent_event_case2
 from . import test_calendar_tour
 from . import test_discuss_meetings

@@ -1,13 +1,30 @@
+import { onWillStart } from "@odoo/owl";
 import { CalendarEventQuickCreateFormViewDialog } from "@calendar/views/calendar_form/calendar_event_quick_create";
 import { findDatetimes } from "@calendar/core/web/message_datetime/message_datetime_parser";
 import { Message } from "@mail/core/common/message";
 import { isBlock } from "@html_editor/utils/blocks";
 
-import { formatDateTime, serializeDate, serializeDateTime } from "@web/core/l10n/dates";
+import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
 import { localization } from "@web/core/l10n/localization";
-import { _t } from "@web/core/l10n/translation";
+import { _t, loadLanguages } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { patch } from "@web/core/utils/patch";
+
+/** Days are read in every installed language: "vendredi" is a day for an English reader too. */
+let localesPromise;
+
+function loadLocales(orm) {
+    localesPromise ??= loadLanguages(orm)
+        .catch(() => [])
+        .then((languages) => {
+            const codes = [user.lang, ...languages.map(([code]) => code), "en"].filter(Boolean);
+            // "fr_BE", "sr@latin", "sr@Cyrl" are "fr-BE", "sr-Latn", "sr-Cyrl" for the browser
+            const toLocale = (code) =>
+                code.replace("_", "-").replace("@latin", "-Latn").replace("@", "-");
+            return [...new Set(codes.map(toLocale))];
+        });
+    return localesPromise;
+}
 
 /** Text never read as a date: links (mentions included), code, quoted history... */
 const EXCLUDED_SELECTOR =
@@ -78,17 +95,7 @@ async function openEventDialog(env, message, { start, stop, allDay }) {
     });
 }
 
-function slotTitle({ start, allDay }) {
-    // Compare offsets at the meeting time to handle timezone aliases i.e., Asia/Kolkata vs Asia/Calcutta.
-    return !allDay && start.offset !== start.toLocal().offset
-        ? _t("Schedule a meeting: %(datetime)s in your timezone (%(timezone)s)", {
-              datetime: formatDateTime(start),
-              timezone: luxon.DateTime.local().zoneName,
-          })
-        : _t("Schedule a meeting");
-}
-
-function wrapDatetimes(bodyEl, env, message) {
+function wrapDatetimes(bodyEl, env, message, locales) {
     if (!bodyEl || !message.thread || !["comment", "email"].includes(message.message_type)) {
         return;
     }
@@ -97,7 +104,7 @@ function wrapDatetimes(bodyEl, env, message) {
     const today = now.setZone(timezone).startOf("day");
     const options = {
         anchor: (message.editedDate ?? message.date ?? now).setZone(timezone),
-        locales: [user.lang, "en"].filter(Boolean),
+        locales,
         dateFormat: localization.dateFormat,
     };
     for (const textNodes of collectTextRuns(bodyEl)) {
@@ -107,18 +114,15 @@ function wrapDatetimes(bodyEl, env, message) {
             ({ start, stop, allDay }) => (stop ?? start) >= (allDay ? today : now)
         );
         for (const slot of slots.reverse()) {
-            // the author's timezone is fetched on the first hover, so the tooltip and dialog use it
-            const getZonedSlot = () => (slot.zoned ??= authorSlot(message, slot));
-            wrapSlot(textNodes, slot, slotTitle(slot), {
-                onClick: async () => openEventDialog(env, message, await getZonedSlot()),
-                onMouseenter: async (el) => (el.title = slotTitle(await getZonedSlot())),
-            });
+            wrapSlot(textNodes, slot, async () =>
+                openEventDialog(env, message, await authorSlot(message, slot))
+            );
         }
     }
 }
 
 /** Read each node's length before splitting it; slots are wrapped from last to first. */
-function wrapSlot(textNodes, { index, length }, title, { onClick, onMouseenter }) {
+function wrapSlot(textNodes, { index, length }, onClick) {
     let start = 0;
     for (const textNode of textNodes) {
         const from = Math.max(index - start, 0);
@@ -135,7 +139,7 @@ function wrapSlot(textNodes, { index, length }, title, { onClick, onMouseenter }
         buttonEl.style.cssText =
             "padding: 0; border: 0; background: none; color: inherit; font: inherit;" +
             "text-decoration: underline; cursor: pointer;";
-        buttonEl.title = title;
+        buttonEl.title = _t("Schedule a meeting");
         textNode.splitText(offset + trimmed.length);
         buttonEl.append(textNode.splitText(offset));
         textNode.after(buttonEl);
@@ -144,14 +148,18 @@ function wrapSlot(textNodes, { index, length }, title, { onClick, onMouseenter }
             ev.stopPropagation();
             onClick();
         });
-        buttonEl.addEventListener("mouseenter", () => onMouseenter(buttonEl));
     }
 }
 
 patch(Message.prototype, {
+    setup() {
+        super.setup(...arguments);
+        // one call per page, before the first body is prepared
+        onWillStart(async () => (this.calendarLocales = await loadLocales(this.env.services.orm)));
+    },
     prepareMessageBody(bodyEl) {
         const roots = super.prepareMessageBody(...arguments);
-        wrapDatetimes(bodyEl, this.env, this.message);
+        wrapDatetimes(bodyEl, this.env, this.message, this.calendarLocales ?? [user.lang, "en"]);
         return roots;
     },
 });
