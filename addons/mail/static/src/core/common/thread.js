@@ -327,8 +327,7 @@ export class Thread extends Component {
 
     get startMessageAvatarAttClass() {
         return {
-            "o-mail-Thread-avatarChatWindow mt-1": this.ancestors.inChatWindow,
-            "mt-2": !this.ancestors.inChatWindow,
+            "o-mail-Thread-avatarChatWindow": this.ancestors.inChatWindow,
         };
     }
 
