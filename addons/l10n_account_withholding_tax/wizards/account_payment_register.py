@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools.misc import clean_context
 
 
 class AccountPaymentRegister(models.TransientModel):
@@ -197,13 +198,56 @@ class AccountPaymentRegister(models.TransientModel):
         """
         # EXTEND 'account'
         payment_vals = super()._create_payment_vals_from_wizard(batch_result)
+        payment_vals.update(self._get_withholding_payment_vals())
+        return payment_vals
 
-        if not self.withholding_line_ids or not self.should_withhold_tax:
+    def _create_payment_vals_from_batch(self, batch_result):
+        """
+        The wizard has no withholding lines when it creates several payments. So we get the ones of each payment from a
+        wizard registering only that payment.
+        """
+        # EXTEND 'account'
+        payment_vals = super()._create_payment_vals_from_batch(batch_result)
+        if not any(tax.is_withholding_tax_on_payment for tax in batch_result['lines'].move_id.invoice_line_ids.tax_ids):
             return payment_vals
+
+        wizard = self.with_context({
+            **clean_context(self.env.context),
+            'active_model': 'account.move.line',
+            'active_ids': batch_result['lines'].ids,
+        }).create({
+            'payment_date': payment_vals['date'],
+            'journal_id': payment_vals['journal_id'],
+            'payment_method_line_id': payment_vals['payment_method_line_id'],
+            'group_payment': True,
+        })
+        wizard.write({
+            'currency_id': payment_vals['currency_id'],
+            'amount': payment_vals['amount'],
+        })
+        if wizard.withholding_line_ids and not (wizard.withholding_payment_account_id or wizard.withholding_outstanding_account_id):
+            raise UserError(self.env._(
+                "Taxes must be withheld on these payments. Set an outstanding account on the payment method %(payment_method)s, "
+                "or register the payments one by one.",
+                payment_method=wizard.payment_method_line_id.display_name,
+            ))
+        payment_vals.update(wizard._get_withholding_payment_vals())
+        return payment_vals
+
+    # ----------------
+    # Business methods
+    # ----------------
+
+    def _get_withholding_payment_vals(self):
+        """ Return the values to add to the ones of the payment to withhold the taxes of the withholding lines. """
+        self.ensure_one()
+        if not self.withholding_line_ids or not self.should_withhold_tax:
+            return {}
 
         if self.withholding_net_amount < 0:
             raise UserError(self.env._("The withholding net amount cannot be negative."))
 
+        payment_vals = {}
         # Prepare the withholding lines.
         withholding_account = self.withholding_outstanding_account_id
         if withholding_account:
@@ -217,10 +261,6 @@ class AccountPaymentRegister(models.TransientModel):
             del withholding_line_values['placeholder_value']
             payment_vals['withholding_line_ids'].append(Command.create(withholding_line_values))
         return payment_vals
-
-    # ----------------
-    # Business methods
-    # ----------------
 
     def _get_total_amount_in_wizard_currency(self):
         """

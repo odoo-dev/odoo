@@ -865,6 +865,57 @@ class TestL10nAccountWithholdingTaxesFlows(TestTaxCommon, AnalyticCommon):
         })
         self.assertFalse(payment.display_withholding)
 
+    def test_register_several_payments(self):
+        """ Each payment withholds the taxes of its own invoices, as when it is registered alone. """
+        invoice_tax = self.percent_tax(15)
+        withholding_tax = self.percent_tax(-10, is_withholding_tax_on_payment=True, withholding_sequence_id=self.withholding_sequence.id)
+        invoices = self.env['account.move'].create([{
+            'move_type': 'out_invoice',
+            'partner_id': partner.id,
+            'invoice_date': '2024-01-01',
+            'invoice_line_ids': [Command.create({
+                'product_id': self.product_a.id,
+                'price_unit': price_unit,
+                'tax_ids': [Command.set(taxes.ids)],
+            })],
+        } for partner, price_unit, taxes in (
+            (self.partner_a, 1000.0, invoice_tax + withholding_tax),
+            (self.partner_a, 2000.0, invoice_tax + withholding_tax),
+            (self.partner_b, 3000.0, invoice_tax + withholding_tax),
+            (self.partner_b, 4000.0, invoice_tax),
+        )])
+        invoices.action_post()
+
+        # Half of the first invoice is already paid.
+        self.env['account.payment.register'].with_context(active_model='account.move', active_ids=invoices[0].ids)\
+            .create({'amount': 575.0})._create_payments()
+
+        def register(**vals):
+            return self.env['account.payment.register'].with_context(active_model='account.move', active_ids=invoices.ids)\
+                .create(vals)
+
+        for group_payment, expected in (
+            # The invoices of partner_b are due in two installments, of 30% and 70%.
+            (False, [(575.0, 50.0), (1035.0, 90.0), (1380.0, 0.0), (2300.0, 200.0), (2415.0, 210.0), (3220.0, 0.0)]),
+            (True, [(2875.0, 250.0), (8050.0, 300.0)]),
+        ):
+            with self.subTest(group_payment=group_payment):
+                payments = register(group_payment=group_payment)._create_payments().sorted('amount')
+                self.assertEqual(payments.mapped(lambda p: (p.amount, sum(p.withholding_line_ids.mapped('amount')))), expected)
+                for payment, (amount, withheld) in zip(payments, expected):
+                    liquidity_lines, counterpart_lines, _writeoff_lines = payment._seek_for_lines()
+                    self.assertEqual(liquidity_lines.balance, amount - withheld)
+                    self.assertEqual(sum(counterpart_lines.mapped('balance')), -amount)
+                self.assertEqual(invoices.mapped('amount_residual'), [0.0] * 4)
+                payments.action_draft()
+                payments.unlink()
+
+        # Without outstanding account, the payments would have no journal entry to withhold the taxes on.
+        cash_journal = self.company_data['default_journal_cash']
+        cash_journal.inbound_payment_method_line_ids.payment_account_id = False
+        with self.assertRaisesRegex(UserError, "Set an outstanding account"):
+            register(journal_id=cash_journal.id)._create_payments()
+
     def test_withholding_line_base_amount(self):
         """ Test that a withholding line base amount cannot be less than or equal to 0 """
         self.product_a.taxes_id = self.percent_tax(-1, is_withholding_tax_on_payment=True, withholding_sequence_id=self.withholding_sequence.id)
