@@ -79,7 +79,9 @@ class IrUiView(models.Model):
 
     def _get_file_arch(self):
         if self.arch_fs:
-            return self.with_context(read_arch_from_file=True).arch
+            # An unusable file must not make the saved versions unreachable.
+            with suppress(etree.XMLSyntaxError, ValueError):
+                return self.with_context(read_arch_from_file=True).arch
         return False
 
     @api.readonly

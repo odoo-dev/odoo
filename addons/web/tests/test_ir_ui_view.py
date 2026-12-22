@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+from lxml import etree
+
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase
 from odoo.tools import config
@@ -82,3 +84,16 @@ class TestViewHistory(TransactionCase):
                 self.assertEqual(current['revision_id'], file_revision_id)
                 self.assertEqual(view.get_arch_revision(file_revision_id), {'content': view.arch_base, 'diff': ''})
                 self.assertEqual(view.get_arch_revision(saved['revision_id'])['content'], saved_arch)
+
+    def test_invalid_file(self):
+        view = self.env.ref('base.view_view_custom_form')
+        original_arch = view.arch_db
+        view.write({'arch_base': '<form><field name="arch"/></form>'})
+
+        errors = [etree.XMLSyntaxError('Premature end of data', 1, 1, 1), ValueError('External ID not found')]
+        for error in errors:
+            with self.subTest(error=error), patch.object(ir_ui_view, 'get_view_arch_from_file', side_effect=error):
+                view.invalidate_recordset(['arch', 'arch_base'])
+                current, original, *_other = view.get_arch_history()
+                self.assertEqual(view.get_arch_revision(current['revision_id'])['content'], view.arch_db)
+                self.assertEqual(view.get_arch_revision(original['revision_id'])['content'], original_arch)
