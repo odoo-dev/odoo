@@ -28,9 +28,11 @@ Memory shared by the processes of a prefork server, for the values of
   ██▒▒▒▒██    ██▒▒▒▒██                                ██▒▒▒▒██    ██▒▒▒▒██
   ▓▓██████    ██████▓▓                                ▓▓██████    ██████▓▓
 
-One anonymous shared mapping per cache, created before forking the workers;
-``--shared-memory=templates:64,stable:8`` gives its size in MB. The hashtable
-starts at 5% of the mapping and resizes itself once::
+One anonymous shared mapping for all the caches, created before forking the
+workers; ``--shared-memory=templates:64,stable:8`` lists the caches, the size
+of the mapping is the sum of theirs, in MB. The key of a value starts with
+the name of its cache. The hashtable starts at 5% of the mapping and resizes
+itself once::
 
     +-----------+---------+---------+-----------+
     | key hash  | len     | pos     | signature |
@@ -360,18 +362,26 @@ class SharedMemory:
 #####################################################
 
 
-_shared: dict[str, SharedMemory] = {}
+_shared: SharedMemory | None = None
+_shared_caches: frozenset[str] = frozenset()
 
 
 def init_shared_memory(sizes: dict[str, int]) -> None:
-    """Initialize shared memory blocs."""
-    _shared.update((name, SharedMemory(size)) for name, size in sizes.items() if size > 0)
+    """ Create the memory shared by the caches of ``sizes`` (in bytes), before
+    forking the workers: a single mapping, of the sum of their sizes. """
+    global _shared, _shared_caches  # noqa: PLW0603
+    sizes = {name: size for name, size in sizes.items() if size > 0}
+    if sizes:
+        _shared = SharedMemory(sum(sizes.values()))
+        _shared_caches = frozenset(sizes)
 
 
-get_shared_memory = _shared.__getitem__
+def get_shared_memory(cache_name: str) -> SharedMemory | None:
+    """ The shared memory, if the cache ``cache_name`` uses it. """
+    return _shared if cache_name in _shared_caches else None
 
 
 def shared_memory_size() -> int:
-    """ The size of the mappings, mapped in every process: it counts in their
+    """ The size of the mapping, mapped in every process: it counts in their
     virtual memory, but it is not their own. """
-    return sum(shm.size for shm in _shared.values())
+    return _shared.size if _shared is not None else 0

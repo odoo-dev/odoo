@@ -298,9 +298,8 @@ class TestSharedQwebCode(TransactionCase):
     def setUp(self):
         super().setUp()
         # the versions of the templates, and the memo of the compiled code by version
-        self.shm = SharedMemory(4 << 20)
-        self.code_shm = SharedMemory(4 << 20)
-        self.startPatcher(patch.dict(shared_memory._shared, {'templates': self.shm, 'templates.code': self.code_shm}, clear=True))
+        self.shm = SharedMemory(8 << 20)
+        self.startPatcher(patch.multiple(shared_memory, _shared=self.shm, _shared_caches=frozenset({'templates', 'templates.code'})))
         # as if the creation of the view was committed: the cache of the worker
         # is not invalidated by the transaction
         for name in ('templates', 'templates.code'):
@@ -427,16 +426,15 @@ class TestSharedQwebCode(TransactionCase):
         self.assertEqual(self.compiled, [self.view.id, self.view.id])
 
     def test_no_shared_memory(self):
-        with patch.dict(shared_memory._shared, clear=True):
+        with patch.multiple(shared_memory, _shared=None, _shared_caches=frozenset()):
             self.render()
             self.cold_worker()
             self.render()
         self.assertEqual(self.compiled, [self.view.id, self.view.id])
 
     def test_cache_not_shared(self):
-        """ The shared memory has no mapping for the cache. """
-        shm = {'stable': SharedMemory(1 << 20)}
-        with patch.dict(shared_memory._shared, shm, clear=True):
+        """ The cache does not use the shared memory. """
+        with patch.object(shared_memory, '_shared_caches', frozenset({'stable'})):
             self.assertEqual(self.render(), '<div>World</div>')
             self.cold_worker()
             self.render()
@@ -467,14 +465,22 @@ class TestSharedQwebCode(TransactionCase):
         self.assertFalse(self.wrote_shared())
 
     def wrote_shared(self):
-        return self.shm.written.value != 1 or self.code_shm.written.value != 1  # the positions of the rings
+        return self.shm.written.value != 1  # the position of the ring
 
     def test_compiled_code_shared_once(self):
         """ The cache 'templates' shares the version and the info of the
         template only, its code is in the memo. """
+        written = dict.fromkeys(('templates', 'templates.code'), 0)
+        set__ = self.shm.set__
+
+        def counting_set(key, value):
+            set__(key, value)
+            written[key[0]] += len(serialize(value))  # the key starts with the cache name
+
+        self.patch(self.shm, 'set__', counting_set)
         self.render()
-        self.assertLess(self.shm.written.value - 1, 1024)
-        self.assertGreater(self.code_shm.written.value - 1, 1024)
+        self.assertLess(written['templates'], 1024)
+        self.assertGreater(written['templates.code'], 1024)
 
     def test_server_action_cannot_load_code(self):
         action_values = {'name': 'load', 'model_id': self.env.ref('base.model_res_partner').id, 'state': 'code'}

@@ -509,8 +509,9 @@ class configmanager:
                               "(comma-separated list, e.g. templates:64,stable:999).")
         group.add_option(PosixOnlyOption(
                          "--shared-memory", dest="shared_memory", my_default={},
-                         help="With workers, size in MB of the memory shared between workers, per cache "
-                        "(comma-separated list, e.g. templates:64,stable:32). "
+                         help="With workers, the caches whose values are shared between workers, with "
+                        "their part in MB of the shared memory, which is a single mapping of the sum "
+                        "of their sizes (comma-separated list, e.g. templates:64,stable:32). "
                         "Set a cache to 0 to disable its shared memory.",
                          type="sizes"))
         group.add_option("--limit-memory-soft", dest="limit_memory_soft", my_default=2048 * 1024 * 1024,

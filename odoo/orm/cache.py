@@ -12,7 +12,7 @@ import time
 import typing
 
 from odoo.tools.misc import get_object_size
-from odoo.tools.shared_memory import _shared as shared_memories
+from odoo.tools import shared_memory
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
@@ -127,11 +127,12 @@ class ormcache:
         try:
             value = d[key]
         except KeyError:
-            shm_key = self.shared_key(model, key) if self.cache_name in shared_memories else None
+            shm = shared_memory.get_shared_memory(self.cache_name)
+            shm_key = self.shared_key(model, key) if shm is not None else None
             try:
                 if shm_key is None:
                     raise
-                value = d[key] = shared_memories[self.cache_name].get__(shm_key)
+                value = d[key] = shm.get__(shm_key)
             except KeyError:
                 counter.miss += 1
                 counter.tx_miss += tx_first_lookup
@@ -172,17 +173,18 @@ class ormcache:
             counter.cache_name = self.cache_name
             tx_lookups.add(tx_key)
 
-        shm_key = None
+        shm = shm_key = None
         try:
             r = d[key]
             counter.hit += 1
             counter.tx_hit += tx_first_lookup
             return r
         except KeyError:
-            shm_key = self.shared_key(model, key) if self.cache_name in shared_memories else None
+            shm = shared_memory.get_shared_memory(self.cache_name)
+            shm_key = self.shared_key(model, key) if shm is not None else None
             if shm_key is not None:
                 try:
-                    r = d[key] = shared_memories[self.cache_name].get__(shm_key)
+                    r = d[key] = shm.get__(shm_key)
                     counter.hit += 1
                     counter.tx_hit += tx_first_lookup
                     return r
@@ -201,7 +203,7 @@ class ormcache:
         counter.gen_time += time.monotonic() - start
         d[key] = value
         if shm_key is not None:
-            shared_memories[self.cache_name].set__(shm_key, value)
+            shm.set__(shm_key, value)
         return value
 
     def shared_key(self, model: BaseModel, key: tuple) -> tuple | None:
@@ -232,7 +234,7 @@ class ormcache:
             seq = transaction._registry_caches__[self.cache_name][0]
         # key[1] is the method, which is not the same object in another process
         return (
-            transaction.registry.db_name, transaction._registry_sequence, seq,
+            self.cache_name, transaction.registry.db_name, transaction._registry_sequence, seq,
             self.method.__module__, self.method.__qualname__,
             key[0], key[2:],
         )
@@ -309,11 +311,9 @@ def log_ormcache_stats(sig=None, frame=None):    # noqa: ARG001 (arguments are t
 
             # Output the stats
             log_msgs = ['Caches stats:']
-            if shared_memories:
-                log_msgs.extend(
-                    f" * shared memory {name}: {shm.report()}"
-                    for name, shm in shared_memories.items()
-                )
+            if (shm := shared_memory._shared) is not None:
+                caches = ', '.join(sorted(shared_memory._shared_caches))
+                log_msgs.append(f" * shared memory ({caches}): {shm.report()}")
             size_column_info = (
                 f"{'Memory %':>10},"
                 f"{'Memory SUM':>12},"
