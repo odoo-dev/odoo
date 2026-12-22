@@ -355,7 +355,7 @@ class SharedMemory:
         written = self.written.value
         slots = self.slots.value
         ring_size = self._ring_size(slots)
-        return f"{slots} slots, ring {min(written - 1, ring_size) >> 20}/{ring_size >> 20} MB"
+        return f"{slots} slots, ring {min(written - 1, ring_size) >> 20}/{ring_size >> 20} MB, {written // ring_size} cycles"
 
 #####################################################
 
