@@ -11,7 +11,7 @@ class TestGenericES(TestGenericLocalization):
     @AccountTestInvoicingCommon.setup_country('es')
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.l10n_es_simplified_invoice_journal_id = cls.main_pos_config.journal_id
+        cls.pos_config_usd.l10n_es_simplified_invoice_journal_id = cls.pos_config_usd.journal_id
 
     def test_generic_localization(self):
         super().test_generic_localization()

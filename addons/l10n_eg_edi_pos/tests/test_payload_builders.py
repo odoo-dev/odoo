@@ -59,11 +59,12 @@ class TestL10nEgEdiPosPayloadBuilders(TestL10nEgEdiPosCommon):
             'company_id': self.env.company.id,
             'name': '2020-01-01',
         })
-        order, _ = self.create_backend_pos_order({
-            'pos_config': self.pos_config_eur,
-            'line_data': [{'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0}],
-            'order_data': {'partner_id': self.eg_individual_customer.id},
-        })
+        order = self.create_pos_order(
+            [(self.eg_product_untaxed.product_variant_id, 1.0)],
+            customer=self.eg_individual_customer,
+            config=self.pos_config_eur,
+            state='draft',
+        )
 
         payload = order._l10n_eg_edi_pos_build_receipt()
         self.assertAlmostEqual(payload['header']['exchangeRate'], 0.5)
@@ -100,7 +101,7 @@ class TestL10nEgEdiPosPayloadBuilders(TestL10nEgEdiPosCommon):
         """A line with discount in (0, 100) computes taxableItem amounts on
         ``price_unit * (1 - discount/100)``."""
         order = self._create_unpaid_order(lines=[
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0, 'discount': 10.0},
+            (self.eg_product_untaxed.product_variant_id, 1.0, 10.0),
         ])
         payload = order._l10n_eg_edi_pos_build_receipt()
         item = payload['itemData'][0]
@@ -111,7 +112,7 @@ class TestL10nEgEdiPosPayloadBuilders(TestL10nEgEdiPosCommon):
         """At discount 0 and 100, rate_before_discount stays 1, so totalSale is
         not scaled up and equals netSale (100% must not divide by zero)."""
         no_discount = self._create_unpaid_order(lines=[
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0, 'discount': 0.0},
+            (self.eg_product_untaxed.product_variant_id, 1.0, 0.0),
         ])
         payload = no_discount._l10n_eg_edi_pos_build_receipt()
         item = payload['itemData'][0]
@@ -119,7 +120,7 @@ class TestL10nEgEdiPosPayloadBuilders(TestL10nEgEdiPosCommon):
         self.assertAlmostEqual(item['netSale'], 10.0)
 
         full_discount = self._create_unpaid_order(lines=[
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0, 'discount': 100.0},
+            (self.eg_product_untaxed.product_variant_id, 1.0, 100.0),
         ])
         full_item = full_discount._l10n_eg_edi_pos_build_receipt()['itemData'][0]
         self.assertAlmostEqual(full_item['netSale'], 0.0)
@@ -129,8 +130,8 @@ class TestL10nEgEdiPosPayloadBuilders(TestL10nEgEdiPosCommon):
         """On a non-refund order, a negative-amount line lands in
         ``extraReceiptDiscountData``, not in ``itemData``."""
         order = self._create_unpaid_order(lines=[
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0},
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0, 'price_unit': -3.0},
+            (self.eg_product_untaxed.product_variant_id, 1.0),
+            (self.eg_product_untaxed.product_variant_id, 1.0, 0.0, {'price_unit': -3.0}),
         ])
         payload = order._l10n_eg_edi_pos_build_receipt()
         self.assertEqual(len(payload['itemData']), 1)

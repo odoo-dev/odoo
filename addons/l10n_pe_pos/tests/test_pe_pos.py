@@ -1,5 +1,5 @@
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.point_of_sale.tests.test_generic_localization import TestGenericLocalization
 from odoo.tests import tagged
 
@@ -18,7 +18,7 @@ class TestGenericPE(TestGenericLocalization):
 
 
 @tagged('post_install', '-at_install', 'post_install_l10n')
-class TestPePosReceipt(TestPointOfSaleHttpCommon):
+class TestPePosReceipt(PosHttpCommon):
     @classmethod
     @AccountTestInvoicingCommon.setup_country('pe')
     def setUpClass(cls):
@@ -30,9 +30,9 @@ class TestPePosReceipt(TestPointOfSaleHttpCommon):
         })
 
     def test_receipt_partner_vat_label(self):
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         order = self.env['pos.order'].create({
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': self.partner.id,
             'amount_total': 0,
             'amount_paid': 0,

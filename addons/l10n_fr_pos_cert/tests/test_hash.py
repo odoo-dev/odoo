@@ -70,7 +70,7 @@ class TestHash(CommonPosTest):
                 0,
                 {'amount': 20.0,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id}]],
+                'payment_method_id': self.cash_pm.id}]],
             'uuid': '12345-123-1234',
             'user_id': self.env.uid,
             'state': 'paid',

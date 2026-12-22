@@ -1,10 +1,10 @@
 from odoo import Command
 
 from odoo.addons.l10n_es_edi_verifactu.tests.common import TestL10nEsEdiVerifactuCommon
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
 
-class TestL10nEsEdiVerifactuPosCommon(TestL10nEsEdiVerifactuCommon, TestPoSCommon):
+class TestL10nEsEdiVerifactuPosCommon(TestL10nEsEdiVerifactuCommon, CommonPosTest):
 
     _test_user_groups = None  # FIXME list needed groups
 

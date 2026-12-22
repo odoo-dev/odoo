@@ -30,12 +30,12 @@ class TestWebhook(TestBancontactPay):
             self.assertEqual(response.text, "Invalid POS configuration")
 
         with self.mock_verify_signature(raise_error=True):
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
             self.assertEqual(response.status_code, 403)
             self.assertEqual(response.text, "Invalid signature")
 
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
             self.assertEqual(response.status_code, 204)
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
 
@@ -44,7 +44,7 @@ class TestWebhook(TestBancontactPay):
             self._create_pending_payment(bancontact_id)
             payload = self._make_payload(bancontact_id, bancontact_status)
             with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-                response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+                response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
                 self.assertEqual(response.status_code, 200)
                 self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 1)
                 self._assert_notify_bancontact_pay_payments_notification(mock_notify, bancontact_id, bancontact_status)
@@ -59,7 +59,7 @@ class TestWebhook(TestBancontactPay):
         since both are plain attacker-controlled URL parameters."""
         payload = self._make_payload("any_bancontact_id", "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload, payment_method_id=self.payment_method_display_2.id)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload, payment_method_id=self.payment_method_display_2.id)
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.text, "Invalid POS configuration")
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
@@ -71,7 +71,7 @@ class TestWebhook(TestBancontactPay):
         payload = self._make_payload("any_bancontact_id", "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
             for invalid_payment_method_id in (999999, "not_a_number"):
-                response = self._post_bancontact_webhook(self.main_pos_config.id, payload, payment_method_id=invalid_payment_method_id)
+                response = self._post_bancontact_webhook(self.pos_config_usd.id, payload, payment_method_id=invalid_payment_method_id)
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.text, "Invalid POS configuration")
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
@@ -82,7 +82,7 @@ class TestWebhook(TestBancontactPay):
         isn't a Bancontact one at all must be rejected."""
         payload = self._make_payload("any_bancontact_id", "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload, payment_method_id=self.bank_payment_method.id)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload, payment_method_id=self.bank_pm.id)
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.text, "Invalid POS configuration")
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
@@ -96,7 +96,7 @@ class TestWebhook(TestBancontactPay):
         payment_method_id, must still be relayed."""
         payload = self._make_payload("not_yet_synced_bancontact_id", "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
             self.assertEqual(response.status_code, 200)
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 1)
 
@@ -107,7 +107,7 @@ class TestWebhook(TestBancontactPay):
         payment.payment_status = "done"
         payload = self._make_payload(bancontact_id, "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
             self.assertEqual(response.status_code, 204)
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
 
@@ -118,7 +118,7 @@ class TestWebhook(TestBancontactPay):
         payment.pos_order_id.state = "paid"
         payload = self._make_payload(bancontact_id, "SUCCEEDED")
         with self.mock_verify_signature(), self._notify_patcher() as mock_notify:
-            response = self._post_bancontact_webhook(self.main_pos_config.id, payload)
+            response = self._post_bancontact_webhook(self.pos_config_usd.id, payload)
             self.assertEqual(response.status_code, 204)
             self._assert_notify_count(mock_notify, "BANCONTACT_PAY_PAYMENTS_NOTIFICATION", 0)
 
@@ -127,7 +127,7 @@ class TestWebhook(TestBancontactPay):
         return {"transferAmount": 100, "amount": 100, "currency": "EUR", "paymentId": bancontact_id, "status": payment_status}
 
     def _create_pending_payment(self, bancontact_id, config=None, payment_method=None, amount=10.0):
-        config = config or self.main_pos_config
+        config = config or self.pos_config_usd
         payment_method = payment_method or self.payment_method_display
         if not config.current_session_id:
             config.open_ui()

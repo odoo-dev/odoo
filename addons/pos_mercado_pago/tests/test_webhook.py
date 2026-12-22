@@ -7,11 +7,11 @@ from odoo import Command
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestMercadoPagoWebhook(TestPointOfSaleHttpCommon):
+class TestMercadoPagoWebhook(PosHttpCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -24,11 +24,11 @@ class TestMercadoPagoWebhook(TestPointOfSaleHttpCommon):
             'payment_provider': 'mercado_pago',
             'mp_webhook_secret_key': 'test-secret',
         } for name in ('MP 1', 'MP 2')])
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             'payment_method_ids': [Command.link(cls.mp_terminal_1.id), Command.link(cls.mp_terminal_2.id)],
         })
-        cls.main_pos_config.open_ui()
-        cls.session = cls.main_pos_config.current_session_id
+        cls.pos_config_usd.open_ui()
+        cls.session = cls.pos_config_usd.current_session_id
         cls.session.set_opening_control(0, None)
 
     def _post_webhook(self, payment_method, order_uuid, valid_signature=True):
@@ -58,12 +58,12 @@ class TestMercadoPagoWebhook(TestPointOfSaleHttpCommon):
 
         self.assertEqual([call.args[1:] for call in notify.call_args_list], [
             ('MERCADO_PAGO_LATEST_MESSAGE', {
-                'config_id': self.main_pos_config.id,
+                'config_id': self.pos_config_usd.id,
                 'payment_method_id': self.mp_terminal_1.id,
                 'pos_order_uuid': order_uuid_1,
             }),
             ('MERCADO_PAGO_LATEST_MESSAGE', {
-                'config_id': self.main_pos_config.id,
+                'config_id': self.pos_config_usd.id,
                 'payment_method_id': self.mp_terminal_2.id,
                 'pos_order_uuid': order_uuid_2,
             }),

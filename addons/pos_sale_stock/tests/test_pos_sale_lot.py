@@ -50,21 +50,15 @@ class TestPointOfSaleFlow(CommonPosStockTest):
             })],
         })
         sale_order.action_confirm()
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_stva.id,
-                'shipping_date': fields.Date.today(),
-            },
-            'line_data': [{
-                'product_id': self.twenty_dollars_no_tax.product_variant_id.id,
+        order = self.create_pos_order(
+            [(self.twenty_dollars_no_tax.product_variant_id, 1, 0, {
                 'pack_lot_ids': [[0, 0, {'lot_name': lot_1.name}]],
                 'sale_order_line_id': sale_order.order_line[0].id,
                 'sale_order_origin_id': sale_order.id,
-            }],
-            'payment_data': [
-                {'payment_method_id': self.pos_config_usd.payment_method_ids[0].id}
-            ]
-        })
+            })],
+            customer=self.partner_stva,
+            shipping_date=fields.Date.to_string(fields.Date.today()),
+        )
         self.assertEqual(order.picking_ids.move_line_ids.lot_id, lot_1)
 
     def test_read_converted_lot_quantities_pick_then_deliver(self):

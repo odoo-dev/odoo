@@ -11,21 +11,21 @@ class TestPoSOtherCurrencyConfig(TestPosStockCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.other_currency_config
-        cls.product4 = cls.create_product('Product 4', cls.categ_anglo, 100, 50)
-        cls.product5 = cls.create_product('Product 5', cls.categ_anglo, 200, 70)
-        cls.product6 = cls.create_product('Product 6', cls.categ_anglo, 45.3, 10.73)
+        cls.other_currency_config = cls._create_other_currency_config()
+        cls.product4 = cls.create_pos_product('Product 4', 100, categ_id=cls.categ_anglo.id, standard_price=50)
+        cls.product5 = cls.create_pos_product('Product 5', 200, categ_id=cls.categ_anglo.id, standard_price=70)
+        cls.product6 = cls.create_pos_product('Product 6', 45.3, categ_id=cls.categ_anglo.id, standard_price=10.73)
         cls.expense_account = cls.categ_anglo.property_account_expense_categ_id
         cls.valuation_account = cls.categ_anglo.property_stock_valuation_account_id
         # the session closing entry is booked on the config's default partner
-        cls.closing_partner = cls.config.default_partner_id
+        cls.closing_partner = cls.other_currency_config.default_partner_id
 
     def test_01_check_product_cost(self):
         # Product price should be half of the original price because currency rate is 0.5.
         # (see `self._create_other_currency_config` method)
-        self.assertAlmostEqual(self.config.pricelist_id._get_product_price(self.product4, 1), 50)
-        self.assertAlmostEqual(self.config.pricelist_id._get_product_price(self.product5, 1), 100)
-        self.assertAlmostEqual(self.config.pricelist_id._get_product_price(self.product6, 1), 22.65)
+        self.assertAlmostEqual(self.other_currency_config.pricelist_id._get_product_price(self.product4, 1), 50)
+        self.assertAlmostEqual(self.other_currency_config.pricelist_id._get_product_price(self.product5, 1), 100)
+        self.assertAlmostEqual(self.other_currency_config.pricelist_id._get_product_price(self.product6, 1), 22.65)
 
     def test_04_anglo_saxon_products(self):
         """
@@ -65,19 +65,20 @@ class TestPoSOtherCurrencyConfig(TestPosStockCommon):
         """
 
         self._run_test({
+            'config': self.other_currency_config,
             'payment_methods': self.cash_pm2,
             'orders': [
-                {'pos_order_lines_ui_args': [(self.product4, 7), (self.product5, 7)], 'uuid': '00100-010-0001'},
-                {'pos_order_lines_ui_args': [(self.product5, 6), (self.product4, 6), (self.product6, 49)], 'uuid': '00100-010-0002'},
-                {'pos_order_lines_ui_args': [(self.product5, 2), (self.product6, 13)], 'uuid': '00100-010-0003'},
-                {'pos_order_lines_ui_args': [(self.product6, 1)], 'uuid': '00100-010-0004'},
+                {'lines': [(self.product4, 7), (self.product5, 7)], 'uuid': '00100-010-0001'},
+                {'lines': [(self.product5, 6), (self.product4, 6), (self.product6, 49)], 'uuid': '00100-010-0002'},
+                {'lines': [(self.product5, 2), (self.product6, 13)], 'uuid': '00100-010-0003'},
+                {'lines': [(self.product6, 1)], 'uuid': '00100-010-0004'},
             ],
             'journal_entries_before_closing': {},
             'journal_entries_after_closing': {
                 'session_journal_entry': {
                     'line_ids': [
                         {'account_id': self.pos_receivable_account.id, 'partner_id': self.closing_partner.id, 'debit': 7153.90, 'credit': 0, 'reconciled': True, 'amount_currency': 3576.95},
-                        {'account_id': self.sales_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 7153.90, 'reconciled': False, 'amount_currency': -3576.95},
+                        {'account_id': self.company_data['default_account_revenue'].id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 7153.90, 'reconciled': False, 'amount_currency': -3576.95},
                         # one expense/valuation pair per delivered move, in the order of the table above
                         {'account_id': self.expense_account.id, 'partner_id': self.closing_partner.id, 'debit': 350.0, 'credit': 0, 'reconciled': False, 'amount_currency': 350.0},
                         {'account_id': self.valuation_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 350.0, 'reconciled': False, 'amount_currency': -350.0},

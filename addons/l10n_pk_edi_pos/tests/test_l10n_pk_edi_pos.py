@@ -1,8 +1,7 @@
 import json
 from unittest.mock import patch
 
-from odoo.addons.point_of_sale.tests.common import CommonPosTest
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest, PosHttpCommon
 from odoo.exceptions import UserError
 from odoo.fields import Command
 from odoo.tests import tagged
@@ -28,10 +27,10 @@ class TestL10nPkEdiPos(CommonPosTest):
                 "l10n_pk_edi_pos_test_identifier": 900005,
                 "l10n_pk_edi_pos_token": "prod-token",
                 "l10n_pk_edi_pos_sandbox": True,
-                "payment_method_ids": [Command.link(cls.cash_payment_method.id)],
+                "payment_method_ids": [Command.link(cls.cash_pm.id)],
             }
         )
-        cls.cash_payment_method.l10n_pk_edi_pos_fbr_payment_code = "1"
+        cls.cash_pm.l10n_pk_edi_pos_fbr_payment_code = "1"
         cls.tax17 = cls._create_tax("GST 17", amount=17.0)
         cls.pk_product = cls.env["product.product"].create(
             {
@@ -52,44 +51,27 @@ class TestL10nPkEdiPos(CommonPosTest):
     def _create_formula_tax(cls, name, formula, **vals):
         return cls._create_tax(name, amount_type="code", formula=formula, **vals)
 
-    def _create_order(self, line_data, order_data=None):
+    def _create_order(self, lines, customer=False):
         with patch.object(self.env.registry["pos.order"], "_l10n_pk_edi_pos_send"):
-            order, _refund = self.create_backend_pos_order(
-                {
-                    "pos_config": self.pos_config_usd,
-                    "line_data": line_data,
-                    "order_data": order_data or {},
-                    "payment_data": [{"payment_method_id": self.cash_payment_method.id}],
-                }
-            )
+            order = self.create_pos_order(lines, customer=customer, state="draft")
+            self.make_payment(order, self.cash_pm)
         return order
 
-    def _make_order(self, **line_vals):
-        return self._create_order([{"product_id": self.pk_product.id, "qty": 2, **line_vals}])
+    def _make_order(self):
+        return self._create_order([(self.pk_product, 2)])
 
     def _buyer_payload(self, partner):
-        order = self._create_order(
-            [{"product_id": self.pk_product.id, "qty": 1}], order_data={"partner_id": partner.id}
-        )
+        order = self._create_order([(self.pk_product, 1)], customer=partner)
         return order._l10n_pk_edi_pos_generate_json()
 
     def _make_refund(self):
+        order = self._make_order()
         with patch.object(self.env.registry["pos.order"], "_l10n_pk_edi_pos_send"):
-            _order, refund = self.create_backend_pos_order(
-                {
-                    "pos_config": self.pos_config_usd,
-                    "line_data": [{"product_id": self.pk_product.id, "qty": 2}],
-                    "payment_data": [{"payment_method_id": self.cash_payment_method.id}],
-                    "refund_data": [{"payment_method_id": self.cash_payment_method.id}],
-                }
-            )
-        return refund
+            return self.refund_pos_order(order, self.cash_pm, -order.amount_total)
 
     def _make_order_with_service_fee(self):
         fee_product = self.env.ref("l10n_pk_edi_pos.product_product_fbr_service_fee")
-        return self._create_order(
-            [{"product_id": self.pk_product.id, "qty": 2}, {"product_id": fee_product.id, "qty": 1}]
-        )
+        return self._create_order([(self.pk_product, 2), (fee_product, 1)])
 
     def _send(self, order, response=OK_RESPONSE):
         """Submit with a mocked FBR response; return the connection mock."""
@@ -102,7 +84,7 @@ class TestL10nPkEdiPos(CommonPosTest):
     def _order_attachments(self, order):
         return self.env["ir.attachment"].search([("res_model", "=", "pos.order"), ("res_id", "=", order.id)])
 
-    def _tax_scenario(self, taxes, third_schedule=False, list_price=100.0, **line_vals):
+    def _tax_scenario(self, taxes, third_schedule=False, list_price=100.0, qty=2, discount=0.0):
         """Reset every product field the payload prices on, so scenarios stay independent inside subTest."""
         self.pk_product.write(
             {
@@ -111,7 +93,7 @@ class TestL10nPkEdiPos(CommonPosTest):
                 "list_price": list_price,
             }
         )
-        order = self._create_order([{"product_id": self.pk_product.id, "qty": 2, **line_vals}])
+        order = self._create_order([(self.pk_product, qty, discount)])
         return order._l10n_pk_edi_pos_generate_json()["Items"][0]
 
     def test_generate_json_payload(self):
@@ -256,9 +238,7 @@ class TestL10nPkEdiPos(CommonPosTest):
 
     def test_wrong_way_line_blocks_the_sale(self):
         """A line going the other way than its order is a cart mistake, so it stops the sale too."""
-        order = self._create_order(
-            [{"product_id": self.pk_product.id, "qty": 2}, {"product_id": self.pk_product.id, "qty": -1}]
-        )
+        order = self._create_order([(self.pk_product, 2), (self.pk_product, -1)])
         self.assertFalse(order._l10n_pk_edi_pos_check_data())
         with self.assertRaisesRegex(UserError, "go against the order"):
             order._l10n_pk_edi_pos_send()
@@ -276,14 +256,12 @@ class TestL10nPkEdiPos(CommonPosTest):
         self.assertFalse(self._make_order_with_service_fee()._l10n_pk_edi_pos_check_data())
 
         self.pos_config_usd.l10n_pk_edi_pos_test_identifier = False
-        self.cash_payment_method.l10n_pk_edi_pos_fbr_payment_code = False
+        self.cash_pm.l10n_pk_edi_pos_fbr_payment_code = False
         self.pk_product.write({"hs_code": False, "default_code": False})
-        order = self._create_order(
-            [
-                {"product_id": self.pk_product.id, "qty": 1},
-                {"product_id": self.pk_product.id, "qty": 1, "price_unit": -20.0},
-            ]
-        )
+        order = self._create_order([
+            (self.pk_product, 1),
+            (self.pk_product, 1, 0.0, {"price_unit": -20.0}),
+        ])
         errors = order._l10n_pk_edi_pos_check_data()
         self.assertEqual(len(errors), 5)
         for expected in ("FBR Shop ID", "FBR Payment Code", "negative prices", "HS Code", "Internal Reference"):
@@ -301,11 +279,8 @@ class TestL10nPkEdiPos(CommonPosTest):
         cash = self.env["pos.config"]._create_cash_payment_method()
         self.assertEqual(cash.l10n_pk_edi_pos_fbr_payment_code, "1")
 
-        # No payment_data, so no pos.payment is ever created for this order.
-        order, _refund = self.create_backend_pos_order({
-            "pos_config": self.pos_config_usd,
-            "line_data": [{"product_id": self.pk_product.id, "qty": 1, "price_unit": 0.0}],
-        })
+        # The order is left unpaid, so no pos.payment is ever created for this order.
+        order = self.create_pos_order([(self.pk_product, 1, 0.0, {"price_unit": 0.0})], state="draft")
         self.assertFalse(order.payment_ids)
         self.assertFalse(order.amount_total)
         self.assertFalse(order._l10n_pk_edi_pos_check_data())
@@ -323,9 +298,7 @@ class TestL10nPkEdiPos(CommonPosTest):
         self.assertTrue(parse({"InvoiceNumber": "", "Code": "100", "Errors": None}))
 
         partner = self.env["res.partner"].create({"name": "PK Buyer"})
-        accepted = self._create_order(
-            [{"product_id": self.pk_product.id, "qty": 2}], order_data={"partner_id": partner.id}
-        )
+        accepted = self._create_order([(self.pk_product, 2)], customer=partner)
         connect = self._send(accepted)
         self.assertEqual(accepted.l10n_pk_edi_pos_state, "successful_demo")
         self.assertEqual(accepted.l10n_pk_edi_pos_invoice_number, "9000052011142444901")
@@ -392,30 +365,30 @@ class TestL10nPkEdiPos(CommonPosTest):
 
 
 @tagged("post_install_l10n", "post_install", "-at_install")
-class TestL10nPkEdiPosTours(TestPointOfSaleHttpCommon):
+class TestL10nPkEdiPosTours(PosHttpCommon):
     def test_global_discount_button_disabled(self):
         discount_product = self.env["product.product"].create({"name": "Discount", "available_in_pos": True})
-        self.main_pos_config.write(
+        self.pos_config_usd.write(
             {"l10n_pk_edi_pos_enabled": True, "module_pos_discount": True, "discount_product_id": discount_product.id}
         )
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("l10n_pk_edi_pos_discount_disabled_tour")
 
     def test_fbr_service_fee_line_added(self):
-        self.main_pos_config.write({"l10n_pk_edi_pos_enabled": True, "l10n_pk_edi_pos_charge_service_fee": True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.write({"l10n_pk_edi_pos_enabled": True, "l10n_pk_edi_pos_charge_service_fee": True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("l10n_pk_edi_pos_service_fee_tour")
 
     def test_fbr_service_fee_product_is_configurable(self):
         fee_product = self.env["product.product"].create(
             {"name": "Shop Service Charge", "type": "service", "list_price": 5.0, "available_in_pos": False, "taxes_id": [Command.clear()]}
         )
-        self.main_pos_config.write(
+        self.pos_config_usd.write(
             {
                 "l10n_pk_edi_pos_enabled": True,
                 "l10n_pk_edi_pos_charge_service_fee": True,
                 "l10n_pk_edi_pos_service_fee_product_id": fee_product.id,
             }
         )
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("l10n_pk_edi_pos_custom_service_fee_tour")

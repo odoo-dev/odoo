@@ -25,19 +25,19 @@ class TestPosFlow(TestInPosBase):
         with self.with_pos_session():
             # Create a POS order without an invoice, simulating basic sale and payment
             pos_order_going_to_invoice = self._create_order({
-                'pos_order_lines_ui_args': [
+                'lines': [
                     (self.product_a, 2.0),  # 2 units of product A
                     (self.product_b, 2.0),  # 2 units of product B
                 ],
-                'payments': [(self.bank_pm1, 630.0)],  # Payment of 630 through bank payment method
+                'payments': [(self.bank_pm, 630.0)],  # Payment of 630 through bank payment method
             })
             # Create a POS order with an invoice and a linked customer
             pos_order_with_invoice = self._create_order({
-                'pos_order_lines_ui_args': [
+                'lines': [
                     (self.product_a, 3.0),  # 3 units of product A
                     (self.product_b, 3.0),  # 3 units of product B
                 ],
-                'payments': [(self.bank_pm1, 945.0)],  # Payment of 945 through bank payment method
+                'payments': [(self.bank_pm, 945.0)],  # Payment of 945 through bank payment method
                 'customer': self.partner_a,
             })
 

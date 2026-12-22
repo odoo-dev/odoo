@@ -9,7 +9,7 @@ class TestPoSSaleStockReport(TestPoSSaleReport, TestPosStockCommon, TestPosStock
     _test_user_groups = None  # FIXME list needed groups
 
     def test_different_shipping_address(self):
-        product_0 = self.create_product('Product 0', self.categ_basic, 0.0, 0.0)
+        product_0 = self.create_pos_product('Product 0', 0.0, categ_id=self.categ_basic.id, standard_price=0.0)
         sale_order = self.env['sale.order'].sudo().create({
             'partner_id': self.customer.id,
             'partner_shipping_id': self.other_customer.id,
@@ -19,7 +19,7 @@ class TestPoSSaleStockReport(TestPoSSaleReport, TestPosStockCommon, TestPosStock
         })
         self.open_new_session()
 
-        data = self.create_ui_order_data([(product_0, 1)], {}, self.customer, True)
+        data = self._create_ui_order_data([(product_0, 1)], customer=self.customer, to_invoice=True, payment_method=self.cash_pm)
         data['lines'][0][2]['sale_order_origin_id'] = sale_order.id
         data['lines'][0][2]['sale_order_line_id'] = sale_order.order_line[0].id
         order_ids = self.env['pos.order'].sync_from_ui([data])
@@ -30,18 +30,13 @@ class TestPoSSaleStockReport(TestPoSSaleReport, TestPosStockCommon, TestPosStock
 
     def test_warehouse(self):
 
-        self.open_new_session()
-        session = self.pos_session
-        orders = []
-
-        # Process two orders
-        orders.append(self.create_ui_order_data([(self.product0, 3)]))
-        self.env['pos.order'].sync_from_ui(orders)
+        session = self.open_new_session()
+        self.create_pos_order([(self.product0, 3)], payment_method=self.cash_pm)
 
         session.close_session_from_ui()
 
         reports = self.env['sale.report'].sudo().search([('product_id', '=', self.product0.id)], order='id', limit=2)
-        self.assertEqual(reports[0].warehouse_id.id, self.config.picking_type_id.warehouse_id.id)
+        self.assertEqual(reports[0].warehouse_id.id, self.pos_config_usd.picking_type_id.warehouse_id.id)
 
     def test_qty_deliverd_qty_to_deliver_in_sales_report(self):
         """
@@ -49,17 +44,14 @@ class TestPoSSaleStockReport(TestPoSSaleReport, TestPosStockCommon, TestPosStock
             with the option to ship later, the products will be listed under qty_to_deliver in the sales report until the picking state
             is validated. Once validated and marked as done, the quantity will shift to qty_delivered.
         """
-        self.config.ship_later = True
-        self.open_new_session()
-        session = self.pos_session
-
-        orders = []
-
-        orders.append(self.create_ui_order_data([(self.product0, 5, 100), (self.product0, 3)], {}, self.partner_1))
-        orders[0]['shipping_date'] = fields.Date.to_string(fields.Date.today())
-
-        order = self.env['pos.order'].sync_from_ui(orders)
-        order = self.env['pos.order'].browse(order['pos.order'][0]['id'])
+        self.pos_config_usd.ship_later = True
+        session = self.open_new_session()
+        order = self.create_pos_order(
+            [(self.product0, 5, 100), (self.product0, 3)],
+            customer=self.partner_1,
+            shipping_date=fields.Date.to_string(fields.Date.today()),
+            payment_method=self.cash_pm,
+        )
 
         session.close_session_from_ui()
 

@@ -2,11 +2,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import odoo
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @odoo.tests.tagged('post_install', '-at_install')
-class TestPoSSaleReport(TestPointOfSaleHttpCommon):
+class TestPoSSaleReport(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -18,8 +18,7 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
             ]
         })
 
-        cls.config = cls.basic_config
-        cls.product0 = cls.create_product('Product 0', cls.categ_basic, 0.0, 0.0)
+        cls.product0 = cls.create_pos_product('Product 0', 0.0, categ_id=cls.categ_basic.id, standard_price=0.0)
         cls.partner_1 = cls.env['res.partner'].create({'name': 'Test Partner 1'})
         # Ensure that adding a uom to the product with a factor != 1
         # does not cause an error in weight and volume calculation
@@ -41,12 +40,12 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
 
         self.open_new_session()
         session = self.pos_session
-        orders = []
 
         # Process two orders
-        orders.append(self.create_ui_order_data([(self.product0, 3), (self.product0, 3)]))
-        orders.append(self.create_ui_order_data([(self.product0, 1)]))
-        self.env['pos.order'].sync_from_ui(orders)
+        self.create_orders([
+            {'lines': [(self.product0, 3), (self.product0, 3)], 'payment_method': self.cash_pm},
+            {'lines': [(self.product0, 1)], 'payment_method': self.cash_pm},
+        ])
         # Duplicate the first line of the first order
 
         session.close_session_from_ui()
@@ -65,15 +64,15 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
             'taxes_id': False,
             'available_in_pos': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        current_session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        current_session = self.pos_config_usd.current_session_id
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'refund_multiple_products_amounts_compliance', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'refund_multiple_products_amounts_compliance', login="pos_user")
 
         closing_data = current_session.get_closing_control_data()
         cash_details = closing_data['default_cash_details']
         expected_cashbox_amount = cash_details['payment_amount']
-        cash_pm = self.main_pos_config._get_cash_payment_method()
+        cash_pm = self.pos_config_usd._get_cash_payment_method()
         current_session.close_session_from_ui({
             cash_pm.id: expected_cashbox_amount,
         })
@@ -114,8 +113,7 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
         self.open_new_session()
         session = self.pos_session
 
-        order = self.create_ui_order_data([(product_1, 3), (product_2, 3)])
-        self.env['pos.order'].sync_from_ui([order])
+        self.create_pos_order([(product_1, 3), (product_2, 3)], payment_method=self.cash_pm)
 
         session.close_session_from_ui()
 
@@ -127,7 +125,7 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
         self.assertEqual(report.weight, 6)
 
     def test_different_shipping_address(self):
-        product = self.create_product('Product', self.categ_basic, 1, 1)
+        product = self.create_pos_product('Product', 1, categ_id=self.categ_basic.id, standard_price=1)
         sale_order = self.env['sale.order'].sudo().create({
             'partner_id': self.customer.id,
             'partner_shipping_id': self.other_customer.id,
@@ -137,17 +135,22 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
         })
         self.open_new_session()
 
-        data = self.create_ui_order_data([(product, 1)], {}, self.customer, True)
-        data['lines'][0][2]['sale_order_origin_id'] = sale_order.id
-        data['lines'][0][2]['sale_order_line_id'] = sale_order.order_line[0].id
-        order_ids = self.env['pos.order'].sync_from_ui([data])
+        order = self.create_pos_order(
+            [(product, 1, 0.0, {
+                'sale_order_origin_id': sale_order.id,
+                'sale_order_line_id': sale_order.order_line[0].id,
+            })],
+            customer=self.customer,
+            to_invoice=True,
+            payment_method=self.cash_pm,
+        )
 
-        move_id = self.env['account.move'].browse(order_ids['pos.order'][0]['account_move'])
+        move_id = order.account_move
         self.assertEqual(move_id.partner_id.id, self.customer.id)
         self.assertEqual(move_id.partner_shipping_id.id, self.other_customer.id)
 
     def test_pos_sale_margin_report(self):
-        product1 = self.create_product('Product 1', self.categ_basic, 150, standard_price=50)
+        product1 = self.create_pos_product('Product 1', 150, categ_id=self.categ_basic.id, standard_price=50)
         self.open_new_session()
         session = self.pos_session
 
@@ -175,7 +178,7 @@ class TestPoSSaleReport(TestPointOfSaleHttpCommon):
         self.assertEqual(reports[0].margin, 100)
 
     def test_pos_sale_margin_report_refund_sign(self):
-        product = self.create_product('Refund Product', self.categ_basic, 150, standard_price=75)
+        product = self.create_pos_product('Refund Product', 150, categ_id=self.categ_basic.id, standard_price=75)
 
         self.open_new_session()
         self.env['pos.order'].create({

@@ -13,11 +13,11 @@ class TestPOSGstrSection(TestInPosBase):
     def test_b2cs_gstr_section_with_pos_order(self):
         with self.with_pos_session() as session:
             self._create_order({
-                'pos_order_lines_ui_args': [
+                'lines': [
                     (self.product_a, 2.0),  # 2 units of product A
                     (self.product_b, 2.0),  # 2 units of product B
                 ],
-                'payments': [(self.bank_pm1, 630.0)],
+                'payments': [(self.bank_pm, 630.0)],
             })
             session.close_session_from_ui()
             pos_entry_lines = session.move_ids.line_ids
@@ -27,10 +27,10 @@ class TestPOSGstrSection(TestInPosBase):
     def test_nil_rated_gstr_section_with_pos_order(self):
         with self.with_pos_session() as session:
             self._create_order({
-                'pos_order_lines_ui_args': [
+                'lines': [
                     (self.product_c, 3.0),  # 3 units of product C
                 ],
-                'payments': [(self.bank_pm1, 900.0)],
+                'payments': [(self.bank_pm, 900.0)],
                 'customer': self.partner_a,
             })
             session.close_session_from_ui()

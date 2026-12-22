@@ -2,11 +2,11 @@
 
 from odoo import Command
 from odoo.tests import tagged
-from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosOrderReceipt
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon, PosReceiptCommon
 
 
 @tagged('post_install', '-at_install')
-class TestPosOrderReceiptRestaurant(TestPosOrderReceipt):
+class TestPosOrderReceiptRestaurant(PosReceiptCommon, PosHttpCommon):
 
     def test_service_fee_is_the_last_receipt_line_with_courses(self):
         """
@@ -30,8 +30,8 @@ class TestPosOrderReceiptRestaurant(TestPosOrderReceipt):
         dessert_product = self.env['product.product'].create({
             'name': 'Cake', 'available_in_pos': True, 'list_price': 6.0,
         })
-        self.main_pos_config.write({'module_pos_restaurant': True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.write({'module_pos_restaurant': True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         def line_values(product, qty=1, price=None, **values):
             price = product.lst_price if price is None else price
@@ -45,7 +45,7 @@ class TestPosOrderReceiptRestaurant(TestPosOrderReceipt):
             }
 
         order = self.env['pos.order'].create({
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'company_id': self.env.company.id,
             'preset_id': preset.id,
             'amount_total': 0,
@@ -99,18 +99,12 @@ class TestPosOrderReceiptRestaurant(TestPosOrderReceipt):
             'product_categories_ids': [Command.set(self.env['pos.category'].search([]).ids)],
             'is_split_per_product': True,
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'preparation_printer_ids': [(4, printer.id)],
             'module_pos_restaurant': True,
         })
 
-        order, _ = self.create_backend_pos_order({
-            'pos_config': self.main_pos_config,
-            'line_data': [
-                {'product_id': product_a.id, 'qty': 1},
-                {'product_id': product_b.id, 'qty': 1},
-            ],
-        })
+        order = self.create_pos_order([(product_a, 1), (product_b, 1)], state='draft')
 
         course1 = self.env['restaurant.order.course'].create({
             'name': 'Starter',

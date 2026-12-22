@@ -14,11 +14,10 @@ class TestPoSStock(TestPosStockCommon):
     def setUpClass(cls):
         super().setUpClass()
 
-        cls.config = cls.basic_config
-        cls.product1 = cls.create_product('Product 1', cls.categ_anglo, 10.0, 5.0)
-        cls.product2 = cls.create_product('Product 2', cls.categ_anglo, 20.0, 10.0)
-        cls.product3 = cls.create_product('Product 3', cls.categ_basic, 30.0, 15.0)
-        cls.product4 = cls.create_product('Product 4', cls.categ_anglo, 10.0, 5.0)
+        cls.product1 = cls.create_pos_product('Product 1', 10.0, categ_id=cls.categ_anglo.id, standard_price=5.0)
+        cls.product2 = cls.create_pos_product('Product 2', 20.0, categ_id=cls.categ_anglo.id, standard_price=10.0)
+        cls.product3 = cls.create_pos_product('Product 3', 30.0, categ_id=cls.categ_basic.id, standard_price=15.0)
+        cls.product4 = cls.create_pos_product('Product 4', 10.0, categ_id=cls.categ_anglo.id, standard_price=5.0)
         cls.product4.type = 'consu'
         cls.product4.is_storable = False
         cls.adjust_inventory([cls.product3], [25])
@@ -46,7 +45,7 @@ class TestPoSStock(TestPosStockCommon):
         cls.expense_account = cls.categ_anglo.property_account_expense_categ_id
         cls.valuation_account = cls.categ_anglo.property_stock_valuation_account_id
         # the session closing entry is booked on the config's default partner
-        cls.closing_partner = cls.config.default_partner_id
+        cls.closing_partner = cls.pos_config_usd.default_partner_id
 
     def test_01_orders_no_invoiced(self):
         """
@@ -101,12 +100,12 @@ class TestPoSStock(TestPosStockCommon):
                 self.assertTrue(all(state == 'done' for state in order.picking_ids[0].move_ids.mapped('state')), 'Move Lines should be in done state.')
 
         self._run_test({
-            'payment_methods': self.cash_pm1 | self.bank_pm1,
+            'payment_methods': self.cash_pm | self.bank_pm,
             'orders': [
-                {'pos_order_lines_ui_args': [(self.product1, 10), (self.product2, 10)], 'uuid': '00100-010-0001'},
-                {'pos_order_lines_ui_args': [(self.product2, 7), (self.product3, 7)], 'uuid': '00100-010-0002'},
-                {'pos_order_lines_ui_args': [(self.product1, 6), (self.product2, 6), (self.product3, 6)], 'uuid': '00100-010-0003'},
-                {'pos_order_lines_ui_args': [(self.product4, 6)], 'uuid': '00100-010-0004'},
+                {'lines': [(self.product1, 10), (self.product2, 10)], 'uuid': '00100-010-0001'},
+                {'lines': [(self.product2, 7), (self.product3, 7)], 'uuid': '00100-010-0002'},
+                {'lines': [(self.product1, 6), (self.product2, 6), (self.product3, 6)], 'uuid': '00100-010-0003'},
+                {'lines': [(self.product4, 6)], 'uuid': '00100-010-0004'},
             ],
             'before_closing_cb': _before_closing_cb,
             'journal_entries_before_closing': {},
@@ -114,7 +113,7 @@ class TestPoSStock(TestPosStockCommon):
                 'session_journal_entry': {
                     'line_ids': [
                         {'account_id': self.pos_receivable_account.id, 'partner_id': self.closing_partner.id, 'debit': 1070.0, 'credit': 0, 'reconciled': True},
-                        {'account_id': self.sales_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 1070.0, 'reconciled': False},
+                        {'account_id': self.company_data['default_account_revenue'].id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 1070.0, 'reconciled': False},
                         # one expense/valuation pair per delivered move: 50 + 100 + 56 + 43 + 78 = 327
                         {'account_id': self.expense_account.id, 'partner_id': self.closing_partner.id, 'debit': 50.0, 'credit': 0, 'reconciled': False},
                         {'account_id': self.valuation_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 50.0, 'reconciled': False},
@@ -131,7 +130,7 @@ class TestPoSStock(TestPosStockCommon):
                 'cash_statement': [
                     ((1070.0, ), {
                         'line_ids': [
-                            {'account_id': self.cash_pm1.journal_id.default_account_id.id, 'partner_id': self.closing_partner.id, 'debit': 1070.0, 'credit': 0, 'reconciled': False},
+                            {'account_id': self.cash_pm.journal_id.default_account_id.id, 'partner_id': self.closing_partner.id, 'debit': 1070.0, 'credit': 0, 'reconciled': False},
                             {'account_id': self.pos_receivable_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 1070.0, 'reconciled': True},
                         ]
                     }),
@@ -179,11 +178,11 @@ class TestPoSStock(TestPosStockCommon):
                 self.assertTrue(all(state == 'done' for state in order.picking_ids[0].move_ids.mapped('state')), 'Move Lines should be in done state.')
 
         self._run_test({
-            'payment_methods': self.cash_pm1 | self.bank_pm1,
+            'payment_methods': self.cash_pm | self.bank_pm,
             'orders': [
-                {'pos_order_lines_ui_args': [(self.product1, 10), (self.product2, 10)], 'uuid': '00100-010-0001'},
-                {'pos_order_lines_ui_args': [(self.product2, 7), (self.product3, 7)], 'uuid': '00100-010-0002'},
-                {'pos_order_lines_ui_args': [(self.product1, 6), (self.product2, 6), (self.product3, 6)], 'is_invoiced': True, 'customer': self.customer, 'uuid': '00100-010-0003'},
+                {'lines': [(self.product1, 10), (self.product2, 10)], 'uuid': '00100-010-0001'},
+                {'lines': [(self.product2, 7), (self.product3, 7)], 'uuid': '00100-010-0002'},
+                {'lines': [(self.product1, 6), (self.product2, 6), (self.product3, 6)], 'to_invoice': True, 'customer': self.customer, 'uuid': '00100-010-0003'},
             ],
             'before_closing_cb': _before_closing_cb,
             'journal_entries_before_closing': {
@@ -191,7 +190,7 @@ class TestPoSStock(TestPosStockCommon):
                 # nothing to check here; its receivable is settled by its own cash statement line
                 '00100-010-0003': {
                     'payments': [
-                        ((self.cash_pm1, 360.0), {}),
+                        ((self.cash_pm, 360.0), {}),
                     ],
                 },
             },
@@ -200,7 +199,7 @@ class TestPoSStock(TestPosStockCommon):
                     'line_ids': [
                         # only the two uninvoiced orders reach the closing entry
                         {'account_id': self.pos_receivable_account.id, 'partner_id': self.closing_partner.id, 'debit': 650.0, 'credit': 0, 'reconciled': True},
-                        {'account_id': self.sales_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 650.0, 'reconciled': False},
+                        {'account_id': self.company_data['default_account_revenue'].id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 650.0, 'reconciled': False},
                         # one expense/valuation pair per delivered move: 50 + 100 + 56 = 206
                         {'account_id': self.expense_account.id, 'partner_id': self.closing_partner.id, 'debit': 50.0, 'credit': 0, 'reconciled': False},
                         {'account_id': self.valuation_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 50.0, 'reconciled': False},
@@ -214,13 +213,13 @@ class TestPoSStock(TestPosStockCommon):
                     # the invoiced order is settled on its own line, against the customer receivable
                     ((360.0, ), {
                         'line_ids': [
-                            {'account_id': self.cash_pm1.journal_id.default_account_id.id, 'partner_id': self.customer.id, 'debit': 360.0, 'credit': 0, 'reconciled': False},
+                            {'account_id': self.cash_pm.journal_id.default_account_id.id, 'partner_id': self.customer.id, 'debit': 360.0, 'credit': 0, 'reconciled': False},
                             {'account_id': self.customer.property_account_receivable_id.id, 'partner_id': self.customer.id, 'debit': 0, 'credit': 360.0, 'reconciled': True},
                         ]
                     }),
                     ((650.0, ), {
                         'line_ids': [
-                            {'account_id': self.cash_pm1.journal_id.default_account_id.id, 'partner_id': self.closing_partner.id, 'debit': 650.0, 'credit': 0, 'reconciled': False},
+                            {'account_id': self.cash_pm.journal_id.default_account_id.id, 'partner_id': self.closing_partner.id, 'debit': 650.0, 'credit': 0, 'reconciled': False},
                             {'account_id': self.pos_receivable_account.id, 'partner_id': self.closing_partner.id, 'debit': 0, 'credit': 650.0, 'reconciled': True},
                         ]
                     }),
@@ -236,7 +235,7 @@ class TestPoSStock(TestPosStockCommon):
 
         group_owner = self.env.ref('stock.group_tracking_owner')
         self.env.user.write({'group_ids': [(4, group_owner.id)]})
-        self.product4 = self.create_product('Product 3', self.categ_basic, 30.0, 15.0)
+        self.product4 = self.create_pos_product('Product 3', 30.0, categ_id=self.categ_basic.id, standard_price=15.0)
         self.env['stock.quant'].with_context(inventory_mode=True).create({
             'product_id': self.product4.id,
             'inventory_quantity': 10,
@@ -246,12 +245,7 @@ class TestPoSStock(TestPosStockCommon):
 
         self.open_new_session()
 
-        # create orders
-        orders = []
-        orders.append(self.create_ui_order_data([(self.product4, 1)]))
-
-        # sync orders
-        order = self.env['pos.order'].sync_from_ui(orders)
+        self.create_pos_order([(self.product4, 1)], payment_method=self.cash_pm)
 
         # check values before closing the session
         self.assertEqual(1, self.pos_session.order_count)
@@ -274,22 +268,11 @@ class TestPoSStock(TestPosStockCommon):
             'property_cost_method': 'fifo',
             'property_valuation': 'real_time',
         })
-        self.product4 = self.create_product('Product 4', self.categ4, 30.0, 15.0)
+        self.product4 = self.create_pos_product('Product 4', 30.0, categ_id=self.categ4.id, standard_price=15.0)
 
         self.open_new_session()
-        orders = []
-        orders.append(self.create_ui_order_data([(self.product4, 1)]))
-        order = self.env['pos.order'].sync_from_ui(orders)
-
-        refund_action = self.env['pos.order'].browse(order['pos.order'][0]['id']).refund()
-        refund = self.env['pos.order'].browse(refund_action['res_id'])
-
-        payment_context = {"active_ids": refund.ids, "active_id": refund.id}
-        refund_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
-            'amount': refund.amount_total,
-            'payment_method_id': self.cash_pm1.id,
-        })
-        refund_payment.with_context(**payment_context).check()
+        order = self.create_pos_order([(self.product4, 1)], payment_method=self.cash_pm)
+        self.refund_pos_order(order, self.cash_pm, -order.amount_total)
 
         self.pos_session.close_session_from_ui()
         # the closing entry books one expense line per move, so the order and its refund each get one

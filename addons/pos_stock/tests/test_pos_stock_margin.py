@@ -16,7 +16,6 @@ class TestPosStockMargin(CommonPosStockTest):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.pos_config_usd
         cls.categ_basic = cls.env.ref('product.product_category_services')
         cls.categ_anglo = cls.stock_account_product_categ
         cls.env.company.anglo_saxon_accounting = True

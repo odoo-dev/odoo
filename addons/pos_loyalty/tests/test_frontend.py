@@ -8,11 +8,11 @@ from freezegun import freeze_time
 from odoo import Command, fields
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged("post_install", "-at_install")
-class TestUi(TestPointOfSaleHttpCommon):
+class TestUi(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -77,7 +77,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
         cls.promo_programs |= cls.auto_promo_program_next
         cls.promo_programs.write({
-            'pos_config_ids': [Command.link(cls.main_pos_config.id)],
+            'pos_config_ids': [Command.link(cls.pos_config_usd.id)],
         })
 
         # coupon program -> free product
@@ -97,7 +97,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 'reward_product_qty': 1,
                 'required_points': 1.5,
             })],
-            'pos_config_ids': [Command.link(cls.main_pos_config.id)],
+            'pos_config_ids': [Command.link(cls.pos_config_usd.id)],
         })
 
         # Create coupons for the coupon program and change the code
@@ -113,11 +113,11 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Set the programs to the pos config.
         # Remove fiscal position and pricelist.
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             'tax_regime_selection': False,
             'use_pricelist': False,
         })
-        cls.main_pos_config.with_user(cls.pos_user).open_ui()
+        cls.pos_config_usd.with_user(cls.pos_user).open_ui()
         cls.product_b.uom_id = cls.env.ref('uom.product_uom_unit').id
 
     def create_programs(self, details):
@@ -140,7 +140,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         taxes = product.taxes_id.filtered_domain(
             self.env['account.tax']._check_company_domain(self.env.company),
         )
-        amounts = taxes.compute_all(price_unit, self.main_pos_config.currency_id, qty) if taxes else {
+        amounts = taxes.compute_all(price_unit, self.pos_config_usd.currency_id, qty) if taxes else {
             'total_excluded': price_unit * qty,
             'total_included': price_unit * qty,
         }
@@ -156,14 +156,14 @@ class TestUi(TestPointOfSaleHttpCommon):
 
     def _sync_paid_order(self, lines, partner=None):
         """Validate an order through `sync_from_ui`, the way the PoS does, and return it."""
-        session = self.main_pos_config.current_session_id
+        session = self.pos_config_usd.current_session_id
         total = sum(line[2]['price_subtotal_incl'] for line in lines)
         untaxed = sum(line[2]['price_subtotal'] for line in lines)
         order_uuid = str(uuid4())
         self.env['pos.order'].sync_from_ui([{
             'uuid': order_uuid,
             'session_id': session.id,
-            'company_id': self.main_pos_config.company_id.id,
+            'company_id': self.pos_config_usd.company_id.id,
             'partner_id': partner.id if partner else False,
             'date_order': fields.Datetime.to_string(fields.Datetime.now()),
             'user_id': self.env.uid,
@@ -203,7 +203,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         # check number of generated coupons
         self.assertEqual(len(self.auto_promo_program_next.coupon_ids), 5)
         # check number of orders in the session
-        pos_session = self.main_pos_config.current_session_id
+        pos_session = self.pos_config_usd.current_session_id
         self.assertEqual(
             len(pos_session.order_ids), 5, msg="5 orders were made in tour part1."
         )
@@ -368,16 +368,16 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         self.cash_journal = self.env['account.journal'].create(
             {'name': 'CASH journal', 'type': 'cash', 'code': 'CSHDI'})
-        self.cash_payment_method = self.env['pos.payment.method'].create({
+        cash_test_pm = self.env['pos.payment.method'].create({
             'name': 'Cash Test',
             'type': 'cash',
             'journal_id': self.cash_journal.id,
-            'receivable_account_id': self.main_pos_config.payment_method_ids.filtered(
+            'receivable_account_id': self.pos_config_usd.payment_method_ids.filtered(
                 lambda s: s.type == 'cash').receivable_account_id.id
         })
 
-        self.main_pos_config2 = self.main_pos_config.copy({
-            'payment_method_ids': self.cash_payment_method
+        self.main_pos_config2 = self.pos_config_usd.copy({
+            'payment_method_ids': cash_test_pm
         })
         self.main_pos_config2.write({
             'module_pos_discount': True,
@@ -391,7 +391,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'trigger': 'with_code',
             'applies_on': 'current',
             'pos_ok': True,
-            'pos_config_ids': [Command.link(self.main_pos_config.id)],
+            'pos_config_ids': [Command.link(self.pos_config_usd.id)],
             'rule_ids': [(0, 0, {
                 'reward_point_mode': 'order',
                 'reward_point_amount': 1,
@@ -438,7 +438,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             "available_in_pos": True,
         })
 
-        self.main_pos_config2 = self.main_pos_config.copy({
+        self.main_pos_config2 = self.pos_config_usd.copy({
             'module_pos_discount': True,
             'discount_product_id': self.discount_product.id,
             'discount_pc': 50,
@@ -537,7 +537,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertAlmostEqual(bbb_loyalty_card.points, 3, msg='Reference: Order3_BBB')
         self.assertAlmostEqual(ccc_loyalty_card.points, 4, msg='Reference: Order2_CCC')
 
-        reward_orderline = self.main_pos_config.current_session_id.order_ids[-1].lines.filtered(lambda line: line.is_reward_line)
+        reward_orderline = self.pos_config_usd.current_session_id.order_ids[-1].lines.filtered(lambda line: line.is_reward_line)
         self.assertEqual(len(reward_orderline.ids), 0, msg='Reference: Order4_no_reward. Last order should have no reward line.')
 
     def test_loyalty_free_product_zero_sale_price_loyalty_program(self):
@@ -580,14 +580,14 @@ class TestUi(TestPointOfSaleHttpCommon):
         Test for gift card program.
         """
         # Ensure Gift Card product is displayed in the PoS session when the selected category is enabled in the configuration.
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         pos_category = self.env['pos.category'].search([], limit=1)
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, [pos_category.id])],
         })
         self.whiteboard_pen.write({'pos_categ_ids': [(6, 0, [pos_category.id])]})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         LoyaltyProgram = self.env['loyalty.program']
         # Deactivate all other programs to avoid interference
         (LoyaltyProgram.search([])).write({'pos_ok': False})
@@ -624,7 +624,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         ])
         card_1._adjust_points({card_1: 20}, "Initial balance")
         card_2._adjust_points({card_2: 15}, "Initial balance")
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour("GiftCardProgramTwoCardsTour")
 
         card_1.invalidate_recordset()
@@ -641,14 +641,14 @@ class TestUi(TestPointOfSaleHttpCommon):
         - Use points in EWalletProgramTour2.
         """
         # Ensure eWallet product is displayed in the PoS session when the selected category is enabled in the configuration.
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         pos_category = self.env['pos.category'].search([], limit=1)
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, [pos_category.id])],
         })
         self.whiteboard_pen.write({'pos_categ_ids': [(6, 0, [pos_category.id])]})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         LoyaltyProgram = self.env['loyalty.program']
         # Deactivate all other programs to avoid interference
@@ -689,7 +689,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         self.start_pos_tour("EWalletRefundCreditNoteQtyTour")
 
-        refund_orders = self.main_pos_config.current_session_id.order_ids.filtered(
+        refund_orders = self.pos_config_usd.current_session_id.order_ids.filtered(
             lambda o: o.partner_id == partner_aaa and o.refunded_order_id and o.account_move and o.account_move.move_type == 'out_refund'
         )
         self.assertEqual(len(refund_orders), 1, "A single invoiced refund order should be created.")
@@ -754,7 +754,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'trigger': 'auto',
             'applies_on': 'both',
             'pos_ok': True,
-            'pos_config_ids': [Command.link(self.main_pos_config.id)],
+            'pos_config_ids': [Command.link(self.pos_config_usd.id)],
             'rule_ids': [(0, 0, {
                 'reward_point_mode': 'order',
                 'reward_point_amount': 10,
@@ -775,7 +775,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'program_id': loyalty_program.id,
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         self.start_pos_tour("PosLoyaltyMultipleOrders")
 
@@ -810,7 +810,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Run the tour. It will use the gift card.
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "GiftCardProgramPriceNoTaxTour",
             login="pos_user"
         )
@@ -829,7 +829,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Run the tour
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PhysicalGiftCardProgramSaleTour",
             login="pos_user"
         )
@@ -876,7 +876,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Run the tour
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "MultiplePhysicalGiftCardProgramSaleTour",
             login="pos_user"
         )
@@ -913,9 +913,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
 
         partner = self.env['res.partner'].create({'name': 'A Test Partner'})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyDontGrantPointsForRewardOrderLines",
             login="pos_user",
         )
@@ -947,9 +947,9 @@ class TestUi(TestPointOfSaleHttpCommon):
             'partner_id': partner_aaa.id,
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsGlobalDiscountProgramNoDomain",
             login="pos_user",
         )
@@ -972,7 +972,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'taxes_id': False,
         })
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
-        loyalty_program.pos_config_ids = [Command.link(self.main_pos_config.id)]
+        loyalty_program.pos_config_ids = [Command.link(self.pos_config_usd.id)]
         partner_aaa = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
             'program_id': loyalty_program.id,
@@ -988,9 +988,9 @@ class TestUi(TestPointOfSaleHttpCommon):
                 'discount_product_ids': None
             })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsDiscountNoDomainProgramNoDomain",
             login="pos_user",
         )
@@ -1023,7 +1023,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
         loyalty_program.rule_ids.product_category_id = product_category_food.id
-        loyalty_program.pos_config_ids = [Command.link(self.main_pos_config.id)]
+        loyalty_program.pos_config_ids = [Command.link(self.pos_config_usd.id)]
         partner_aaa = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
             'program_id': loyalty_program.id,
@@ -1039,9 +1039,9 @@ class TestUi(TestPointOfSaleHttpCommon):
                 'discount_product_ids': None
             })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsDiscountNoDomainProgramDomain",
             login="pos_user",
         )
@@ -1074,7 +1074,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
         loyalty_program.rule_ids.product_category_id = product_category_food.id
-        loyalty_program.pos_config_ids = [Command.link(self.main_pos_config.id)]
+        loyalty_program.pos_config_ids = [Command.link(self.pos_config_usd.id)]
         partner_aaa = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
             'program_id': loyalty_program.id,
@@ -1095,9 +1095,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         discount_product.name = "10% on food"
         discount_product.available_in_pos = True
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsDiscountWithDomainProgramDomain",
             login="pos_user",
         )
@@ -1115,7 +1115,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
 
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
-        loyalty_program.pos_config_ids = [Command.link(self.main_pos_config.id)]
+        loyalty_program.pos_config_ids = [Command.link(self.pos_config_usd.id)]
         partner_aaa = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
             'program_id': loyalty_program.id,
@@ -1146,9 +1146,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
         ewallet_card._adjust_points({ewallet_card: 10}, description="Initial balance")
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsEwallet",
             login="pos_user",
         )
@@ -1170,16 +1170,16 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
 
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
-        loyalty_program.pos_config_ids = [Command.link(self.main_pos_config.id)]
+        loyalty_program.pos_config_ids = [Command.link(self.pos_config_usd.id)]
         partner_aaa = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
             'program_id': loyalty_program.id,
             'partner_id': partner_aaa.id,
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyPointsGiftcard",
             login="pos_user",
         )
@@ -1234,8 +1234,8 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.product_b.product_tmpl_id.active = False
         product_c.product_tmpl_id.active = False
 
-        self.main_pos_config.open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.open_ui()
+        session = self.pos_config_usd.current_session_id
         rewards = loyalty_program.reward_ids | loyalty_program_tag.reward_ids
 
         def loaded_rewards():
@@ -1247,7 +1247,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         self.assertFalse(loaded_rewards())
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyArchivedRewardProductsInactive",
             login="pos_user",
         )
@@ -1258,7 +1258,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         for reward in loaded.values():
             self.assertEqual(reward['reward_product_ids'], product_c.ids)
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyArchivedRewardProductsActive",
             login="pos_user",
         )
@@ -1299,9 +1299,9 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         loyalty_program.reward_ids.update_field_translations('description', {'en_US': 'A en_US name which should not be displayed'})
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "ChangeRewardValueWithLanguage",
             login="pos_user",
         )
@@ -1327,13 +1327,13 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
         gift_card_program.payment_program_discount_product_id.taxes_id = self.tax01
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyGiftCardTaxes",
             login="accountman",
         )
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
 
     def test_customer_loyalty_points_displayed(self):
         """
@@ -1356,8 +1356,8 @@ class TestUi(TestPointOfSaleHttpCommon):
             'taxes_id': False,
         })
 
-        self.main_pos_config.open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, "CustomerLoyaltyPointsDisplayed", login="pos_user")
+        self.pos_config_usd.open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, "CustomerLoyaltyPointsDisplayed", login="pos_user")
 
     def test_gift_card_program_create_with_invoice(self):
         """
@@ -1370,9 +1370,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         gift_card_program = self.create_programs([('arbitrary_name', 'gift_card')])['arbitrary_name']
         self.env['res.partner'].create({'name': 'A Test Partner'})
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "GiftCardProgramInvoice",
             login="pos_user",
         )
@@ -1417,7 +1417,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
 
         partner = self.env['res.partner'].create({'name': 'AAA Partner'})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         # 150 is over the 100 minimum, and one point is issued per unit.
         self._sync_paid_order([self._ui_line(product_test, 3)], partner=partner)
@@ -1459,9 +1459,9 @@ class TestUi(TestPointOfSaleHttpCommon):
             })],
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "PosLoyaltyNextOrderCouponExpirationDate",
             login="pos_user",
         )
@@ -1502,9 +1502,9 @@ class TestUi(TestPointOfSaleHttpCommon):
             'date_to': date.today() - timedelta(days=5),
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "test_not_create_loyalty_card_expired_program",
             login="pos_user",
         )
@@ -1537,9 +1537,9 @@ class TestUi(TestPointOfSaleHttpCommon):
             'max_usage': 1,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "PosOrderClaimReward",
             login="pos_user",
         )
@@ -1548,7 +1548,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(loyalty_program.total_order_count, 1)
 
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "PosOrderNoPoints",
             login="pos_user",
         )
@@ -1569,7 +1569,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Run the tour
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "test_physical_gift_card_invoiced",
             login="pos_user",
         )
@@ -1585,15 +1585,15 @@ class TestUi(TestPointOfSaleHttpCommon):
         """
         if not self.env["ir.module.module"].search([("name", "=", "pos_settle_due"), ("state", "=", "installed")]):
             self.skipTest("pos_settle_due module is required for this test")
-        if self.main_pos_config.current_session_id:
-            self.main_pos_config.current_session_id.close_session_from_ui()
+        if self.pos_config_usd.current_session_id:
+            self.pos_config_usd.current_session_id.close_session_from_ui()
         LoyaltyProgram = self.env['loyalty.program']
         (LoyaltyProgram.search([])).write({'pos_ok': False})
         self.loyalty_program = self.env['loyalty.program'].create({
             'name': 'Loyalty Program Test',
             'program_type': 'promotion',
             'pos_ok': True,
-            'pos_config_ids': [Command.link(self.main_pos_config.id)],
+            'pos_config_ids': [Command.link(self.pos_config_usd.id)],
             'rule_ids': [Command.create({
                 'reward_point_mode': 'money',
                 'reward_point_amount': 1,
@@ -1610,13 +1610,13 @@ class TestUi(TestPointOfSaleHttpCommon):
             'name': 'Customer Account',
             'type': 'pay_later',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'payment_method_ids': [(4, self.customer_account_payment_method.id, 0)],
         })
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         order = self.env['pos.order'].create({
             'company_id': self.company.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': partner_aaa.id,
             'lines': [Command.create({
                 'product_id': self.wall_shelf.product_variant_id.id,
@@ -1637,7 +1637,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'amount': 10.0,
             'payment_method_id': self.customer_account_payment_method.id,
         }).check()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_settle_dont_give_points_again', login="accountman")
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_settle_dont_give_points_again', login="accountman")
 
     def test_refund_does_not_decrease_points(self):
         """
@@ -1654,7 +1654,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'trigger': 'auto',
             'applies_on': 'both',
             'pos_ok': True,
-            'pos_config_ids': [Command.link(self.main_pos_config.id)],
+            'pos_config_ids': [Command.link(self.pos_config_usd.id)],
             'rule_ids': [Command.create({
                 'reward_point_mode': 'money',
                 'reward_point_amount': 0.1,
@@ -1680,8 +1680,8 @@ class TestUi(TestPointOfSaleHttpCommon):
             'program_id': self.loyalty_program.id,
         })
         card._adjust_points({card: 100}, description="Initial balance")
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_refund_does_not_decrease_points', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_refund_does_not_decrease_points', login="pos_user")
         self.assertEqual(card.points, 100)
 
     def test_max_usage_partner_with_point(self):
@@ -1719,9 +1719,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
         loyalty_card._adjust_points({loyalty_card: 100}, description="Initial balance")
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "test_max_usage_partner_with_point",
             login="pos_user",
         )
@@ -1736,7 +1736,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'amount_total': 60.0,
             'amount_tax': 0.0,
             'amount_return': 0.0,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'state': 'paid',
         } for _ in range(3)])
         gift_card_valid = self.env['loyalty.card'].create({
@@ -1847,9 +1847,9 @@ class TestUi(TestPointOfSaleHttpCommon):
         })
         loyalty_card._adjust_points({loyalty_card: 100}, description="Initial balance")
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "test_min_qty_points_awarded",
             login="pos_user",
         )
@@ -1917,7 +1917,7 @@ class TestUi(TestPointOfSaleHttpCommon):
     def test_loyalty_is_not_processed_for_draft_order(self):
         """Test that loyalty is not processed for draft orders"""
         self.env['loyalty.program'].search([]).write({'active': False})
-        trusted_pos_config = self.main_pos_config.copy()
+        trusted_pos_config = self.pos_config_usd.copy()
         loyalty_program = self.create_programs([('Loyalty P', 'loyalty')])['Loyalty P']
         partner = self.env['res.partner'].create({'name': 'AAAA'})
         loyalty_card = self.env['loyalty.card'].create({
@@ -1925,7 +1925,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'partner_id': partner.id,
         })
         loyalty_card._adjust_points({loyalty_card: 50}, description="Initial balance")
-        self.main_pos_config.trusted_config_ids += trusted_pos_config
+        self.pos_config_usd.trusted_config_ids += trusted_pos_config
         self.start_pos_tour("test_loyalty_is_not_processed_for_draft_order", login="pos_user")
 
     def test_multiple_physical_gift_card_sale(self):
@@ -1941,7 +1941,7 @@ class TestUi(TestPointOfSaleHttpCommon):
 
         # Run the tour
         self.start_tour(
-            "/pos/web?config_id=%d" % self.main_pos_config.id,
+            "/pos/web?config_id=%d" % self.pos_config_usd.id,
             "test_multiple_physical_gift_card_sale",
             login="pos_user",
         )
@@ -1973,9 +1973,9 @@ class TestUi(TestPointOfSaleHttpCommon):
                 "available_in_pos": True,
             }
         )
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour("test_discount_count_sale_report")
-        session = self.main_pos_config.current_session_id
+        session = self.pos_config_usd.current_session_id
         session.close_session_from_ui()
         report = self.env['report.point_of_sale.report_saledetails'].get_sale_details(session_ids=[session.id])
         self.assertEqual(report['discount_number'], 2)
@@ -1994,7 +1994,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'trigger': 'auto',
             'applies_on': 'current',
             'pos_ok': True,
-            'pos_config_ids': [Command.link(self.main_pos_config.id)],
+            'pos_config_ids': [Command.link(self.pos_config_usd.id)],
             'rule_ids': [Command.create({
                 'reward_point_mode': 'order',
                 'reward_point_amount': 1,
@@ -2022,7 +2022,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             }
         )
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
-        self.start_pos_tour("test_reward_line_tax_grouping_key", pos_config=self.main_pos_config)
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.start_pos_tour("test_reward_line_tax_grouping_key", pos_config=self.pos_config_usd)
+        self.pos_config_usd.current_session_id.close_session_from_ui()

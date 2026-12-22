@@ -5,12 +5,12 @@ class TestFrontend(TestFrontendCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_devices_synchronization(self):
-        self.main_pos_config.open_ui()
+        self.pos_config.open_ui()
         self.env['pos.order'].create({
             'pos_reference': 'device_sync',
             'table_id': self.main_floor_table_5.id,
             'company_id': self.env.company.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config.current_session_id.id,
             'partner_id': self.partner_a.id,
             'lines': [(0, 0, {
                 'name': "Coca-Cola",
@@ -45,12 +45,12 @@ class TestFrontend(TestFrontendCommon):
             'name': 'Eat in',
             'use_guest': True,
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': preset_eat_in.id,
             'available_preset_ids': [(6, 0, preset_eat_in.ids)],
         })
-        self.main_pos_config.open_ui()
+        self.pos_config.open_ui()
         # Order created from another device, the guest count was entered there.
         self.env['pos.order'].create({
             'pos_reference': 'device_sync',
@@ -58,7 +58,7 @@ class TestFrontend(TestFrontendCommon):
             'preset_id': preset_eat_in.id,
             'customer_count': 6,
             'company_id': self.env.company.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config.current_session_id.id,
             'lines': [(0, 0, {
                 'name': "Coca-Cola",
                 'product_id': self.coca_cola_test.id,

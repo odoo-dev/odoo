@@ -35,29 +35,29 @@ class TestPosAccountingStock(TestPosAccounting, ValuationReconciliationTestCommo
         start_product_12_qty = self.product_12.qty_available
         start_product_21_qty = self.product_21.qty_available
 
-        self.open_pos_session()
+        self.open_new_session()
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 106}]],
-            products=[[self.product_6, {'qty': 10}]],
-            extra_data={'partner_id': self.partner_1.id},
+            payments=[[self.bank_pm, 106]],
+            lines=[[self.product_6, 10]],
+            customer=self.partner_mobt,
         )
         self.assertFalse(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 224}]],
-            products=[[self.product_12, {'qty': 20}]],
-            extra_data={'partner_id': self.partner_1.id},
+            payments=[[self.bank_pm, 224]],
+            lines=[[self.product_12, 20]],
+            customer=self.partner_mobt,
         )
         self.assertFalse(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 363}]],
-            products=[[self.product_21, {'qty': 30}]],
-            extra_data={'partner_id': self.partner_1.id},
+            payments=[[self.bank_pm, 363]],
+            lines=[[self.product_21, 30]],
+            customer=self.partner_mobt,
         )
         self.assertFalse(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
-        self.close_session()
+        self.close_pos_session()
 
         product_6_qty = self.product_6.qty_available
         product_12_qty = self.product_12.qty_available
@@ -67,17 +67,15 @@ class TestPosAccountingStock(TestPosAccounting, ValuationReconciliationTestCommo
         self.assertEqual(product_12_qty, start_product_12_qty - 20)
         self.assertEqual(product_21_qty, start_product_21_qty - 30)
 
-        self.open_pos_session()
+        self.open_new_session()
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': -363}]],
-            products=[[self.product_21, {'qty': -30}]],
-            extra_data={
-                'partner_id': self.partner_1.id,
-                'is_refund': True,
-                'refunded_order_id': order.id,
-            },
+            payments=[[self.bank_pm, -363]],
+            lines=[[self.product_21, -30]],
+            customer=self.partner_mobt,
+            is_refund=True,
+            refunded_order_id=order.id,
         )
-        self.close_session()
+        self.close_pos_session()
         self.assertEqual(order.picking_ids.state, 'done')
         self.assertEqual(order.account_move.state, 'posted')
         product_21_qty = self.product_21.qty_available
@@ -88,38 +86,32 @@ class TestPosAccountingStock(TestPosAccounting, ValuationReconciliationTestCommo
         start_product_12_qty = self.product_12.qty_available
         start_product_21_qty = self.product_21.qty_available
 
-        self.open_pos_session()
+        self.open_new_session()
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 106}]],
-            products=[[self.product_6, {'qty': 10}]],
-            extra_data={
-                'partner_id': self.partner_1.id,
-                'to_invoice': True,
-            },
+            payments=[[self.bank_pm, 106]],
+            lines=[[self.product_6, 10]],
+            customer=self.partner_mobt,
+            to_invoice=True,
         )
         self.assertTrue(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 224}]],
-            products=[[self.product_12, {'qty': 20}]],
-            extra_data={
-                'partner_id': self.partner_1.id,
-                'to_invoice': True,
-            },
+            payments=[[self.bank_pm, 224]],
+            lines=[[self.product_12, 20]],
+            customer=self.partner_mobt,
+            to_invoice=True,
         )
         self.assertTrue(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': 363}]],
-            products=[[self.product_21, {'qty': 30}]],
-            extra_data={
-                'partner_id': self.partner_1.id,
-                'to_invoice': True,
-            },
+            payments=[[self.bank_pm, 363]],
+            lines=[[self.product_21, 30]],
+            customer=self.partner_mobt,
+            to_invoice=True,
         )
         self.assertTrue(order.account_move)
         self.assertEqual(order.picking_ids.state, 'done')
-        self.close_session()
+        self.close_pos_session()
 
         product_6_qty = self.product_6.qty_available
         product_12_qty = self.product_12.qty_available
@@ -129,17 +121,15 @@ class TestPosAccountingStock(TestPosAccounting, ValuationReconciliationTestCommo
         self.assertEqual(product_12_qty, start_product_12_qty - 20)
         self.assertEqual(product_21_qty, start_product_21_qty - 30)
 
-        self.open_pos_session()
+        self.open_new_session()
         order = self.create_pos_order(
-            payment_method=[[self.bank_pm, {'amount': -363}]],
-            products=[[self.product_21, {'qty': -30}]],
-            extra_data={
-                'partner_id': self.partner_1.id,
-                'is_refund': True,
-                'refunded_order_id': order.id,
-            },
+            payments=[[self.bank_pm, -363]],
+            lines=[[self.product_21, -30]],
+            customer=self.partner_mobt,
+            is_refund=True,
+            refunded_order_id=order.id,
         )
-        self.close_session()
+        self.close_pos_session()
         self.assertEqual(order.picking_ids.state, 'done')
         self.assertEqual(order.account_move.state, 'posted')
         product_21_qty = self.product_21.qty_available
@@ -160,18 +150,19 @@ class TestPosAccountingStock(TestPosAccounting, ValuationReconciliationTestCommo
         stock_account = self.stock_account_product_categ.property_stock_valuation_account_id
 
         for by_product in (False, True):
-            self.pos_config.use_closing_entry_by_product = by_product
-            session = self.open_pos_session()
+            self.pos_config_usd.use_closing_entry_by_product = by_product
+            session = self.open_new_session()
             order = self.create_pos_order(
-                payment_method=[[self.bank_pm, {'amount': 10.6}]],
-                products=[[product, {}], [product, {'price_unit': 0}]],
+                payments=[[self.bank_pm, 10.6]],
+                lines=[[product, 1], [product, 1, 0, {'price_unit': 0}]],
             )
             self.create_pos_order(
-                payment_method=[[self.bank_pm, {'amount': -10.6}]],
-                products=[[product, {'qty': -1}]],
-                extra_data={'is_refund': True, 'refunded_order_id': order.id},
+                payments=[[self.bank_pm, -10.6]],
+                lines=[[product, -1]],
+                is_refund=True,
+                refunded_order_id=order.id,
             )
-            self.close_session()
+            self.close_pos_session()
             lines = session.sale_move_ids.line_ids
             self.assertRecordValues(lines.filtered(lambda l: l.account_id == expense_account), [{'balance': 8.0}])
             self.assertRecordValues(lines.filtered(lambda l: l.account_id == stock_account), [{'balance': -8.0}])

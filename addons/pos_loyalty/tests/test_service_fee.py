@@ -3,11 +3,11 @@
 from odoo import Command
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged("post_install", "-at_install")
-class TestPosLoyaltyServiceFee(TestPointOfSaleHttpCommon):
+class TestPosLoyaltyServiceFee(PosHttpCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -44,13 +44,13 @@ class TestPosLoyaltyServiceFee(TestPointOfSaleHttpCommon):
         })
 
     def _start_tour(self, tour, default_preset, available_presets=()):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "use_presets": True,
             "default_preset_id": default_preset.id,
             "available_preset_ids": [Command.set([preset.id for preset in available_presets])],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, tour, login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, tour, login="pos_user")
 
     def test_service_fee_single_line_with_a_gift_card(self):
         """

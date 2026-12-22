@@ -2,19 +2,19 @@
 from unittest.mock import patch
 
 from odoo.addons.pos_stock.tests.test_frontend import TestPosStockHttpCommon
-from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosOrderReceipt
+from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosReceiptHttp
 
 
-class TestPosStockOrderReceipt(TestPosStockHttpCommon, TestPosOrderReceipt):
+class TestPosStockOrderReceipt(TestPosStockHttpCommon, TestPosReceiptHttp):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_receipt_with_ship_later(self):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'receipt_header': 'This is a test header for receipt',
             'receipt_footer': 'This is a test footer for receipt',
             'ship_later': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         data = {
             'frontend_data': None,
             'backend_data': None,

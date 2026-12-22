@@ -1,19 +1,19 @@
 from unittest.mock import patch
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.tests import Command
 from odoo.tests.common import tagged
 
 
 @tagged('post_install', '-at_install')
-class TestQFPayPoS(TestPointOfSaleHttpCommon):
+class TestQFPayPoS(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.env.company.currency_id = cls.env.ref("base.HKD")
-        cls.main_pos_config.use_pricelist = False
-        cls.main_pos_config.write({
+        cls.pos_config_usd.use_pricelist = False
+        cls.pos_config_usd.write({
             "payment_method_ids": [
                 Command.create({
                     "name": "QFPay",

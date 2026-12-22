@@ -18,8 +18,8 @@ class TestL10nJoEdiPosTour(JoEdiPosCommon):
             'l10n_jo_edi_taxpayer_type': 'income',
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             "L10nJoEdiPosTour", login="pos_user",
         )

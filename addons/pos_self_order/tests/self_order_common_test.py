@@ -8,7 +8,6 @@ import odoo.tests
 
 from odoo import Command
 from odoo.addons.mail.tests.common import mail_new_test_user
-from odoo.addons.point_of_sale.tests.common import archive_products
 
 
 @odoo.tests.tagged("post_install", "-at_install")
@@ -20,7 +19,8 @@ class SelfOrderCommonTest(odoo.tests.HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        archive_products(cls.env)
+        # Archive all existing products to avoid noise during the tours.
+        cls.env['product.template'].search([('available_in_pos', '=', True)])._write({'active': False})
         cls.pos_user = mail_new_test_user(
             cls.env,
             groups="base.group_user,point_of_sale.group_pos_user",

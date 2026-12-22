@@ -15,14 +15,14 @@ class TestGenericIN(TestGenericLocalization, CommonPosTest):
     def setUpClass(cls):
         super().setUpClass()
         cls.state_in_gj = cls.env.ref('base.state_in_gj')
-        cash_pm = cls.main_pos_config.payment_method_ids.filtered_domain([
+        cash_pm = cls.pos_config_usd.payment_method_ids.filtered_domain([
             ('type', '=', 'cash'),
         ])
-        if not cls.main_pos_config._get_cash_payment_method():
-            cls.main_pos_config.write({
+        if not cls.pos_config_usd._get_cash_payment_method():
+            cls.pos_config_usd.write({
                 'payment_method_ids': [(4, cash_pm[0].id)],
             })
-        cls.main_pos_config.company_id.write({
+        cls.pos_config_usd.company_id.write({
             'name': "Default Company",
             'state_id': cls.state_in_gj.id,
             'vat': "24AAGCC7144L6ZE",
@@ -45,26 +45,14 @@ class TestGenericIN(TestGenericLocalization, CommonPosTest):
         self.assertTrue("Tax Invoice" in html)
 
     def _get_refund_receipt_html(self, to_invoice=False):
-        _, refund = self.create_backend_pos_order({
-            'pos_config': self.main_pos_config,
-            'order_data': {
-                'partner_id': self.partner_a.id,
-                'to_invoice': to_invoice,
-            },
-            'line_data': [
-                {'product_id': self.product_a.id},
-            ],
-            'payment_data': [
-                {
-                    'payment_method_id': self.main_pos_config.payment_method_ids[0].id,
-                }
-            ],
-            'refund_data': [
-                {
-                    'payment_method_id': self.main_pos_config.payment_method_ids[0].id,
-                }
-            ],
-        })
+        payment_method = self.pos_config_usd.payment_method_ids[0]
+        order = self.create_pos_order(
+            [(self.product_a, 1)],
+            customer=self.partner_a,
+            to_invoice=to_invoice,
+            payment_method=payment_method,
+        )
+        refund = self.refund_pos_order(order, payment_method, -order.amount_total)
         return refund.order_receipt_generate_html()
 
     def test_refund_order_receipt(self):

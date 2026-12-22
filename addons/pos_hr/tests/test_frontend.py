@@ -4,10 +4,10 @@ from unittest.mock import patch
 
 from odoo import Command
 from odoo.tests import tagged, new_test_user, users
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
-class TestPosHrHttpCommon(TestPointOfSaleHttpCommon):
+class TestPosHrHttpCommon(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -24,8 +24,6 @@ class TestPosHrHttpCommon(TestPointOfSaleHttpCommon):
         cls.admin = cls.pos_admin.employee_id or cls.pos_admin.action_create_employee()
         cls.admin.name = "Mitchell Admin"
         cls.pos_admin.group_ids |= cls.env.ref('hr.group_hr_manager')
-
-        cls.main_pos_config.write({"module_pos_hr": True})
 
         # Managers
         cls.manager_user = new_test_user(
@@ -80,7 +78,12 @@ class TestPosHrHttpCommon(TestPointOfSaleHttpCommon):
             "company_id": cls.env.company.id,
         })
 
-        cls.main_pos_config.write({
+        cls._setup_pos_hr_config(cls.pos_config_usd)
+
+    @classmethod
+    def _setup_pos_hr_config(cls, config):
+        config.write({
+            'module_pos_hr': True,
             'cashier_employee_ids': [Command.link(cls.emp1.id), Command.link(cls.emp2.id), Command.link(cls.emp3.id)],
             'restrictive_employee_ids': [Command.link(cls.emp4.id)],
             'manager_employee_ids': [Command.link(cls.manager1.id), Command.link(cls.manager2.id)]
@@ -92,13 +95,13 @@ class TestUi(TestPosHrHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_enable_employee_login_on_new_session(self):
-        self.main_pos_config.write({'module_pos_hr': False})
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.write({'module_pos_hr': False})
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         configured_employees = (
-            self.main_pos_config.manager_employee_ids
-            | self.main_pos_config.cashier_employee_ids
-            | self.main_pos_config.restrictive_employee_ids
-            | self.main_pos_config.supervised_employee_ids
+            self.pos_config_usd.manager_employee_ids
+            | self.pos_config_usd.cashier_employee_ids
+            | self.pos_config_usd.restrictive_employee_ids
+            | self.pos_config_usd.supervised_employee_ids
         )
         employee_data = []
         PosSession = self.env.registry.models['pos.session']
@@ -122,19 +125,19 @@ class TestUi(TestPosHrHttpCommon):
 
     def test_cash_move_keeps_employee(self):
         self.pos_admin.group_ids = [Command.link(self.env.ref('account.group_account_invoice').id)]
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         self.start_pos_tour("PosHrCashMoveTour", login="pos_admin")
 
-        session = self.main_pos_config.current_session_id
+        session = self.pos_config_usd.current_session_id
         cash_move = session.bank_statement_line_ids[:1]
         self.assertEqual(cash_move.employee_id, self.emp1)
 
     def test_cashier_stay_logged_in(self):
         # open a session, the /pos/ui controller will redirect to it
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
 
         self.start_tour(
-            "/pos/ui/%d" % self.main_pos_config.id,
+            "/pos/ui/%d" % self.pos_config_usd.id,
             "CashierStayLogged",
             login="pos_admin",
         )
@@ -143,10 +146,10 @@ class TestUi(TestPosHrHttpCommon):
         """When changes in employee rights (manager/cashier/restrictive) should
         be reflected directly and not read from the cache."""
 
-        self.main_pos_config.manager_employee_ids = self.pos_admin.employee_id
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.manager_employee_ids = self.pos_admin.employee_id
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             "test_change_on_rights_reflected_directly",
             login="pos_admin",
         )
@@ -160,14 +163,14 @@ class TestUi(TestPosHrHttpCommon):
         use case.
         """
         self.product_a.available_in_pos = True
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
 
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             "test_cashier_changed_in_receipt",
             login="pos_admin",
         )
-        order = self.main_pos_config.current_session_id.order_ids[0]
+        order = self.pos_config_usd.current_session_id.order_ids[0]
         self.assertEqual(order.cashier, "Test Employee 3")
         self.assertEqual(order.employee_id.display_name, "Test Employee 3")
         mail_receipt_data = order.order_receipt_generate_data(False)
@@ -188,38 +191,38 @@ class TestUi(TestPosHrHttpCommon):
         })
 
     def test_go_backend(self):
-        self.main_pos_config.with_user(self.manager_user).open_ui()
+        self.pos_config_usd.with_user(self.manager_user).open_ui()
 
         self.start_pos_tour("pos_hr_go_backend_closed_registered", login="manager_user")
         self.start_pos_tour("pos_hr_go_backend_opened_registered", login="manager_user")
         self.start_pos_tour("pos_hr_go_backend_opened_registered_different_user_logged", login="emp1_user")
 
     def test_maximum_closing_difference(self):
-        self.main_pos_config.set_maximum_difference = True
-        self.main_pos_config.amount_authorized_diff = 0
+        self.pos_config_usd.set_maximum_difference = True
+        self.pos_config_usd.amount_authorized_diff = 0
 
         # Admin users should still be able to override max difference
         # regardless if they are the connected user or not
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             "test_maximum_closing_difference",
             login="pos_user"
         )
 
         # Advanced rights employees should not override max difference
         # when the connected user has admin rights (they never should)
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             "test_maximum_closing_difference",
             login="pos_admin"
         )
 
     def test_logged_employee_ids_tracking(self):
         """Test that logged_employee_ids tracks all employees who logged into the session."""
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        session = self.pos_config_usd.current_session_id
         for employee in (self.admin, self.emp1, self.emp2, self.emp1):
             session.employee_id = employee
             self.assertIn(employee, session.logged_employee_ids)

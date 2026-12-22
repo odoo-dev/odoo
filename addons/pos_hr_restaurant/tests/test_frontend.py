@@ -10,9 +10,10 @@ class TestUi(TestPosHrHttpCommon, TestFrontendCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls._setup_pos_hr_config(cls.pos_config)
         admin = cls.pos_admin.employee_id or cls.pos_admin.action_create_employee()
         admin.name = "Mitchell Admin"
-        cls.main_pos_config.manager_employee_ids |= admin
+        cls.pos_config.manager_employee_ids |= admin
 
     def test_employee_chatter_with_tracked_order(self):
         """
@@ -20,13 +21,13 @@ class TestUi(TestPosHrHttpCommon, TestFrontendCommon):
         the message in the chatter created with the track order setting
         will reflect this change and not keep the old employee
         """
-        self.main_pos_config.open_ui()
+        self.pos_config.open_ui()
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config.id,
             "test_employee_chatter_with_tracked_order",
             login="pos_admin",
         )
         order = self.env['pos.order'].search([
-            ('config_id', '=', self.main_pos_config.id)
+            ('config_id', '=', self.pos_config.id)
         ], order='id desc', limit=1)
         self.assertNotIn("Mitchell Admin", order.message_ids[0].body)

@@ -4,12 +4,11 @@ from odoo import Command
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.common_setup_methods import setup_product_combo_items
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
+class TestPOSLoyaltyPoints(PosHttpCommon):
     """
     Server-side points computation: the backend recomputes points from the order lines
     """
@@ -19,12 +18,13 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         super().setUpClass()
         cls.partner = cls.env['res.partner'].create({'name': 'Loyalty Partner'})
         cls.whiteboard_pen_product = cls.whiteboard_pen.product_variant_id
-        cls.main_pos_config.open_ui()
-        cls.session = cls.main_pos_config.current_session_id
+        cls._setup_combo_product()
+        cls.pos_config_usd.open_ui()
+        cls.session = cls.pos_config_usd.current_session_id
 
     def _create_order(self, lines, **kwargs):
         order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
+            'config_id': self.pos_config_usd.id,
             'session_id': self.session.id,
             'partner_id': self.partner.id,
             'lines': [Command.create(line) for line in lines],
@@ -107,7 +107,7 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         A program restricted to some pricelists generates points only for the orders
         using one of them.
         """
-        program_pricelist = self.main_pos_config.pricelist_id
+        program_pricelist = self.pos_config_usd.pricelist_id
         other_pricelist = self.env['product.pricelist'].create({'name': 'Other Pricelist'})
         program = self._create_loyalty_program(pricelist_ids=[Command.set(program_pricelist.ids)])
         card = self.env['loyalty.card'].create({
@@ -180,7 +180,6 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
         A combo line carries no price, its child lines do: a rule targeting the combo
         must check its minimum amount against them.
         """
-        setup_product_combo_items(self)
         program = self._create_loyalty_program(
             rule_vals={
                 'product_ids': [Command.set(self.office_combo.ids)],
@@ -203,12 +202,12 @@ class TestPOSLoyaltyPoints(TestPointOfSaleHttpCommon):
             is_reward_line=True, reward_id=program.reward_ids.id, points_cost=1,
         )
         order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
+            'config_id': self.pos_config_usd.id,
             'session_id': self.session.id,
             'lines': [Command.create(line) for line in [
                 self._line(self.office_combo, 1, 0),
-                self._line(self.combo_product_1, 1, 30),
-                self._line(self.combo_product_2, 1, 40),
+                self._line(self.small_shelf.product_variant_id, 1, 30),
+                self._line(self.monitor_stand.product_variant_id, 1, 40),
                 reward_line,
             ]],
             'amount_paid': 0,

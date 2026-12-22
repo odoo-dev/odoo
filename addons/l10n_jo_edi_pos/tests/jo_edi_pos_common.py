@@ -4,11 +4,11 @@ from odoo import Command
 from odoo.tests import tagged
 
 from odoo.addons.l10n_jo_edi.tests.jo_edi_common import JoEdiCommon
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class JoEdiPosCommon(JoEdiCommon, TestPointOfSaleHttpCommon):
+class JoEdiPosCommon(JoEdiCommon, PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -21,17 +21,17 @@ class JoEdiPosCommon(JoEdiCommon, TestPointOfSaleHttpCommon):
 
     def _pay_order(self, order, payments=None, default_payment=True):
         if default_payment:
-            bank_pm = self.main_pos_config.payment_method_ids.filtered(lambda pm: not pm.l10n_jo_edi_pos_is_cash)[0]
+            bank_pm = self.pos_config_usd.payment_method_ids.filtered(lambda pm: not pm.l10n_jo_edi_pos_is_cash)[0]
             payments = [(bank_pm, order.amount_total)]  # the default is to pay all the order by bank payment method
 
         for pm, amount in (payments or []):
             self.make_payment(order, pm, amount)
 
     def _l10n_jo_create_order(self, order_vals, payments=None, default_payment=True):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         order_vals.update({
             'company_id': self.company.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'date_order': order_vals.get('date_order', '2019-01-01'),
         })
         order_vals.setdefault('partner_id', self.partner_jo.id)

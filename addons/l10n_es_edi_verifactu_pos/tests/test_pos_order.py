@@ -19,8 +19,7 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
 
         # Ensure the date of all orders is in the past.
         # Else the associated move does not get posted (since it will be in the future / on the order date).
@@ -29,24 +28,20 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
 
     @contextmanager
     def with_pos_session(self):
-        session = self.open_new_session(0.0)
+        session = self.open_new_session()
         yield session
-        cash_pm = self.config._get_cash_payment_method()
         session.close_session_from_ui({
-            cash_pm.id: 0,
+            self.cash_pm.id: 0,
         })
 
     def _create_order(self, data):
-        date_order = data.pop('date_order', None)
         name = data.pop('name', None)
         account_move = data.pop('account_move', None)
 
-        order_data = self.create_ui_order_data(**data)
+        order_data = self._create_ui_order_data(**data)
 
         # In case the Veri*Factu document is created for the pos order:
         # We have to fix the record identifier related fields on the order
-        if date_order:
-            order_data['date_order'] = date_order
         name_patch = nullcontext()
         if name:
             name_function_path = 'odoo.addons.point_of_sale.models.pos_order.PosOrder._compute_order_name'
@@ -84,10 +79,10 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
         with self.with_pos_session():
             with self._mock_zeep_registration_operation_certificate_issue():
                 order = self._create_order({
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 1.0),
                     ],
-                    'payments': [(self.bank_pm1, 121.0)],
+                    'payments': [(self.bank_pm, 121.0)],
                     # Adjust the fields relevant for the record identifier to match the ones in the response
                     'name': 'INV/2019/00004',
                     'date_order': '2024-11-10 10:11:12',
@@ -114,21 +109,23 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
             with self.assertRaisesRegex(UserError, "The order needs to be invoiced since its total amount is above 400.0€."), \
                  mute_logger('odoo.addons.point_of_sale.models.pos_order'):
                 self._create_order({
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 10.0),
                     ],
-                    'payments': [(self.bank_pm1, 1210.0)],
+                    'payments': [(self.bank_pm, 1210.0)],
+                    # The total sent by the UI is checked before the server recomputes it
+                    'amount_total': 1210.0,
                 })
 
     def test_order_not_invoiced(self):
         with self.with_pos_session():
             with self._mock_zeep_registration_operation('l10n_es_edi_verifactu/tests/responses/batch_single_accepted_registration.json',
-                                                        name=str(self.basic_config.id) + "/000001"):
+                                                        name=str(self.pos_config_usd.id) + "/000001"):
                 order = self._create_order({
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 1.0),
                     ],
-                    'payments': [(self.bank_pm1, 121.0)],
+                    'payments': [(self.bank_pm, 121.0)],
                     'date_order': '2024-12-30 00:00:00',
                 })
             with self._mock_zeep_registration_operation_certificate_issue():
@@ -137,7 +134,7 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
                 payment_context = {"active_ids": refund.ids, "active_id": refund.id}
                 refund_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
                     'amount': refund.amount_total,
-                    'payment_method_id': self.bank_pm1.id,
+                    'payment_method_id': self.bank_pm.id,
                 })
                 refund.l10n_es_invoice_type = 'R5'
                 refund_payment.with_context(**payment_context).check()
@@ -145,7 +142,7 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
 
         self.assertRecordValues(order, [{
             'l10n_es_edi_verifactu_state': 'accepted',
-            'l10n_es_edi_verifactu_qr_code': f'/report/barcode/?barcode_type=QR&value=https%3A%2F%2Fprewww2.aeat.es%2Fwlpl%2FTIKE-CONT%2FValidarQR%3Fnif%3DA39200019%26numserie%3D{self.basic_config.id}%252F000001%26fecha%3D30-12-2024%26importe%3D121.00&barLevel=M&width=180&height=180',
+            'l10n_es_edi_verifactu_qr_code': f'/report/barcode/?barcode_type=QR&value=https%3A%2F%2Fprewww2.aeat.es%2Fwlpl%2FTIKE-CONT%2FValidarQR%3Fnif%3DA39200019%26numserie%3D{self.pos_config_usd.id}%252F000001%26fecha%3D30-12-2024%26importe%3D121.00&barLevel=M&width=180&height=180',
         }])
 
         order_document = order.l10n_es_edi_verifactu_document_ids
@@ -170,12 +167,12 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
         ])
 
         json_contents = self._json_file_to_dict('l10n_es_edi_verifactu_pos/tests/files/test_order_not_invoiced_order.json')
-        invoice_number = str(self.basic_config.id) + '/000001'
+        invoice_number = str(self.pos_config_usd.id) + '/000001'
         json_contents['RegistroAlta']['IDFactura']['NumSerieFactura'] = invoice_number
         self.assertEqual(order_document._get_document_dict(), json_contents)
 
         json_contents = self._json_file_to_dict('l10n_es_edi_verifactu_pos/tests/files/test_order_not_invoiced_refund.json')
-        json_contents['RegistroAlta']['IDFactura']['NumSerieFactura'] = str(self.basic_config.id) + '/000002'
+        json_contents['RegistroAlta']['IDFactura']['NumSerieFactura'] = str(self.pos_config_usd.id) + '/000002'
         json_contents['RegistroAlta']['FacturasRectificadas'][0]['IDFacturaRectificada']['NumSerieFactura'] = invoice_number
         self.assertEqual(refund_document._get_document_dict(), json_contents)
 
@@ -184,12 +181,12 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
             with self._mock_zeep_registration_operation('l10n_es_edi_verifactu/tests/responses/batch_single_accepted_registration.json'):
                 order = self._create_order({
                     # Note: The total is not above the simplified invoice limit
-                    'is_invoiced': True,
+                    'to_invoice': True,
                     'customer': self.partner_b,  # Spanish customer
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 1.0),
                     ],
-                    'payments': [(self.bank_pm1, 121.0)],
+                    'payments': [(self.bank_pm, 121.0)],
                     'account_move': {
                         # Adjust the fields relevant for the record identifier to match the ones in the response
                         'name': 'INV/2019/00026',
@@ -220,12 +217,12 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
             with self._mock_zeep_registration_operation('l10n_es_edi_verifactu/tests/responses/batch_single_accepted_registration.json'):
                 order = self._create_order({
                     # Note: The total is above the simplified invoice limit
-                    'is_invoiced': True,
+                    'to_invoice': True,
                     'customer': self.partner_b,  # Spanish customer
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 10.0),
                     ],
-                    'payments': [(self.bank_pm1, 1210.0)],
+                    'payments': [(self.bank_pm, 1210.0)],
                     'account_move': {
                         # Adjust the fields relevant for the record identifier to match the ones in the response
                         'name': 'INV/2019/00026',
@@ -259,10 +256,10 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
     def test_consolidated_invoice_for_multiple_orders(self):
         with self.with_pos_session():
             data = {
-                'is_invoiced': False,
+                'to_invoice': False,
                 'customer': self.partner_b,
-                'pos_order_lines_ui_args': [(self.product, 1.0)],
-                'payments': [(self.bank_pm1, 121.0)],
+                'lines': [(self.product, 1.0)],
+                'payments': [(self.bank_pm, 121.0)],
             }
             orders = self.env['pos.order']
             for _ in range(2):
@@ -279,11 +276,11 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
         with self.with_pos_session():
             with self._mock_zeep_registration_operation('l10n_es_edi_verifactu/tests/responses/batch_single_accepted_registration.json'):
                 order = self._create_order({
-                    'pos_order_lines_ui_args': [
+                    'lines': [
                         (self.product, 1.0),
                     ],
                     'customer': self.partner_b,
-                    'payments': [(self.bank_pm1, 121.0)],
+                    'payments': [(self.bank_pm, 121.0)],
                     # Adjust the fields relevant for the record identifier to match the ones in the response
                     'name': 'INV/2019/00026',
                     'date_order': '2024-12-30 00:00:00',

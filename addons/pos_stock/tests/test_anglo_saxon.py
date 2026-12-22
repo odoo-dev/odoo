@@ -31,14 +31,14 @@ class TestAngloSaxonCommon(AccountTestInvoicingCommon):
         cls.category.property_stock_journal = cls.env['account.journal'].create({'name': 'Stock journal', 'type': 'sale', 'code': 'STK00'})
         cls.cash_journal = cls.env['account.journal'].create(
             {'name': 'CASH journal', 'type': 'cash', 'code': 'CSH02'})
-        cls.cash_payment_method = cls.env['pos.payment.method'].create({
+        cls.cash_pm = cls.env['pos.payment.method'].create({
             'name': 'Cash Test',
             'type': 'cash',
             'journal_id': cls.cash_journal.id,
         })
         cls.pos_config = cls.env['pos.config'].create({
             'name': 'New POS config',
-            'payment_method_ids': cls.cash_payment_method,
+            'payment_method_ids': cls.cash_pm,
         })
         cls.product = cls.env['product.product'].create({
             'name': 'New product',
@@ -56,13 +56,13 @@ class TestAngloSaxonCommon(AccountTestInvoicingCommon):
         cls.cash_journal = cls.env['account.journal'].create({'name': 'CASH journal', 'type': 'cash', 'code': 'CSH00'})
         cls.sale_journal = cls.env['account.journal'].create({'name': 'SALE journal', 'type': 'sale', 'code': 'INV00'})
         cls.pos_config.journal_id = cls.sale_journal
-        cls.cash_payment_method = cls.env['pos.payment.method'].create({
+        cls.cash_pm = cls.env['pos.payment.method'].create({
             'name': 'Cash Test',
             'type': 'cash',
             'journal_id': cls.cash_journal.id,
             'receivable_account_id': cls.account.id,
         })
-        cls.pos_config.write({'payment_method_ids': [(6, 0, cls.cash_payment_method.ids)]})
+        cls.pos_config.write({'payment_method_ids': [(6, 0, cls.cash_pm.ids)]})
 
 
 @tagged('post_install', '-at_install')
@@ -103,7 +103,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [self.pos_order_pos0.id], "active_id": self.pos_order_pos0.id}
         self.pos_make_payment_0 = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 450.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
 
         # I click on the validate button to register the payment.
@@ -116,7 +116,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
 
         # I close the current session to generate the journal entries
         current_session_id = self.pos_config.current_session_id
-        current_session_id.close_session_from_ui({self.cash_payment_method.id: 450.0})
+        current_session_id.close_session_from_ui({self.cash_pm.id: 450.0})
         self.assertEqual(current_session_id.state, 'closed', 'Check that session is closed')
 
         # The order is not invoiced, so its account_move is only the session's closing entry.
@@ -196,7 +196,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [pos_order_pos0.id], "active_id": pos_order_pos0.id}
         self.pos_make_payment_0 = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 7 * 450.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
 
         # register the payment
@@ -205,7 +205,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
 
         # validate the session
         current_session_id = self.pos_config.current_session_id
-        current_session_id.close_session_from_ui({self.cash_payment_method.id: 7 * 450.0})
+        current_session_id.close_session_from_ui({self.cash_pm.id: 7 * 450.0})
 
         # check the anglo saxon move lines
         # with uninvoiced orders, the accounting lines are in the session's closing entry.
@@ -226,7 +226,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [pos_order_pos0.id], "active_id": pos_order_pos0.id}
         self.pos_make_payment_0 = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 7 * 450.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
 
         # register the payment
@@ -235,7 +235,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
 
         # Ensure session is closed
         session = self.pos_config.current_session_id
-        session.close_session_from_ui({self.cash_payment_method.id: 7 * 450.0})
+        session.close_session_from_ui({self.cash_pm.id: 7 * 450.0})
 
         # Create the customer invoice
         pos_order_pos0.action_pos_order_invoice()
@@ -274,9 +274,9 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         payment_context = {"active_ids": [order.id], "active_id": order.id}
         self.PosMakePayment.with_context(payment_context).create({
             'amount': amount,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         }).with_context(payment_context).check()
-        session.close_session_from_ui({self.cash_payment_method.id: amount})
+        session.close_session_from_ui({self.cash_pm.id: amount})
         return session
 
     def test_cogs_ship_later_uninvoiced_and_backorder(self):
@@ -402,7 +402,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {'active_ids': [order.id], 'active_id': order.id}
         self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 450.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         }).with_context({'active_id': order.id}).check()
 
         # First legitimate call: invoice + picking created
@@ -454,7 +454,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [self.pos_order_pos0.id], "active_id": self.pos_order_pos0.id}
         self.pos_make_payment_0 = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 103.79,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         context_payment = {'active_id': self.pos_order_pos0.id}
         self.pos_make_payment_0.with_context(context_payment).check()
@@ -525,7 +525,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [pos_order.id], "active_id": pos_order.id}
         pos_payment = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 300.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         context_payment = {'active_id': pos_order.id}
         pos_payment.with_context(context_payment).check()
@@ -585,9 +585,9 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [pos_order.id], "active_id": pos_order.id}
         self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 300.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         }).with_context(active_id=pos_order.id).check()
-        session.close_session_from_ui({self.cash_payment_method.id: 300.0})
+        session.close_session_from_ui({self.cash_pm.id: 300.0})
 
         expense_lines = session.sale_move_ids.line_ids.filtered(lambda l: l.account_id == self.category.property_account_expense_categ_id)
         self.assertEqual(sum(expense_lines.mapped('debit')), 120.0)
@@ -646,7 +646,7 @@ class TestAngloSaxonFlow(TestAngloSaxonCommon):
         context_make_payment = {"active_ids": [self.pos_order_pos0.id], "active_id": self.pos_order_pos0.id}
         self.pos_make_payment_0 = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 100.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         context_payment = {'active_id': self.pos_order_pos0.id}
         self.pos_make_payment_0.with_context(context_payment).check()

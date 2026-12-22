@@ -7,16 +7,16 @@ from requests.exceptions import RequestException, Timeout
 from odoo.tests.common import tagged
 from odoo.tools import hash_sign, mute_logger, verify_hash_signed
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.pos_worldline.models.worldline_api_request import WorldlineApiRequest
 
 
 @tagged("post_install", "-at_install")
-class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
+class TestWorldlinePosPaymentMethod(PosHttpCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             "payment_method_ids": [
                 (0, 0, {
                     "name": "Worldline",
@@ -29,7 +29,7 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
                 }),
             ],
         })
-        cls.worldline_payment_method = cls.main_pos_config.payment_method_ids.filtered(lambda pm: pm.payment_provider == "worldline_api")
+        cls.worldline_payment_method = cls.pos_config_usd.payment_method_ids.filtered(lambda pm: pm.payment_provider == "worldline_api")
 
     def _mock_response(self, status_code=202, json_data=None):
         response = MagicMock()
@@ -357,7 +357,7 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
         ):
             if webhook_payload is None:
                 webhook_payload = WorldlineApiRequest(self.worldline_payment_method)._get_webhook_payload(
-                    exchange_id, "payment-uuid", self.main_pos_config.current_session_id.id,
+                    exchange_id, "payment-uuid", self.pos_config_usd.current_session_id.id,
                 )
             response = self.url_open(
                 f"/pos_worldline/webhook?payload={webhook_payload}",
@@ -368,8 +368,8 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
         return notifications
 
     def test_webhook_approved(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        session = self.pos_config_usd.current_session_id
         notifications = self._post_webhook({
             "Response": {"Response": "Successful"},
             "Environment": {
@@ -403,8 +403,8 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
 
     def test_webhook_cancelled(self):
         # A cancelled transaction comes back without TransactionReference: the payment line is identified by the signed payload.
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        session = self.pos_config_usd.current_session_id
         notifications = self._post_webhook({
             "Response": {
                 "Response": "Failed",
@@ -429,8 +429,8 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
     def test_webhook_transaction_timeout(self):
         # A transaction that never started on the terminal is reported with the "Abort" message function and
         # without Environment: the payment line is identified by the signed payload.
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        session = self.pos_config_usd.current_session_id
         notifications = self._post_webhook({
             "Environment": {},
             "ServiceContent": "FinancialPaymentResponse",
@@ -452,8 +452,8 @@ class TestWorldlinePosPaymentMethod(TestPointOfSaleHttpCommon):
 
     @mute_logger('odoo.addons.pos_worldline.controllers.webhook')
     def test_webhook_invalid_payload(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        session = self.pos_config_usd.current_session_id
         service_response = {
             "Response": {"Response": "Successful"},
             "PaymentResponse": {

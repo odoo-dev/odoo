@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from freezegun import freeze_time
 
 from odoo.addons.l10n_tw_edi_ecpay.tests.test_edi import L10nTWITestEdi
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 from unittest.mock import patch
@@ -14,36 +14,31 @@ CALL_API_POS = 'odoo.addons.l10n_tw_edi_ecpay_pos.models.pos_session.call_ecpay_
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class L10nTWITestEdiPosOrder(L10nTWITestEdi, TestPoSCommon):
+class L10nTWITestEdiPosOrder(L10nTWITestEdi, CommonPosTest):
 
     @classmethod
-    @TestPoSCommon.setup_country('tw')
+    @CommonPosTest.setup_country('tw')
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
         cls.product_a.available_in_pos = True
         cls.company.country_id = cls.env.ref('base.tw')
 
     @contextmanager
     def with_pos_session(self):
-        session = self.open_new_session(0.0)
+        session = self.open_new_session()
         yield session  # noqa: RUF075
         session.close_session_from_ui()
-
-    def _create_order(self, ui_data):
-        order_data = self.create_ui_order_data(**ui_data)
-        results = self.env['pos.order'].sync_from_ui([order_data])
-        return self.env['pos.order'].browse(results['pos.order'][0]['id'])
 
     @freeze_time("2025-01-06 15:00:00")
     def test_01_pos_data_to_invoice(self):
         """Test the data passed from the PoS to the invoice."""
         with self.with_pos_session():
-            order = self._create_order({
-                'pos_order_lines_ui_args': [(self.product_a, 1)],
-                'payments': [(self.cash_pm1, 1050.0)],
-                'customer': self.partner_a,
-            })
+            order = self.create_pos_order(
+                [(self.product_a, 1)],
+                payments=[(self.cash_pm, 1050.0)],
+                customer=self.partner_a,
+            )
             order.write({
                 'l10n_tw_edi_is_print': True,
                 'l10n_tw_edi_love_code': False,
@@ -63,11 +58,11 @@ class L10nTWITestEdiPosOrder(L10nTWITestEdi, TestPoSCommon):
     def test_02_invoiced_order_then_invoiced_refund(self):
         with self.with_pos_session():
             # Invoice an order.
-            order = self._create_order({
-                'pos_order_lines_ui_args': [(self.product_a, 1)],
-                'payments': [(self.bank_pm1, 1050.0)],
-                'customer': self.partner_a,
-            })
+            order = self.create_pos_order(
+                [(self.product_a, 1)],
+                payments=[(self.bank_pm, 1050.0)],
+                customer=self.partner_a,
+            )
             with patch(CALL_API_METHOD, new=self._test_02_mock):
                 order.action_pos_order_invoice()
             invoice = order.account_move

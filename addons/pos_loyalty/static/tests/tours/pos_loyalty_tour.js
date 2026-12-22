@@ -238,7 +238,7 @@ registry.category("web_tour.tours").add("test_settle_dont_give_points_again", {
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
             ProductScreen.clickPartnerButton(),
-            PartnerList.settleCustomerAccount("AAA Partner", "10.00", "TSJ/"),
+            PartnerList.settleCustomerAccount("AAA Partner", "10.00", "INV/"),
         ].flat(),
 });
 

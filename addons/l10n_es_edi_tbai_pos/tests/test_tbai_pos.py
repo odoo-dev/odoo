@@ -32,22 +32,20 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
 
     def test_tbai_pos_order(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            state='draft',
+        )
         self.pay_pos_order(order)
         self.assertEqual(order.state, 'paid')
         self.assertEqual(order.l10n_es_tbai_state, 'sent')
 
     def test_tbai_pos_order_to_invoice(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 500
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            state='draft',
+        )
 
         # The amount is above 400 (default simplified invoice limit) so an error should be raised if it's not invoiced
         with self.assertRaises(UserError):
@@ -124,11 +122,10 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
 
     def test_tbai_refund_pos_order(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            state='draft',
+        )
         self.pay_pos_order(order)
 
         # Create the refund
@@ -153,15 +150,12 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
 
     def test_tbai_refund_invoiced_pos_order(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_lowe.id,
-                'to_invoice': True,
-            },
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            customer=self.partner_lowe,
+            state='draft',
+            to_invoice=True,
+        )
         self.pay_pos_order(order)
         refund_action = order.refund()
         pos_refund = self.env['pos.order'].browse(refund_action['res_id'])
@@ -180,19 +174,17 @@ class TestPosEdi(TestEsEdiTbaiCommonGipuzkoa, CommonPosEsEdiTest):
 
     def test_tbai_pos_order_with_failed_chain_head(self):
         self.ten_dollars_with_10_incl.product_variant_id.lst_price = 100
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            state='draft',
+        )
         self.pay_pos_order(order, with_error=True)
         self.assertNotEqual(order.l10n_es_tbai_state, 'sent')
 
-        order2, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id}
-            ],
-        })
+        order2 = self.create_pos_order(
+            [(self.ten_dollars_with_10_incl.product_variant_id, 1)],
+            state='draft',
+        )
         self.pay_pos_order(order2)
 
         # the second order should retry the unposted chain head

@@ -95,11 +95,7 @@ export function search(field, searchWord) {
     return [
         {
             trigger: ".pos-search-bar input",
-            run: `edit ${
-                field !== "Invoice Number"
-                    ? searchWord
-                    : "TSJ/" + new Date().getFullYear() + "/" + searchWord
-            }`,
+            run: `edit ${searchWord}`,
         },
         ...(searchWord
             ? [

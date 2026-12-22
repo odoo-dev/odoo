@@ -2,11 +2,11 @@
 from unittest.mock import patch
 
 from odoo.tests import tagged
-from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosOrderReceipt
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon, PosReceiptCommon
 
 
 @tagged('post_install', '-at_install')
-class TestOrderReceiptPosLoyalty(TestPosOrderReceipt):
+class TestOrderReceiptPosLoyalty(PosReceiptCommon, PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -55,23 +55,10 @@ class TestOrderReceiptPosLoyalty(TestPosOrderReceipt):
                 self.comparator(backend, frontend)
 
     def test_total_item_count_excludes_reward_line(self):
-        order, _ = self.create_backend_pos_order({
-            'pos_config': self.main_pos_config,
-            'line_data': [
-                {
-                    'product_id': self.example_simple_product.product_variant_id.id,
-                    'qty': 1,
-                    'price_subtotal': 0.0,
-                    'price_subtotal_incl': 0.0,
-                },
-                {
-                    'product_id': self.example_simple_product.product_variant_id.id,
-                    'qty': 1,
-                    'price_subtotal': 0.0,
-                    'price_subtotal_incl': 0.0,
-                    'is_reward_line': True,
-                },
-            ],
-        })
+        product = self.example_simple_product.product_variant_id
+        order = self.create_pos_order([
+            (product, 1),
+            (product, 1, 0, {'is_reward_line': True}),
+        ], state='draft')
 
         self.assertEqual(order.order_receipt_generate_data()['extra_data']['total_item_count'], 1)

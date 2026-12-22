@@ -16,13 +16,13 @@ class TestConfigureShopsPoSHR(TestPosHrHttpCommon):
 
         # Simulate removing all employees from `cashier_employee_ids` and
         # `restrictive_employee_ids`. Equivalent to passing an empty command list `[]`.
-        self.main_pos_config.with_context(from_settings_view=True).write({
+        self.pos_config_usd.with_context(from_settings_view=True).write({
             'cashier_employee_ids': [],
             'restrictive_employee_ids': []
         })
 
-        self.assertListEqual(self.main_pos_config.cashier_employee_ids.ids, [])
-        self.assertListEqual(self.main_pos_config.restrictive_employee_ids.ids, [])
+        self.assertListEqual(self.pos_config_usd.cashier_employee_ids.ids, [])
+        self.assertListEqual(self.pos_config_usd.restrictive_employee_ids.ids, [])
 
     def test_advanced_employees_kept_on_later_write(self):
         """
@@ -30,7 +30,7 @@ class TestConfigureShopsPoSHR(TestPosHrHttpCommon):
         should not drop the previously set manager_employee_ids.
         """
         employees = self.env['hr.employee'].create([{'name': 'Employee A'}, {'name': 'Employee B'}])
-        config = self.main_pos_config.with_context(from_settings_view=True)
+        config = self.pos_config_usd.with_context(from_settings_view=True)
 
         config.write({'manager_employee_ids': [Command.link(emp.id) for emp in employees]})
         manager_employees = config.manager_employee_ids
@@ -45,21 +45,21 @@ class TestConfigureShopsPoSHR(TestPosHrHttpCommon):
 
         # First test that an employee is created if none exists
         self.env['hr.employee'].search([]).unlink()
-        self.main_pos_config.with_context(from_settings_view=True).write({
+        self.pos_config_usd.with_context(from_settings_view=True).write({
             'cashier_employee_ids': [],
         })
 
-        self.assertEqual(len(self.main_pos_config.manager_employee_ids), 1)
-        self.assertEqual(self.main_pos_config.manager_employee_ids.company_id, self.main_pos_config.company_id)
-        manager_employee = self.main_pos_config.manager_employee_ids
+        self.assertEqual(len(self.pos_config_usd.manager_employee_ids), 1)
+        self.assertEqual(self.pos_config_usd.manager_employee_ids.company_id, self.pos_config_usd.company_id)
+        manager_employee = self.pos_config_usd.manager_employee_ids
 
         # Test that the previously employee is used
-        self.main_pos_config.with_context(from_settings_view=True).write({
+        self.pos_config_usd.with_context(from_settings_view=True).write({
             'manager_employee_ids': [],
         })
-        self.assertEqual(len(self.main_pos_config.manager_employee_ids), 1)
-        self.assertEqual(self.main_pos_config.manager_employee_ids.company_id, self.main_pos_config.company_id)
-        self.assertEqual(self.main_pos_config.manager_employee_ids, manager_employee)
+        self.assertEqual(len(self.pos_config_usd.manager_employee_ids), 1)
+        self.assertEqual(self.pos_config_usd.manager_employee_ids.company_id, self.pos_config_usd.company_id)
+        self.assertEqual(self.pos_config_usd.manager_employee_ids, manager_employee)
 
     def test_settings_manager_employees_from_config_company(self):
         """Saving the settings of a PoS of another company than the current one
@@ -107,15 +107,15 @@ class TestConfigureShopsPoSHR(TestPosHrHttpCommon):
             'company_id': branch.id,
             'user_id': branch_manager_user.id,
         })
-        configs = self.main_pos_config + branch_config
+        configs = self.pos_config_usd + branch_config
         configs.write({'name': 'Multi-write'})
         configs.sudo().write({'name': 'Multi-write sudo'})
         branch_config.with_context(from_settings_view=True).write({'name': 'Branch settings'})
 
-        self.assertIn(self.manager1, self.main_pos_config.manager_employee_ids)
-        self.assertIn(self.manager2, self.main_pos_config.manager_employee_ids)
-        self.assertNotIn(branch_manager, self.main_pos_config.manager_employee_ids)
-        self.assertEqual(self.main_pos_config.manager_employee_ids.company_id, self.env.company)
+        self.assertIn(self.manager1, self.pos_config_usd.manager_employee_ids)
+        self.assertIn(self.manager2, self.pos_config_usd.manager_employee_ids)
+        self.assertNotIn(branch_manager, self.pos_config_usd.manager_employee_ids)
+        self.assertEqual(self.pos_config_usd.manager_employee_ids.company_id, self.env.company)
         self.assertIn(branch_manager, branch_config.manager_employee_ids)
         self.assertNotIn(self.manager1, branch_config.manager_employee_ids)
         self.assertNotIn(self.manager2, branch_config.manager_employee_ids)
@@ -123,6 +123,6 @@ class TestConfigureShopsPoSHR(TestPosHrHttpCommon):
 
     def test_multi_config_write_does_not_mutate_vals(self):
         vals = {'name': 'Multi-write', 'manager_employee_ids': [Command.link(self.emp4.id)]}
-        second_config = self.main_pos_config.copy()
-        (self.main_pos_config + second_config).write(vals)
+        second_config = self.pos_config_usd.copy()
+        (self.pos_config_usd + second_config).write(vals)
         self.assertEqual(vals, {'name': 'Multi-write', 'manager_employee_ids': [Command.link(self.emp4.id)]})

@@ -22,7 +22,7 @@ class TestContinentalPerpetualFlow(TestContinentalCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.cash_payment_method.receivable_account_id = False
+        cls.cash_pm.receivable_account_id = False
         cls.product.write({
             'name': "Real time valo product",
             'categ_id': cls.category,
@@ -61,14 +61,14 @@ class TestContinentalPerpetualFlow(TestContinentalCommon):
         context_make_payment = {"active_ids": [pos_order.id], "active_id": pos_order.id}
         pos_payment = self.PosMakePayment.with_context(context_make_payment).create({
             'amount': 100.0,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         context_payment = {'active_id': pos_order.id}
         pos_payment.with_context(context_payment).check()
 
         # validate the session
         current_session_id = self.pos_config.current_session_id
-        current_session_id.close_session_from_ui({self.cash_payment_method.id: 100.0})
+        current_session_id.close_session_from_ui({self.cash_pm.id: 100.0})
         return current_session_id
 
     def test_inventory_valuation_session_closing_no_invoice(self):

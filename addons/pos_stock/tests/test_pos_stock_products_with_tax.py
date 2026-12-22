@@ -11,46 +11,13 @@ class TestPosStockProductsWithTax(TestPosStockCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.config = cls.basic_config
-        cls.product1 = cls.create_product(
-            'Product 1',
-            cls.categ_basic,
-            10.0,
-            5.0,
-            tax_ids=cls.taxes['tax7'].ids,
-        )
-        cls.product2 = cls.create_product(
-            'Product 2',
-            cls.categ_basic,
-            20.0,
-            10.0,
-            tax_ids=cls.taxes['tax10'].ids,
-        )
-        cls.product3 = cls.create_product(
-            'Product 3',
-            cls.categ_basic,
-            30.0,
-            15.0,
-            tax_ids=cls.taxes['tax_group_7_10'].ids,
-        )
-        cls.product4 = cls.create_product(
-            'Product 4',
-            cls.categ_basic,
-            54.99,
-            tax_ids=[cls.taxes['tax_fixed006'].id, cls.taxes['tax_fixed012'].id, cls.taxes['tax21'].id],
-        )
-        cls.adjust_inventory([cls.product1, cls.product2, cls.product3], [100, 50, 50])
-
     def test_pos_loaded_product_taxes_on_branch(self):
         """ Check loaded product taxes on branch company """
         # create the following branch hierarchy:
         #     Parent company
         #         |----> Branch X
         #                   |----> Branch XX
-        company = self.config.company_id
+        company = self.pos_config_usd.company_id
         branch_x = self.env['res.company'].create({
             'name': 'Parent Company',
             'country_id': company.country_id.id,
@@ -150,8 +117,7 @@ class TestPosStockProductsWithTax(TestPosStockCommon):
         xx_config.write({'payment_method_ids': [
             odoo.Command.set(xx_cash_payment_method.ids),
         ]})
-        self.config = xx_config
-        pos_session = self.open_new_session(config=self.config)
+        pos_session = self.open_new_session(config=xx_config)
         # load the session data from Branch XX:
         # - Product all taxes           => tax from Branch XX should be set
         # - Product no tax from XX      => tax from Branch X should be set

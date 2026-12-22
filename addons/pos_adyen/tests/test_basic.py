@@ -6,17 +6,17 @@ from odoo import Command
 from odoo.exceptions import ValidationError
 from odoo.tools import hmac
 from odoo.tests.common import tagged
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestAdyenPoS(TestPointOfSaleHttpCommon):
+class TestAdyenPoS(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             "payment_method_ids": [
                 Command.create({
                     "name": "Adyen",
@@ -63,7 +63,7 @@ class TestAdyenPoS(TestPointOfSaleHttpCommon):
         return hmac(
             env=self.env,
             scope='pos_adyen_payment',
-            message=(f"{self.main_pos_config.name} (ID: {self.main_pos_config.id})", service_id, "my_adyen_terminal", transaction_id)
+            message=(f"{self.pos_config_usd.name} (ID: {self.pos_config_usd.id})", service_id, "my_adyen_terminal", transaction_id)
         )
 
     def parse_received_hash(self, sale_to_acquirer_data):
@@ -73,14 +73,14 @@ class TestAdyenPoS(TestPointOfSaleHttpCommon):
         return match and match[1]
 
     def test_adyen_basic_order(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         with patch('odoo.addons.pos_adyen.models.pos_payment_method.requests.post', self.mock_adyen_post), \
              patch('odoo.addons.pos_adyen.controllers.main.consteq', lambda a, b: a == "dummy_hmac"):
             self.start_pos_tour('PosAdyenPaymentTour')
 
     def test_adyen_refund_order(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         with patch('odoo.addons.pos_adyen.models.pos_payment_method.requests.post', self.mock_adyen_post), \
              patch('odoo.addons.pos_adyen.controllers.main.consteq', lambda a, b: a == "dummy_hmac"):

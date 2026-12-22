@@ -18,7 +18,7 @@ class TestSelfOrderWebhook(TestWebhook):
                 "self_ordering_mode": "kiosk",
                 "self_ordering_pay_after": "each",
                 "payment_method_ids": [
-                    Command.link(cls.bank_payment_method.id),
+                    Command.link(cls.bank_pm.id),
                     Command.link(cls.payment_method_display.id),
                 ],
             },

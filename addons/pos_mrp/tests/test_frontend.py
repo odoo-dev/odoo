@@ -1,12 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.tests import tagged
 from odoo import Command
 
 
 @tagged('post_install', '-at_install')
-class TestUi(TestPointOfSaleHttpCommon):
+class TestUi(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -56,7 +56,7 @@ class TestUi(TestPointOfSaleHttpCommon):
         the manufactured product and the kit's components. Thanks to the routes,
         there should also be a MO for the manufactured product.
         """
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'ship_later': True,
         })
 
@@ -67,8 +67,8 @@ class TestUi(TestPointOfSaleHttpCommon):
         customer = self.env['res.partner'].search([('email', '=', 'partner.full@example.com')], limit=1)
         customer.name = "AAAA Super Customer"
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        url = "/pos/ui/%d" % self.main_pos_config.id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        url = "/pos/ui/%d" % self.pos_config_usd.id
         self.start_tour(url, 'test_ship_later_kit_and_mto_manufactured_product', login="pos_user")
 
         picking = self.env['stock.picking'].search([('partner_id', '=', self.partner_full.id)], limit=1)

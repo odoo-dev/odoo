@@ -137,7 +137,7 @@ class TestModels(TestBancontactPay, CommonPosTest):
     # --------------------------------------
     def test_create_bancontact_payment_wrong_provider(self):
         with (self.assertRaises(ValidationError)):
-            self.bank_payment_method.create_bancontact_payment({})
+            self.bank_pm.create_bancontact_payment({})
 
     def test_create_bancontact_payment_success(self):
         generated_bancontact_id = self._generate_bancontact_id()
@@ -162,7 +162,7 @@ class TestModels(TestBancontactPay, CommonPosTest):
     # --------------------------------------
     def test_cancel_bancontact_payment_wrong_provider(self):
         with (self.assertRaises(ValidationError)):
-            self.bank_payment_method.cancel_bancontact_payment("bancontact_id")
+            self.bank_pm.cancel_bancontact_payment("bancontact_id")
 
     def test_cancel_bancontact_payment_success(self):
         with self.mock_bancontact_call():

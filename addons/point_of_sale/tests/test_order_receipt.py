@@ -22,7 +22,7 @@ class TestPosReceiptHttp(PosReceiptCommon, PosHttpCommon):
             <rect width="180" height="180" style="fill: #FF5F1F;" />
             <text fill='#EEE' font-size='96' text-anchor='middle' x='90' y='125'>P</text>
         </svg>"""
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'receipt_header': 'This is a test header for receipt',
             'receipt_footer': 'This is a test footer for receipt',
             'logo': BinaryBytes(image.encode()),
@@ -43,12 +43,12 @@ class TestPosReceiptHttp(PosReceiptCommon, PosHttpCommon):
                 self.start_pos_tour("test_receipt_data")
                 self.compare_receipt_data(data['frontend_data'], data['backend_data'])
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         run_tour_and_compare()
         self.close_pos_session()
 
-        self.main_pos_config.iface_tax_included = "subtotal"
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.iface_tax_included = "subtotal"
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         run_tour_and_compare()
 
         logo_image = data['backend_data']['image']['logo']
@@ -60,10 +60,10 @@ class TestPosReceiptHttp(PosReceiptCommon, PosHttpCommon):
             use_type='preparation',
             product_categories_ids=[Command.set(self.env['pos.category'].search([]).ids)],
         )
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'preparation_printer_ids': [Command.link(printer.id)],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         data = {
             'frontend_data': None,
             'backend_data': None,
@@ -193,7 +193,7 @@ class TestPosReceipt(PosReceiptCommon):
             product_categories_ids=[Command.set(self.env['pos.category'].search([]).ids)],
             is_split_per_product=True,
         )
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'preparation_printer_ids': [Command.link(printer.id)],
         })
 
@@ -266,7 +266,7 @@ class TestPosReceipt(PosReceiptCommon):
             })],
             'pos_categ_ids': food.ids,
         })
-        self.main_pos_config.iface_group_by_categ = True
+        self.pos_config_usd.iface_group_by_categ = True
 
         order = self.create_pos_order(
             [(product, 1) for product in [lemonade, napkins, burger_menu, cheeseburger, cola, fries]],
@@ -407,7 +407,7 @@ class TestPosReceipt(PosReceiptCommon):
         """
         printer = self._create_receipt_printer(paper_size='58')
         label_printer = self._create_receipt_printer(name='Label Printer', paper_size='label')
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'receipt_printer_ids': [Command.set((printer + label_printer).ids)],
         })
 
@@ -574,7 +574,7 @@ class TestPosReceipt(PosReceiptCommon):
         self.assertIn('Apt 4B', receipt_html)
 
     def test_receipt_change_shown_once_and_formatted(self):
-        session = self.open_new_session(config=self.main_pos_config)
+        session = self.open_new_session(config=self.pos_config_usd)
         product = self.env['product.product'].create({
             'name': 'Change Product',
             'available_in_pos': True,
@@ -587,7 +587,7 @@ class TestPosReceipt(PosReceiptCommon):
             'amount_tax': 0,
             'amount_total': 450,
             'date_order': fields.Datetime.to_string(fields.Datetime.now()),
-            'pricelist_id': self.main_pos_config.pricelist_id.id,
+            'pricelist_id': self.pos_config_usd.pricelist_id.id,
             'lines': [Command.create({
                 'price_unit': 450.0,
                 'product_id': product.id,
@@ -599,7 +599,7 @@ class TestPosReceipt(PosReceiptCommon):
             'session_id': session.id,
             'payment_ids': [Command.create({
                 'amount': 500,
-                'payment_method_id': self.main_pos_config._get_cash_payment_method().id,
+                'payment_method_id': self.pos_config_usd._get_cash_payment_method().id,
             })],
             'uuid': '12346-123-9999',
             'user_id': self.env.uid,
@@ -674,9 +674,3 @@ class TestPosReceipt(PosReceiptCommon):
         self.assertIn('Label 5', html)
         self.assertEqual([line['tax_group_labels'] for line in data['lines']], ['Label 5', ''])
         self.assertNotIn('Label 15', html)
-
-
-# Deprecated alias: build on `PosReceiptCommon` of `common.py`, with `PosHttpCommon` for the tours.
-# TODO task-6603791: Remove once all modules have migrated.
-class TestPosOrderReceipt(TestPosReceiptHttp):
-    pass

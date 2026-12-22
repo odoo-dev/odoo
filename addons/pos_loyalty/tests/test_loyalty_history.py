@@ -3,22 +3,22 @@
 from odoo import Command
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
+class TestPOSLoyaltyHistory(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
     def test_pos_loyalty_history(self):
         partner_aaa = self.env['res.partner'].create({'name': 'AAA Test Partner'})
         self.whiteboard_pen.product_variant_ids.write({'lst_price': 10})
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'tax_regime_selection': False,
             'use_pricelist': False,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         loyalty_program = self.env['loyalty.program'].create({
             'name': 'Test Loyalty Program',
             'program_type': 'loyalty',
@@ -62,7 +62,7 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
             'trigger_product_ids': self.env.ref('loyalty.ewallet_product_50'),
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         ewallet_product = self.env.ref('loyalty.ewallet_product_50')
 
         def check_coupon(points, history_count):
@@ -74,8 +74,8 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
             ewallet_program, test_partner.id,
         ).id
         pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': test_partner.id,
             'lines': [Command.create({
                 'product_id': ewallet_product.id,
@@ -101,8 +101,8 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
         # debits its points_cost.
         reward = ewallet_program.reward_ids[:1]
         new_pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': test_partner.id,
             'lines': [Command.create({
                 'product_id': reward.discount_line_product_id.id,
@@ -131,7 +131,7 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
         eur_currency = self.setup_other_currency('EUR')
         usd_loyalty = self.env['loyalty.program'].create({'name': "USD program"})
         eur_loyalty = self.env['loyalty.program'].create({'name': "EUR program", 'currency_id': eur_currency.id})
-        loaded_programs = self.main_pos_config._get_program_ids()
+        loaded_programs = self.pos_config_usd._get_program_ids()
         self.assertIn(usd_loyalty, loaded_programs)
         self.assertNotIn(eur_loyalty, loaded_programs)
 
@@ -147,7 +147,7 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
             'list_price': 10,
             'taxes_id': [],
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'tax_regime_selection': False,
             'use_pricelist': False,
         })
@@ -175,7 +175,7 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
             'partner_id': partner_aaa.id,
         })
         loyalty_card._adjust_points({loyalty_card: 5}, description="Initial balance")
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("test_loyalty_history_earn_and_spend")
 
         loyalty_card.invalidate_recordset()
@@ -200,7 +200,7 @@ class TestPOSLoyaltyHistory(TestPointOfSaleHttpCommon):
             LoyaltyProgram.create_from_template('gift_card')['res_id']
         )
         gift_card_program.pos_report_print_id = self.env.ref('loyalty.report_gift_card')
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.env['loyalty.card']._get_or_create_pos_card(
             gift_card_program, test_partner.id, 'test-code',
         )

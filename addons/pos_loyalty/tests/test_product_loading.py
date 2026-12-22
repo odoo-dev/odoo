@@ -6,11 +6,11 @@ from math import floor
 from odoo import Command, fields
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
+class TestPOSLoyaltyProductLoading(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_loyalty_product_loading(self):
@@ -42,8 +42,8 @@ class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
 
         self.env['ir.config_parameter'].sudo().set_int('point_of_sale.limited_product_count', 1)
 
-        self.main_pos_config.open_ui()
-        current_session = self.main_pos_config.current_session_id
+        self.pos_config_usd.open_ui()
+        current_session = self.pos_config_usd.current_session_id
 
         data = current_session.load_data({
             'models': ['pos.config', 'product.template', 'product.product'],
@@ -133,8 +133,8 @@ class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
             'list_price': 20,
             'available_in_pos': True,
         })
-        self.main_pos_config.open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.open_ui()
+        session = self.pos_config_usd.current_session_id
 
         # The client cached the rule and the products a while ago
         self.env.flush_all()
@@ -182,7 +182,7 @@ class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
             'program_type': 'promotion',
             'rule_ids': [Command.create({'product_tag_id': tag.id})],
         })
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.env['ir.access'].create({
             'name': 'Hide Loyalty Tag',
             'model_id': self.env['ir.model']._get_id('product.tag'),
@@ -193,7 +193,7 @@ class TestPOSLoyaltyProductLoading(TestPointOfSaleHttpCommon):
 
         # Prime the cashier's tag cache with the restricted relation.
         self.assertFalse(product.with_user(self.pos_user).additional_product_tag_ids)
-        session = self.main_pos_config.current_session_id.with_user(self.pos_user)
+        session = self.pos_config_usd.current_session_id.with_user(self.pos_user)
         rules = session.load_data({'models': ['loyalty.rule'], 'only_records': True})['loyalty.rule']
         loaded_rules = {rule['id']: rule for rule in rules}
         self.assertEqual(loaded_rules[program.rule_ids.id]['valid_product_ids'], product.ids)

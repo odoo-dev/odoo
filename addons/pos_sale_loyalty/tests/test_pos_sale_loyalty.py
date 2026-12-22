@@ -1,11 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.tests import tagged
 
 
 @tagged("post_install", "-at_install")
-class TestPoSSaleLoyalty(TestPointOfSaleHttpCommon):
+class TestPoSSaleLoyalty(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -47,7 +47,7 @@ class TestPoSSaleLoyalty(TestPointOfSaleHttpCommon):
             })]
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour("PosSaleLoyaltyTour1", login="accountman")
         self.assertEqual(self.env['loyalty.card'].search_count([('partner_id', '=', self.partner_a.id)]), 1)
 
@@ -92,8 +92,8 @@ class TestPoSSaleLoyalty(TestPointOfSaleHttpCommon):
         })
         sale_order.action_open_reward_wizard()
         self.assertEqual(sale_order.amount_total, 90)
-        self.main_pos_config.open_ui()
-        self.start_tour("/pos/web?config_id=%d" % self.main_pos_config.id, "test_pos_sale_loyalty_ignored_in_pos", login="accountman")
+        self.pos_config_usd.open_ui()
+        self.start_tour("/pos/web?config_id=%d" % self.pos_config_usd.id, "test_pos_sale_loyalty_ignored_in_pos", login="accountman")
 
     def test_sale_order_loyalty_card_can_be_used_in_pos(self):
         """Create loyalty program & card → Confirm sale order → Verify loyalty card usable in POS"""
@@ -153,8 +153,8 @@ class TestPoSSaleLoyalty(TestPointOfSaleHttpCommon):
         sale_order.action_confirm()
         self.assertEqual(loyalty_card.points, 1)
         self.env['ir.config_parameter'].set_str('point_of_sale.limited_customer_count', '1')
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('test_sale_order_loyalty_card_can_be_used_in_pos')
-        order = self.main_pos_config.current_session_id.order_ids[0]
+        order = self.pos_config_usd.current_session_id.order_ids[0]
         self.assertEqual(order.partner_id.id, self.partner_a.id)
         self.assertEqual(loyalty_card.points, 2)

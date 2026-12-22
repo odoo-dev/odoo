@@ -9,33 +9,7 @@ from odoo import Command, api
 from odoo.exceptions import UserError
 from odoo.tests import loaded_demo_data, tagged
 
-from odoo.addons.point_of_sale.tests.common import (
-    PosHttpCommon,
-    TestPoSCommon,
-    TestTaxCommonPOS,  # noqa: F401 Deprecated import path: import it from `common.py`. TODO task-6603791: remove.
-)
-
-
-# TODO task-6603791: Remove once all modules use `PosHttpCommon`.
-class TestPointOfSaleHttpCommon(TestPoSCommon, PosHttpCommon):
-    """Deprecated: use `PosHttpCommon`.
-
-    HTTP compatibility base that keeps the legacy PoS setup and order helpers
-    of `TestPoSCommon` for the tours of other modules.
-    """
-
-    _test_user_groups = None  # FIXME list needed groups
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        # TODO task-6603791: Legacy tours identify session entries by the `TSJ/` prefix.
-        cls.main_pos_config.journal_id = cls.env['account.journal'].create({
-            'name': 'Sales Journal - Test',
-            'code': 'TSJ',
-            'type': 'sale',
-            'company_id': cls.main_pos_config.company_id.id,
-        })
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
@@ -55,7 +29,7 @@ class TestUi(PosHttpCommon):
         self.start_pos_tour('PaymentScreenTour')
 
     def test_feedback_screen_tour(self):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'iface_tipproduct': True,
         })
         self.start_pos_tour('FeedbackScreenTour')
@@ -70,7 +44,7 @@ class TestUi(PosHttpCommon):
 
             message.unlink()
 
-            self.main_pos_config.basic_receipt = True
+            self.pos_config_usd.basic_receipt = True
             order.action_send_receipt('test2@example.com')
             message = self.env['mail.message'].search([('model', '=', 'pos.order'), ('res_id', '=', order.id)], limit=1)
             self.assertEqual(len(message.attachment_ids), 2, "Should have 2 attachments when basic receipt is True")
@@ -82,9 +56,9 @@ class TestUi(PosHttpCommon):
             ]
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('ChromeTour')
-        config_domain = [('config_id', '=', self.main_pos_config.id)]
+        config_domain = [('config_id', '=', self.pos_config_usd.id)]
         n_invoiced = self.env['pos.order'].search_count(config_domain + [('account_move', '!=', False)])
         n_paid = self.env['pos.order'].search_count(config_domain + [('state', '=', 'paid')])
         self.assertEqual(n_invoiced, 1, 'There should be 1 invoiced order.')
@@ -94,7 +68,7 @@ class TestUi(PosHttpCommon):
         self.assertEqual(last_order.lines[0].price_subtotal, 30.0)
         self.assertEqual(last_order.lines[0].price_subtotal_incl, 30.0)
         # Check if session name contains config name as prefix
-        self.assertIn(self.main_pos_config.name, last_order.session_id.name)
+        self.assertIn(self.pos_config_usd.name, last_order.session_id.name)
 
     def test_05_ticket_screen(self):
         self.env['res.lang']._lang_get(self.pos_user.lang).write({'date_format': '%m.%d.%Y', 'time_format': '%I:%M:%S %p'})
@@ -103,19 +77,19 @@ class TestUi(PosHttpCommon):
                 (4, self.env.ref('account.group_account_invoice').id),
             ]
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('TicketScreenTour')
         invoiced_order = self.env['pos.order'].search([
-            ('config_id', '=', self.main_pos_config.id),
+            ('config_id', '=', self.pos_config_usd.id),
             ('partner_id', '=', self.partner_test_3.id),
         ]).filtered(lambda order: not order.refunded_order_id)
         self.assertEqual(len(invoiced_order), 1)
         self.assertTrue(invoiced_order.account_move)
 
     def test_06_tip_screen(self):
-        self.main_pos_config.write({'set_tip_after_payment': True, 'iface_tipproduct': True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PosTipAfterPaymentTour', login="pos_user")
+        self.pos_config_usd.write({'set_tip_after_payment': True, 'iface_tipproduct': True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PosTipAfterPaymentTour', login="pos_user")
 
         orders = self.env['pos.order'].search([], limit=11, order="id desc")
         order_tips = [o.tip_amount for o in orders]
@@ -125,7 +99,7 @@ class TestUi(PosHttpCommon):
 
     def test_ticket_screen_search_suggestions(self):
         """The search field suggestions must stay above the order list, on mobile too."""
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_ticket_screen_search_suggestions')
 
     def test_product_information_screen_admin(self):
@@ -135,23 +109,23 @@ class TestUi(PosHttpCommon):
         self.pos_admin.write({
             'group_ids': [Command.link(self.env.ref('product.group_product_manager').id)],
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'is_margins_costs_accessible_to_every_user': True,
         })
         self.assertFalse(self.product_a.is_storable)
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'CheckProductInformation', login="pos_admin")
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'CheckProductInformation', login="pos_admin")
 
     def test_pos_session_statistics_display(self):
         """Test that POS session statistics are properly displayed in the UI."""
         # For testing `opening_cash` and `paid_orders` in dashboard
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('SessionStatisticsDisplay')
 
         # For testing `draft_orders`
         self.create_pos_order([[self.desk_pad.product_variant_id, 1, 0, {'price_unit': 10}]], state='draft')
 
-        dashboard_statistics = self.main_pos_config.statistics_for_current_session
+        dashboard_statistics = self.pos_config_usd.statistics_for_current_session
 
         self.assertTrue(dashboard_statistics['date']['is_started'])
         self.assertEqual(dashboard_statistics['cash']['raw_opening_cash'], 100.0)
@@ -259,7 +233,7 @@ class TestUi(PosHttpCommon):
             'barcode': 'SuperCombo',
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('ProductComboPriceTaxIncludedTour')
         order = self.env['pos.order'].search([])
         self.assertEqual(len(order.lines), 4, "There should be 4 order lines - 1 combo parent and 3 combo lines")
@@ -283,16 +257,16 @@ class TestUi(PosHttpCommon):
                 ]
             )
         ]})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('chrome_without_cash_move_permission', login="accountman")
 
     def test_GS1_pos_barcodes_scan(self):
         barcodes_gs1_nomenclature = self.env.ref("barcodes_gs1_nomenclature.default_gs1_nomenclature")
         default_nomenclature_id = self.env.ref("barcodes.default_barcode_nomenclature")
-        self.main_pos_config.company_id.write({
+        self.pos_config_usd.company_id.write({
             'nomenclature_id': barcodes_gs1_nomenclature.id
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'fallback_nomenclature_id': default_nomenclature_id
         })
         product_1 = self.create_pos_product('Product 1', 10, barcode='08431673020125')
@@ -326,7 +300,7 @@ class TestUi(PosHttpCommon):
         self.create_pos_product('Product 2', 10, barcode='08431673020126')
         # 3760171283370 can be parsed with GS1 rules but it's not GS1
         self.create_pos_product('Product 3', 10, barcode='3760171283370')
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('GS1BarcodeScanningTour')
 
     def test_gs1_barcode_scan_missing_product_variant(self):
@@ -336,10 +310,10 @@ class TestUi(PosHttpCommon):
         """
         barcodes_gs1_nomenclature = self.env.ref("barcodes_gs1_nomenclature.default_gs1_nomenclature")
         default_nomenclature_id = self.env.ref("barcodes.default_barcode_nomenclature")
-        self.main_pos_config.company_id.write({
+        self.pos_config_usd.company_id.write({
             'nomenclature_id': barcodes_gs1_nomenclature.id,
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'fallback_nomenclature_id': default_nomenclature_id,
         })
 
@@ -367,8 +341,8 @@ class TestUi(PosHttpCommon):
         )
         variant_s.write({'barcode': '5400000002649'})
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'test_gs1_barcode_scan_missing_product_variant', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'test_gs1_barcode_scan_missing_product_variant', login="pos_user")
 
     def test_refund_order_with_fp_tax_included(self):
         # create a fiscal position
@@ -403,13 +377,13 @@ class TestUi(PosHttpCommon):
         })
 
         #add the fiscal position to the PoS
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'fiscal_position_ids': [(4, self.fiscal_position.id)],
             'tax_regime_selection': True,
             })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'FiscalPositionNoTaxRefund', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'FiscalPositionNoTaxRefund', login="pos_user")
         order = self.env['pos.order'].search([])
         self.assertTrue(order[0].name == order[1].name + " REFUND")
 
@@ -435,13 +409,13 @@ class TestUi(PosHttpCommon):
             'fixed_price': 70,
             'min_quantity': 2,
         }])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'iface_available_categ_ids': [],
             'limit_categories': True,
         })
-        self.main_pos_config.pricelist_id.write({'item_ids': [(6, 0, pricelist_item.ids)]})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'limitedProductPricelistLoading', login="pos_user")
+        self.pos_config_usd.pricelist_id.write({'item_ids': [(6, 0, pricelist_item.ids)]})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'limitedProductPricelistLoading', login="pos_user")
 
     def test_restricted_categories_combo_product(self):
         """
@@ -463,7 +437,7 @@ class TestUi(PosHttpCommon):
             'product_categories_ids': [Command.set(self.env['pos.category'].search([]).ids)],
         })
 
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'use_order_printer': True,
             'preparation_printer_ids': [Command.set(self.env['pos.printer'].search([('use_type', '=', 'preparation')]).ids)],
             'limit_categories': True,
@@ -474,8 +448,8 @@ class TestUi(PosHttpCommon):
         self.office_combo.combo_ids = [(6, 0, [self.desks_combo.id])]
         self.desks_combo.combo_item_ids[0].product_id.pos_categ_ids = [(6, 0, [pos_restricted_categ.id])]
         self.desks_combo.combo_item_ids[1].product_id.pos_categ_ids = [(6, 0, [pos_other_categ.id])]
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_restricted_categories_combo_product', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_restricted_categories_combo_product', login="pos_user")
 
     def test_translate_product_name(self):
         self.env['res.lang']._activate_lang('fr_FR')
@@ -484,8 +458,8 @@ class TestUi(PosHttpCommon):
         product = self.create_pos_product('Test Product', 100)
         product.update_field_translations('name', {'fr_FR': 'Testez le produit'})
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'TranslateProductNameTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'TranslateProductNameTour', login="pos_user")
 
     def test_allow_order_modification_after_validation_error(self):
         """
@@ -500,14 +474,14 @@ class TestUi(PosHttpCommon):
         with patch.object(self.env.registry.models['pos.order'], "sync_from_ui", sync_from_ui_patch):
             # If there is problem in the tour, remove the log catcher to debug.
             with self.assertLogs(level="WARNING") as log_catcher:
-                self.main_pos_config.with_user(self.pos_user).open_ui()
-                self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'OrderModificationAfterValidationError', login="pos_user")
+                self.pos_config_usd.with_user(self.pos_user).open_ui()
+                self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'OrderModificationAfterValidationError', login="pos_user")
 
             warning_outputs = [o for o in log_catcher.output if 'WARNING' in o]
             self.assertEqual(len(warning_outputs), 1, "Exactly one warning should be logged")
 
     def test_order_refund_flow(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_order_refund_flow')
         self.assertEqual(self.env['mail.mail'].search_count([('email_to', '=', 'test@narendradamodardasmodi.com')]), 1)
 
@@ -515,14 +489,14 @@ class TestUi(PosHttpCommon):
         """ Test to check that refund works with quantities of less than 0.5 """
         self.create_pos_product('Sugar', 3, uom_id=self.env.ref('uom.product_uom_kgm').id)
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('RefundFewQuantities')
 
     def test_refund_multiple_products_amounts_compliance(self):
         test_product = self.create_pos_product('Test Product', 10)
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        current_session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        current_session = self.pos_config_usd.current_session_id
 
         self.start_pos_tour('refund_multiple_products_amounts_compliance')
 
@@ -569,15 +543,15 @@ class TestUi(PosHttpCommon):
             }
         )
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'ProductComboPriceCheckTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'ProductComboPriceCheckTour', login="pos_user")
         order = self.env['pos.order'].search([], limit=1)
         self.assertEqual(order.lines.filtered(lambda l: l.product_id.type == 'combo').margin, 0)
         self.assertEqual(order.lines.filtered(lambda l: l.product_id.type == 'combo').margin_percent, 0)
 
     def test_customer_display_as_public(self):
-        self.main_pos_config.customer_display_bg_img = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
-        response = self.url_open(f"/web/image/pos.config/{self.main_pos_config.id}/customer_display_bg_img")
+        self.pos_config_usd.customer_display_bg_img = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC'
+        response = self.url_open(f"/web/image/pos.config/{self.pos_config_usd.id}/customer_display_bg_img")
         self.assertEqual(response.status_code, 200)
         self.assertTrue('Shop.png' in response.headers['Content-Disposition'])
 
@@ -606,8 +580,8 @@ class TestUi(PosHttpCommon):
             'attribute_id': dynamic_attribute.id,
             'value_ids': [Command.set([value_1.id, value_2.id])],
         })
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'PosProductWithDynamicAttributes', login="pos_admin")
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'PosProductWithDynamicAttributes', login="pos_admin")
 
     def test_product_with_single_value_dynamic_attribute(self):
         """A dynamic attribute with a single value must not open the configurator but still
@@ -658,8 +632,8 @@ class TestUi(PosHttpCommon):
                 'value_ids': [Command.set([no_variant_value.id])],
             },
         ])
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_product_with_single_value_dynamic_attribute', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_product_with_single_value_dynamic_attribute', login="pos_user")
 
     def test_product_search(self):
         """Verify that the product search works correctly"""
@@ -715,8 +689,8 @@ class TestUi(PosHttpCommon):
             'available_in_pos': True,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'ProductSearchTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'ProductSearchTour', login="pos_user")
 
     def test_customer_popup(self):
         """Verify that the customer popup search & infinite scroll work properly"""
@@ -727,21 +701,20 @@ class TestUi(PosHttpCommon):
         # Preload exactly the partners sorted before the "Z" ones, so they are only loaded on search/scroll
         icp = self.env['ir.config_parameter'].sudo()
         icp.set_int('point_of_sale.limited_customer_count', self.env['res.partner'].sudo().search_count([]))
-        ordered_ids = [row[0] for row in self.main_pos_config.get_limited_partners_loading()]
+        ordered_ids = [row[0] for row in self.pos_config_usd.get_limited_partners_loading()]
         icp.set_int('point_of_sale.limited_customer_count', ordered_ids.index(partner_scroll.id))
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'CustomerPopupTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'CustomerPopupTour', login="pos_user")
 
     def test_tracking_number_closing_session(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_tracking_number_closing_session', login="accountman")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'test_tracking_number_closing_session', login="accountman")
 
         # Change should be given in cash
-        cash_payment_method = self.main_pos_config.payment_method_ids.filtered(lambda p: p.type == 'cash')
-        last_order = self.main_pos_config.current_session_id.order_ids[-1]
+        last_order = self.pos_config_usd.current_session_id.order_ids[-1]
         self.assertRecordValues(last_order.payment_ids.sorted(), [
-            {'amount': -18.02, 'payment_method_id': cash_payment_method.id, 'is_change': True},
-            {'amount': 20.0, 'payment_method_id': self.bank_payment_method.id, 'is_change': False},
+            {'amount': -18.02, 'payment_method_id': self.cash_pm.id, 'is_change': True},
+            {'amount': 20.0, 'payment_method_id': self.bank_pm.id, 'is_change': False},
         ])
 
         # References should not have gaps
@@ -754,25 +727,25 @@ class TestUi(PosHttpCommon):
             'name': 'Customer Account',
             'type': 'pay_later',
         })
-        self.main_pos_config.write({'payment_method_ids': [(6, 0, self.customer_account_payment_method.ids)]})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.write({'payment_method_ids': [(6, 0, self.customer_account_payment_method.ids)]})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            f'/pos/ui/{self.main_pos_config.id}',
+            f'/pos/ui/{self.pos_config_usd.id}',
             'test_reload_page_before_payment_with_customer_account',
             login='pos_user',
         )
 
     @freeze_time("2025-06-15 11:09")
     def test_cash_in_out(self):
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_cash_in_out', login="pos_admin")
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'test_cash_in_out', login="pos_admin")
 
-        self.assertEqual(len(self.main_pos_config.current_session_id.bank_statement_line_ids), 1, "There should be one cash in/out statement line")
-        self.assertEqual(self.main_pos_config.current_session_id.bank_statement_line_ids[0].amount, -5, "The cash in/out amount should be -5")
+        self.assertEqual(len(self.pos_config_usd.current_session_id.bank_statement_line_ids), 1, "There should be one cash in/out statement line")
+        self.assertEqual(self.pos_config_usd.current_session_id.bank_statement_line_ids[0].amount, -5, "The cash in/out amount should be -5")
 
     def test_edit_paid_order(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_edit_paid_order', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'test_edit_paid_order', login="pos_user")
         edited_orders = self.env['pos.order'].search([], limit=1)
         # check invoice created
         self.assertTrue(edited_orders[0].account_move)
@@ -780,8 +753,8 @@ class TestUi(PosHttpCommon):
 
     def test_reuse_empty_floating_order(self):
         """ Verify that after a payment, POS should reuse an existing empty floating order if available, instead of always creating new ones """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour(f"/pos/ui?config_id={self.main_pos_config.id}", 'test_reuse_empty_floating_order', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour(f"/pos/ui?config_id={self.pos_config_usd.id}", 'test_reuse_empty_floating_order', login="pos_user")
 
     def test_order_and_invoice_amounts(self):
         payment_term = self.env['account.payment.term'].create({
@@ -806,7 +779,7 @@ class TestUi(PosHttpCommon):
         })
         self.create_pos_product('Product Test', 1000, [tax.id])
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('PaymentScreenInvoiceOrder')
 
         order = self.env['pos.order'].search([('partner_id', '=', self.partner_test_1.id)], limit=1)
@@ -827,8 +800,8 @@ class TestUi(PosHttpCommon):
         })
         self.env['pos.category'].search([('id', '!=', self.pos_cat_chair_test.id)]).write({'sequence': 100})
         self.pos_cat_chair_test.write({'sequence': 1})
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        self.start_tour('/pos/ui/%d' % self.main_pos_config.id, 'test_product_create_update_from_frontend', login='pos_admin')
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        self.start_tour('/pos/ui/%d' % self.pos_config_usd.id, 'test_product_create_update_from_frontend', login='pos_admin')
 
         # In the frontend, a product was created during the tour with the following details:
         # - Product name: Test Frontend Product
@@ -875,13 +848,13 @@ class TestUi(PosHttpCommon):
         })
         self.create_pos_product('Test Product', 100, [tax_1.id])
 
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'tax_regime_selection': True,
             'fiscal_position_ids': [(6, 0, [fiscal_position.id])],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_fiscal_position_tax_group_labels')
-        orders = self.main_pos_config.current_session_id.order_ids
+        orders = self.pos_config_usd.current_session_id.order_ids
 
         self.assertEqual(orders[0].fiscal_position_id.id, fiscal_position.id)
         self.assertEqual(orders[0].lines.tax_ids_after_fiscal_position.id, tax_2.id)
@@ -891,15 +864,15 @@ class TestUi(PosHttpCommon):
         self.assertEqual(orders[1].amount_total, 115)
 
     def test_draft_orders_not_syncing(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_draft_orders_not_syncing', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_draft_orders_not_syncing', login="pos_user")
         n_draft_order = self.env['pos.order'].search_count([('state', '=', 'draft')], limit=1)
         self.assertEqual(n_draft_order, 0, 'There should be no draft orders created')
 
     def test_product_long_press(self):
         """ Test the long press on product to open the product info """
         self._archive_products()
-        self.main_pos_config.company_id.country_id.vat_label = 'Should stay Tax even after editing vat_label'
+        self.pos_config_usd.company_id.country_id.vat_label = 'Should stay Tax even after editing vat_label'
         group_tax = self.env['account.tax'].create({
             'name': 'Parent Tax',
             'amount_type': 'group',
@@ -912,8 +885,8 @@ class TestUi(PosHttpCommon):
             })],
         })
         self.create_pos_product('Test Product', 100, [group_tax.id])
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'test_product_long_press', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'test_product_long_press', login="pos_user")
 
     def test_zero_decimal_places_currency(self):
         zero_decimal_currency = self.env['res.currency'].create({
@@ -924,10 +897,10 @@ class TestUi(PosHttpCommon):
         })
 
         self.env.user.company_id.currency_id = zero_decimal_currency
-        self.main_pos_config.available_pricelist_ids.write({'currency_id': zero_decimal_currency.id})
+        self.pos_config_usd.available_pricelist_ids.write({'currency_id': zero_decimal_currency.id})
         self.create_pos_product('Test Product', 100)
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_zero_decimal_places_currency')
         order = self.env['pos.order'].search([], limit=1)
         self.assertEqual(order.payment_ids[0].payment_method_id, self.cash_pm)
@@ -1001,30 +974,30 @@ class TestUi(PosHttpCommon):
             p.write({
                 'barcode': f'1234{"".join(p.product_template_attribute_value_ids.mapped(lambda ptav: ptav.name[-1]))}',
             })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_barcode_search_attributes_preset', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_barcode_search_attributes_preset', login="pos_user")
 
     def test_auto_validate_force_done(self):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'auto_validate_electronic_payment': True
         })
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_auto_validate_force_done', login="pos_user")
-        payment = self.main_pos_config.current_session_id.order_ids.payment_ids
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_auto_validate_force_done', login="pos_user")
+        payment = self.pos_config_usd.current_session_id.order_ids.payment_ids
         self.assertEqual(len(payment), 1)
         self.assertTrue(payment.is_forced, "The force-done payment should be flagged as forced")
 
     def test_pos_ui_round_globally(self):
-        self.main_pos_config.company_id.tax_calculation_rounding_method = 'round_globally'
+        self.pos_config_usd.company_id.tax_calculation_rounding_method = 'round_globally'
         tax_16 = self.env['account.tax'].create({
             'name': 'Tax 16%',
             'amount': 16,
         })
         self.create_pos_product('Test Product 1', 7051.73, [tax_16.id])
         self.create_pos_product('Test Product 2', 352.59, [tax_16.id])
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_pos_ui_round_globally')
 
-        pos_session = self.main_pos_config.current_session_id
+        pos_session = self.pos_config_usd.current_session_id
         self.assertEqual(pos_session.order_ids[0].payment_ids[0].amount, 7771.0)
 
         # Close the session and check the session journal entry.
@@ -1048,7 +1021,7 @@ class TestUi(PosHttpCommon):
             'name': 'Delivery',
             'identification': 'address',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'use_presets': True,
             'default_preset_id': self.preset_dine_in.id,
             'available_preset_ids': [(6, 0, [self.preset_delivery.id])],
@@ -1161,7 +1134,7 @@ class TestUi(PosHttpCommon):
             'applied_on': '3_global',
         })
 
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "limit_categories": True,
             "iface_available_categ_ids": [(6, 0, [pos_limited_category.id])],
             'available_pricelist_ids': [(6, 0, [test_pricelist.id, percentage_pricelist.id])],
@@ -1228,23 +1201,23 @@ class TestUi(PosHttpCommon):
             'name': 'Delivery',
             'identification': 'address',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'use_fast_payment': True,
             'use_presets': True,
-            'fast_payment_method_ids': [(6, 0, self.bank_payment_method.ids)],
+            'fast_payment_method_ids': [(6, 0, self.bank_pm.ids)],
             'default_preset_id': self.preset_delivery.id,
             'available_preset_ids': [(6, 0, [self.preset_delivery.id])],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_fast_payment_validation_from_product_screen_without_automatic_receipt_printing')
-        order1 = self.main_pos_config.current_session_id.order_ids[0]
-        order2 = self.main_pos_config.current_session_id.order_ids[1]
+        order1 = self.pos_config_usd.current_session_id.order_ids[0]
+        order2 = self.pos_config_usd.current_session_id.order_ids[1]
         self.assertEqual(order1.state, 'paid', "The order should be paid after the fast payment validation")
         self.assertEqual(len(order1.payment_ids), 1, "There should be one payment line used for the fast payment")
-        self.assertEqual(order1.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order1.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
         self.assertEqual(order2.state, 'paid', "The order should be paid")
         self.assertEqual(len(order2.payment_ids), 1, "There should be one payment line")
-        self.assertEqual(order2.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order2.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
 
     def test_fast_payment_validation_from_product_screen_with_automatic_receipt_printing(self):
         pos_printer = self.env['pos.printer'].create({
@@ -1260,22 +1233,22 @@ class TestUi(PosHttpCommon):
             '1.0.1.0',
             "The copied printer should preserve the original printer IP address.",
         )
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'use_fast_payment': True,
-            'fast_payment_method_ids': [(6, 0, self.bank_payment_method.ids)],
+            'fast_payment_method_ids': [(6, 0, self.bank_pm.ids)],
             'iface_print_auto': True,
             'receipt_printer_ids': [Command.set(pos_printer.ids)],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_fast_payment_validation_from_product_screen_with_automatic_receipt_printing')
-        order1 = self.main_pos_config.current_session_id.order_ids[0]
-        order2 = self.main_pos_config.current_session_id.order_ids[1]
+        order1 = self.pos_config_usd.current_session_id.order_ids[0]
+        order2 = self.pos_config_usd.current_session_id.order_ids[1]
         self.assertEqual(order1.state, 'paid', "The order should be paid after the fast payment validation")
         self.assertEqual(len(order1.payment_ids), 1, "There should be one payment line used for the fast payment")
-        self.assertEqual(order1.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order1.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
         self.assertEqual(order2.state, 'paid', "The order should be paid")
         self.assertEqual(len(order2.payment_ids), 1, "There should be one payment line")
-        self.assertEqual(order2.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order2.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
 
     def test_consistent_refund_process_between_frontend_and_backend(self):
         """
@@ -1287,18 +1260,18 @@ class TestUi(PosHttpCommon):
             {'name': 'Test Pricelist'},
             {'name': 'Percentage Pricelist'},
         ])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'available_pricelist_ids': [Command.set(pricelists.ids)],
             'pricelist_id': pricelists[0].id,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         # Run the POS tour simulating a partial refund
         self.start_pos_tour('test_consistent_refund_process_between_frontend_and_backend')
 
         # Fetch orders created in the current POS session
         orders = self.env['pos.order'].search([
-            ('session_id', '=', self.main_pos_config.current_session_id.id),
+            ('session_id', '=', self.pos_config_usd.current_session_id.id),
         ])
         self.assertEqual(len(orders), 2, "Expected two orders: original and refund.")
         refunded = orders.filtered(lambda o: o.is_refund)
@@ -1322,7 +1295,7 @@ class TestUi(PosHttpCommon):
         }
         refund_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': backend_refund_order.amount_total,
-            'payment_method_id': self.bank_payment_method.id,
+            'payment_method_id': self.bank_pm.id,
         })
 
         # Validate and finalize the refund payment
@@ -1343,7 +1316,7 @@ class TestUi(PosHttpCommon):
         """ Test that a paid order with archived products can be loaded in the POS. """
         archived_product = self.create_pos_product('Archived Product', 10, active=False)
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.create_pos_order([[archived_product, 1, 0, {'price_unit': 10}]], pos_reference='1000-004-00002')
         self.start_pos_tour('test_paid_order_with_archived_product_loads')
 
@@ -1372,13 +1345,13 @@ class TestUi(PosHttpCommon):
         )
         variant_xl.write({'default_code': 'SHIRT-XL-ARCHIVED', 'active': False})
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_search_more_skips_archived_variant')
 
     def test_order_invoice_search(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.pos_user.group_ids = [Command.link(self.env.ref('account.group_account_invoice').id)]
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'test_order_invoice_search', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'test_order_invoice_search', login="pos_user")
 
     def test_load_pos_demo_data(self):
         """ Test that the demo data can be loaded by admin but not by user. """
@@ -1463,11 +1436,11 @@ class TestUi(PosHttpCommon):
         ptav_1_1.excluded_value_ids = [Command.link(ptav_2_1.id)]
         ptav_1_2.excluded_value_ids = [Command.link(ptav_2_2.id)]
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_cross_exclusion_attribute_values')
 
     def test_weight_product(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_weight_product')
         order = self.env['pos.order'].search([], limit=1)
         self.assertEqual(len(order.lines), 2, "There should be two order lines")
@@ -1495,10 +1468,10 @@ class TestUi(PosHttpCommon):
             self.assertEqual(sync_counter['count'], 6)
 
     def test_set_opening_note_without_cash_method(self):
-        cash_method = self.main_pos_config.payment_method_ids.filtered(lambda pm: pm.type == 'cash')
-        self.main_pos_config.payment_method_ids -= cash_method
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        current_session = self.main_pos_config.current_session_id
+        cash_method = self.pos_config_usd.payment_method_ids.filtered(lambda pm: pm.type == 'cash')
+        self.pos_config_usd.payment_method_ids -= cash_method
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        current_session = self.pos_config_usd.current_session_id
         self.start_pos_tour('test_set_opening_note_without_cash_method')
         self.assertEqual(current_session.opening_notes, 'Opening Notes')
 
@@ -1557,13 +1530,13 @@ class TestUi(PosHttpCommon):
                 'fixed_price': 20.0,
             })],
         }])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'available_pricelist_ids': [(6, 0, [pricelist_1.id, pricelist_2.id])],
             'pricelist_id': pricelist_1.id,
             'tax_regime_selection': True,
             'fiscal_position_ids': [(6, 0, [fiscal_position.id])],
         })
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_product_configurator_price', login="pos_user")
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_product_configurator_price', login="pos_user")
 
     def test_not_available_pricelist_not_set_on_order(self):
         """ Test that when the pricelist is not available, it is not set on the order """
@@ -1573,11 +1546,11 @@ class TestUi(PosHttpCommon):
             'name': 'Available Pricelist',
         }])
 
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'available_pricelist_ids': [(4, available_pricelist.id)],
             'pricelist_id': available_pricelist.id,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         partner = self.env['res.partner'].create({
             'name': 'AA Customer',
@@ -1597,11 +1570,11 @@ class TestUi(PosHttpCommon):
 
     def test_pos_open_ui_button(self):
         """ Test the Open Register button click behavior in the dashboard. """
-        self.env['pos.session'].create({'name': 'Test Session', 'config_id': self.main_pos_config.id, 'user_id': self.pos_user.id})  # Skip the tax inclusion selection if not the first session opening
+        self.env['pos.session'].create({'name': 'Test Session', 'config_id': self.pos_config_usd.id, 'user_id': self.pos_user.id})  # Skip the tax inclusion selection if not the first session opening
         self.start_tour("/odoo/point-of-sale", 'test_pos_open_ui_button', login="pos_user")
 
     def test_customer_search_prefilled_on_create(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_customer_search_prefilled_on_create')
 
     def test_dynamic_barcode_extra(self):
@@ -1646,12 +1619,12 @@ class TestUi(PosHttpCommon):
             'barcode': '1234567890',
         })
 
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         self.start_pos_tour('test_dynamic_barcode_extra', login="pos_admin")
 
     def test_saver_screen_close_overlays(self):
         """Test that active overlays (e.g., dropdown menus) are closed when the SaverScreen is triggered."""
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('SaverScreenCloseOverlaysTour')
 
     def test_default_fiscal_position_allowed(self):
@@ -1673,12 +1646,12 @@ class TestUi(PosHttpCommon):
             }
         ])
         self.partner_test_1.country_id = self.env.ref('base.us').id
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'tax_regime_selection': True,
             'default_fiscal_position_id': fp_allowed.id,
             'fiscal_position_ids': [Command.set(fp_allowed.ids)],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_default_fiscal_position_allowed', login="pos_user")
 
     def test_barcode_scan_preselect_always_variant(self):
@@ -1719,8 +1692,8 @@ class TestUi(PosHttpCommon):
         red_variant.barcode = 'VAR_RED_001'
         blue_variant.barcode = 'VAR_BLUE_001'
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_barcode_scan_preselect_always_variant', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_barcode_scan_preselect_always_variant', login="pos_user")
 
     def test_price_extra_pricelist_based_pricelist(self):
         """
@@ -1753,19 +1726,19 @@ class TestUi(PosHttpCommon):
             })],
         })
 
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'pricelist_id': pricelist_1.id,
             'available_pricelist_ids': [Command.set([pricelist_1.id, pricelist_2.id])],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_price_extra_pricelist_based_pricelist', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_price_extra_pricelist_based_pricelist', login="pos_user")
 
     def test_baseline_between_frontend_and_backend(self):
-        company = self.main_pos_config.company_id
+        company = self.pos_config_usd.company_id
         company.tax_calculation_rounding_method = 'round_globally'
 
         only_categ = self.env['pos.category'].create({'name': 'Only Category'})
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, [only_categ.id])],
         })

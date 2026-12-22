@@ -1,12 +1,12 @@
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
-class TestMollieCommon(TestPointOfSaleHttpCommon):
+class TestMollieCommon(PosHttpCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         payment_provider = cls.env["payment.provider"].create({"name": "Mollie Test", "code": "mollie", "mollie_api_key": "mockApiKey"})
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             "payment_method_ids": [
                 (0, 0, {
                     "name": "Mollie",
@@ -19,10 +19,10 @@ class TestMollieCommon(TestPointOfSaleHttpCommon):
                 }),
             ],
         })
-        cls.mollie_payment_method = cls.main_pos_config.payment_method_ids.filtered(lambda pm: pm.payment_provider == "mollie")
+        cls.mollie_payment_method = cls.pos_config_usd.payment_method_ids.filtered(lambda pm: pm.payment_provider == "mollie")
 
-        cls.main_pos_config.with_user(cls.pos_user).open_ui()
-        cls.pos_session = cls.main_pos_config.current_session_id
+        cls.pos_config_usd.with_user(cls.pos_user).open_ui()
+        cls.pos_session = cls.pos_config_usd.current_session_id
         cls.mollie_payment_method = cls.mollie_payment_method.with_user(cls.pos_user)
 
     def _mollie_payment(self, status="open", **metadata):

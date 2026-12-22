@@ -789,9 +789,9 @@ registry.category("web_tour.tours").add("test_combo_synchronisation", {
             Dialog.confirm("Open Register"),
             FloorScreen.clickTable("5"),
             ProductScreen.clickDisplayedProduct("Office Combo"),
-            combo.select("Combo Product 2"),
-            combo.select("Combo Product 4"),
-            combo.select("Combo Product 6"),
+            combo.select("Small Shelf"),
+            combo.select("Wall Shelf Unit"),
+            combo.select("Letter Tray"),
             Dialog.confirm(),
             Chrome.clickPlanButton(),
             FloorScreen.clickTable("5"),
@@ -806,7 +806,7 @@ registry.category("web_tour.tours").add("test_combo_synchronisation", {
             },
             ProductScreen.clickDisplayedProduct("Coca-Cola"), // fake product to prevent course from being cleaned up
             ProductScreen.addCourse(),
-            ProductScreen.clickOrderline("Combo Product 2"),
+            ProductScreen.clickOrderline("Small Shelf"),
             ProductScreen.transferCourseTo("Course 2"),
             {
                 content: "Check if entire combo is transfered to course 2",

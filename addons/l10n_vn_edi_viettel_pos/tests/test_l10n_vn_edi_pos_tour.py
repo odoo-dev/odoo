@@ -2,13 +2,13 @@
 
 from unittest.mock import patch
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.l10n_vn_edi_viettel.tests.test_edi import TestVNEDI
 from odoo.tests import tagged
 
 
 @tagged("post_install_l10n", "post_install", "-at_install")
-class TestVNEDIPOSTour(TestVNEDI, TestPointOfSaleHttpCommon):
+class TestVNEDIPOSTour(TestVNEDI, PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -44,7 +44,7 @@ class TestVNEDIPOSTour(TestVNEDI, TestPointOfSaleHttpCommon):
         return {}, None
 
     def test_l10n_vn_edi_pos_config_error_tour(self):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "l10n_vn_auto_send_to_sinvoice": True,
             "l10n_vn_pos_symbol": False,
         })
@@ -58,7 +58,7 @@ class TestVNEDIPOSTour(TestVNEDI, TestPointOfSaleHttpCommon):
 
     def test_l10n_vn_edi_pos_refund_reason_tour(self):
         self.company.l10n_vn_pos_default_symbol = self.symbol
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "l10n_vn_auto_send_to_sinvoice": True,
             "l10n_vn_pos_symbol": self.symbol.id,
             "use_download_invoice": True,

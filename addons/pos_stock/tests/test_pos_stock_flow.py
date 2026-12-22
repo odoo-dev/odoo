@@ -20,48 +20,11 @@ class TestPosStockFlow(CommonPosStockTest):
             to One2many (also for a mixed use case), check the quantity, the
             locations and return picking logic
         """
-        order_1, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_jcb.id,
-                'pricelist_id': self.partner_jcb.property_product_pricelist.id,
-            },
-            'line_data': [
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.credit_payment_method.id, 'amount': 30},
-            ],
-        })
-        order_2, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_lowe.id,
-                'pricelist_id': self.partner_lowe.property_product_pricelist.id,
-            },
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id},
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.credit_payment_method.id, 'amount': 30},
-            ],
-        })
-        order_3, order_refund_3 = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_vlst.id,
-                'pricelist_id': self.partner_vlst.property_product_pricelist.id,
-            },
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id},
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 30},
-            ],
-            'refund_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': -30},
-            ],
-        })
+        lines = [(self.twenty_dollars_with_15_incl.product_variant_id, 1), (self.ten_dollars_with_10_incl.product_variant_id, 1)]
+        order_1 = self.create_pos_order(lines, [(self.credit_pm, 30)], self.partner_jcb)
+        order_2 = self.create_pos_order(lines[::-1], [(self.credit_pm, 30)], self.partner_lowe)
+        order_3 = self.create_pos_order(lines[::-1], [(self.cash_pm, 30)], self.partner_vlst)
+        order_refund_3 = self.refund_pos_order(order_3, self.cash_pm, -30)
 
         self.assertEqual(order_1.state, 'paid', 'Order should be in paid state.')
         self.assertEqual(order_1.picking_ids[0].state, 'done')
@@ -111,19 +74,10 @@ class TestPosStockFlow(CommonPosStockTest):
         self.assertEqual(quantity_2[0], 2)
         self.pos_config_usd.open_ui()
         self.pos_config_usd.current_session_id.update_stock_at_closing = False
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_manv.id,
-                'pricelist_id': self.partner_manv.property_product_pricelist.id,
-            },
-            'line_data': [
-                {'product_id': self.ten_dollars_with_10_incl.product_variant_id.id},
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 30},
-            ],
-        })
+        order = self.create_pos_order([
+            (self.ten_dollars_with_10_incl.product_variant_id, 1),
+            (self.twenty_dollars_with_15_incl.product_variant_id, 1),
+        ], [(self.cash_pm, 30)], self.partner_manv)
 
         self.assertEqual(order.state, 'paid')
         tracked_line = self.env['stock.move.line'].search(
@@ -221,26 +175,10 @@ class TestPosStockFlow(CommonPosStockTest):
 
         self.pos_config_usd.open_ui()
         self.pos_config_usd.current_session_id.update_stock_at_closing = False
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'shipping_date': fields.Date.today(),
-                'partner_id': self.partner_mobt.id,
-                'pricelist_id': self.partner_mobt.property_product_pricelist.id,
-            },
-            'line_data': [
-                {
-                    'product_id': self.ten_dollars_with_10_incl.product_variant_id.id,
-                    'pack_lot_ids': [[0, 0, {'lot_name': '80085'}]],
-                },
-                {
-                    'product_id': self.twenty_dollars_with_10_incl.product_variant_id.id,
-                    'pack_lot_ids': [[0, 0, {'lot_name': '80085'}]],
-                },
-            ],
-            'payment_data': [
-                {'payment_method_id': self.bank_payment_method.id, 'amount': 30},
-            ],
-        })
+        order = self.create_pos_order([
+            (self.ten_dollars_with_10_incl.product_variant_id, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': '80085'})]}),
+            (self.twenty_dollars_with_10_incl.product_variant_id, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': '80085'})]}),
+        ], [(self.bank_pm, 30)], self.partner_mobt, shipping_date=fields.Date.today())
         picking_mls_no_stock = order.picking_ids.move_line_ids.filtered(
             lambda l: l.product_id.id == self.ten_dollars_with_10_incl.product_variant_id.id)
         picking_mls_stock = order.picking_ids.move_line_ids.filtered(
@@ -256,14 +194,7 @@ class TestPosStockFlow(CommonPosStockTest):
         """
         self.env.company.anglo_saxon_accounting = True
         self.env.company.point_of_sale_update_stock_quantities = 'closing'
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.bank_payment_method.id, 'amount': 20.0},
-            ],
-        })
+        order = self.create_pos_order([(self.twenty_dollars_with_15_incl.product_variant_id, 1)], [(self.bank_pm, 20.0)])
         self.pos_config_usd.current_session_id.close_session_from_ui()
         with freeze_time('2020-01-03'):
             order.partner_id = self.partner_stva.id
@@ -288,21 +219,9 @@ class TestPosStockFlow(CommonPosStockTest):
             1, lot_id=lot1, owner_id=self.partner_adgu)
 
         # create pos order with the two SN created before
-        self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_adgu.id,
-                'pricelist_id': self.pos_config_usd.pricelist_id.id,
-            },
-            'line_data': [
-                {
-                    'product_id': self.ten_dollars_with_10_incl.product_variant_id.id,
-                    'pack_lot_ids': [[0, 0, {'lot_name': lot1.name}]],
-                },
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 10},
-            ],
-        })
+        self.create_pos_order([
+            (self.ten_dollars_with_10_incl.product_variant_id, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': lot1.name})]}),
+        ], [(self.cash_pm, 10)], self.partner_adgu)
         current_session = self.pos_config_usd.current_session_id
         current_session.close_session_from_ui()
         self.assertEqual(current_session.picking_ids.move_line_ids.owner_id.id, self.partner_adgu.id)
@@ -336,20 +255,10 @@ class TestPosStockFlow(CommonPosStockTest):
             'property_account_expense_id': self.account2.id,
             'property_account_income_id': self.account2.id,
         })
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'pricelist_id': self.pos_config_usd.pricelist_id.id,
-                'partner_id': self.partner_adgu.id,
-                'shipping_date': fields.Date.today(),
-            },
-            'line_data': [
-                {'product_id': self.ten_dollars_with_15_incl.product_variant_id.id},
-                {'product_id': self.twenty_dollars_with_15_incl.product_variant_id.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 30},
-            ],
-        })
+        order = self.create_pos_order([
+            (self.ten_dollars_with_15_incl.product_variant_id, 1),
+            (self.twenty_dollars_with_15_incl.product_variant_id, 1),
+        ], [(self.cash_pm, 30)], self.partner_adgu, shipping_date=fields.Date.today())
 
         self.pos_config_usd.current_session_id.close_session_from_ui()
         order.picking_ids._action_done()
@@ -388,25 +297,11 @@ class TestPosStockFlow(CommonPosStockTest):
         stock_quant_2.action_apply_inventory()
         self.assertEqual(stock_quant_1.quantity, 5)
         self.assertEqual(stock_quant_2.quantity, 5)
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_adgu.id,
-                'pricelist_id': self.pos_config_usd.pricelist_id.id,
-            },
-            'line_data': [{
-                    'product_id': self.ten_dollars_with_10_incl.product_variant_id.id,
-                    'pack_lot_ids': [[0, 0, {'lot_name': '1001'}]],
-                    'qty': 1,
-                }, {
-                    'product_id': self.ten_dollars_with_10_incl.product_variant_id.id,
-                    'pack_lot_ids': [[0, 0, {'lot_name': '1002'}]],
-                    'qty': 2,
-                },
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 30},
-            ],
-        })
+        product = self.ten_dollars_with_10_incl.product_variant_id
+        order = self.create_pos_order([
+            (product, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': '1001'})]}),
+            (product, 2, 0, {'pack_lot_ids': [Command.create({'lot_name': '1002'})]}),
+        ], [(self.cash_pm, 30)], self.partner_adgu)
         self.pos_config_usd.current_session_id.close_session_from_ui()
         self.assertEqual(order.state, 'done')
 
@@ -420,15 +315,9 @@ class TestPosStockFlow(CommonPosStockTest):
             'is_storable': True,
         })
 
-        order, _ = self.create_backend_pos_order({
-            'line_data': [{
-                'product_id': self.ten_dollars_with_10_incl.product_variant_id.id,
-                'pack_lot_ids': [[0, 0, {'lot_name': '1001'}]],
-            }],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 10},
-            ],
-        })
+        order = self.create_pos_order([
+            (self.ten_dollars_with_10_incl.product_variant_id, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': '1001'})]}),
+        ], [(self.cash_pm, 10)])
 
         self.pos_config_usd.current_session_id.close_session_from_ui()
         order_lot_id = order.picking_ids.move_line_ids.lot_id
@@ -459,20 +348,12 @@ class TestPosStockFlow(CommonPosStockTest):
             'is_storable': True,
         })
 
-        order_data = {
-            'line_data': [{
-                'product_id': product.id,
-                'pack_lot_ids': [Command.create({'lot_name': '10156'})],
-            }],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': 10},
-            ],
-        }
-        order1, _ = self.create_backend_pos_order(order_data)
+        lines = [(product, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': '10156'})]})]
+        order1 = self.create_pos_order(lines, [(self.cash_pm, 10)])
         lot = order1.picking_ids.move_line_ids.lot_id
         self.assertEqual(lot.name, '10156')
 
-        order2, _ = self.create_backend_pos_order(order_data)
+        order2 = self.create_pos_order(lines, [(self.cash_pm, 10)])
         self.pos_config_usd.current_session_id.close_session_from_ui()
 
         self.assertEqual(order2.state, 'done')
@@ -502,18 +383,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'product_max_qty': 1.0,
         })
 
-        self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_stva.id,
-                'pricelist_id': self.pos_config_usd.pricelist_id.id,
-            },
-            'line_data': [
-                {'product_id': product.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.bank_payment_method.id, 'amount': 10},
-            ],
-        })
+        self.create_pos_order([(product, 1)], [(self.bank_pm, 10)], self.partner_stva)
         self.pos_config_usd.current_session_id.close_session_from_ui()
         purchase_order = self.env['purchase.order'].search([], limit=1)
         self.assertEqual(purchase_order.order_line.product_qty, 1)
@@ -573,7 +443,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [(0, 0, {
                 'amount': 40,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id
+                'payment_method_id': self.cash_pm.id
             })],
             'amount_paid': 40.0,
             'amount_total': 40.0,
@@ -623,7 +493,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [[0, 0, {
                 'amount': -40,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id
+                'payment_method_id': self.cash_pm.id
             }]],
             'is_refund': True,
         }]
@@ -670,7 +540,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [(0, 0, {
                 'amount': 30,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id,
+                'payment_method_id': self.cash_pm.id,
             })],
             'amount_paid': 30.0,
             'amount_total': 30.0,
@@ -743,7 +613,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [Command.create({
                 'amount': 20,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id,
+                'payment_method_id': self.cash_pm.id,
             })],
             'amount_paid': 20.0,
             'amount_total': 20.0,
@@ -776,10 +646,7 @@ class TestPosStockFlow(CommonPosStockTest):
         self.env['stock.quant']._update_available_quantity(
             product, self.company_data['default_warehouse'].lot_stock_id, 1)
 
-        order, _ = self.create_backend_pos_order({
-            'line_data': [{'product_id': product.id}],
-            'payment_data': [{'payment_method_id': self.cash_payment_method.id}],
-        })
+        order = self.create_pos_order([(product, 1)], payment_method=self.cash_pm)
         out_move = order.picking_ids.move_ids
         self.assertTrue(out_move._get_valued_qty(), "The move should have a real delivered quantity")
         self.env['product.value'].create({'move_id': out_move.id, 'value': 0})
@@ -826,7 +693,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'default_location_src_id': self.warehouse.lot_stock_id.id,
         })
 
-        self.pos_config = self.env['pos.config'].create({
+        pos_config = self.env['pos.config'].create({
             'name': 'Test POS Config',
             'picking_type_id': picking_type.id,
         })
@@ -854,7 +721,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'quantity': 20.0,
         }])
 
-        result = self.env['pos.order.line'].get_existing_lots(self.env.company.id, self.pos_config.id, self.product.id)
+        result = self.env['pos.order.line'].get_existing_lots(self.env.company.id, pos_config.id, self.product.id)
 
         self.assertEqual(len(result), 1, "Should return exactly one lot")
         self.assertEqual(result[0]['name'], 'TEST_LOT')
@@ -904,7 +771,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order.amount_total,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(**payment_context).check()
         self.assertAlmostEqual(order.amount_total, order.amount_paid, msg='Order should be fully paid.')
@@ -916,7 +783,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": refund.ids, "active_id": refund.id}
         refund_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': refund.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
 
         # I click on the validate button to register the payment.
@@ -945,19 +812,12 @@ class TestPosStockFlow(CommonPosStockTest):
         }]
         self.env['stock.quant']._update_available_quantity(product, self.stock_location, 1, lot_id=lot)
 
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_adgu.id,
-                'to_invoice': True,
-            },
-            'line_data': [{
-                'product_id': product.id,
-                'pack_lot_ids': [Command.create({'lot_name': lot.name})],
-            }],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': product.lst_price},
-            ],
-        })
+        order = self.create_pos_order(
+            [(product, 1, 0, {'pack_lot_ids': [Command.create({'lot_name': lot.name})]})],
+            [(self.cash_pm, product.lst_price)],
+            self.partner_adgu,
+            to_invoice=True,
+        )
 
         lot_values = order.account_move._get_invoiced_lot_values()
 
@@ -1062,22 +922,11 @@ class TestPosStockFlow(CommonPosStockTest):
             'categ_id': self.real_time_categ.id,
         })
 
-        order_data = {
-            'line_data': [
-                {'product_id': tracked_product.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.bank_payment_method.id, 'amount': 115},
-            ],
-            'refund_data': [
-                {'payment_method_id': self.cash_payment_method.id, 'amount': -115},
-            ]
-        }
-
         self.pos_config_usd.open_ui()
         current_session = self.pos_config_usd.current_session_id
 
-        order_no_invoice, refund_order_no_invoice = self.create_backend_pos_order({**order_data, 'to_invoice': False, 'partner_id': False})
+        order_no_invoice = self.create_pos_order([(tracked_product, 1)], [(self.bank_pm, 115)])
+        refund_order_no_invoice = self.refund_pos_order(order_no_invoice, self.cash_pm, -115)
         current_session.close_session_from_ui()
         self.assertEqual(current_session.state, 'closed')
         order_no_invoice.partner_id = self.partner
@@ -1182,7 +1031,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [(0, 0, {
                 'amount': 40.0,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id
+                'payment_method_id': self.cash_pm.id
             })],
             "amount_paid": 40.0,
             "amount_total": 40.0,
@@ -1277,7 +1126,7 @@ class TestPosStockFlow(CommonPosStockTest):
             'payment_ids': [Command.create({
                 'amount': 10,
                 'name': fields.Datetime.now(),
-                'payment_method_id': self.cash_payment_method.id
+                'payment_method_id': self.cash_pm.id
             })],
             'amount_paid': 10.0,
             'amount_total': 10.0,
@@ -1352,7 +1201,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(payment_context).create({
             'amount': 20.0,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(payment_context).check()
         current_session.close_session_from_ui()
@@ -1364,7 +1213,7 @@ class TestPosStockFlow(CommonPosStockTest):
     def test_refund_ship_later_cancels_picking(self):
         self.pos_config_usd.write({
             'ship_later': True,
-            'payment_method_ids': [(6, 0, self.cash_payment_method.ids)],
+            'payment_method_ids': [(6, 0, self.cash_pm.ids)],
         })
         self.pos_config_usd.open_ui()
         current_session = self.pos_config_usd.current_session_id
@@ -1393,7 +1242,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(payment_context).create({
             'amount': 20.0,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(payment_context).check()
         self.assertEqual(order.state, 'paid')
@@ -1404,7 +1253,7 @@ class TestPosStockFlow(CommonPosStockTest):
         refund_order = self.env['pos.order'].browse(refund_action['res_id'])
         payment_context = {"active_ids": [refund_order.id], "active_id": refund_order.id}
         make_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
             'amount': -20,
         })
         make_payment.check()
@@ -1429,7 +1278,7 @@ class TestPosStockFlow(CommonPosStockTest):
             self.env['stock.quant']._update_available_quantity(product, stock_location, quantity)
         self.pos_config_usd.write({
             'ship_later': True,
-            'payment_method_ids': [(6, 0, self.cash_payment_method.ids)],
+            'payment_method_ids': [(6, 0, self.cash_pm.ids)],
         })
         self.pos_config_usd.open_ui()
         current_session = self.pos_config_usd.current_session_id
@@ -1479,7 +1328,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(payment_context).create({
             'amount': 140.0,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(payment_context).check()
         self.assertEqual(order.state, 'paid')
@@ -1509,7 +1358,7 @@ class TestPosStockFlow(CommonPosStockTest):
         # product1: -2 * $10 = -$20, product2: -1 * $20 = -$20 → total refund = -$40
         payment_context = {"active_ids": [refund_order.id], "active_id": refund_order.id}
         make_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
             'amount': -(20 + 20),
         })
         make_payment.check()
@@ -1552,7 +1401,7 @@ class TestPosStockFlow(CommonPosStockTest):
         product3 = self.twenty_dollars_with_5_incl.product_variant_id
         self.pos_config_usd.write({
             'ship_later': True,
-            'payment_method_ids': [(6, 0, self.cash_payment_method.ids)],
+            'payment_method_ids': [(6, 0, self.cash_pm.ids)],
         })
         self.pos_config_usd.open_ui()
         current_session = self.pos_config_usd.current_session_id
@@ -1602,7 +1451,7 @@ class TestPosStockFlow(CommonPosStockTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(payment_context).create({
             'amount': 70.0,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(payment_context).check()
         self.assertEqual(order.state, 'paid')
@@ -1622,7 +1471,7 @@ class TestPosStockFlow(CommonPosStockTest):
         # 1x A refund = -$10, 1x B refund = -$20 → total = -$30
         payment_context = {"active_ids": [refund_order.id], "active_id": refund_order.id}
         make_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
             'amount': -(10 + 20),
         })
         make_payment.check()

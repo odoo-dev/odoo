@@ -30,7 +30,7 @@ class TestUiSEPA(TestPosQrCommon):
             'qr_code_method': "sct_qr",
             'type': 'bank',
         })
-        cls.main_pos_config.write({
+        cls.qr_pos_config.write({
             'payment_method_ids': [(4, qr_payment.id)]
         })
 
@@ -46,9 +46,9 @@ class TestUiSEPA(TestPosQrCommon):
             'account_number': 'SA4420000001234567891234',
             'allow_out_payment': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
 
     def test_02_pos_order_with_sepa_qr_payment(self):
         """ Test Point of Sale QR Payment flow with SEPA
@@ -60,9 +60,9 @@ class TestUiSEPA(TestPosQrCommon):
             'account_number': 'BE15001559627230',
             'allow_out_payment': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
@@ -97,7 +97,7 @@ class TestUiCH(TestPosQrCommon):
             'qr_code_method': "ch_qr",
             'type': 'bank',
         })
-        cls.main_pos_config.write({
+        cls.qr_pos_config.write({
             'payment_method_ids': [(4, qr_payment.id)]
         })
 
@@ -114,17 +114,17 @@ class TestUiCH(TestPosQrCommon):
         """ Test Point of Sale QR Payment flow with Swiss QR.
             In this test the QR payment will fail as we are not selecting a swiss customer
         """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
 
     def test_02_pos_order_with_swiss_qr_payment(self):
         """ Test Point of Sale QR Payment flow with Swiss QR
             We have to select a customer based in Switzerland or Lichtestein to use this payment method
         """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPaymentSwiss', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPaymentSwiss', login="pos_user")
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
@@ -160,7 +160,7 @@ class TestUiHK(TestPosQrCommon):
             'qr_code_method': "emv_qr",
             'type': 'bank',
         })
-        cls.main_pos_config.write({
+        cls.qr_pos_config.write({
             'payment_method_ids': [(4, qr_payment.id)]
         })
 
@@ -169,9 +169,9 @@ class TestUiHK(TestPosQrCommon):
         """ Test Point of Sale QR Payment flow with FPS.
             In this test the QR payment method is missing the required fields and will display an error message.
         """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
 
     def test_02_pos_order_with_emv_qr_payment(self):
         """ Test Point of Sale QR Payment flow with FPS.
@@ -186,9 +186,9 @@ class TestUiHK(TestPosQrCommon):
             'include_reference': True,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")
 
     def test_03_pos_emv_qr_payment_value(self):
         """ The QR-code image is drawn by the POS client, so the server has to
@@ -202,7 +202,7 @@ class TestUiHK(TestPosQrCommon):
             'proxy_value': '+852-67891234',
             'include_reference': True,
         })
-        qr_payment = self.main_pos_config.payment_method_ids.filtered(lambda pm: pm.payment_method_type == 'bank_qr_code')
+        qr_payment = self.qr_pos_config.payment_method_ids.filtered(lambda pm: pm.payment_method_type == 'bank_qr_code')
 
         self.assertEqual(
             qr_payment.get_qr_code_value(4.8, 'Order 00042', '', self.company.currency_id.id, False),
@@ -239,7 +239,7 @@ class TestUIBR(TestPosQrCommon):
             'qr_code_method': "emv_qr",
             'type': 'bank',
         })
-        cls.main_pos_config.write({
+        cls.qr_pos_config.write({
             'payment_method_ids': [(4, qr_payment.id)]
         })
 
@@ -248,9 +248,9 @@ class TestUIBR(TestPosQrCommon):
         """ Test Point of Sale QR Payment flow with PIX.
             In this test the QR payment method is missing the required fields and will display an error message.
         """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPaymentFailure', login="pos_user")
 
     def test_02_pos_order_with_pix_qr_payment(self):
         """ Test Point of Sale QR Payment flow with PIX
@@ -265,6 +265,6 @@ class TestUIBR(TestPosQrCommon):
             "include_reference": True,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.qr_pos_config.with_user(self.pos_user).open_ui()
 
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")
+        self.start_tour("/pos/ui/%d" % self.qr_pos_config.id, 'PaymentScreenWithQRPayment', login="pos_user")

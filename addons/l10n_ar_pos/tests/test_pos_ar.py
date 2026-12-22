@@ -46,7 +46,7 @@ class TestPosAR(AccountTestInvoicingHttpCommon, TestArCommon):
             'company_id': cls.company.id,
         })
 
-        cls.main_pos_config = cls.env['pos.config'].sudo().create({
+        cls.ar_pos_config = cls.env['pos.config'].sudo().create({
             'name': 'Shop',
             'module_pos_restaurant': False,
             'payment_method_ids': [(4, cls.bank_pm.id), (4, cls.cash_pm.id)],
@@ -55,5 +55,5 @@ class TestPosAR(AccountTestInvoicingHttpCommon, TestArCommon):
     def test_basic_flow_ar(self):
         self.product_a.available_in_pos = True
         self.product_a.name = "A test product"
-        self.main_pos_config.open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'PosARBaseFlow', login="pos_user")
+        self.ar_pos_config.open_ui()
+        self.start_tour(f"/pos/ui/{self.ar_pos_config.id}", 'PosARBaseFlow', login="pos_user")

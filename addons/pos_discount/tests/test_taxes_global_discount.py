@@ -1,6 +1,6 @@
 from odoo import Command
 from odoo.addons.account.tests.test_taxes_global_discount import TestTaxesGlobalDiscount
-from odoo.addons.point_of_sale.tests.test_frontend import TestTaxCommonPOS
+from odoo.addons.point_of_sale.tests.common import TestTaxCommonPOS
 from odoo.tests import tagged
 
 
@@ -12,9 +12,9 @@ class TestTaxesGlobalDiscountPOS(TestTaxCommonPOS, TestTaxesGlobalDiscount):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.iface_discount = True
-        cls.main_pos_config.module_pos_discount = True
-        cls.main_pos_config.discount_product_id = cls.env['product.product'].create({
+        cls.pos_config_usd.iface_discount = True
+        cls.pos_config_usd.module_pos_discount = True
+        cls.pos_config_usd.discount_product_id = cls.env['product.product'].create({
             'name': 'discount',
             'available_in_pos': True,
             'pos_categ_ids': [Command.set(cls.pos_desk_misc_test.ids)],
@@ -108,14 +108,14 @@ class TestTaxesGlobalDiscountPOS(TestTaxCommonPOS, TestTaxesGlobalDiscount):
 
     def test_pos_global_discount_sell_and_refund(self):
         self.desk_pad.standard_price = 1.0
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('test_pos_global_discount_sell_and_refund')
-        orders = self.main_pos_config.current_session_id.order_ids
+        orders = self.pos_config_usd.current_session_id.order_ids
         self.assertEqual(len(orders), 2)
         refund_order = orders[0]
         self.assertAlmostEqual(refund_order.amount_total, -2.85)
         self.assertEqual(len(refund_order.lines), 2)
-        self.assertEqual(refund_order.lines[1].product_id.id, self.main_pos_config.discount_product_id.id)
+        self.assertEqual(refund_order.lines[1].product_id.id, self.pos_config_usd.discount_product_id.id)
         self.assertAlmostEqual(refund_order.lines[1].price_subtotal_incl, -0.15)
         self.assertAlmostEqual(refund_order.lines[0].margin, -2.0)
         self.assertAlmostEqual(refund_order.lines[0].margin_percent, 0.6667)
@@ -124,7 +124,7 @@ class TestTaxesGlobalDiscountPOS(TestTaxCommonPOS, TestTaxesGlobalDiscount):
         pos_order = orders[1]
         self.assertAlmostEqual(pos_order.amount_total, 2.85)
         self.assertEqual(len(pos_order.lines), 2)
-        self.assertEqual(pos_order.lines[1].product_id.id, self.main_pos_config.discount_product_id.id)
+        self.assertEqual(pos_order.lines[1].product_id.id, self.pos_config_usd.discount_product_id.id)
         self.assertAlmostEqual(pos_order.lines[1].price_subtotal_incl, -0.15)
         self.assertAlmostEqual(pos_order.lines[0].margin, 2.0)
         self.assertAlmostEqual(pos_order.lines[0].margin_percent, 0.6667)
@@ -132,5 +132,5 @@ class TestTaxesGlobalDiscountPOS(TestTaxCommonPOS, TestTaxesGlobalDiscount):
         self.assertAlmostEqual(pos_order.margin_percent, 0.6491)
 
     def test_pos_global_discount_line_display(self):
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('test_pos_global_discount_line_display')

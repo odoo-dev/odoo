@@ -210,7 +210,7 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
                 },
             ],
         }
-        cash_pm = self.main_pos_config.payment_method_ids.filtered(lambda pm: pm.l10n_jo_edi_pos_is_cash)[0]
+        cash_pm = self.pos_config_usd.payment_method_ids.filtered(lambda pm: pm.l10n_jo_edi_pos_is_cash)[0]
         order = self._l10n_jo_create_order(order_vals, [(cash_pm, 132)], default_payment=False)
 
         expected_file = self._read_xml_test_file('type_7')
@@ -392,7 +392,7 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
             'code': 'MOD',
             'sequence': 10,
         })
-        cash_pm1, bank_pm1, bank_pm2 = self.env['pos.payment.method'].create([
+        cash_pm_1, bank_pm_1, bank_pm_2 = self.env['pos.payment.method'].create([
             {
                 'name': 'Cash 1',
                 'type': 'cash',
@@ -410,21 +410,21 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
                 'l10n_jo_edi_pos_is_cash': False,
             },
         ])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'payment_method_ids': [
                 Command.clear(),
-                Command.link(cash_pm1.id),
-                Command.link(bank_pm1.id),
-                Command.link(bank_pm2.id),
+                Command.link(cash_pm_1.id),
+                Command.link(bank_pm_1.id),
+                Command.link(bank_pm_2.id),
             ],
         })
         for (payments, expected_type) in [
-            ([(cash_pm1, 100)], '011'),
-            ([(bank_pm1, 100)], '021'),
-            ([(cash_pm1, 50), (bank_pm1, 50)], False),
+            ([(cash_pm_1, 100)], '011'),
+            ([(bank_pm_1, 100)], '021'),
+            ([(cash_pm_1, 50), (bank_pm_1, 50)], False),
             ([], False),
-            ([(cash_pm1, 50), (cash_pm1, 50)], '011'),
-            ([(bank_pm1, 50), (bank_pm2, 50)], '021'),
+            ([(cash_pm_1, 50), (cash_pm_1, 50)], '011'),
+            ([(bank_pm_1, 50), (bank_pm_2, 50)], '021'),
         ]:
             order_vals = {
                 'name': 'EIN/998833/0',
@@ -467,7 +467,7 @@ class TestJoEdiPosTypes(JoEdiPosCommon):
                 'l10n_jo_edi_pos_is_cash': False,
             },
         ])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'payment_method_ids': [
                 Command.clear(),
                 Command.link(cash_pm.id),

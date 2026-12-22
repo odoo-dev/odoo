@@ -3,18 +3,18 @@
 from odoo import Command
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from unittest.mock import patch
 from freezegun import freeze_time
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class TestPosQris(TestPointOfSaleHttpCommon):
+class TestPosQris(PosHttpCommon):
     """ Testing QRIS payment via PoS """
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
-    @TestPointOfSaleHttpCommon.setup_chart_template('id')
+    @PosHttpCommon.setup_chart_template('id')
     def setUpClass(cls):
         super().setUpClass()
         cls.company_data['company'].display_qr_code = True
@@ -64,7 +64,7 @@ class TestPosQris(TestPointOfSaleHttpCommon):
             'qr_code_method': 'id_qr'
         })
 
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             # Make sure there is one extra payment method for the tour tests to work.
             # Because if the tour only use the qr payment method, the total amount won't be displayed,
             # causing the tour test to fail.
@@ -91,10 +91,10 @@ class TestPosQris(TestPointOfSaleHttpCommon):
     def test_qris_link_with_pos_order(self):
         """ Test whether it's possible to link QRIS transaction with a pos.order record through
         UUID field instead of id """
-        self.main_pos_config.with_user(self.qris_pos_user).open_ui()
+        self.pos_config_usd.with_user(self.qris_pos_user).open_ui()
         pos_order = self.env['pos.order'].with_user(self.qris_pos_user).create({
             'company_id': self.env.company.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': self.partner_a.id,
             'access_token': '1234567890',
             'uuid': '1234512345',
@@ -167,9 +167,9 @@ class TestPosQris(TestPointOfSaleHttpCommon):
                     }
                 }
 
-        self.main_pos_config.with_user(self.qris_pos_user).open_ui()
+        self.pos_config_usd.with_user(self.qris_pos_user).open_ui()
         with patch('odoo.addons.l10n_id.models.res_bank._l10n_id_make_qris_request', side_effect=_patched_make_qris_request):
-            self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenQRISPaymentFail', login="qris_pos_user")
+            self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PaymentScreenQRISPaymentFail', login="qris_pos_user")
 
     def test_tour_qris_payment_success(self):
         """ Successful fetching status should proceed next to go to receipt screen"""
@@ -194,9 +194,9 @@ class TestPosQris(TestPointOfSaleHttpCommon):
                     },
                     "qris_api_version_code": "2206091709"
                 }
-        self.main_pos_config.with_user(self.qris_pos_user).open_ui()
+        self.pos_config_usd.with_user(self.qris_pos_user).open_ui()
         with patch('odoo.addons.l10n_id.models.res_bank._l10n_id_make_qris_request', side_effect=_patched_make_qris_request):
-            self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PaymentScreenQRISPaymentSuccess', login="qris_pos_user")
+            self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PaymentScreenQRISPaymentSuccess', login="qris_pos_user")
 
     @freeze_time("2024-02-27 04:15:00")
     def test_only_call_api_call_once(self):
@@ -223,9 +223,9 @@ class TestPosQris(TestPointOfSaleHttpCommon):
                     },
                     "qris_api_version_code": "2206091709"
                 }
-        self.main_pos_config.with_user(self.qris_pos_user).open_ui()
+        self.pos_config_usd.with_user(self.qris_pos_user).open_ui()
         with patch('odoo.addons.l10n_id.models.res_bank._l10n_id_make_qris_request', side_effect=_patched_make_qris_request) as patched:
-            self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PayementScreenQRISFetchQR', login="qris_pos_user")
+            self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PayementScreenQRISFetchQR', login="qris_pos_user")
             self.assertEqual(patched.call_count, 1)
 
     @freeze_time("2024-02-27 04:15:00")
@@ -243,8 +243,8 @@ class TestPosQris(TestPointOfSaleHttpCommon):
                         "qris_nmid": "ID1020021181745"
                     }
                 }
-        self.main_pos_config.with_user(self.qris_pos_user).open_ui()
-        self.main_pos_config.current_session_id.set_opening_control(0, 'notes')
+        self.pos_config_usd.with_user(self.qris_pos_user).open_ui()
+        self.pos_config_usd.current_session_id.set_opening_control(0, 'notes')
         with patch('odoo.addons.l10n_id.models.res_bank._l10n_id_make_qris_request', side_effect=_patched_make_qris_request) as patched:
-            self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PayementScreenQRISChangeAmount', login="qris_pos_user")
+            self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PayementScreenQRISChangeAmount', login="qris_pos_user")
             self.assertEqual(patched.call_count, 3)

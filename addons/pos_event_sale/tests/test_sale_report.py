@@ -14,7 +14,7 @@ class TestPoSEventSaleReport(TestUi):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         order_data = {
             "amount_paid": 100,
@@ -46,13 +46,13 @@ class TestPoSEventSaleReport(TestUi):
             ],
             "name": "Order 12345-123-1234",
             "partner_id": self.partner_a.id,
-            "session_id": self.main_pos_config.current_session_id.id,
+            "session_id": self.pos_config_usd.current_session_id.id,
             "sequence_number": 2,
             "payment_ids": [
                     Command.create({
                         "amount": 100,
                         "name": fields.Datetime.now(),
-                        "payment_method_id": self.bank_payment_method.id,
+                        "payment_method_id": self.bank_pm.id,
                     }),
             ],
             "uuid": "12345-123-1234",

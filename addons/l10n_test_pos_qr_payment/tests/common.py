@@ -46,7 +46,7 @@ class TestPosQrCommon(AccountTestInvoicingHttpCommon):
             'company_id': cls.company.id,
         })
 
-        cls.main_pos_config = cls.env['pos.config'].sudo().create({
+        cls.qr_pos_config = cls.env['pos.config'].sudo().create({
             'name': 'Shop',
             'module_pos_restaurant': False,
             'journal_id': cls.company_data['default_journal_sale'].id,

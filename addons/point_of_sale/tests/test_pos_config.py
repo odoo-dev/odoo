@@ -26,7 +26,6 @@ class TestPosConfig(CommonPosTest):
         super().setUpClass()
         # The settings form would otherwise disable the pricelist feature and archive the fixture pricelists.
         cls.group_user._apply_group(cls.group_product_pricelist)
-        cls.config = cls.pos_config_usd
         cls.product0 = cls.create_pos_product('Product 0', 0.0)
         cls.product1 = cls.create_pos_product('Product 1', 10.0, standard_price=5)
         cls.product2 = cls.create_pos_product('Product 2', 20.0, standard_price=10)
@@ -40,7 +39,7 @@ class TestPosConfig(CommonPosTest):
         sequence = self.env['ir.sequence'].search([('code', '=', 'pos.session')])
         sequence.prefix = '/'
         sequence.write({'number_next_actual': 1000})
-        name = self.config.name
+        name = self.pos_config_usd.name
 
         self.open_new_session(0)
         self.assertEqual(self.pos_session.name, name + '/01000')
@@ -76,7 +75,7 @@ class TestPosConfig(CommonPosTest):
         if self.env['ir.module.module']._get('website').state != 'installed':
             self.skipTest("website module is required for this test")
 
-        company_website = self.config.company_id.website_id
+        company_website = self.pos_config_usd.company_id.website_id
 
         if company_website:
             company_website.write({'domain': 'https://custom.test.domain.com'})
@@ -97,7 +96,7 @@ class TestPosConfig(CommonPosTest):
         # other available_in_pos product (demo data, combos, setUp fixtures)
         # never competes for the limited slots.
         test_categ = self.env['pos.category'].create({'name': 'Limited Loading Test Category'})
-        self.config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, test_categ.ids)],
         })
@@ -127,7 +126,7 @@ class TestPosConfig(CommonPosTest):
         # other available_in_pos product (demo data, combos, setUp fixtures)
         # never competes for the limited spots.
         test_categ = self.env['pos.category'].create({'name': 'Priority Test Category'})
-        self.config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, test_categ.ids)],
         })
@@ -177,7 +176,7 @@ class TestPosConfig(CommonPosTest):
         loaded_ids = {p['id'] for p in session.load_data({'only_records': True})['res.partner']}
         self.assertEqual(set(active_partners.ids) - loaded_ids, set())
         # Also used to load the next partners
-        limited_partner_ids = {row[0] for row in self.config.get_limited_partners_loading()}
+        limited_partner_ids = {row[0] for row in self.pos_config_usd.get_limited_partners_loading()}
         self.assertEqual(set(active_partners.ids) - limited_partner_ids, set())
 
     def test_fiscal_positions_of_loaded_partners(self):
@@ -189,7 +188,7 @@ class TestPosConfig(CommonPosTest):
             {'name': 'Without'},
         ])
         FiscalPosition = self.env['account.fiscal.position']
-        data = {'res.partner': partners, 'pos.config': self.config, 'pos.preset': self.env['pos.preset']}
+        data = {'res.partner': partners, 'pos.config': self.pos_config_usd, 'pos.preset': self.env['pos.preset']}
         with patch.object(self.registry['account.fiscal.position'], '_get_fiscal_position', autospec=True) as get_fiscal_position:
             domain = FiscalPosition._load_pos_data_domain(data)
         get_fiscal_position.assert_not_called()
@@ -279,7 +278,7 @@ class TestPosConfig(CommonPosTest):
         account_receivable are the same, an invoiced order paid in cash
         with change is correctly marked as paid.
         """
-        self.config.default_partner_id.property_account_receivable_id = self.customer.property_account_receivable_id
+        self.pos_config_usd.default_partner_id.property_account_receivable_id = self.customer.property_account_receivable_id
         self.open_new_session()
 
         order = self.create_pos_order(
@@ -467,7 +466,7 @@ class TestPosConfig(CommonPosTest):
         self.assertFalse(test_journal.active, "Journal should be archived when not linked to a POS payment method.")
 
     def test_archive_delete_special_product(self):
-        self.config.iface_tipproduct = True
+        self.pos_config_usd.iface_tipproduct = True
         special_product = self.env.ref('point_of_sale.product_product_tip')
         with self.assertRaisesRegex(UserError, "a special product in a Point of Sale configuration"):
             special_product.action_archive()
@@ -549,7 +548,7 @@ class TestPosConfig(CommonPosTest):
             'name': 'Bank without journal',
             'type': 'bank',
             'receivable_account_id': self.pos_receivable_bank.id,
-            'config_ids': [Command.link(self.config.id)],
+            'config_ids': [Command.link(self.pos_config_usd.id)],
         })
         self.open_new_session()
         self.assertTrue(bank_pm.open_session_ids)
@@ -603,46 +602,46 @@ class TestPosConfig(CommonPosTest):
             'name': 'Printer',
             'printer_ip': '127.0.0.1',
             'use_type': use_type,
-            'pos_config_ids': [Command.set(self.config.ids)],
+            'pos_config_ids': [Command.set(self.pos_config_usd.ids)],
         })
 
     def test_printer_config_link_follows_use_type(self):
         receipt_printer = self._create_printer('receipt')
-        self.assertIn(receipt_printer, self.config.receipt_printer_ids)
-        self.assertNotIn(receipt_printer, self.config.preparation_printer_ids)
-        self.assertEqual(receipt_printer.pos_config_ids, self.config)
+        self.assertIn(receipt_printer, self.pos_config_usd.receipt_printer_ids)
+        self.assertNotIn(receipt_printer, self.pos_config_usd.preparation_printer_ids)
+        self.assertEqual(receipt_printer.pos_config_ids, self.pos_config_usd)
 
         preparation_printer = self._create_printer('preparation')
-        self.assertIn(preparation_printer, self.config.preparation_printer_ids)
-        self.assertNotIn(preparation_printer, self.config.receipt_printer_ids)
-        self.assertEqual(preparation_printer.pos_config_ids, self.config)
+        self.assertIn(preparation_printer, self.pos_config_usd.preparation_printer_ids)
+        self.assertNotIn(preparation_printer, self.pos_config_usd.receipt_printer_ids)
+        self.assertEqual(preparation_printer.pos_config_ids, self.pos_config_usd)
 
         # Changing the type alone moves the link to the matching relation
         receipt_printer.use_type = 'preparation'
-        self.assertIn(receipt_printer, self.config.preparation_printer_ids)
-        self.assertNotIn(receipt_printer, self.config.receipt_printer_ids)
-        self.assertEqual(receipt_printer.pos_config_ids, self.config)
+        self.assertIn(receipt_printer, self.pos_config_usd.preparation_printer_ids)
+        self.assertNotIn(receipt_printer, self.pos_config_usd.receipt_printer_ids)
+        self.assertEqual(receipt_printer.pos_config_ids, self.pos_config_usd)
 
         preparation_printer.write({'use_type': 'receipt', 'pos_config_ids': [Command.clear()]})
-        self.assertNotIn(preparation_printer, self.config.preparation_printer_ids)
-        self.assertNotIn(preparation_printer, self.config.receipt_printer_ids)
+        self.assertNotIn(preparation_printer, self.pos_config_usd.preparation_printer_ids)
+        self.assertNotIn(preparation_printer, self.pos_config_usd.receipt_printer_ids)
         self.assertFalse(preparation_printer.pos_config_ids)
 
     def test_printer_form_type_switch_keeps_configs(self):
         printer_form = Form(self.env['pos.printer'].with_context(
             default_use_type='receipt',
-            default_pos_config_ids=self.config.ids,
+            default_pos_config_ids=self.pos_config_usd.ids,
         ))
         printer_form.name = 'Printer'
         printer_form.printer_ip = '127.0.0.1'
-        self.assertEqual(printer_form.pos_config_ids[:], self.config)
+        self.assertEqual(printer_form.pos_config_ids[:], self.pos_config_usd)
         printer_form.use_type = 'preparation'
-        self.assertEqual(printer_form.pos_config_ids[:], self.config)
+        self.assertEqual(printer_form.pos_config_ids[:], self.pos_config_usd)
         printer_form.product_categories_ids.add(self.env['pos.category'].create({'name': 'Food'}))
         printer = printer_form.save()
 
-        self.assertIn(printer, self.config.preparation_printer_ids)
-        self.assertNotIn(printer, self.config.receipt_printer_ids)
+        self.assertIn(printer, self.pos_config_usd.preparation_printer_ids)
+        self.assertNotIn(printer, self.pos_config_usd.receipt_printer_ids)
 
     def test_properly_set_pos_config_x2many_fields(self):
         """Simulate what is done from the res.config.settings view when editing x2 many fields."""

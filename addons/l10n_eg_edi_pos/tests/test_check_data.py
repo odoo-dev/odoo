@@ -35,8 +35,8 @@ class TestL10nEgEdiPosCheckData(TestL10nEgEdiPosCommon):
         """A new sale containing a negative-quantity line is rejected — negatives
         are only allowed on refund orders."""
         order = self._create_unpaid_order(lines=[
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0},
-            {'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': -1.0},
+            (self.eg_product_untaxed.product_variant_id, 1.0),
+            (self.eg_product_untaxed.product_variant_id, -1.0),
         ])
         errors = order._l10n_eg_edi_pos_check_data()
         self.assertTrue(any('Negative quantities' in e for e in errors))

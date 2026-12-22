@@ -12,13 +12,13 @@ from odoo.tools import file_open, mute_logger
 
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.addons.l10n_my_edi.tests.test_file_generation import NS_MAP
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
 CONTACT_PROXY_METHOD = 'odoo.addons.l10n_my_edi.models.account_edi_proxy_user.AccountEdiProxyClientUser._l10n_my_edi_contact_proxy'
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class TestMyInvoisPoS(TestPoSCommon, HttpCase):
+class TestMyInvoisPoS(CommonPosTest, HttpCase):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -26,7 +26,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     @AccountTestInvoicingCommon.setup_country('my')
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
 
         # Second config
         cash_journal = cls.env['account.journal'].create({
@@ -41,11 +41,12 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             'receivable_account_id': cls.pos_receivable_cash.id,
             'company_id': cls.env.company.id,
         })
-        cls.other_config = cls.config.copy()
+        cls.other_config = cls.pos_config_usd.copy()
         cls.other_config.payment_method_ids |= cash_payment
 
-        cls.product_one = cls.create_product("Product 1", cls.categ_basic, 100, tax_ids=cls.taxes['tax7'].ids)
-        cls.product_two = cls.create_product("Product 2", cls.categ_basic, 500, tax_ids=cls.taxes['tax7'].ids)
+        tax7 = cls._create_tagged_taxes()['tax7']
+        cls.product_one = cls.create_pos_product("Product 1", 100, tax7.ids, categ_id=cls.categ_basic.id)
+        cls.product_two = cls.create_pos_product("Product 2", 500, tax7.ids, categ_id=cls.categ_basic.id)
         (cls.product_one | cls.product_two).l10n_my_edi_classification_code = "022"
 
         cls.env.company.write({
@@ -125,8 +126,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -151,9 +152,9 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
-                third_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
+                third_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -177,10 +178,10 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         sequence numbers follow each other: each device numbers its own receipts. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
-                first_order.pos_reference = f'251-{self.config.id}-000001'
-                second_order.pos_reference = f'252-{self.config.id}-000002'
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
+                first_order.pos_reference = f'251-{self.pos_config_usd.id}-000001'
+                second_order.pos_reference = f'252-{self.pos_config_usd.id}-000002'
 
             self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -203,14 +204,14 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         being the only one of the two counters the server assigns itself. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
-                third_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
+                third_order = self._create_order({'lines': [(self.product_one, 1.0)]})
                 # Receipts 1 and 2 of device 1, with the first receipt of device 2 rung up in between: their
                 # `sequence_number`, counted by the config, runs 1-2-3 over the three of them.
-                first_order.pos_reference = f'251-{self.config.id}-000001'
-                second_order.pos_reference = f'252-{self.config.id}-000001'
-                third_order.pos_reference = f'251-{self.config.id}-000002'
+                first_order.pos_reference = f'251-{self.pos_config_usd.id}-000001'
+                second_order.pos_reference = f'252-{self.pos_config_usd.id}-000001'
+                third_order.pos_reference = f'251-{self.pos_config_usd.id}-000002'
 
             self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -233,10 +234,10 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         consecutive. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
-                first_order.pos_reference = f'250-{self.config.id}-000001'
-                second_order.pos_reference = f'250-{self.config.id}-000003'
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
+                first_order.pos_reference = f'250-{self.pos_config_usd.id}-000001'
+                second_order.pos_reference = f'250-{self.pos_config_usd.id}-000003'
 
             self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -258,7 +259,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             with self.with_pos_session():
                 orders = self.env['pos.order']
                 for _ in range(3):
-                    orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                    orders |= self._create_order({'lines': [(self.product_one, 1.0)]})
 
             self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -283,8 +284,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         instead of the reverse chronological order used by default for PoS orders. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -309,14 +310,14 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         next receipts: the sales would otherwise be hidden inside a total that nets them out. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             with self.with_pos_session():
-                self._create_order({'pos_order_lines_ui_args': [
-                    {'product': self.product_one, 'quantity': -1.0, 'refunded_orderline_id': first_order.lines[0].id},
+                self._create_order({'lines': [
+                    (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),
                 ]})
-                self._create_order({'pos_order_lines_ui_args': [
-                    {'product': self.product_two, 'quantity': -1.0, 'refunded_orderline_id': second_order.lines[0].id},
+                self._create_order({'lines': [
+                    (self.product_two, -1.0, 0.0, {'refunded_orderline_id': second_order.lines[0].id}),
                 ]})
             first_refund = first_order.lines.refund_orderline_ids.order_id
             second_refund = second_order.lines.refund_orderline_ids.order_id
@@ -347,18 +348,16 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         orders = self.env['pos.order']
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-            self.config = self.other_config  # Switch config
-            with self.with_pos_session():
-                orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                orders |= self._create_order({'lines': [(self.product_one, 1.0)]})
+            with self.with_pos_session(config=self.other_config):
+                orders |= self._create_order({'lines': [(self.product_two, 1.0)]})
 
         with freeze_time("2025-01-02"):
+            with self.with_pos_session(config=self.other_config):
+                orders |= self._create_order({'lines': [(self.product_one, 1.0)]})
+                orders |= self._create_order({'lines': [(self.product_two, 1.0)]})
             with self.with_pos_session():
-                orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
-            self.config = self.basic_config  # Switch config
-            with self.with_pos_session():
-                orders |= self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                orders |= self._create_order({'lines': [(self.product_two, 1.0)]})
         # Consolidate them
         wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
             'date_from': '2025-01-01',
@@ -378,9 +377,9 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create two orders split in the middle to create two lines.
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
-                third_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
+                third_order = self._create_order({'lines': [(self.product_two, 1.0)]})
 
             with patch('odoo.addons.l10n_my_edi_pos.wizard.myinvois_consolidate_invoice_wizard.MAX_LINE_COUNT_PER_INVOICE', 1):
                 # Consolidate them
@@ -399,8 +398,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         PayableAmount."""
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
 
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -427,7 +426,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         entirely and report the correct PayableAmount."""
         with freeze_time("2025-01-01"):
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
+                order = self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
 
             invoice = order.account_move
             xml_tree = etree.fromstring(invoice._get_active_myinvois_document().myinvois_file.content)
@@ -443,8 +442,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -465,10 +464,9 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     def test_send_multiple_consolidated_invoice(self):
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-            self.config = self.other_config  # Switch config
-            with self.with_pos_session():
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+            with self.with_pos_session(config=self.other_config):
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -495,7 +493,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     def test_invoice_from_pos(self):
         with freeze_time("2025-01-01"):
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
+                order = self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
             self.assertRecordValues(order.account_move._get_active_myinvois_document(), [{
                 'myinvois_submission_uid': '123456789',
                 'myinvois_external_uuid': '123458974513518',
@@ -508,8 +506,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         """ The state of the active consolidated invoice is mirrored on its PoS orders. """
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             orders = first_order | second_order
 
             # Not consolidated yet.
@@ -543,11 +541,11 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         """ Test that an order invoiced on its own takes the state of its invoice """
         with freeze_time("2025-01-01"):
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                uninvoiced_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                uninvoiced_order = self._create_order({'lines': [(self.product_one, 1.0)]})
                 invoiced_order = self._create_order({
-                    'pos_order_lines_ui_args': [(self.product_two, 1.0)],
+                    'lines': [(self.product_two, 1.0)],
                     'customer': self.invoicing_customer,
-                    'is_invoiced': True,
+                    'to_invoice': True,
                 })
 
             self.assertEqual(invoiced_order.account_move.l10n_my_edi_state, 'valid')
@@ -563,8 +561,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     def test_delete_consolidated_invoice(self):
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -597,7 +595,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     def test_nothing_to_consolidate(self):
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                self._create_order({'lines': [(self.product_one, 1.0)]})
                 wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                     'date_from': '2025-01-01',
                     'date_to': '2025-01-31',
@@ -613,15 +611,13 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         Creates and consolidate a few pos Order, then generate the consolidated invoice xml file.
         This is done in a PoS config with a currency different than the company's currency.
         """
-
-        self.config = self.usd_config
         with freeze_time("2025-01-01"):
             # Create the orders
-            with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+            with self.with_pos_session(config=self.usd_config):
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0)]})
             # Consolidate them
-            self.config.journal_id.currency_id = self.env.ref('base.USD')
+            self.usd_config.journal_id.currency_id = self.env.ref('base.USD')
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -648,8 +644,8 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0, 25)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0, 15)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0, 25)]})
+                second_order = self._create_order({'lines': [(self.product_two, 1.0, 15)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -706,7 +702,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
 
         def _make_pos_conso_invoice():
             with self.with_pos_session():
-                self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                self._create_order({'lines': [(self.product_one, 1.0)]})
             # Consolidate them
             myinvois_document_action = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -757,11 +753,11 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             'price_include_override': 'tax_included',
             'l10n_my_tax_type': '01',
         })
-        product = self.create_product("Product", self.categ_basic, 110, tax_ids=tax_included.ids)
+        product = self.create_pos_product("Product", 110, tax_included.ids, categ_id=self.categ_basic.id)
 
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                order = self._create_order({'pos_order_lines_ui_args': [(product, 1.0)]})
+                order = self._create_order({'lines': [(product, 1.0)]})
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -784,11 +780,11 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             'price_include_override': 'tax_included',
             'l10n_my_tax_type': '01',
         })
-        product = self.create_product("Product", self.categ_basic, 110, tax_ids=tax_included.ids)
+        product = self.create_pos_product("Product", 110, tax_included.ids, categ_id=self.categ_basic.id)
 
         with freeze_time("2025-01-01"):
             with self.with_pos_session():
-                order = self._create_order({'pos_order_lines_ui_args': [(product, 1.0, 20)]})
+                order = self._create_order({'lines': [(product, 1.0, 20)]})
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -810,20 +806,14 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)]})
             with self.with_pos_session():
                 self._create_order({
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -1.0,  # Refund 1 unit of product_b
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
+                    'lines': [
+                        (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
                     ],
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
+                    'is_refund': True,
                 })
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -845,20 +835,14 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 2.0)]})
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 2.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)]})
             with self.with_pos_session():
                 self._create_order({
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -1.0,  # Refund 1 unit of product_b
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
+                    'lines': [
+                        (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
                     ],
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
+                    'is_refund': True,
                 })
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
@@ -879,7 +863,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 2.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 2.0)]})
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -893,30 +877,18 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
                 # Fails, the order should be invoiced in such a case
                 with self.assertRaises(UserError):
                     self._create_order({
-                        'pos_order_ui_args': {
-                            'is_refund': True,
-                        },
-                        'pos_order_lines_ui_args': [
-                            {
-                                'product': self.product_one,
-                                'quantity': -1.0,  # Refund 1 unit of product_b
-                                'refunded_orderline_id': first_order.lines[0].id,
-                            },
+                        'is_refund': True,
+                        'lines': [
+                            (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
                         ],
                     })
                 # If it is, it will work
                 self.invoicing_customer.write({'vat': 'EI00000000010', 'l10n_my_identification_number': 'NA'})
                 self._create_order({
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -1.0,  # Refund 1 unit of product_b
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
-                    ], 'customer': self.invoicing_customer, 'is_invoiced': True,
+                    'is_refund': True,
+                    'lines': [
+                        (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
+                    ], 'customer': self.invoicing_customer, 'to_invoice': True,
                 })
 
     @mute_logger('odoo.addons.point_of_sale.models.pos_order', 'odoo.addons.point_of_sale.models.pos_session')
@@ -924,35 +896,23 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 2.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
+                first_order = self._create_order({'lines': [(self.product_one, 2.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
 
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
                 # Fails, the order should be invoiced in such a case
                 with self.assertRaises(UserError):
                     self._create_order({
-                        'pos_order_ui_args': {
-                            'is_refund': True,
-                        },
-                        'pos_order_lines_ui_args': [
-                            {
-                                'product': self.product_one,
-                                'quantity': -1.0,  # Refund 1 unit of product_b
-                                'refunded_orderline_id': first_order.lines[0].id,
-                            },
+                        'is_refund': True,
+                        'lines': [
+                            (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
                         ],
                     })
                 # If invoicing is checked, it will work.
                 self._create_order({
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -1.0,  # Refund 1 unit of product_b
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
-                    ], 'customer': self.invoicing_customer, 'is_invoiced': True,
+                    'is_refund': True,
+                    'lines': [
+                        (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
+                    ], 'customer': self.invoicing_customer, 'to_invoice': True,
                 })
 
     @mute_logger('odoo.addons.point_of_sale.models.pos_order', 'odoo.addons.point_of_sale.models.pos_session')
@@ -960,32 +920,20 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2025-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 2.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 2.0)]})
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
                 # Fails, you shouldn't invoice an order that hasn't been sent to myinvois yet.
                 with self.assertRaises(UserError):
                     self._create_order({
-                        'pos_order_ui_args': {
-                            'is_refund': True,
-                        },
-                        'pos_order_lines_ui_args': [
-                            {
-                                'product': self.product_one,
-                                'quantity': -1.0,  # Refund 1 unit of product_b
-                                'refunded_orderline_id': first_order.lines[0].id,
-                            },
-                        ], 'customer': self.invoicing_customer, 'is_invoiced': True,
+                        'is_refund': True,
+                        'lines': [
+                            (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
+                        ], 'customer': self.invoicing_customer, 'to_invoice': True,
                     })
                 self._create_order({
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -1.0,  # Refund 1 unit of product_b
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
+                    'is_refund': True,
+                    'lines': [
+                        (self.product_one, -1.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),  # Refund 1 unit of product_b
                     ],
                 })
 
@@ -998,7 +946,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         """
         with freeze_time("2025-01-01"):
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 2.0)], 'customer': self.invoicing_customer})
+                first_order = self._create_order({'lines': [(self.product_one, 2.0)], 'customer': self.invoicing_customer})
 
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
@@ -1013,16 +961,10 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             # We then create the refund for the order
             with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
                 self._create_order({
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': self.product_one,
-                            'quantity': -2.0,
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
-                    ], 'customer': self.invoicing_customer, 'is_invoiced': True,
+                    'is_refund': True,
+                    'lines': [
+                        (self.product_one, -2.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),
+                    ], 'customer': self.invoicing_customer, 'to_invoice': True,
                 })
 
             refund = self.env['account.move'].search([('move_type', '=', 'out_refund')], limit=1, order='id desc')
@@ -1051,23 +993,22 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             'l10n_my_tax_type': '01',
         })
 
-        product_1 = self.create_product("Product 1", self.categ_basic, 100, tax_ids=tax_5.ids)
-        product_2 = self.create_product("Product 1", self.categ_basic, 10, tax_ids=tax_10.ids)
+        product_1 = self.create_pos_product("Product 1", 100, tax_5.ids, categ_id=self.categ_basic.id)
+        product_2 = self.create_pos_product("Product 1", 10, tax_10.ids, categ_id=self.categ_basic.id)
 
-        self.config = self.usd_config
         with freeze_time("2025-01-01"):
-            with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
-                first_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 2.0)]})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 1.0)]})
+            with self.with_pos_session(config=self.usd_config), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
+                first_order = self._create_order({'lines': [(product_1, 2.0)]})
+                second_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 1.0)]})
                 # This one has a 25% discount
-                third_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 4.0, 25)]})
-                fourth_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 2.0)]})
+                third_order = self._create_order({'lines': [(product_1, 4.0, 25)]})
+                fourth_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 2.0)]})
                 # This one is invoiced right away, so it will not be consolidated.
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
-                fifth_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 1.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
+                fifth_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 1.0)]})
 
             # Consolidate them
-            self.config.journal_id.currency_id = self.env.ref('base.USD')
+            self.usd_config.journal_id.currency_id = self.env.ref('base.USD')
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -1102,24 +1043,23 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
             'l10n_my_tax_type': '01',
         })
 
-        product_1 = self.create_product("Product 1", self.categ_basic, 100, tax_ids=tax_5.ids)
-        product_2 = self.create_product("Product 1", self.categ_basic, 10, tax_ids=tax_10.ids)
+        product_1 = self.create_pos_product("Product 1", 100, tax_5.ids, categ_id=self.categ_basic.id)
+        product_2 = self.create_pos_product("Product 1", 10, tax_10.ids, categ_id=self.categ_basic.id)
 
-        self.config = self.usd_config
         with freeze_time("2025-01-01"):
-            with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
+            with self.with_pos_session(config=self.usd_config), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
                 # This one gets a customer, we will refund it later. It will cover refund + refund of consolidated order with customer
-                first_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 2.0)], 'customer': self.invoicing_customer})
-                second_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 1.0)]})
+                first_order = self._create_order({'lines': [(product_1, 2.0)], 'customer': self.invoicing_customer})
+                second_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 1.0)]})
                 # This one has a 25% discount
-                third_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 4.0, 25)]})
-                fourth_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 2.0)]})
+                third_order = self._create_order({'lines': [(product_1, 4.0, 25)]})
+                fourth_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 2.0)]})
                 # This one is invoiced right away, so it will not be consolidated.
-                self._create_order({'pos_order_lines_ui_args': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'is_invoiced': True})
-                fifth_order = self._create_order({'pos_order_lines_ui_args': [(product_1, 1.0), (product_2, 1.0)]})
+                self._create_order({'lines': [(self.product_two, 1.0)], 'customer': self.invoicing_customer, 'to_invoice': True})
+                fifth_order = self._create_order({'lines': [(product_1, 1.0), (product_2, 1.0)]})
 
             # Consolidate them
-            self.config.journal_id.currency_id = self.env.ref('base.USD')  # Crappy patch
+            self.usd_config.journal_id.currency_id = self.env.ref('base.USD')  # Crappy patch
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2025-01-01',
                 'date_to': '2025-01-31',
@@ -1137,18 +1077,12 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
                 consolidated_invoice.action_submit_to_myinvois()
 
             # We then create the refund for the first_order
-            with self.with_pos_session(), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
+            with self.with_pos_session(config=self.usd_config), patch(CONTACT_PROXY_METHOD, new=self._mock_successful_submission):
                 self._create_order({
-                    'pos_order_ui_args': {
-                        'is_refund': True,
-                    },
-                    'pos_order_lines_ui_args': [
-                        {
-                            'product': product_1,
-                            'quantity': -2.0,
-                            'refunded_orderline_id': first_order.lines[0].id,
-                        },
-                    ], 'customer': self.invoicing_customer, 'is_invoiced': True,
+                    'is_refund': True,
+                    'lines': [
+                        (product_1, -2.0, 0.0, {'refunded_orderline_id': first_order.lines[0].id}),
+                    ], 'customer': self.invoicing_customer, 'to_invoice': True,
                 })
 
             refund = self.env['account.move'].search([('move_type', '=', 'out_refund')], limit=1, order='id desc')
@@ -1162,7 +1096,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         """ Test the flow from the portal ticket validation to EDI submission. """
         with self.with_pos_session():
             order = self._create_order({
-                "pos_order_lines_ui_args": [(self.product_one, 1.0)],
+                'lines': [(self.product_one, 1.0)],
             })
 
         self.assertFalse(order.is_singly_invoiced)
@@ -1213,7 +1147,7 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
         with freeze_time("2026-01-01"):
             # Create the orders
             with self.with_pos_session():
-                first_order = self._create_order({'pos_order_lines_ui_args': [(self.product_one, 1.0)]})
+                first_order = self._create_order({'lines': [(self.product_one, 1.0)]})
             # Consolidate them
             wizard = self.env['myinvois.consolidate.invoice.wizard'].create({
                 'date_from': '2026-01-01',
@@ -1291,16 +1225,16 @@ class TestMyInvoisPoS(TestPoSCommon, HttpCase):
     #########
 
     @contextmanager
-    def with_pos_session(self):
-        session = self.open_new_session(0.0)
+    def with_pos_session(self, config=None):
+        session = self.open_new_session(config=config)
         yield session
-        cash_pm = self.config._get_cash_payment_method()
         session.close_session_from_ui({
-            cash_pm.id: 0,
+            session.config_id._get_cash_payment_method().id: 0,
         })
 
-    def _create_order(self, ui_data):
-        return next(iter(self._create_orders([ui_data]).values()))
+    def _create_order(self, params):
+        config = self.pos_session.config_id
+        return self.create_pos_order(config=config, payment_method=config._get_cash_payment_method(), **params)
 
     def _assert_node_values(self, root, node_path, text, attributes=None):
         node = root.xpath(node_path, namespaces=NS_MAP)

@@ -2,16 +2,16 @@
 
 import odoo
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo import Command
 
 @odoo.tests.tagged('post_install_l10n', 'post_install', '-at_install')
-class TestPoSSaleL10NBe(TestPointOfSaleHttpCommon):
+class TestPoSSaleL10NBe(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
-    @TestPointOfSaleHttpCommon.setup_country('be')
+    @PosHttpCommon.setup_country('be')
     def setUpClass(cls):
         super().setUpClass()
 
@@ -67,7 +67,7 @@ class TestPoSSaleL10NBe(TestPointOfSaleHttpCommon):
         ])
 
         sale_orders.action_confirm()
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('PosSettleOrderIsInvoice', login="accountman")
 
     def test_pos_branch_company_access(self):
@@ -88,13 +88,13 @@ class TestPoSSaleL10NBe(TestPointOfSaleHttpCommon):
             'company_ids': [Command.set([branch.id])],
         })
 
-        bank_payment_method = self.bank_payment_method.copy()
-        bank_payment_method.company_id = branch.id
+        branch_bank_pm = self.bank_pm.copy()
+        branch_bank_pm.company_id = branch.id
 
         b_pos_config = self.env['pos.config'].with_company(branch).create({
             'name': 'Main',
             'journal_id': self.company_data['default_journal_sale'].id,
-            'payment_method_ids': [(4, bank_payment_method.id)],
+            'payment_method_ids': [(4, branch_bank_pm.id)],
         })
 
         b_pos_config.open_ui()
@@ -102,7 +102,7 @@ class TestPoSSaleL10NBe(TestPointOfSaleHttpCommon):
 
 
 @odoo.tests.tagged('post_install_l10n', 'post_install', '-at_install')
-class TestPoSSaleL10NBeNormalCompany(TestPointOfSaleHttpCommon):
+class TestPoSSaleL10NBeNormalCompany(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_settle_order_can_invoice(self):
@@ -122,5 +122,5 @@ class TestPoSSaleL10NBeNormalCompany(TestPointOfSaleHttpCommon):
                 'price_unit': 10,
             })],
         })
-        self.main_pos_config.open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'PosSettleOrderTryInvoice', login="accountman")
+        self.pos_config_usd.open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'PosSettleOrderTryInvoice', login="accountman")

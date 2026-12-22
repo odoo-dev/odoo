@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from freezegun import freeze_time
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.l10n_vn_edi_viettel.tests.test_edi import TestVNEDI
 from odoo.exceptions import UserError
 from odoo.tests import tagged
@@ -12,7 +12,7 @@ from odoo import Command
 
 
 @tagged("post_install_l10n", "post_install", "-at_install")
-class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
+class TestVNEDIPOS(TestVNEDI, PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -29,8 +29,8 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
         })
         cls.walk_in_customer = cls.env.ref('l10n_vn_edi_viettel_pos.partner_walk_in_customer')
 
-        cls.main_pos_config.open_ui()
-        cls.session = cls.main_pos_config.current_session_id
+        cls.pos_config_usd.open_ui()
+        cls.session = cls.pos_config_usd.current_session_id
 
     def _create_simple_order(self):
         return self.env['pos.order'].create(
@@ -69,7 +69,7 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
 
     def test_pos_specific_symbol(self):
         """Test POS specific symbol on POS order invoice."""
-        self.main_pos_config.l10n_vn_pos_symbol = self.symbol_2.id
+        self.pos_config_usd.l10n_vn_pos_symbol = self.symbol_2.id
         pos_order = self._create_simple_order()
         invoice_vals = pos_order._prepare_invoice_vals()
         self.assertEqual(
@@ -187,13 +187,13 @@ class TestVNEDIPOS(TestVNEDI, TestPointOfSaleHttpCommon):
     def test_pos_sinvoice_auto_send_deferred_pdf(self):
         """When use_download_invoice is disabled (deferred PDF), the SInvoice
         submission must still happen during order validation."""
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'l10n_vn_auto_send_to_sinvoice': True,
             'use_download_invoice': False,
         })
 
         order = self._create_simple_order()
-        cash_pm = self.main_pos_config._get_cash_payment_method()
+        cash_pm = self.pos_config_usd._get_cash_payment_method()
         order.write({
             'to_invoice': True,
             'state': 'paid',

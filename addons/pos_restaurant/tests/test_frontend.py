@@ -4,23 +4,21 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 import odoo.tests
-from odoo.addons.point_of_sale.tests.common_setup_methods import setup_product_combo_items
-from odoo.addons.point_of_sale.tests.common import archive_products
-from odoo.addons.point_of_sale.tests.common import CommonPosTest
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo import Command, fields
 import json
 from datetime import datetime, timedelta
 
 @odoo.tests.tagged('post_install', '-at_install')
-class TestFrontendCommon(TestPointOfSaleHttpCommon, CommonPosTest):
+class TestFrontendCommon(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        archive_products(cls.env)
+        # The restaurant tours only use the products below.
+        cls._archive_products()
 
         food_category = cls.env['pos.category'].create({'name': 'Food', 'sequence': 1})
         drinks_category = cls.env['pos.category'].create({'name': 'Drinks', 'sequence': 2})
@@ -57,7 +55,7 @@ class TestFrontendCommon(TestPointOfSaleHttpCommon, CommonPosTest):
             'company_id': cls.env.company.id,
             'journal_id': test_sale_journal_2.id,
             'payment_method_ids': [
-                (4, cls.bank_payment_method.id),
+                (4, cls.bank_pm.id),
                 (0, 0, {
                     'name': 'Cash',
                     'receivable_account_id': cls.account_receivable.id,
@@ -66,7 +64,6 @@ class TestFrontendCommon(TestPointOfSaleHttpCommon, CommonPosTest):
                 }),
             ],
         })
-        cls.main_pos_config = cls.pos_config
 
         cls.pos_config.floor_ids.unlink()
 
@@ -235,6 +232,10 @@ class TestFrontendCommon(TestPointOfSaleHttpCommon, CommonPosTest):
             'category_ids': [(4, food_category.id)],
         })
 
+    def start_pos_tour(self, tour_name, login='pos_user', **kwargs):
+        kwargs.setdefault('pos_config', self.pos_config)
+        super().start_pos_tour(tour_name, login=login, **kwargs)
+
 
 class TestFrontend(TestFrontendCommon):
 
@@ -396,12 +397,12 @@ class TestFrontend(TestFrontendCommon):
             as guest count on the stored order.
         """
         preset_eat_in = self.env['pos.preset'].create({'name': 'Eat in'})
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': preset_eat_in.id,
             'available_preset_ids': [(6, 0, preset_eat_in.ids)],
         })
-        self.main_pos_config.open_ui()
+        self.pos_config.open_ui()
         self.start_pos_tour('test_guest_count_defaults_to_table_seats')
         order = self.env['pos.order'].search([('table_id', '=', self.main_floor_table_5.id)], limit=1)
         self.assertEqual(order.customer_count, self.main_floor_table_5.seats)
@@ -417,7 +418,7 @@ class TestFrontend(TestFrontendCommon):
             'name': 'Takeaway',
             'identification': 'name',
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': self.preset_eat_in.id,
             'available_preset_ids': [(6, 0, [self.preset_takeaway.id])],
@@ -442,8 +443,8 @@ class TestFrontend(TestFrontendCommon):
         This test ensures that an order planned for later today is not cancelled when the PoS session is closed,
         and that the session can be closed successfully.
         """
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config.with_user(self.pos_user).open_ui()
+        session = self.pos_config.current_session_id
         product = self.env['product.product'].search([('available_in_pos', '=', True)], limit=1)
 
         planned_order = self.env['pos.order'].create({
@@ -474,7 +475,7 @@ class TestFrontend(TestFrontendCommon):
         """
         Tests that when a customer is set, it will be saved and not be reset even if this is the only thing that changed in the order
         """
-        self.start_tour(f"/pos/ui?config_id={self.main_pos_config.id}", 'test_customer_alone_saved', login="pos_user")
+        self.start_tour(f"/pos/ui?config_id={self.pos_config.id}", 'test_customer_alone_saved', login="pos_user")
 
     def test_open_default_register_screen_config(self):
         """
@@ -498,20 +499,20 @@ class TestFrontend(TestFrontendCommon):
                 'printer_ip': '127.0.0.1',
                 'use_type': 'receipt',
             })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_fast_payment': True,
-            'fast_payment_method_ids': [(6, 0, self.bank_payment_method.ids)],
+            'fast_payment_method_ids': [(6, 0, self.bank_pm.ids)],
             'use_order_printer': True,
             'preparation_printer_ids': [Command.set([preparation_printer.id])],
             'receipt_printer_ids': [Command.set([receipt_printer.id])],
             'iface_print_auto': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_fast_payment_validation_from_restaurant_product_screen_with_automatic_receipt_printing')
-        order = self.main_pos_config.current_session_id.order_ids[0]
+        order = self.pos_config.current_session_id.order_ids[0]
         self.assertEqual(order.state, 'paid', "The order should be paid after the fast payment validation")
         self.assertEqual(len(order.payment_ids), 1, "There should be one payment method used for the fast payment")
-        self.assertEqual(order.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
 
     def test_fast_payment_validation_from_restaurant_product_screen_without_automatic_receipt_printing(self):
         pos_printer = self.env['pos.printer'].create({
@@ -521,18 +522,18 @@ class TestFrontend(TestFrontendCommon):
                 'use_type': 'preparation',
                 'product_categories_ids': [Command.set(self.env['pos.category'].search([]).ids)],
             })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_fast_payment': True,
-            'fast_payment_method_ids': [(6, 0, self.bank_payment_method.ids)],
+            'fast_payment_method_ids': [(6, 0, self.bank_pm.ids)],
             'use_order_printer': True,
             'preparation_printer_ids': [Command.set(pos_printer.ids)],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_fast_payment_validation_from_restaurant_product_screen_without_automatic_receipt_printing')
-        order = self.main_pos_config.current_session_id.order_ids[0]
+        order = self.pos_config.current_session_id.order_ids[0]
         self.assertEqual(order.state, 'paid', "The order should be paid after the fast payment validation")
         self.assertEqual(len(order.payment_ids), 1, "There should be one payment method used for the fast payment")
-        self.assertEqual(order.payment_ids.payment_method_id, self.bank_payment_method, "The payment method used should be the bank payment method")
+        self.assertEqual(order.payment_ids.payment_method_id, self.bank_pm, "The payment method used should be the bank payment method")
 
     def test_cancel_order_from_ui(self):
         self.pos_config.with_user(self.pos_user).open_ui()
@@ -598,21 +599,16 @@ class TestFrontend(TestFrontendCommon):
         ], limit=1)
         # Backdate the order create date to show the timer badge.
         with (freeze_time('2026-08-15'), patch.object(self.env.cr, 'now', lambda: fields.Datetime.to_datetime("2026-08-15 11:00:00"))):
-            self.create_backend_pos_order({
-                'pos_config': self.pos_config,
-                'order_data': {
-                    'config_id': self.pos_config.id,
-                    'table_id': table.id,
-                    'date_order': fields.Datetime.now(),
-                },
-            })
+            self.create_pos_order([], config=self.pos_config, state='draft', table_id=table.id)
         self.start_pos_tour('test_release_table_clears_timer_badge')
 
     def test_combo_synchronisation(self):
         """This test checks that when a combo line is set as dirty, the parent combo line is also set as dirty.
            if this is not the case, the combo lines would lose their link to the parent combo line and appear as
            normal line"""
-        setup_product_combo_items(self)
+        self._setup_combo_product()
+        # The shared products are archived for the restaurant tours: restore the combo items.
+        self.office_combo.combo_ids.combo_item_ids.product_id.product_tmpl_id.active = True
         self.pos_config.use_order_printer = False
         self.pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_combo_synchronisation')
@@ -718,7 +714,7 @@ class TestFrontend(TestFrontendCommon):
             'identification': 'address',
         })
 
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': self.preset_eat_in.id,
             'available_preset_ids': [(6, 0, [
@@ -727,7 +723,7 @@ class TestFrontend(TestFrontendCommon):
             ])],
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_floating_order_name_change_partner', login="pos_user")
 
     def test_service_fee(self):
@@ -752,7 +748,7 @@ class TestFrontend(TestFrontendCommon):
             'service_fee_based_on': 'post_discount',
         })
 
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': self.preset_fixed_service_fee.id,
             'available_preset_ids': [(6, 0, [self.preset_percentage_service_fee_before_discount.id, self.preset_percentage_service_fee_after_discount.id])],
@@ -799,7 +795,7 @@ class TestFrontend(TestFrontendCommon):
             'service_fee_type': 'fixed',
             'service_fee_amount': 2,
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'iface_tax_included': 'total',
             'default_preset_id': preset_fixed_service_fee.id,
@@ -819,7 +815,7 @@ class TestFrontend(TestFrontendCommon):
             'service_fee_type': 'fixed',
             'service_fee_amount': 10,
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'default_preset_id': preset_fixed_service_fee.id,
             'available_preset_ids': [(6, 0, [])],
@@ -839,7 +835,7 @@ class TestFrontend(TestFrontendCommon):
             'service_fee_amount': 0.1,
             'service_fee_based_on': 'pre_discount',
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'use_order_printer': False,  # avoid the preparation printer dialog
             'default_preset_id': preset_percentage_service_fee.id,
@@ -860,7 +856,7 @@ class TestFrontend(TestFrontendCommon):
             'service_fee_amount': 0.1,
             'service_fee_based_on': 'pre_discount',
         })
-        self.main_pos_config.write({
+        self.pos_config.write({
             'use_presets': True,
             'use_order_printer': False,  # avoid the preparation printer dialog when paying
             'default_preset_id': preset_percentage_service_fee.id,

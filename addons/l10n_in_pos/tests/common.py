@@ -2,11 +2,11 @@
 from contextlib import contextmanager
 
 from odoo.fields import Command
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.addons.account.tests.common import TestTaxCommon
 
 
-class TestInPosBase(TestPoSCommon):
+class TestInPosBase(CommonPosTest):
     """
     Base class for Indian GSTR and POS-related test cases.
     This class sets up the company, products, and configuration required
@@ -28,7 +28,7 @@ class TestInPosBase(TestPoSCommon):
             "country_id": country_in_id,
             'l10n_in_gst_registration_type': 'regular'
         })
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
         cls.gst_5 = cls.env['account.chart.template'].ref('sgst_sale_5')
         cls.nil_rated = cls.env['account.chart.template'].ref('nil_rated_sale')
 
@@ -74,18 +74,15 @@ class TestInPosBase(TestPoSCommon):
     @contextmanager
     def with_pos_session(self):
         """Opens a new POS session and ensures it is closed properly."""
-        session = self.open_new_session(0.0)
+        session = self.open_new_session()
         yield session
-        cash_pm = self.config._get_cash_payment_method()
         session.close_session_from_ui({
-            cash_pm.id: 0,
+            self.cash_pm.id: 0,
         })
 
-    def _create_order(self, ui_data):
-        """Helper to create a POS order from UI data."""
-        order_data = self.create_ui_order_data(**ui_data)
-        results = self.env['pos.order'].sync_from_ui([order_data])
-        return self.env['pos.order'].browse([o['id'] for o in results['pos.order']])
+    def _create_order(self, params):
+        """Create a POS order from `create_orders` parameters."""
+        return self.create_pos_order(**params)
 
     @classmethod
     def _create_categ_anglo(cls):

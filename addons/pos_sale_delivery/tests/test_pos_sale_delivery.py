@@ -3,18 +3,13 @@
 from odoo.tests import tagged
 
 from odoo.addons.delivery.tests.cash_on_delivery_common import CashOnDeliveryCommon
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.addons.pos_sale.tests.test_pos_sale_flow import PoSSaleSyncCommon
 
 
 @tagged("post_install", "-at_install")
-class TestPosSaleDelivery(CashOnDeliveryCommon, TestPoSCommon, PoSSaleSyncCommon):
+class TestPosSaleDelivery(CashOnDeliveryCommon, CommonPosTest, PoSSaleSyncCommon):
     _test_user_groups = ("point_of_sale.group_pos_user", "sales_team.group_sale_salesman")
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.main_pos_config = cls.basic_config
 
     @classmethod
     def _create_so(cls, **values):

@@ -10,14 +10,7 @@ class TestPosMrp(CommonPosMrpTest):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_bom_kit_order_total_cost(self):
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.product_product_kit_two.id}
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order([(self.product_product_kit_two, 1)], payment_method=self.cash_pm)
 
         self.pos_config_usd.current_session_id.close_session_from_ui()
         self.assertEqual(order.lines[0].total_cost, 20.0)
@@ -33,19 +26,12 @@ class TestPosMrp(CommonPosMrpTest):
             'is_storable': True,
         })
 
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'to_invoice': True,
-                'partner_id': self.partner_moda.id,
-            },
-            'line_data': [
-                {'product_id': self.product_product_kit_three.id},
-                {'product_id': self.product_product_kit_four.id}
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order(
+            [(self.product_product_kit_three, 1), (self.product_product_kit_four, 1)],
+            customer=self.partner_moda,
+            to_invoice=True,
+            payment_method=self.cash_pm,
+        )
 
         self.assertEqual(order.lines.filtered(
             lambda l: l.product_id == self.product_product_kit_three).total_cost, 30.0)
@@ -86,18 +72,12 @@ class TestPosMrp(CommonPosMrpTest):
         self.bom_one_line.bom_line_ids[0].uom_id = self.env.ref('uom.product_uom_unit').id
         self.bom_one_line.product_qty = 2.0
 
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'to_invoice': True,
-                'partner_id': self.partner_moda.id,
-            },
-            'line_data': [
-                {'product_id': self.product_product_kit_one.id, 'qty': 2},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order(
+            [(self.product_product_kit_one, 2)],
+            customer=self.partner_moda,
+            to_invoice=True,
+            payment_method=self.cash_pm,
+        )
 
         accounts = self.product_product_kit_one.product_tmpl_id.get_product_accounts()
         expense_line = order.account_move.line_ids.filtered(
@@ -116,15 +96,7 @@ class TestPosMrp(CommonPosMrpTest):
         kit_1 = self.bom_one_line.product_tmpl_id.product_variant_id
         kit_2 = self.bom_two_lines.product_tmpl_id.product_variant_id
 
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': kit_1.id},
-                {'product_id': kit_2.id}
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order([(kit_1, 1), (kit_2, 1)], payment_method=self.cash_pm)
 
         self.pos_config_usd.current_session_id.close_session_from_ui()
         self.assertRecordValues(order.lines, [
@@ -144,15 +116,10 @@ class TestPosMrp(CommonPosMrpTest):
         kit_3.product_tmpl_id = self.twenty_dollars_with_5_incl
         kit_3.bom_line_ids[0].product_id = kit_1.product_tmpl_id.product_variant_id
 
-        order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': kit_3.product_tmpl_id.product_variant_id.id},
-                {'product_id': kit_2.product_tmpl_id.product_variant_id.id}
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order([
+            (kit_3.product_tmpl_id.product_variant_id, 1),
+            (kit_2.product_tmpl_id.product_variant_id, 1),
+        ], payment_method=self.cash_pm)
 
         self.assertRecordValues(order.lines, [
             {'product_id': kit_3.product_tmpl_id.product_variant_id.id, 'total_cost': 50.0},
@@ -239,7 +206,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order.amount_total,
-            'payment_method_id': self.cash_payment_method.id
+            'payment_method_id': self.cash_pm.id
         })
         order_payment.with_context(**payment_context).check()
         self.pos_config_usd.current_session_id.close_session_from_ui()
@@ -367,7 +334,7 @@ class TestPosMrp(CommonPosMrpTest):
                     Command.create({
                         'amount': 200,
                         'name': fields.Datetime.now(),
-                        'payment_method_id': self.cash_payment_method.id
+                        'payment_method_id': self.cash_pm.id
                     })
                 ],
                 'uuid': '12345-123-1234',
@@ -393,18 +360,12 @@ class TestPosMrp(CommonPosMrpTest):
         self.bom_one_line.bom_line_ids[0].uom_id = self.env.ref('uom.product_uom_dozen').id
         self.bom_one_line.product_qty = 1
 
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'to_invoice': True,
-                'partner_id': self.partner_moda.id,
-            },
-            'line_data': [
-                {'product_id': self.product_product_kit_one.id, 'qty': 1},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        order = self.create_pos_order(
+            [(self.product_product_kit_one, 1)],
+            customer=self.partner_moda,
+            to_invoice=True,
+            payment_method=self.cash_pm,
+        )
         self.assertAlmostEqual(order.lines[0].total_cost, 12000.0)
 
     def test_bom_kit_different_uom_invoice_valuation_no_invoice(self):
@@ -423,17 +384,7 @@ class TestPosMrp(CommonPosMrpTest):
         # Edit kit product UoM
         self.bom_one_line.bom_line_ids[0].uom_id = self.env.ref('uom.product_uom_unit').id
 
-        self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_moda.id,
-            },
-            'line_data': [
-                {'product_id': self.product_product_kit_one.id, 'qty': 1},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id}
-            ]
-        })
+        self.create_pos_order([(self.product_product_kit_one, 1)], customer=self.partner_moda, payment_method=self.cash_pm)
 
         current_session = self.pos_config_usd.current_session_id
         current_session.close_session_from_ui()
@@ -510,7 +461,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {"active_ids": order.ids, "active_id": order.id}
         order_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         order_payment.with_context(**payment_context).check()
 
@@ -576,7 +527,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {"active_ids": order_1.ids, "active_id": order_1.id}
         order_payment_1 = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order_1.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         order_payment_1.with_context(**payment_context).check()
 
@@ -600,7 +551,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {"active_ids": order_2.ids, "active_id": order_2.id}
         order_payment_2 = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order_2.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         order_payment_2.with_context(**payment_context).check()
 
@@ -634,7 +585,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {"active_ids": order_3.ids, "active_id": order_3.id}
         order_payment_3 = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order_3.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         })
         order_payment_3.with_context(**payment_context).check()
 
@@ -708,7 +659,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {'active_ids': order.ids, 'active_id': order.id}
         self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         }).with_context(**payment_context).check()
         self.assertTrue(order.picking_ids, "Expected a stock picking to be created")
 
@@ -776,7 +727,7 @@ class TestPosMrp(CommonPosMrpTest):
         payment_context = {'active_ids': order.ids, 'active_id': order.id}
         self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': order.amount_total,
-            'payment_method_id': self.cash_payment_method.id,
+            'payment_method_id': self.cash_pm.id,
         }).with_context(**payment_context).check()
         self.assertTrue(order.picking_ids, "Expected a stock picking to be created")
 
@@ -816,7 +767,7 @@ class TestPosMrp(CommonPosMrpTest):
                 Command.create({
                     'amount': 20,
                     'name': fields.Datetime.now(),
-                    'payment_method_id': self.cash_payment_method.id
+                    'payment_method_id': self.cash_pm.id
                 })
             ],
             'uuid': '12345-123-1235',

@@ -6,18 +6,17 @@ from odoo import fields
 from odoo.fields import Command
 from odoo.tools import mute_logger
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.mail.tests.common import mail_new_test_user
 from odoo.addons.pos_online_payment.tests.online_payment_common import OnlinePaymentCommon
 from odoo.addons.account.models.account_payment_method import AccountPaymentMethod
-from odoo.addons.point_of_sale.tests.common import archive_products
 from odoo.exceptions import UserError
 
 import odoo.tests
 
 
 @odoo.tests.tagged('post_install', '-at_install', 'is_tour')
-class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
+class TestUi(PosHttpCommon, OnlinePaymentCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -66,7 +65,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         cls.company.account_default_pos_receivable_account_id = cls.account_default_pos_receivable_account_id
         cls.receivable_cash_account = cls.copy_account(cls.company.account_default_pos_receivable_account_id, {'name': 'POS OP Test Receivable Cash'})
 
-        cls.cash_payment_method = cls.env['pos.payment.method'].create({
+        cls.op_cash_pm = cls.env['pos.payment.method'].create({
             'name': 'Cash',
             'type': 'cash',
             'journal_id': cls.cash_journal.id,
@@ -101,7 +100,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
             'name': 'POS OP Test Shop',
             'module_pos_restaurant': False,
             'journal_id': cls.sales_journal.id,
-            'payment_method_ids': [Command.link(cls.cash_payment_method.id), Command.link(cls.online_payment_method.id)],
+            'payment_method_ids': [Command.link(cls.op_cash_pm.id), Command.link(cls.online_payment_method.id)],
         })
 
         # Code from addons/point_of_sale/tests/test_frontend.py:
@@ -116,19 +115,8 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
 
         # End of code from addons/point_of_sale/tests/test_frontend.py
 
-        archive_products(cls.env)
-
-        pos_categ_misc = cls.env['pos.category'].create({
-            'name': 'Miscellaneous',
-        })
-        cls.letter_tray = cls.env['product.product'].create({
-            'name': 'Letter Tray',
-            'is_storable': True,
-            'available_in_pos': True,
-            'list_price': 4.8,
-            'taxes_id': False,
-            'pos_categ_ids': [(4, pos_categ_misc.id)],
-        })
+        # The tours sell the shared Letter Tray (4.80) without taxes.
+        cls.letter_tray.taxes_id = False
 
     # Code from addons/account_payment/tests/common.py
     @classmethod
@@ -164,7 +152,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         self.assertTrue(self.account_default_pos_receivable_account_id)
         self.assertTrue(self.receivable_cash_account)
         self.assertTrue(self.sales_journal)
-        self.assertTrue(self.cash_payment_method)
+        self.assertTrue(self.op_cash_pm)
         self.assertTrue(self.payment_provider)
         self.assertTrue(self.online_payment_method)
         self.assertTrue(self.pos_config)
@@ -177,7 +165,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         current_session.set_opening_control(0, None)
 
         # Simulate a cashier saving an unpaid order on the server
-        product = self.letter_tray
+        product = self.letter_tray.product_variant_id
         order_uid = '00055-001-0001'
         order_pos_reference = 'Order ' + order_uid
 
@@ -286,8 +274,8 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         an error as soon as it is tried as it is not supported yet. Also ensures that we can still
         close the session afterwards, as it is a side effect of not throwing the error.
         """
-        self.main_pos_config.open_ui()
-        session = self.main_pos_config.current_session_id
+        self.pos_config_usd.open_ui()
+        session = self.pos_config_usd.current_session_id
         try:
             self.env["pos.order"].sync_from_ui([{
                 "amount_paid": 1180,
@@ -297,7 +285,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
                 "lines": [
                     Command.create({
                         "price_unit": 1000.0,
-                        "product_id": self.letter_tray.id,
+                        "product_id": self.letter_tray.product_variant_id.id,
                         "price_subtotal": 1000.0,
                         "price_subtotal_incl": 1180.0,
                         "qty": 1,
@@ -404,7 +392,7 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
             }]],
             'payment_ids': [[0, 0, {
                 'amount': 10.0,
-                'payment_method_id': self.cash_payment_method.id,
+                'payment_method_id': self.op_cash_pm.id,
             }]],
         }
         create_result = self.env['pos.order'].with_user(self.pos_user).sync_from_ui([order_data])
@@ -471,6 +459,6 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         # The online payment method cannot be deleted because it is used by a payment in the database.
         # It would require to delete the paid orders of the tests, the corresponding accounting, the session data...
         cls.pos_config.payment_method_ids = [Command.unlink(cls.online_payment_method.id)]
-        cls.cash_payment_method.unlink()
+        cls.op_cash_pm.unlink()
         cls.receivable_cash_account.unlink()
         cls.cash_journal.unlink()

@@ -92,7 +92,7 @@ registry.category("web_tour.tours").add("l10n_es_pos_settle_account_due", {
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
             ProductScreen.clickPartnerButton(),
-            PartnerList.settleCustomerAccount("Partner Test 1", "10.0", "TSJ/", "/00001", true),
+            PartnerList.settleCustomerAccount("Partner Test 1", "10.0", "INV/", "/00001", true),
             PaymentScreen.clickPaymentMethod("Bank"),
             PaymentScreen.clickValidate(),
             ProductScreen.isShown(),

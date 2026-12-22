@@ -1,6 +1,5 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from . import common_setup_methods
 from . import common
 from . import test_frontend
 from . import test_generic_localization

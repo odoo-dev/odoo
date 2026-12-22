@@ -34,19 +34,11 @@ class TestPosPickingBackorder(CommonPosStockTest):
         self.env['stock.quant']._update_available_quantity(qty_product, shelf_location, 5)
 
         self.pos_config_usd.open_ui()
-        order, _ = self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_manv.id,
-                'pricelist_id': self.partner_manv.property_product_pricelist.id,
-            },
-            'line_data': [
-                {'product_id': qty_product.id},
-                {'product_id': serial_product.id},
-            ],
-            'payment_data': [
-                {'payment_method_id': self.cash_payment_method.id},
-            ],
-        })
+        order = self.create_pos_order(
+            [(qty_product, 1), (serial_product, 1)],
+            customer=self.partner_manv,
+            payment_method=self.cash_pm,
+        )
 
         self.assertEqual(order.state, 'paid')
         pickings = order.picking_ids

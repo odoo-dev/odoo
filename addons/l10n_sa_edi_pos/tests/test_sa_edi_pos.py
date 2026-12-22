@@ -10,7 +10,7 @@ from odoo.tests import tagged
 
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.addons.l10n_sa_edi.tests.common import TestSaEdiCommon
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.addons.point_of_sale.tests.test_generic_localization import TestGenericLocalization
 
 
@@ -22,7 +22,7 @@ class TestGenericSAEdi(TestGenericLocalization):
     @AccountTestInvoicingCommon.setup_country('sa')
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.journal_id._l10n_sa_load_edi_test_data()
+        cls.pos_config_usd.journal_id._l10n_sa_load_edi_test_data()
         cls.company.write({
             'name': 'Generic SA EDI',
             'email': 'info@company.saexample.com',
@@ -41,7 +41,7 @@ class TestGenericSAEdi(TestGenericLocalization):
         })
 
     def test_generic_localization(self):
-        self.main_pos_config.l10n_gcc_dual_language_receipt = True
+        self.pos_config_usd.l10n_gcc_dual_language_receipt = True
         order, html = super().test_generic_localization()
         self.assertTrue(order.company_id.l10n_sa_edi_building_number in html)
         self.assertTrue("THIS IS NOT A LEGAL DOCUMENT" in html)
@@ -127,7 +127,7 @@ class TestUi(TestGenericSAEdi):
 
         self.test_partner = self.env["res.partner"].create({"name": "AAA Partner"})
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             'ZATCA_invoice_not_mandatory_if_deposit',
             login="pos_admin"
         )
@@ -142,14 +142,14 @@ class TestUi(TestGenericSAEdi):
 
         self.test_partner = self.env["res.partner"].create({"name": "AAA Partner"})
         self.start_tour(
-            "/pos/ui?config_id=%d" % self.main_pos_config.id,
+            "/pos/ui?config_id=%d" % self.pos_config_usd.id,
             'ZATCA_invoice_mandatory_if_regular_order',
             login="pos_admin",
         )
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class TestSAZATCAPosInvoice(TestPoSCommon):
+class TestSAZATCAPosInvoice(CommonPosTest):
     """Test that sync_from_ui with generate_pdf=False runs ZATCA synchronously but defers PDF."""
     _test_user_groups = None  # FIXME list needed groups
 
@@ -157,7 +157,7 @@ class TestSAZATCAPosInvoice(TestPoSCommon):
     @AccountTestInvoicingCommon.setup_country('sa')
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
 
         # Configure company for ZATCA
         sa_country = cls.env.ref('base.sa')
@@ -179,7 +179,7 @@ class TestSAZATCAPosInvoice(TestPoSCommon):
         })
 
         # Load ZATCA demo credentials on the invoice journal (used by ZATCA onboarding check)
-        journal = cls.config.journal_id
+        journal = cls.pos_config_usd.journal_id
         journal._l10n_sa_load_edi_test_data()
         PCSID_data = json.loads(journal.l10n_sa_production_csid_json)
         cert = cls.env['certificate.certificate'].create({
@@ -194,17 +194,16 @@ class TestSAZATCAPosInvoice(TestPoSCommon):
             'country_id': sa_country.id,
         })
 
-        cls.sa_product = cls.create_product(
-            'SA Product', cls.categ_basic, 100.0, tax_ids=cls.taxes['tax7'].ids
+        cls.sa_product = cls.create_pos_product(
+            'SA Product', 100.0, cls._create_tagged_taxes()['tax7'].ids, categ_id=cls.categ_basic.id,
         )
 
     @contextmanager
     def with_pos_session(self):
-        session = self.open_new_session(0.0)
+        session = self.open_new_session()
         yield session
-        cash_pm = self.config._get_cash_payment_method()
         session.close_session_from_ui({
-            cash_pm.id: 0,
+            self.cash_pm.id: 0,
         })
 
     def test_generate_pdf_false_runs_zatca_skips_pdf(self):
@@ -219,10 +218,11 @@ class TestSAZATCAPosInvoice(TestPoSCommon):
             '.L10nSaEdiDocument._l10n_sa_post_zatca_edi'
         )
         with self.with_pos_session():
-            order_data = self.create_ui_order_data(
-                pos_order_lines_ui_args=[(self.sa_product, 1.0)],
+            order_data = self._create_ui_order_data(
+                [(self.sa_product, 1.0)],
                 customer=self.sa_partner,
-                is_invoiced=True,
+                to_invoice=True,
+                payment_method=self.cash_pm,
             )
             with patch(ZATCA_PATCH, new=lambda self, notify=False: self.write({'state': 'accepted'})):
                 results = self.env['pos.order'].with_context(generate_pdf=False).sync_from_ui([order_data])

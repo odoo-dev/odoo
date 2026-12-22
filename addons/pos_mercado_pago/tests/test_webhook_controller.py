@@ -8,12 +8,12 @@ from urllib.parse import urlencode
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.pos_mercado_pago.models.pos_payment_method import PosPaymentMethod
 
 
 @tagged('post_install', '-at_install')
-class TestMercadoPagoWebhook(TestPointOfSaleHttpCommon):
+class TestMercadoPagoWebhook(PosHttpCommon):
     """ Verifies the Orders API webhook handler:
     - HMAC-SHA256 against template `id:<data.id LOWERCASE>;request-id:<...>;ts:<...>;`
     - external_reference is parsed from data.external_reference and routes to
@@ -37,12 +37,12 @@ class TestMercadoPagoWebhook(TestPointOfSaleHttpCommon):
                 'mp_id_point_smart': '1494126963',
             })
 
-        cls.config = cls.env['pos.config'].sudo().create({
+        cls.mp_config = cls.env['pos.config'].sudo().create({
             'name': 'MP test config',
             'payment_method_ids': [(4, cls.method.id)],
         })
-        cls.config.open_ui()
-        cls.session = cls.config.current_session_id
+        cls.mp_config.open_ui()
+        cls.session = cls.mp_config.current_session_id
         cls.session.set_opening_control(0, '')
 
     def _ext_ref(self):

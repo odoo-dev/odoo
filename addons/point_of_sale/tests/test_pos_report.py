@@ -10,11 +10,6 @@ from odoo.addons.point_of_sale.tests.common import CommonPosTest
 @odoo.tests.tagged('post_install', '-at_install')
 class TestPosSession(CommonPosTest):
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.config = cls.pos_config_usd
-
     def test_report_session(self):
 
         self.tax1 = self.env['account.tax'].create({
@@ -25,7 +20,7 @@ class TestPosSession(CommonPosTest):
         self.product1 = self.create_pos_product('Product A', 110, tax_ids=self.tax1.ids)
 
         second_bank_pm = self.bank_pm.copy({'name': 'Second Bank'})
-        self.config.payment_method_ids |= second_bank_pm
+        self.pos_config_usd.payment_method_ids |= second_bank_pm
         session = self.open_new_session()
         session_id = session.id
         self.create_pos_order(
@@ -124,31 +119,31 @@ class TestPosSession(CommonPosTest):
         self.product1 = self.create_pos_product('Product A', 100, tax_ids=self.tax1.ids)
 
         self.bank_pm.outstanding_account_id = self.outstanding_bank.id
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
 
-        session1_id = self.config.current_session_id.id
+        session1_id = self.pos_config_usd.current_session_id.id
         self.create_pos_order(
             [[self.product1]],
             payments=[[self.bank_pm, 100]],
             customer=self.partner_a,
         )
 
-        self.config.current_session_id.close_session_from_ui(
+        self.pos_config_usd.current_session_id.close_session_from_ui(
             payment_method_closing={self.bank_pm.id: 80})
         report = self.env['report.point_of_sale.report_saledetails'].get_sale_details(session_ids=[session1_id])
         self.assertEqual(next(payment for payment in report['payments'] if payment.get('id') == self.bank_pm.id)['money_difference'], -20)
 
         self.bank_pm.outstanding_account_id = False
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
 
-        session2_id = self.config.current_session_id.id
+        session2_id = self.pos_config_usd.current_session_id.id
         self.create_pos_order(
             [[self.product1]],
             payments=[[self.bank_pm, 100]],
             customer=self.partner_a,
         )
 
-        self.config.current_session_id.close_session_from_ui(
+        self.pos_config_usd.current_session_id.close_session_from_ui(
             payment_method_closing={self.bank_pm.id: 80})
         report = self.env['report.point_of_sale.report_saledetails'].get_sale_details(session_ids=[session2_id])
         self.assertEqual(next(payment for payment in report['payments'] if payment.get('id') == self.bank_pm.id)['money_difference'], -20)
@@ -178,7 +173,7 @@ class TestPosSession(CommonPosTest):
         self.assertEqual(report["taxes_info"]["base_amount"], 100, "Base amount should be equal to 100")
 
     def test_report_session_category_qty_round(self):
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
         quantities = [12.45, 88.21, 45.09, 7.33, 56.12, 92.84, 31.56, 19.47, 64.91, 5.02, 77.38, 41.65, 23.19, 99.72, 10.88]
         products = [self.create_pos_product(f'Product {i}', 100) for i in range(len(quantities))]
         total = sum(quantities)
@@ -214,7 +209,7 @@ class TestPosSession(CommonPosTest):
             'original_tax_ids': [Command.link(self.tax1.id)],
         })
         self.product1 = self.create_pos_product('Vanela Gathiya', 100, tax_ids=self.tax1.ids)
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
         order = self.create_pos_order(
             [[self.product1, 1, 10]],
             payments=[[self.bank_pm, 108]],
@@ -232,7 +227,7 @@ class TestPosSession(CommonPosTest):
     def test_session_report_discount_with_refund(self):
         """A refunded discount must be subtracted, not added, in the report."""
         product = self.create_pos_product('Discounted Book', 100)
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
 
         # Sell 2 units at 10% discount: subtotal 200 -> 180, discount 20.
         order = self.create_pos_order(
@@ -259,7 +254,7 @@ class TestPosSession(CommonPosTest):
         tax = self.env['account.tax'].create({'name': 'Tax 25', 'amount': 25})
         taxed_product = self.create_pos_product('Taxed Product', 100, tax_ids=tax.ids)
         untaxed_product = self.create_pos_product('Untaxed Product', 50)
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
 
         order = self.create_pos_order(
             [[taxed_product], [untaxed_product]],
@@ -302,7 +297,7 @@ class TestPosSession(CommonPosTest):
         # Run the report via date range (config_ids only, no session_ids).
         # Both sessions' orders fall in the default date range (today).
         report = self.env['report.point_of_sale.report_saledetails'].get_sale_details(
-            config_ids=self.config.ids,
+            config_ids=self.pos_config_usd.ids,
         )
 
         self.assertEqual(report['state'], 'multiple',
@@ -314,7 +309,7 @@ class TestPosSession(CommonPosTest):
 
         self.close_pos_session()
         report2 = self.env['report.point_of_sale.report_saledetails'].get_sale_details(
-            config_ids=self.config.ids,
+            config_ids=self.pos_config_usd.ids,
         )
         self.assertEqual(report2['state'], 'multiple',
             "Two closed sessions in range must still produce state='multiple'")
@@ -327,7 +322,7 @@ class TestPosSession(CommonPosTest):
         date_stop = date_start + timedelta(hours=1)
         order2.date_order = date_start + timedelta(minutes=10)
         report3 = self.env['report.point_of_sale.report_saledetails'].get_sale_details(
-            date_start=date_start, date_stop=date_stop, config_ids=self.config.ids,
+            date_start=date_start, date_stop=date_stop, config_ids=self.pos_config_usd.ids,
         )
         self.assertEqual(report3['nbr_orders'], 1)
         self.assertEqual(report3['state'], 'multiple')
@@ -342,13 +337,13 @@ class TestPosSession(CommonPosTest):
             'profit_account_id': self.company_data['default_account_revenue'].id,
             'loss_account_id': self.company_data['default_account_expense'].id,
         })
-        self.config.write({
+        self.pos_config_usd.write({
             'cash_rounding': True,
             'rounding_method': rounding_method.id,
         })
         product = self.create_pos_product('Product Rounding', 10.42)
 
-        self.config.open_ui()
+        self.pos_config_usd.open_ui()
 
         self.create_pos_order([[product]], payments=[[self.cash_pm, 10.40]])
         session = self.close_pos_session()
@@ -363,7 +358,7 @@ class TestPosSession(CommonPosTest):
         """Each bank payment method must only show its own closing difference."""
         product = self.create_pos_product('Product A', 100)
         second_bank_pm = self.bank_pm.copy({'name': 'Second Bank'})
-        self.config.payment_method_ids |= second_bank_pm
+        self.pos_config_usd.payment_method_ids |= second_bank_pm
 
         def create_paid_order():
             self.create_pos_order(
@@ -607,6 +602,6 @@ class TestPosSession(CommonPosTest):
 
         reports = self.env['report.pos.order'].sudo().search([('product_id', '=', product1.id)])
         self.assertRecordValues(reports.sorted(lambda r: r.order_id.id), [
-            {'order_id': future_order.id, 'session_id': False, 'config_id': self.config.id},
-            {'order_id': cancelled_order.id, 'session_id': session.id, 'config_id': self.config.id},
+            {'order_id': future_order.id, 'session_id': False, 'config_id': self.pos_config_usd.id},
+            {'order_id': cancelled_order.id, 'session_id': session.id, 'config_id': self.pos_config_usd.id},
         ])

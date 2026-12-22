@@ -1,9 +1,9 @@
 from odoo import Command
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
-class TestBancontactPay(TestPointOfSaleHttpCommon):
+class TestBancontactPay(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -90,9 +90,9 @@ class TestBancontactPay(TestPointOfSaleHttpCommon):
         })
 
         # Pos Config
-        cls.main_pos_config.journal_id.currency_id = cls.eur_currency
-        cls.main_pos_config.use_pricelist = False
-        cls.main_pos_config.payment_method_ids = [
+        cls.pos_config_usd.journal_id.currency_id = cls.eur_currency
+        cls.pos_config_usd.use_pricelist = False
+        cls.pos_config_usd.payment_method_ids = [
             Command.clear(),
             Command.link(cls.payment_method_display.id),
             Command.link(cls.payment_method_sticker_1.id),

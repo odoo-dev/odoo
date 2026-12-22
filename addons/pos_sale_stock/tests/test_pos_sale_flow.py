@@ -73,7 +73,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
                 (4, self.env.ref('base.group_system').id),  # FIXME refacto
             ]
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self._sync_paid_pos_order([{
             'product': self.kit,
             'qty': 2,
@@ -98,7 +98,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             'is_storable': True,
         })
         self.env['stock.quant']._update_available_quantity(
-            product, self.main_pos_config.picking_type_id.default_location_src_id, ordered_qty
+            product, self.pos_config_usd.picking_type_id.default_location_src_id, ordered_qty
         )
         sale_order = self.env['sale.order'].sudo().create({
             'partner_id': self.partner.id,
@@ -119,7 +119,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         """Settling in the PoS collects the whole balance but only ships what is left to deliver."""
         sale_order = self._create_delivered_sale_order(5, 2)
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         pos_order = self._settle_in_pos(sale_order)
 
         self.assertEqual(pos_order.lines.qty, 5, msg="The whole balance is collected")
@@ -134,7 +134,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         """A fully delivered order can still be paid in the PoS, without shipping anything."""
         sale_order = self._create_delivered_sale_order(5, 5)
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         pos_order = self._settle_in_pos(sale_order)
 
         self.assertEqual(pos_order.lines.qty, 5, msg="The whole balance is collected")
@@ -182,8 +182,8 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         self.assertEqual(sale_order.order_line[0].qty_delivered, 0)
         self.assertEqual(sale_order.order_line[1].qty_delivered, 0)
 
-        self.main_pos_config.open_ui()
-        self.main_pos_config.current_session_id.update_stock_at_closing = True
+        self.pos_config_usd.open_ui()
+        self.pos_config_usd.current_session_id.update_stock_at_closing = True
         self._sync_paid_pos_order([{
             'product': product_a,
             'qty': 1,
@@ -261,10 +261,10 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         self.assertEqual(sale_order.order_line.move_ids.move_line_ids[1].quantity, 2)
         self.assertEqual(sale_order.order_line.move_ids.move_line_ids[1].location_id.id, self.shelf_2.id)
 
-        self.main_pos_config.company_id.write({'point_of_sale_update_stock_quantities': 'real'})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.company_id.write({'point_of_sale_update_stock_quantities': 'real'})
+        self.pos_config_usd.open_ui()
         self.start_pos_tour('PosSettleOrderRealTime', login="accountman")
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         pos_order = self.env['pos.order'].search([], order='id desc', limit=1)
         self.assertEqual(pos_order.picking_ids.move_line_ids[0].quantity, 2)
         self.assertEqual(pos_order.picking_ids.move_line_ids[0].location_id.id, self.shelf_1.id)
@@ -437,7 +437,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         picking = picking._get_next_transfers()
         picking.button_validate()
 
-        self.main_pos_config.ship_later = True
+        self.pos_config_usd.ship_later = True
         order_id = self._sync_paid_pos_order([{
             'product': product_a,
             'qty': 1,
@@ -508,7 +508,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         })
         self.assertEqual(sale_order_single.order_line[0].qty_delivered, 0)
 
-        self.main_pos_config.ship_later = True
+        self.pos_config_usd.ship_later = True
         self._sync_paid_pos_order([{
             'product': product_a,
             'qty': 1,
@@ -667,7 +667,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
                 },
             },
         ], partner=sale_order.partner_id)
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         picking = sale_order.pos_order_line_ids.order_id.picking_ids
         self.assertEqual(picking.move_ids.quantity, 6)
         self.assertEqual(len(picking.move_ids.move_line_ids), 3)
@@ -692,7 +692,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         })
         sale_order.action_confirm()
 
-        self.main_pos_config.ship_later = True
+        self.pos_config_usd.ship_later = True
 
         pos_order_id = self._sync_paid_pos_order([{
             'product': self.product_a,
@@ -828,7 +828,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         })
         sale_order.action_confirm()
 
-        self.main_pos_config.ship_later = True
+        self.pos_config_usd.ship_later = True
 
         pos_order_id = self._sync_paid_pos_order([{
             'product': self.product_a,
@@ -847,7 +847,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         payment_context = {"active_ids": pos_order_refund_record.ids, "active_id": pos_order_refund_record.id}
         order_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
             'amount': -5000,
-            'payment_method_id': self.bank_payment_method.id
+            'payment_method_id': self.bank_pm.id
         })
         order_payment.with_context(**payment_context).check()
         for picking in pos_order_refund_record.picking_ids:
@@ -859,7 +859,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         """ Settling a quotation in the PoS should not make the reordering rule
         replenish the demand twice (once for the PoS picking, once for the SO delivery).
         """
-        warehouse = self.main_pos_config.warehouse_id
+        warehouse = self.pos_config_usd.warehouse_id
         reserve_location = self.env['stock.location'].create({
             'name': 'Reserve',
             'location_id': warehouse.view_location_id.id,
@@ -907,7 +907,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         self.assertEqual(sale_order.state, 'sale')
         self.assertEqual(sale_order.order_line.qty_delivered, 4.0)
         # The reordering rules are triggered by the PoS pickings when closing the session
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
 
         replenishment_moves = self.env['stock.move'].search([
             ('product_id', '=', product.id),
@@ -921,7 +921,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
         """ A down payment paid in the PoS is not a delivery: even when the down payment
         product is a goods product, no stock move should be created for its sale order line.
         """
-        self.main_pos_config.down_payment_product_id = self.env['product.product'].create({
+        self.pos_config_usd.down_payment_product_id = self.env['product.product'].create({
             'name': 'Down Payment Goods',
             'type': 'consu',
             'available_in_pos': True,
@@ -998,7 +998,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             })]
         })
         sale_order.action_confirm()
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_variant_popup_qty_free', login="pos_user")
 
     def test_settle_mto_sale_order_with_manufacture_bom(self):
@@ -1007,7 +1007,7 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             self.skipTest('mrp module is required for this test')
 
         self.env.user.group_ids |= self.env.ref('mrp.group_mrp_user')
-        warehouse = self.main_pos_config.warehouse_id
+        warehouse = self.pos_config_usd.warehouse_id
         mto_route = warehouse.mto_pull_id.route_id
         manufacture_route = warehouse.manufacture_pull_id.route_id
         manufacture_route.product_selectable = True
@@ -1037,6 +1037,6 @@ class TestPoSSaleStock(TestPosStockHttpCommon, TestPoSSale):
             })],
         })
         sale_order.action_confirm()
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         pos_order = self._settle_in_pos(sale_order)
         self.assertEqual(pos_order.state, 'paid')

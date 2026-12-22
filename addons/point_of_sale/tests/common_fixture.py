@@ -314,13 +314,6 @@ class PosTestRecords(AccountTestInvoicingCommon):
             'receivable_account_id': cls.company_data['default_account_receivable'].id,
             'type': 'pay_later',
         })
-        # TODO task-6603791: Remove these aliases after all modules are migrated.
-        cls.cash_payment_method = cls.cash_pm
-        cls.bank_payment_method = cls.bank_pm
-        cls.credit_payment_method = cls.credit_pm
-        cls.cash_pm1 = cls.cash_pm
-        cls.bank_pm1 = cls.bank_pm
-        cls.pay_later_pm = cls.credit_pm
 
         cls.cash_pm2 = cls.env['pos.payment.method'].create({
             'name': 'Cash Other',
@@ -358,10 +351,6 @@ class PosTestRecords(AccountTestInvoicingCommon):
             'pricelist_id': cls.pricelist_eur.id,
             'payment_method_ids': [Command.set((cls.bank_pm2 | cls.bank_pm).ids)],
         })
-        # TODO task-6603791: Remove this alias after all modules are migrated.
-        cls.basic_config = cls.pos_config_usd
-        cls.config = cls.pos_config_usd
-        cls.main_pos_config = cls.pos_config_usd
 
     @classmethod
     def _setup_attribute_products(cls):

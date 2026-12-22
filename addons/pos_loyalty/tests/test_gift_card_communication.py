@@ -3,11 +3,11 @@
 from odoo.fields import Command
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
+class TestGiftCardCommunication(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -63,15 +63,15 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
         the email content is logged to the pos.order's chatter.
         """
         self.env.ref('loyalty.gift_card_product_50').write({'active': True})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         card_id = self.env['loyalty.card']._get_or_create_pos_card(
             self.gift_card_program, self.test_partner.id, 'TEST-GIFT-CARD-001',
         ).id
 
         pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': self.test_partner.id,
             'lines': [Command.create({
                 'product_id': self.env.ref('loyalty.gift_card_product_50').id,
@@ -152,11 +152,11 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
             'taxes_id': [],
         })
 
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': self.test_partner.id,
             'lines': [Command.create({
                 'product_id': product.id,
@@ -198,15 +198,15 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
         has no customer associated with it.
         """
         self.env.ref('loyalty.gift_card_product_50').write({'active': True})
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
 
         card_id = self.env['loyalty.card']._get_or_create_pos_card(
             self.gift_card_program, False, 'TEST-NO-CUSTOMER-001',
         ).id
 
         pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': False,  # No customer
             'lines': [Command.create({
                 'product_id': self.env.ref('loyalty.gift_card_product_50').id,
@@ -241,14 +241,14 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
 
     def test_updated_gift_card_is_sent_and_printed(self):
         """Test that an updated gift card with remaining balance is sent and printed."""
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         example_order_1 = self.env['pos.order'].create({
             'name': 'Gift Card Sold',
             'amount_paid': 50.0,
             'amount_total': 50.0,
             'amount_tax': 0.0,
             'amount_return': 0.0,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'state': 'paid',
         })
         gift_card = self.env['loyalty.card'].create({
@@ -265,8 +265,8 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
         })
         reward = self.gift_card_program.reward_ids[0]
         pos_order = self.env['pos.order'].create({
-            'config_id': self.main_pos_config.id,
-            'session_id': self.main_pos_config.current_session_id.id,
+            'config_id': self.pos_config_usd.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'partner_id': self.test_partner.id,
             'lines': [Command.create({
                 'product_id': self.env.ref('loyalty.gift_card_product_50').id,
@@ -293,7 +293,7 @@ class TestGiftCardCommunication(TestPointOfSaleHttpCommon):
         ], order='id desc', limit=1)
 
         self.assertTrue(mail, "An email should be created for the updated gift card")
-        result = pos_order.read_pos_data([], self.main_pos_config)
+        result = pos_order.read_pos_data([], self.pos_config_usd)
         gift_card_data = next(
             card for card in result['loyalty.card']
             if card['id'] == gift_card.id

@@ -3,10 +3,10 @@
 from datetime import date, datetime
 
 from odoo import Command
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
-class TestPosStockHttpCommon(TestPointOfSaleHttpCommon):
+class TestPosStockHttpCommon(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -25,7 +25,7 @@ class TestUi(TestPosStockHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_receipt_screen_tour(self):
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'iface_tipproduct': True,
             'ship_later': True
         })
@@ -40,7 +40,7 @@ class TestUi(TestPosStockHttpCommon):
     def test_03_pos_with_lots(self):
 
         # open a session, the /pos/ui controller will redirect to it
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
 
         self.monitor_stand.write({
             'tracking': 'lot',
@@ -54,11 +54,11 @@ class TestUi(TestPosStockHttpCommon):
             'use_type': 'preparation',
             'product_categories_ids': [Command.set(self.env['pos.category'].search([]).ids)],
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'preparation_printer_ids': [Command.set([preparation_printer.id])],
             'use_order_printer': True,
         })
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_03_pos_with_lots', login="pos_user")
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_03_pos_with_lots', login="pos_user")
 
     def test_change_without_cash_method(self):
         # create bank payment method
@@ -68,9 +68,9 @@ class TestUi(TestPosStockHttpCommon):
             'receivable_account_id': self.env.company.account_default_pos_receivable_account_id.id,
             'company_id': self.env.company.id,
         })
-        self.main_pos_config.write({'payment_method_ids': [(6, 0, bank_pm.ids)], 'ship_later': True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'StockPaymentScreenTour2', login="pos_user")
+        self.pos_config_usd.write({'payment_method_ids': [(6, 0, bank_pm.ids)], 'ship_later': True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'StockPaymentScreenTour2', login="pos_user")
 
     def test_lot_refund(self):
 
@@ -81,8 +81,8 @@ class TestUi(TestPosStockHttpCommon):
             'available_in_pos': True,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'LotRefundTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'LotRefundTour', login="pos_user")
 
     def test_receipt_tracking_method(self):
         self.product_a = self.env['product.product'].create({
@@ -91,8 +91,8 @@ class TestUi(TestPosStockHttpCommon):
             'tracking': 'lot',
             'available_in_pos': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'ReceiptTrackingMethodTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'ReceiptTrackingMethodTour', login="pos_user")
 
     def test_limited_product_pricelist_loading(self):
         self.env['ir.config_parameter'].sudo().set_int('point_of_sale.limited_product_count', 1)
@@ -171,13 +171,13 @@ class TestUi(TestPosStockHttpCommon):
             'product_id': product_2_template.product_variant_ids[1].id,
             'fixed_price': 120,
         }])
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'iface_available_categ_ids': [],
             'limit_categories': True,
         })
-        self.main_pos_config.pricelist_id.write({'item_ids': [(6, 0, pricelist_item.ids)]})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'limitedProductPricelistLoadingStock', login="pos_user")
+        self.pos_config_usd.pricelist_id.write({'item_ids': [(6, 0, pricelist_item.ids)]})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'limitedProductPricelistLoadingStock', login="pos_user")
 
     def test_lot(self):
         self.product1 = self.env['product.product'].create({
@@ -199,18 +199,18 @@ class TestUi(TestPosStockHttpCommon):
             'lot_id': self.env['stock.lot'].create({'name': '1001', 'product_id': product2.id}).id,
         }).sudo().action_apply_inventory()
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'LotTour', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'LotTour', login="pos_user")
         two_last_orders = self.env['pos.order'].search([], order='id desc', limit=2)
         order_lot_id = [lot_id.lot_name for lot_id in two_last_orders[1].lines.pack_lot_ids]
         refund_lot_id = [lot_id.lot_name for lot_id in two_last_orders[0].lines.pack_lot_ids]
         self.assertEqual(order_lot_id, refund_lot_id, "In the refund we should find the same lot as in the original order")
         self.assertEqual(two_last_orders[0].state, 'paid')
         self.assertEqual(two_last_orders[1].state, 'paid')
-        self.main_pos_config.current_session_id.order_ids.filtered(
+        self.pos_config_usd.current_session_id.order_ids.filtered(
             lambda o: o.state != 'paid').state = 'cancel'
 
-        self.main_pos_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         self.assertEqual(
             two_last_orders[0].picking_ids.move_line_ids.owner_id.id,
             two_last_orders[1].picking_ids.move_line_ids.owner_id.id,
@@ -240,13 +240,13 @@ class TestUi(TestPosStockHttpCommon):
             'lot_id': self.env['stock.lot'].create({'name': '1002', 'product_id': product.id}).id,
         }]).sudo().action_apply_inventory()
 
-        self.main_pos_config.picking_type_id.write({
+        self.pos_config_usd.picking_type_id.write({
             "use_create_lots": False,
             "use_existing_lots": True,
         })
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, tour_name, login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, tour_name, login="pos_user")
 
     def test_only_existing_lots_fifo(self):
         self._run_existing_lots_test(self.env.ref('stock.removal_fifo'), tour_name='test_only_existing_lots_fifo')
@@ -270,13 +270,13 @@ class TestUi(TestPosStockHttpCommon):
             }).sudo().action_apply_inventory()
         self.env['stock.picking.type'].search([('name', '=', 'PoS Orders')]).use_create_lots = False
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("test_order_with_existing_serial")
 
     def test_edit_paid_order(self):
-        self.main_pos_config.write({'ship_later': True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour(f"/pos/ui/{self.main_pos_config.id}", 'test_edit_paid_order_stock', login="pos_user")
+        self.pos_config_usd.write({'ship_later': True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour(f"/pos/ui/{self.pos_config_usd.id}", 'test_edit_paid_order_stock', login="pos_user")
         edited_orders = self.env['pos.order'].search([], limit=2)
         # check edited shiping date
         next_year = date.today().year + 1
@@ -293,14 +293,14 @@ class TestUi(TestPosStockHttpCommon):
             'tracking': 'serial',
             'available_in_pos': True,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, "AddMultipleSerialsAtOnce", login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, "AddMultipleSerialsAtOnce", login="pos_user")
 
     def test_pos_order_shipping_date(self):
-        self.main_pos_config.write({'ship_later': True})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.write({'ship_later': True})
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_tour(
-            f"/pos/ui?config_id={self.main_pos_config.id}",
+            f"/pos/ui?config_id={self.pos_config_usd.id}",
             "test_pos_order_shipping_date",
             login="pos_user",
         )
@@ -332,10 +332,10 @@ class TestUi(TestPosStockHttpCommon):
         })
 
         for variant in range(len(product_template.product_variant_ids)):
-            self.env['stock.quant']._update_available_quantity(product_template.product_variant_ids[variant], self.main_pos_config.warehouse_id.lot_stock_id, (variant + 1) * 100)
+            self.env['stock.quant']._update_available_quantity(product_template.product_variant_ids[variant], self.pos_config_usd.warehouse_id.lot_stock_id, (variant + 1) * 100)
             product_template.product_variant_ids[variant].write({'barcode': f'product_variant_{variant}'})
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_product_info_product_inventory')
 
     def test_lot_refund_lower_qty(self):
@@ -354,24 +354,24 @@ class TestUi(TestPosStockHttpCommon):
             }).sudo().action_apply_inventory()
         self.env['stock.picking.type'].search([('name', '=', 'PoS Orders')]).use_create_lots = False
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour("test_lot_refund_lower_qty")
 
     def test_lot_tracking_without_lot_creation(self):
         pricelist = self.env['product.pricelist'].create({
             'name': 'Test Pricelist',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'available_pricelist_ids': [(6, 0, [pricelist.id])],
             'pricelist_id': pricelist.id,
         })
-        self.main_pos_config.picking_type_id.write({
+        self.pos_config_usd.picking_type_id.write({
             "use_create_lots": False,
             "use_existing_lots": False,
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.monitor_stand.tracking = 'lot'
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_lot_tracking_without_lot_creation', login="pos_user")
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_lot_tracking_without_lot_creation', login="pos_user")
 
     def test_combo_price_unchanged_with_lot_tracked_product(self):
         """Test that assigning a lot to a combo item does not affect the combo price."""
@@ -397,16 +397,16 @@ class TestUi(TestPosStockHttpCommon):
                 ],
             }
         )
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
         self.start_pos_tour('test_combo_price_unchanged_with_lot_tracked_product', login="pos_admin")
 
     def test_GS1_pos_barcodes_scan_with_lots(self):
         barcodes_gs1_nomenclature = self.env.ref("barcodes_gs1_nomenclature.default_gs1_nomenclature")
         default_nomenclature_id = self.env.ref("barcodes.default_barcode_nomenclature")
-        self.main_pos_config.company_id.write({
+        self.pos_config_usd.company_id.write({
             'nomenclature_id': barcodes_gs1_nomenclature.id
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'fallback_nomenclature_id': default_nomenclature_id
         })
         self.env['product.product'].create({
@@ -456,11 +456,11 @@ class TestUi(TestPosStockHttpCommon):
         product_tmpl.pos_categ_ids = [Command.set([pos_categ.id])]
         variant = product_tmpl.product_variant_ids[0]
         variant.write({'barcode': '05123648695416'})
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'GS1BarcodeScanningTourWithLots', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'GS1BarcodeScanningTourWithLots', login="pos_user")
 
     def test_weighted_product_ean13_barcode_scan(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('BarcodeScanningWeightedProductTour')
 
 

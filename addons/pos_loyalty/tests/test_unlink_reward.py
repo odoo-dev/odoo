@@ -9,17 +9,11 @@ class TestUnlinkReward(CommonPosLoyaltyTest):
     _test_user_groups = None  # FIXME list needed groups
 
     def test_pos_unlink_reward(self):
-        self.create_backend_pos_order({
-            'order_data': {
-                'partner_id': self.partner_lowe.id,
-                'pricelist_id': self.partner_lowe.property_product_pricelist.id,
-            },
-            'line_data': [{
-                'qty': 5,
-                'product_id': self.twenty_dollars_no_tax.product_variant_id.id,
-                'reward_id': self.twenty_dollars_reward.id,
-            }],
-        })
+        self.create_pos_order(
+            [(self.twenty_dollars_no_tax.product_variant_id, 5, 0, {'reward_id': self.twenty_dollars_reward.id})],
+            customer=self.partner_lowe,
+            state='draft',
+        )
         # A reward used by a saved order cannot be deleted (the UI offers no archive
         # action), so unlink archives it instead of removing it.
         self.twenty_dollars_reward.unlink()

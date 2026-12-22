@@ -6,13 +6,13 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from odoo import Command, fields
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.pos_razorpay.models.razorpay_pos_request import RazorpayPosRequest
 from odoo.tests.common import tagged
 
 
 @tagged("post_install_l10n", "post_install", "-at_install")
-class TestRazorpayPaymentStatus(TestPointOfSaleHttpCommon):
+class TestRazorpayPaymentStatus(PosHttpCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -30,13 +30,13 @@ class TestRazorpayPaymentStatus(TestPointOfSaleHttpCommon):
             "journal_id": cls.bank_journal.id,
             "type": "bank",
         })
-        cls.main_pos_config.write({
+        cls.pos_config_usd.write({
             "use_pricelist": False,
             "self_ordering_mode": "kiosk",
             "self_ordering_default_user_id": cls.pos_user.id,
             "payment_method_ids": [Command.set(cls.razorpay_payment_method.ids)],
         })
-        cls.main_pos_config.with_user(cls.pos_user).open_ui()
+        cls.pos_config_usd.with_user(cls.pos_user).open_ui()
 
     def setUp(self):
         super().setUp()
@@ -68,7 +68,7 @@ class TestRazorpayPaymentStatus(TestPointOfSaleHttpCommon):
     def _create_order(self, amount):
         order = self.env["pos.order"].create({
             "uuid": uuid4(),
-            "session_id": self.main_pos_config.current_session_id.id,
+            "session_id": self.pos_config_usd.current_session_id.id,
             "company_id": self.env.company.id,
             "date_order": fields.Datetime.now(),
             "amount_total": amount,
@@ -92,7 +92,7 @@ class TestRazorpayPaymentStatus(TestPointOfSaleHttpCommon):
 
     def _fetch_payment_status(self, order, payment):
         params = {
-            "access_token": self.main_pos_config.access_token,
+            "access_token": self.pos_config_usd.access_token,
             "order_id": order.id,
             "payment_method_id": self.razorpay_payment_method.id,
             "payment_data": {

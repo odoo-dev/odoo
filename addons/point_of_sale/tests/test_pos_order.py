@@ -12,7 +12,6 @@ class TestPosOrder(CommonPosTest):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.config = cls.pos_config_usd
         cls.user1 = cls.env.user
         cls.user2 = cls.simple_accountman
         cls.user2.group_ids = [Command.link(cls.env.ref('point_of_sale.group_pos_user').id)]
@@ -163,7 +162,7 @@ class TestPosOrder(CommonPosTest):
             'profit_account_id': income_acc.id,
             'loss_account_id': expense_acc.id,
         })
-        self.config.write({
+        self.pos_config_usd.write({
             'cash_rounding': True,
             'only_round_cash_method': False,
             'rounding_method': rounding.id,
@@ -203,14 +202,14 @@ class TestPosOrder(CommonPosTest):
             'loss_account_id': expense_acc.id,
         })
 
-        self.config.write({
+        self.pos_config_usd.write({
             'cash_rounding': True,
             'only_round_cash_method': True,
             'rounding_method': rounding.id,
         })
 
         non_cash_pm = self.bank_pm
-        self.assertIn(non_cash_pm, self.config.payment_method_ids, "Need at least one non-cash payment method on the PoS config.")
+        self.assertIn(non_cash_pm, self.pos_config_usd.payment_method_ids, "Need at least one non-cash payment method on the PoS config.")
         self.product2.lst_price = 9.99
         with self.with_user(self.user1.login):
             orders = self.create_orders([
@@ -258,7 +257,7 @@ class TestPosOrder(CommonPosTest):
         self.assertEqual(round(orders[2].margin_percent, 2), 0.42)
 
         # close session
-        self.close_pos_session(config=self.config)
+        self.close_pos_session()
 
     def test_negative_margin(self):
         """
@@ -288,7 +287,7 @@ class TestPosOrder(CommonPosTest):
         self.assertEqual(round(orders[2].margin_percent, 2), -0.92)
 
         # close session
-        self.close_pos_session(config=self.config)
+        self.close_pos_session()
 
     def test_full_margin(self):
         """
@@ -318,7 +317,7 @@ class TestPosOrder(CommonPosTest):
         self.assertEqual(orders[2].margin_percent, 1)
 
         # close session
-        self.close_pos_session(config=self.config)
+        self.close_pos_session()
 
     def test_tax_margin(self):
         """
@@ -350,7 +349,7 @@ class TestPosOrder(CommonPosTest):
         self.assertEqual(round(orders[2].margin_percent, 2), 0.42)
 
         # close session
-        self.close_pos_session(config=self.config)
+        self.close_pos_session()
 
     def test_other_currency_margin(self):
         """
@@ -447,4 +446,4 @@ class TestPosOrder(CommonPosTest):
         self.assertEqual(round(orders[2].margin_percent, 2), 0.42)
 
         # close session
-        self.close_pos_session(config=self.config)
+        self.close_pos_session()

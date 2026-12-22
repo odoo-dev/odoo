@@ -13,7 +13,7 @@ class TestGenericGCC(TestGenericLocalization):
         super().setUpClass()
         if cls.env['ir.module.module']._get('l10n_sa_edi').state == 'installed':
             cls.skipTest(cls, "l10n_sa_edi should not be installed")
-        cls.main_pos_config.company_id.name = 'Generic GCC'
+        cls.pos_config_usd.company_id.name = 'Generic GCC'
         cls.company.write({
             'email': 'info@company.saexample.com',
             'phone': '+966 51 234 5678',
@@ -31,9 +31,9 @@ class TestGenericGCC(TestGenericLocalization):
         })
 
     def test_generic_localization(self):
-        self.main_pos_config.l10n_gcc_dual_language_receipt = True
-        self.main_pos_config.cash_rounding = True
-        self.main_pos_config.rounding_method = self.env['account.cash.rounding'].create({
+        self.pos_config_usd.l10n_gcc_dual_language_receipt = True
+        self.pos_config_usd.cash_rounding = True
+        self.pos_config_usd.rounding_method = self.env['account.cash.rounding'].create({
             'name': 'Test rounding',
             'rounding': 0.05,
             'rounding_method': 'UP',
@@ -52,9 +52,9 @@ class TestGenericGCC(TestGenericLocalization):
 
     def test_gcc_basic_receipt_title_hidden(self):
         """check the tax invoice title is hidden on basic receipts for GCC region """
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'basic_receipt': True,
             'l10n_gcc_dual_language_receipt': True,
         })
-        self.main_pos_config.open_ui()
+        self.pos_config_usd.open_ui()
         self.start_pos_tour("test_gcc_basic_receipt_title_hidden")

@@ -3,11 +3,11 @@ import datetime
 
 from odoo import Command
 from odoo.tests import tagged
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestUi(TestPointOfSaleHttpCommon):
+class TestUi(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -130,7 +130,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "limit_categories": True,
             "iface_available_categ_ids": [(6, 0, [self.event_category.id])],
         })
@@ -151,8 +151,8 @@ class TestUi(TestPointOfSaleHttpCommon):
         test_event_unlimited.seats_limited = False
         test_event_unlimited.seats_max = 0
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'CheckEventAvailability', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'CheckEventAvailability', login="pos_user")
 
         order = self.env['pos.order'].search([], order='id desc', limit=1)
         event_registrations = order.lines.event_registration_ids
@@ -166,7 +166,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "limit_categories": True,
             "iface_available_categ_ids": [(6, 0, [self.event_category.id])],
         })
@@ -186,8 +186,8 @@ class TestUi(TestPointOfSaleHttpCommon):
         test_multislot_event_unlimited.seats_limited = False
         test_multislot_event_unlimited.seats_max = 0
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'CheckMultiSlotEventAvailability', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'CheckMultiSlotEventAvailability', login="pos_user")
 
         order = self.env['pos.order'].search([], order='id desc', limit=1)
         event_registrations = order.lines.event_registration_ids
@@ -201,7 +201,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "limit_categories": True,
             "iface_available_categ_ids": [(6, 0, [self.event_category.id])],
         })
@@ -213,9 +213,9 @@ class TestUi(TestPointOfSaleHttpCommon):
                 Command.create({'title': 'Text Box 2', 'question_type': 'text_box'}),
             ],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('SellingEventInPosWithTextAnswers')
-        order = self.main_pos_config.session_ids.order_ids[:1]
+        order = self.pos_config_usd.session_ids.order_ids[:1]
         event_registration = order.lines[0].event_registration_ids
         self.assertEqual(len(event_registration.registration_answer_ids), 4)
         self.assertEqual(event_registration.registration_answer_ids.mapped("value_text_box"), ['TB1-Answer', 'T2-TB2-Answer', 'TB1-Answer', 'T1-TB2-Answer'])
@@ -231,7 +231,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 ]
             })]
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('SellingEventInPosWithChoiceAnswers')
 
         order = self.env['pos.order'].search([], order='id desc', limit=1)
@@ -246,7 +246,7 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             "limit_categories": True,
             "iface_available_categ_ids": [(6, 0, [self.event_category.id])],
         })
@@ -263,8 +263,8 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.assertEqual(slot_1.seats_available, 1)
         self.assertEqual(slot_2.seats_available, 2)
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'SellingMultiSlotEventInPos', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'SellingMultiSlotEventInPos', login="pos_user")
 
         order = self.env['pos.order'].search([], order='id desc', limit=1)
         self.assertEqual(len(order.lines), 1)
@@ -285,8 +285,8 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_selling_multiple_ticket_saved', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_selling_multiple_ticket_saved', login="pos_user")
 
         order = self.env['pos.order'].search([], order='id desc', limit=1)
         basic_event_registration = order.lines[0].event_registration_ids
@@ -303,16 +303,16 @@ class TestUi(TestPointOfSaleHttpCommon):
                 (4, self.env.ref('event.group_event_user').id),
             ]
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, [self.event_category.id])],
         })
         self.env['res.partner'].search([('name', '=', 'Partner Test 1')]).write({
-            'property_product_pricelist': self.main_pos_config.available_pricelist_ids.filtered(lambda pl: pl.item_ids)[1],
+            'property_product_pricelist': self.pos_config_usd.available_pricelist_ids.filtered(lambda pl: pl.item_ids)[1],
         })
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         self.start_pos_tour('test_orderline_price_remain_same_as_ticket_price')
-        order = self.main_pos_config.current_session_id.order_ids[0]
+        order = self.pos_config_usd.current_session_id.order_ids[0]
         event_registration = order.lines[0].event_registration_ids
         event_answer_name = event_registration.registration_answer_ids.value_answer_id.mapped('name')
         self.assertEqual(event_answer_name, ['Q1-Answer2', 'Q2-Answer2'])
@@ -332,8 +332,8 @@ class TestUi(TestPointOfSaleHttpCommon):
             'is_company': False,
         }])
 
-        self.main_pos_config.with_user(self.pos_user).open_ui()
-        self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_pos_event_registration_not_mandatory', login="pos_user")
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
+        self.start_tour("/pos/ui?config_id=%d" % self.pos_config_usd.id, 'test_pos_event_registration_not_mandatory', login="pos_user")
 
         registrations = self.env['event.registration'].search([('event_id', "=", self.test_event_registration_not_mandatory.id)])
         self.assertEqual(len(registrations), 4)

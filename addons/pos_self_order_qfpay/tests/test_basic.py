@@ -1,13 +1,13 @@
 from unittest.mock import patch
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.tests import Command
 from odoo.tests.common import tagged
 
 
 @tagged("post_install", "-at_install")
-class TestSelfOrderKioskQFPay(TestPointOfSaleHttpCommon, AccountTestInvoicingCommon):
+class TestSelfOrderKioskQFPay(PosHttpCommon, AccountTestInvoicingCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -15,7 +15,7 @@ class TestSelfOrderKioskQFPay(TestPointOfSaleHttpCommon, AccountTestInvoicingCom
     def setUpClass(cls):
         super().setUpClass()
         cls.env.company.currency_id = cls.env.ref("base.HKD")
-        cls.main_pos_config.use_pricelist = False
+        cls.pos_config_usd.use_pricelist = False
         cls.pos_config = cls.env['pos.config'].create({
             'name': 'Test HK POS Config',
             'use_presets': False,

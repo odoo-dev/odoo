@@ -9,7 +9,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
 from odoo.tools import hash_sign
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 def _response(status_code=200, json_data=None):
@@ -20,11 +20,11 @@ def _response(status_code=200, json_data=None):
 
 
 @tagged("post_install", "-at_install")
-class TestSumupPaymentMethod(TestPointOfSaleHttpCommon):
+class TestSumupPaymentMethod(PosHttpCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.main_pos_config.write(
+        cls.pos_config_usd.write(
             {
                 "payment_method_ids": [
                     Command.create(
@@ -42,19 +42,19 @@ class TestSumupPaymentMethod(TestPointOfSaleHttpCommon):
                 ],
             },
         )
-        cls.sumup_pm = cls.main_pos_config.payment_method_ids.filtered(
+        cls.sumup_pm = cls.pos_config_usd.payment_method_ids.filtered(
             lambda pm: pm.payment_provider == "sumup",
         )
         cls.currency = (
             cls.sumup_pm.journal_id.currency_id or cls.sumup_pm.company_id.currency_id
         )
 
-        cls.main_pos_config.open_ui()
-        cls.session = cls.main_pos_config.current_session_id
+        cls.pos_config_usd.open_ui()
+        cls.session = cls.pos_config_usd.current_session_id
         cls.order = cls.env["pos.order"].create(
             {
                 "session_id": cls.session.id,
-                "company_id": cls.main_pos_config.company_id.id,
+                "company_id": cls.pos_config_usd.company_id.id,
                 "amount_tax": 0.0,
                 "amount_total": 10.0,
                 "amount_paid": 10.0,

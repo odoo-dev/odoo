@@ -34,45 +34,7 @@ class TestPosAccounting(CommonPosTest):
         cls.other_currency.rate_ids.rate = 2
         cls.partner_mobt.property_account_receivable_id = cls.receivable_account
 
-        # TODO task-6603791: Remove these aliases and adapters once `pos_stock` and `pos_settle_due` are migrated.
-        cls.pos_config = cls.pos_config_usd
-        cls.customer_pm = cls.credit_pm
-        cls.partner_1 = cls.partner_mobt
-
         cls.env.cr.precommit.run()
-
-    def open_pos_session(self, opening=0, note="", config=None):
-        session = self.open_new_session(opening_cash=opening, config=config or self.pos_config_usd)
-        session.opening_notes = note
-        return session
-
-    def close_session(self, amount=0):
-        return self.close_pos_session(config=self.pos_config_usd, amount=amount or None)
-
-    def create_pos_order(self, lines=None, payments=None, customer=False, **kwargs):
-        legacy = any(key in kwargs for key in ('products', 'payment_method', 'extra_data', 'session'))
-        if legacy:
-            lines = [
-                [product, values.get('qty', 1), values.get('discount', 0), {
-                    'price_unit': product.lst_price,
-                    **values,
-                }]
-                for product, values in kwargs.pop('products', [])
-            ]
-            payments = [
-                [method, values['amount'], {key: value for key, value in values.items() if key != 'amount'}]
-                for method, values in kwargs.pop('payment_method', [])
-            ]
-            kwargs = {**kwargs.pop('extra_data', {}), **kwargs}
-            partner_id = kwargs.pop('partner_id', False)
-            customer = customer or self.env['res.partner'].browse(partner_id)
-            session = kwargs.pop('session', None)
-            kwargs.setdefault('config', session.config_id if session else self.pos_config_usd)
-            kwargs.setdefault('state', 'paid' if payments else 'draft')
-        order = super().create_pos_order(lines, payments, customer, **kwargs)
-        if legacy:
-            order._compute_prices()
-        return order
 
     def _fx_payment(self, pm, amount=10.6):
         return [[pm, amount, {

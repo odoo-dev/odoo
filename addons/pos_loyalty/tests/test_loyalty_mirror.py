@@ -5,11 +5,11 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 
 @tagged('post_install', '-at_install')
-class TestLoyaltyMirror(TestPointOfSaleHttpCommon):
+class TestLoyaltyMirror(PosHttpCommon):
     """Golden comparison of the mirrored rule computations: the frontend
     (loyalty_rule.js) and the backend (loyalty_rule.py) must agree on a plain
     sale order. Refund and topup orders are out of scope on purpose: the two
@@ -124,10 +124,10 @@ class TestLoyaltyMirror(TestPointOfSaleHttpCommon):
                 'required_points': 1,
             })],
         })
-        programs.write({'pos_config_ids': [Command.link(cls.main_pos_config.id)]})
+        programs.write({'pos_config_ids': [Command.link(cls.pos_config_usd.id)]})
 
     def test_loyalty_mirror(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         data = {'frontend_data': None, 'backend_data': None}
 
         def get_frontend_loyalty_mirror_data(self, frontend_data):
@@ -165,7 +165,7 @@ class TestLoyaltyMirror(TestPointOfSaleHttpCommon):
 
 
 @tagged('post_install', '-at_install')
-class TestLoyaltyMirrorRewardCost(TestPointOfSaleHttpCommon):
+class TestLoyaltyMirrorRewardCost(PosHttpCommon):
     """Golden comparison of the reward point-cost mirror: the frontend
     (loyalty_reward.js getRewardLines) and the backend (loyalty_reward.py
     _get_pos_points_cost) must agree on the points_cost of a claimed reward."""
@@ -206,7 +206,7 @@ class TestLoyaltyMirrorRewardCost(TestPointOfSaleHttpCommon):
             })],
         })
         program.rule_ids.product_ids = [Command.set(cls.mirror_cost_product.product_variant_id.ids)]
-        program.write({'pos_config_ids': [Command.link(cls.main_pos_config.id)]})
+        program.write({'pos_config_ids': [Command.link(cls.pos_config_usd.id)]})
 
         cls.overspend_product = cls.env['product.template'].create({
             'name': 'Mirror Overspend Product',
@@ -233,10 +233,10 @@ class TestLoyaltyMirrorRewardCost(TestPointOfSaleHttpCommon):
                 'required_points': 10,
             })],
         })
-        overspend_program.write({'pos_config_ids': [Command.link(cls.main_pos_config.id)]})
+        overspend_program.write({'pos_config_ids': [Command.link(cls.pos_config_usd.id)]})
 
     def _run_reward_cost_mirror(self, tour_name):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         data = {'frontend': None, 'backend': None}
 
         def get_frontend_loyalty_cost_mirror_data(order, frontend_costs):
@@ -273,7 +273,7 @@ class TestLoyaltyMirrorRewardCost(TestPointOfSaleHttpCommon):
 
 
 @tagged('post_install', '-at_install')
-class TestLoyaltyMirrorRefund(TestPointOfSaleHttpCommon):
+class TestLoyaltyMirrorRefund(PosHttpCommon):
     """Golden comparison of the refund-reversal mirror: the frontend
     (loyalty_program.js _getRefundReversalPoints) and the backend
     (pos_order.py _get_refund_reversal_points) must agree on how many points a
@@ -310,10 +310,10 @@ class TestLoyaltyMirrorRefund(TestPointOfSaleHttpCommon):
                 'required_points': 1000,  # never claimed in the tour
             })],
         })
-        program.write({'pos_config_ids': [Command.link(cls.main_pos_config.id)]})
+        program.write({'pos_config_ids': [Command.link(cls.pos_config_usd.id)]})
 
     def test_loyalty_mirror_refund(self):
-        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.pos_config_usd.with_user(self.pos_user).open_ui()
         data = {'frontend': None, 'backend': None}
 
         def get_frontend_loyalty_refund_mirror_data(self, frontend_data):

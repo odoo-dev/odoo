@@ -170,15 +170,12 @@ class TestL10nEgEdiPosCommon(CommonPosTest):
         """Build a ``pos.order`` against the EG fixtures without paying it.
         The test then calls ``self._pay(order, ...)`` inside the ETA mock context
         it wants, so the EDI hook runs against a known response."""
-        partner_id = (partner or self.eg_individual_customer).id
-        if lines is None:
-            lines = [{'product_id': self.eg_product_untaxed.product_variant_id.id, 'qty': 1.0}]
-        order, _refund = self.create_backend_pos_order({
-            'pos_config': self.eg_pos_config,
-            'line_data': lines,
-            'order_data': {'partner_id': partner_id},
-        })
-        return order
+        return self.create_pos_order(
+            lines or [(self.eg_product_untaxed.product_variant_id, 1.0)],
+            customer=partner or self.eg_individual_customer,
+            config=self.eg_pos_config,
+            state='draft',
+        )
 
     def _pay(self, order):
         """Trigger ``pos.make.payment.check`` for ``order`` — this fires

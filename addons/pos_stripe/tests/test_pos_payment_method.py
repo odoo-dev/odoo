@@ -3,7 +3,7 @@ from unittest.mock import patch
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 
 SEND_API_REQUEST = (
     "odoo.addons.payment.models.payment_provider.PaymentProvider._send_api_request"
@@ -11,7 +11,7 @@ SEND_API_REQUEST = (
 
 
 @tagged("post_install", "-at_install")
-class TestStripePaymentMethod(TestPointOfSaleHttpCommon):
+class TestStripePaymentMethod(PosHttpCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

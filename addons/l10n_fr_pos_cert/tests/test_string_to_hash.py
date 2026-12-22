@@ -1,11 +1,11 @@
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.tests import tagged
 from ..models.pos import ORDER_FIELDS_BEFORE_17_4, ORDER_FIELDS_FROM_17_4, LINE_FIELDS
 from json import dumps
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install')
-class TestStringToHash(TestPoSCommon):
+class TestStringToHash(CommonPosTest):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -18,6 +18,7 @@ class TestStringToHash(TestPoSCommon):
             'currency_id': cls.company_data['company'].currency_id.id,
         })
         cls.company.country_id = cls.env.company.account_fiscal_country_id.id
+        cls.env['account.journal']._ensure_company_account_journal()
 
     def _compute_string_to_hash_original(self, orders):
         def _getattrstring(obj, field_str):
@@ -80,7 +81,7 @@ class TestStringToHash(TestPoSCommon):
         order = self.env['pos.order'].create({
             'company_id': self.company_data['company'].id,
             'partner_id': self.partner_a.id,
-            'session_id': self.basic_config.current_session_id.id,
+            'session_id': self.pos_config_usd.current_session_id.id,
             'lines': lines,
             'amount_total': currency.round(total_amount + total_tax),
             'amount_tax': currency.round(total_tax),
@@ -102,15 +103,15 @@ class TestStringToHash(TestPoSCommon):
         return order
 
     def test_string_to_hash(self):
-        self.basic_config.open_ui()
+        self.pos_config_usd.open_ui()
         order = self._create_and_pay_pos_order([
             {'qty': 1, 'price_unit': 10000, 'product': self.product_a, 'tax_ids': self.tax_sale_a},
             {'qty': 2, 'price_unit': 5000, 'product': self.product_a, 'tax_ids': self.tax_sale_b},
             {'qty': 3, 'price_unit': 2000, 'tax_ids': self.tax_sale_b | self.tax_sale_b}
         ], [
-            {'amount': 10000, 'payment_method': self.bank_pm1},
-            {'amount': 8900, 'payment_method': self.cash_pm1},
-            {'amount': 11000, 'payment_method': self.pay_later_pm}
+            {'amount': 10000, 'payment_method': self.bank_pm},
+            {'amount': 8900, 'payment_method': self.cash_pm},
+            {'amount': 11000, 'payment_method': self.credit_pm}
         ])
-        self.basic_config.current_session_id.close_session_from_ui()
+        self.pos_config_usd.current_session_id.close_session_from_ui()
         self.assertEqual(order.l10n_fr_string_to_hash, self._compute_string_to_hash_original(order))

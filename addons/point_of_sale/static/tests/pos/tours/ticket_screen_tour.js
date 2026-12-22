@@ -440,7 +440,7 @@ registry.category("web_tour.tours").add("test_order_invoice_search", {
             Chrome.waitForOrdersSync(),
             Chrome.clickOrders(),
             TicketScreen.selectFilter("Paid"),
-            TicketScreen.search("Invoice Number", "00001"),
+            TicketScreen.search("Invoice Number", `INV/${new Date().getFullYear()}/00001`),
             TicketScreen.nthRowContains(1, "001", false),
             Chrome.clickMenuOption("Close Register"),
             Chrome.closeRegisterPopupIsShown(),

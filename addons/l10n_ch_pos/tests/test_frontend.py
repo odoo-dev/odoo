@@ -1,12 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 import odoo.tests
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo import Command
 
 
 @odoo.tests.tagged('post_install_l10n', 'post_install', '-at_install')
-class TestUi(TestPointOfSaleHttpCommon):
+class TestUi(PosHttpCommon):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -21,7 +21,7 @@ class TestUi(TestPointOfSaleHttpCommon):
             'name': 'Customer Account',
             'type': 'pay_later',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'payment_method_ids': [Command.link(customer_account_payment_method.id)],
         })
         swiss_bank = self.env['res.partner.bank'].create({
@@ -36,8 +36,8 @@ class TestUi(TestPointOfSaleHttpCommon):
             "vat": "CHE-123.456.788 TVA",
             "contact_address_complete": "street 1, street 2, 23432 Zürich, Argovie, Switzerland"
         })
-        self.main_pos_config.with_user(self.pos_admin).open_ui()
-        current_session = self.main_pos_config.current_session_id
+        self.pos_config_usd.with_user(self.pos_admin).open_ui()
+        current_session = self.pos_config_usd.current_session_id
 
         order = self.env['pos.order'].create({
             'company_id': self.env.company.id,

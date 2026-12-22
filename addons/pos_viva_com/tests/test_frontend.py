@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.point_of_sale.tests.common import PosHttpCommon
 from odoo.addons.pos_viva_com.models.pos_payment_method import PosPaymentMethod
 from unittest.mock import patch
 from odoo import Command
@@ -8,7 +8,7 @@ import odoo.tests
 
 
 @odoo.tests.tagged('post_install', '-at_install')
-class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
+class TestVivaComHttpCommon(PosHttpCommon):
 
     _test_user_groups = None  # FIXME list needed groups
 
@@ -28,13 +28,13 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
             'viva_com_client_secret': 'test-client-secret',
             'viva_com_terminal_id': '01234543210',
         })
-        payment_methods = cls.main_pos_config.payment_method_ids | viva_payment_method
-        cls.main_pos_config.write({'payment_method_ids': [Command.set(payment_methods.ids)]})
+        payment_methods = cls.pos_config_usd.payment_method_ids | viva_payment_method
+        cls.pos_config_usd.write({'payment_method_ids': [Command.set(payment_methods.ids)]})
 
     def test_viva_payment_and_refund(self):
         viva_session_id = ''
         viva_amount = 0
-        currency_iso = self.main_pos_config.currency_id.iso_numeric
+        currency_iso = self.pos_config_usd.currency_id.iso_numeric
 
         def mocked_call_viva_com_check_post_data(self, endpoint, action, data=None, should_retry=True):
             nonlocal viva_session_id, viva_amount
@@ -71,12 +71,12 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
 
         with patch.object(PosPaymentMethod, '_call_viva_com', mocked_call_viva_com_check_post_data), \
              patch.object(PosPaymentMethod, '_viva_com_get_transactions', mocked_get_transactions):
-            self.main_pos_config.open_ui()
-            self.start_tour("/pos/ui/%d" % self.main_pos_config.id, 'VivaComTour', login="accountman")
+            self.pos_config_usd.open_ui()
+            self.start_tour("/pos/ui/%d" % self.pos_config_usd.id, 'VivaComTour', login="accountman")
 
     def test_viva_com_kiosk_request_data(self):
         """Kiosk: ``cashRegisterId`` must fall back to ``pos.config.name``."""
-        config_name = self.main_pos_config.name
+        config_name = self.pos_config_usd.name
 
         def mocked_call_viva_com_kiosk(self, endpoint, action, data=None):
             if action == 'post' and data is not None:
@@ -89,9 +89,9 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
             return {}
 
         with patch.object(PosPaymentMethod, '_call_viva_com', mocked_call_viva_com_kiosk):
-            self.main_pos_config.open_ui()
+            self.pos_config_usd.open_ui()
             self.start_tour(
-                "/pos/ui?config_id=%d" % self.main_pos_config.id,
+                "/pos/ui?config_id=%d" % self.pos_config_usd.id,
                 'VivaComKioskTour',
                 login="accountman",
             )
@@ -105,14 +105,14 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
             'rounding': 0.05,
             'rounding_method': 'HALF-UP',
         })
-        self.main_pos_config.write({
+        self.pos_config_usd.write({
             'cash_rounding': True,
             'rounding_method': rounding.id,
             'only_round_cash_method': True,
         })
-        self.main_pos_config.open_ui()
-        session = self.main_pos_config.current_session_id
-        viva_pm = self.main_pos_config.payment_method_ids.filtered(lambda pm: pm.payment_provider == 'viva_com')
+        self.pos_config_usd.open_ui()
+        session = self.pos_config_usd.current_session_id
+        viva_pm = self.pos_config_usd.payment_method_ids.filtered(lambda pm: pm.payment_provider == 'viva_com')
         product = self.desk_pad.product_variant_id
         viva_session_id = 'viva-session-1'
 
@@ -122,7 +122,7 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
             'amount_return': 0,
             'amount_tax': 0,
             'amount_total': 1.98,
-            'pricelist_id': self.main_pos_config.pricelist_id.id,
+            'pricelist_id': self.pos_config_usd.pricelist_id.id,
             'session_id': session.id,
             'state': 'draft',
             'uuid': 'viva-order-uuid',
@@ -155,7 +155,7 @@ class TestVivaComHttpCommon(TestPointOfSaleHttpCommon):
 
         with patch.object(PosPaymentMethod, '_viva_com_get_transactions', mocked_get_transactions):
             self.url_open(
-                f'/pos_viva_com/{self.main_pos_config.id}/payment/viva-order-uuid'
+                f'/pos_viva_com/{self.pos_config_usd.id}/payment/viva-order-uuid'
                 f'?status=success&transactionId=tx-1&clientTransactionId={viva_session_id}',
                 allow_redirects=False,
             )

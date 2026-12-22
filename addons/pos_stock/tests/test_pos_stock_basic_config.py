@@ -24,15 +24,15 @@ class TestPoSStockBasicConfig(TestPosStockCommon):
         # other available_in_pos product (demo data, combos, setUp fixtures)
         # never competes for the limited slots.
         test_categ = self.env['pos.category'].create({'name': 'Priority Test Category'})
-        self.config.write({
+        self.pos_config_usd.write({
             'limit_categories': True,
             'iface_available_categ_ids': [(6, 0, test_categ.ids)],
         })
-        product0 = self.create_product('Priority Product 0', self.categ_basic, 10)
-        product1 = self.create_product('Priority Product 1', self.categ_basic, 10)
-        product2 = self.create_product('Priority Product 2', self.categ_basic, 10)
-        product3 = self.create_product('Priority Product 3', self.categ_basic, 10)
-        product4 = self.create_product('Priority Product 4', self.categ_basic, 10)
+        product0 = self.create_pos_product('Priority Product 0', 10, categ_id=self.categ_basic.id)
+        product1 = self.create_pos_product('Priority Product 1', 10, categ_id=self.categ_basic.id)
+        product2 = self.create_pos_product('Priority Product 2', 10, categ_id=self.categ_basic.id)
+        product3 = self.create_pos_product('Priority Product 3', 10, categ_id=self.categ_basic.id)
+        product4 = self.create_pos_product('Priority Product 4', 10, categ_id=self.categ_basic.id)
         (product0 | product1 | product2 | product3 | product4).product_tmpl_id.write({
             'pos_categ_ids': [(6, 0, test_categ.ids)],
         })

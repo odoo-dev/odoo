@@ -1,6 +1,6 @@
 from odoo import Command
 from odoo.addons.account.tests.test_taxes_downpayment import TestTaxesDownPayment
-from odoo.addons.point_of_sale.tests.test_frontend import TestTaxCommonPOS
+from odoo.addons.point_of_sale.tests.common import TestTaxCommonPOS
 from odoo.addons.sale.tests.common import TestTaxCommonSale
 from odoo.tests import tagged
 
@@ -18,13 +18,13 @@ class TestTaxesDownPaymentPOS(TestTaxCommonPOS, TestTaxCommonSale, TestTaxesDown
                 Command.link(cls.env.ref('sales_team.group_sale_salesman_all_leads').id),
             ],
         })
-        cls.main_pos_config.down_payment_product_id = cls.env['product.product'].create({
+        cls.pos_config_usd.down_payment_product_id = cls.env['product.product'].create({
             'name': 'downpayment',
             'available_in_pos': True,
             'pos_categ_ids': [Command.set(cls.pos_desk_misc_test.ids)],
         })
-        cls.main_pos_config.pricelist_id = None
-        cls.main_pos_config.available_pricelist_ids = [Command.clear()]
+        cls.pos_config_usd.pricelist_id = None
+        cls.pos_config_usd.available_pricelist_ids = [Command.clear()]
 
     def assert_pos_orders_and_invoices(self, tour, tests_with_orders):
         all_so = self.env['sale.order']
@@ -130,7 +130,7 @@ class TestTaxesDownPaymentPOS(TestTaxCommonPOS, TestTaxCommonSale, TestTaxesDown
         self.start_pos_tour('test_pos_settle_downpayment_with_fixed_and_percent_taxes_included')
 
         downpayment_invoice_line = sale_order.pos_order_line_ids.order_id.account_move.invoice_line_ids.filtered(
-            lambda line: line.product_id == self.main_pos_config.down_payment_product_id
+            lambda line: line.product_id == self.pos_config_usd.down_payment_product_id
         )
         self.assertEqual(downpayment_invoice_line.price_total, -20.0)
 

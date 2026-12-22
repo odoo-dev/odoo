@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import odoo.tests
 from odoo.addons.pos_self_order.tests.self_order_common_test import SelfOrderCommonTest
-from odoo.addons.point_of_sale.tests.common_setup_methods import setup_product_combo_items
 from odoo.fields import Command
 from odoo.tools import mute_logger
 
@@ -13,14 +12,33 @@ from odoo.tools import mute_logger
 @odoo.tests.tagged("post_install", "-at_install")
 class TestSelfOrderCombo(SelfOrderCommonTest):
     def test_self_order_combo(self):
-        setup_product_combo_items(self)
-        self.env["product.combo.item"].create(
+        accessories_combo, drinks_combo, sauces_combo = self.env['product.combo'].create([
             {
-                "product_id": self.desk_organizer.id,
-                "extra_price": 0,
-                "combo_id": self.desk_accessories_combo.id,
-            }
-        )
+                'name': 'Desk Accessories Combo',
+                'combo_item_ids': [Command.create({'product_id': self.desk_organizer.id, 'extra_price': 0})],
+            },
+            {
+                'name': 'Drinks Combo',
+                'combo_item_ids': [
+                    Command.create({'product_id': self.cola.id, 'extra_price': 0}),
+                    Command.create({'product_id': self.fanta.id, 'extra_price': 2}),
+                ],
+            },
+            {
+                'name': 'Sauces Combo',
+                'combo_item_ids': [
+                    Command.create({'product_id': self.free.id, 'extra_price': 0}),
+                    Command.create({'product_id': self.ketchup.id, 'extra_price': 5}),
+                ],
+            },
+        ])
+        office_combo = self.env['product.product'].create({
+            'available_in_pos': True,
+            'list_price': 40,
+            'name': 'Office Combo',
+            'type': 'combo',
+            'combo_ids': [Command.set((accessories_combo | drinks_combo | sauces_combo).ids)],
+        })
         self.pos_config.write({
             'self_ordering_default_user_id': self.pos_admin.id,
             'self_ordering_mode': 'mobile',
@@ -32,16 +50,9 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
         self.pos_config.with_user(self.pos_user).open_ui()
         self.pos_config.current_session_id.set_opening_control(0, "")
 
-        # Find the combo items selected in the original tour
-        desk_org_item = self.desk_accessories_combo.combo_item_ids.filtered(
-            lambda i: i.product_id == self.desk_organizer
-        )
-        combo5_item = self.desks_combo.combo_item_ids.filtered(
-            lambda i: i.product_id.name == 'Combo Product 5'
-        )
-        combo8_item = self.chairs_combo.combo_item_ids.filtered(
-            lambda i: i.product_id.name == 'Combo Product 8'
-        )
+        desk_org_item = accessories_combo.combo_item_ids
+        fanta_item = drinks_combo.combo_item_ids.filtered(lambda i: i.product_id == self.fanta)
+        ketchup_item = sauces_combo.combo_item_ids.filtered(lambda i: i.product_id == self.ketchup)
 
         # Find Size=M and Fabric=Leather PTAVs for Desk Organizer
         desk_tmpl = self.desk_organizer.product_tmpl_id
@@ -54,9 +65,9 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
 
         order = self.process_self_order([
             {
-                'product': self.office_combo,
+                'product': office_combo,
                 'qty': 2,
-                'price_unit': self.office_combo.lst_price,
+                'price_unit': office_combo.lst_price,
                 'combo_children': [
                     {
                         'product': self.desk_organizer,
@@ -64,12 +75,12 @@ class TestSelfOrderCombo(SelfOrderCommonTest):
                         'attribute_value_ids': [size_m.id, fabric_leather.id],
                     },
                     {
-                        'product': combo5_item.product_id,
-                        'combo_item_id': combo5_item.id,
+                        'product': self.fanta,
+                        'combo_item_id': fanta_item.id,
                     },
                     {
-                        'product': combo8_item.product_id,
-                        'combo_item_id': combo8_item.id,
+                        'product': self.ketchup,
+                        'combo_item_id': ketchup_item.id,
                     },
                 ],
             },

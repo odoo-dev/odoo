@@ -1,11 +1,11 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from odoo.tests import tagged
-from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosOrderReceipt
+from odoo.addons.point_of_sale.tests.test_order_receipt import TestPosReceiptHttp
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 
 
 @tagged('post_install', '-at_install', 'post_install_l10n')
-class TestOrderReceiptL10n(TestPosOrderReceipt):
+class TestOrderReceiptL10n(TestPosReceiptHttp):
     _test_user_groups = None  # FIXME list needed groups
 
     @classmethod
@@ -14,7 +14,7 @@ class TestOrderReceiptL10n(TestPosOrderReceipt):
         super().setUpClass()
         if self.env['ir.module.module']._get('l10n_sa_edi').state == 'installed':
             self.skipTest(self, "l10n_sa_edi should not be installed")
-        self.main_pos_config.company_id.name = 'Generic SA'
+        self.pos_config_usd.company_id.name = 'Generic SA'
         self.company.write({
             'email': 'info@company.saexample.com',
             'phone': '+966 51 234 5678',

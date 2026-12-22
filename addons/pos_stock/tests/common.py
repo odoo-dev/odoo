@@ -1,25 +1,14 @@
 from random import randint
 
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon, CommonPosTest
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.addons.stock_account.tests.test_anglo_saxon_valuation_reconciliation_common import ValuationReconciliationTestCommon
-
-
-def archive_products(env):
-    # Archive all existing product to avoid noise during the tours
-    all_pos_product = env['product.template'].search([('available_in_pos', '=', True)])
-    all_pos_product._write({'active': False})
 
 
 class CommonPosStockTest(ValuationReconciliationTestCommon, CommonPosTest):
     _test_user_groups = None  # FIXME list needed groups
 
-    @classmethod
-    def setUpClass(self):
-        super().setUpClass()
-        archive_products(self.env)
 
-
-class TestPosStockCommon(TestPoSCommon, ValuationReconciliationTestCommon):
+class TestPosStockCommon(CommonPosTest, ValuationReconciliationTestCommon):
     """ Set common values for different special test cases.
 
     The idea is to set up common values here for the tests
@@ -32,6 +21,7 @@ class TestPosStockCommon(TestPoSCommon, ValuationReconciliationTestCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.env.user.group_ids |= cls.env.ref('point_of_sale.group_pos_manager')
+        cls.env['account.journal']._ensure_company_account_journal()
 
         cls.company_data['company'].write({
             'point_of_sale_update_stock_quantities': 'real',

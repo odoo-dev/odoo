@@ -9,11 +9,11 @@ from odoo.tests import tagged
 from odoo.tests.common import get_db_name
 
 # POS is optional: setUpClass skips these integration tests when it is not installed.
-from odoo.addons.point_of_sale.tests.common import TestPoSCommon  # noqa: OLS03003
+from odoo.addons.point_of_sale.tests.common import CommonPosTest  # noqa: OLS03003
 
 
 @tagged('post_install_l10n', 'post_install', '-at_install', 'test_pos_flow_lifecycle')
-class TestPdpPosFlowLifecycle(TestPoSCommon):
+class TestPdpPosFlowLifecycle(CommonPosTest):
     @classmethod
     def setUpClass(cls):
         if 'pos.config' not in Registry(get_db_name()):
@@ -43,7 +43,7 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
             'name': 'PDP POS Company',
             'vat': 'FR23334175221',
         })
-        cls.basic_config.write({
+        cls.pos_config_usd.write({
             'pricelist_id': cls.pricelist_eur.id,
             'available_pricelist_ids': [Command.set(cls.pricelist_eur.ids)],
         })
@@ -76,18 +76,18 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
                 Command.create({'repartition_type': 'base'}),
                 Command.create({
                     'repartition_type': 'tax',
-                    'account_id': cls.tax_received_account.id,
+                    'account_id': cls.company_data['default_account_tax_sale'].id,
                 }),
             ],
             'refund_repartition_line_ids': [
                 Command.create({'repartition_type': 'base'}),
                 Command.create({
                     'repartition_type': 'tax',
-                    'account_id': cls.tax_received_account.id,
+                    'account_id': cls.company_data['default_account_tax_sale'].id,
                 }),
             ],
         })
-        cash_basis_transition_account = cls.tax_received_account.copy()
+        cash_basis_transition_account = cls.company_data['default_account_tax_sale'].copy()
         cash_basis_transition_account.reconcile = True
         cls.pos_service_tax_20 = cls.pos_tax_20.copy({
             'name': 'POS Service VAT 20%',
@@ -95,40 +95,31 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
             'cash_basis_transition_account_id': cash_basis_transition_account.id,
             'tax_scope': 'service',
         })
-        cls.pos_product = cls.create_product(
+        cls.pos_product = cls.create_pos_product(
             'PDP POS Product',
-            cls.categ_basic,
             100.0,
-            tax_ids=cls.pos_tax_20.ids,
-            sale_account=cls.sale_account,
+            cls.pos_tax_20.ids,
+            categ_id=cls.categ_basic.id,
+            property_account_income_id=cls.company.income_account_id.id,
         )
-        cls.pos_service = cls.create_product(
+        cls.pos_service = cls.create_pos_product(
             'PDP POS Service',
-            cls.categ_basic,
             150.0,
-            tax_ids=cls.pos_service_tax_20.ids,
-            sale_account=cls.sale_account,
+            cls.pos_service_tax_20.ids,
+            categ_id=cls.categ_basic.id,
+            property_account_income_id=cls.company.income_account_id.id,
         )
-
-        cls.config = cls.basic_config
+        cls.env['account.journal']._ensure_company_account_journal()
 
     def _create_closed_pos_session(self, orders, date='2025-09-03'):
         with self.mock_datetime_and_now(date + ' 12:00:00'):
             session = self.open_new_session()
-            self.env['pos.order'].sync_from_ui([  # noqa: OLS03001
-                self.create_ui_order_data(**order_vals)
-                for order_vals in orders
-            ])
+            self.create_orders(orders)
             session.close_session_from_ui()
         return session
 
     def _create_pos_order_data(self, lines, payments=None):
-        order_data = {
-            'pos_order_lines_ui_args': lines,
-        }
-        if payments:
-            order_data['payments'] = payments
-        return order_data
+        return {'lines': lines, 'payments': payments, 'payment_method': self.cash_pm}
 
     def _build_flow_xml(self, flow):
         flow._build_payload()
@@ -188,23 +179,23 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
         session = self._create_closed_pos_session([
             self._create_pos_order_data(
                 [(self.pos_product, 1)],
-                payments=[(self.cash_pm1, 120.0)],
+                payments=[(self.cash_pm, 120.0)],
             ),
             self._create_pos_order_data(
                 [(self.pos_product, 2)],
-                payments=[(self.bank_pm1, 240.0)],
+                payments=[(self.bank_pm, 240.0)],
             ),
             self._create_pos_order_data(
                 [(self.pos_service, 1)],
-                payments=[(self.cash_pm1, 180.0)],
+                payments=[(self.cash_pm, 180.0)],
             ),
             self._create_pos_order_data(
                 [(self.pos_service, 2)],
-                payments=[(self.bank_pm1, 360.0)],
+                payments=[(self.bank_pm, 360.0)],
             ),
             self._create_pos_order_data(
                 [(self.pos_product, 1), (self.pos_service, 1)],
-                payments=[(self.cash_pm1, 120.0), (self.bank_pm1, 180.0)],
+                payments=[(self.cash_pm, 120.0), (self.bank_pm, 180.0)],
             ),
         ])
 
@@ -265,13 +256,14 @@ class TestPdpPosFlowLifecycle(TestPoSCommon):
 
         with self.mock_datetime_and_now('2025-09-03 12:00:00'):
             session = self.open_new_session()
-            order_data = self.create_ui_order_data([(self.pos_product, 1)])
-            order_data['partner_id'] = bad_partner.id
-            order_data['to_invoice'] = True
-            self.env['pos.order'].sync_from_ui([order_data])  # noqa: OLS03001
+            order = self.create_pos_order(
+                [(self.pos_product, 1)],
+                customer=bad_partner,
+                to_invoice=True,
+                payment_method=self.cash_pm,
+            )
             session.close_session_from_ui()
 
-        order = self.env['pos.order'].search([('session_id', '=', session.id)], limit=1)  # noqa: OLS03001
         # An invoiced ticket is reported through its invoice, not a second closing sale.
         self.assertFalse(session.sale_move_ids)
         self.assertEqual(order.account_move.l10n_fr_pdp_last_flow_id._get_moves(), order.account_move)

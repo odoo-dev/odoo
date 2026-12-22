@@ -26,14 +26,12 @@ class TestPosDeposit(CommonPosTest):
 
     def setUp(self):
         super().setUp()
-        self.order, _ = self.create_backend_pos_order({
-            'line_data': [
-                {'product_id': self.bottle.id, 'qty': 2},
-                {'product_id': self.bottle.id, 'qty': 1},
-                {'product_id': self.deposit.id, 'qty': 2},
-                {'product_id': self.deposit.id, 'qty': 1},
-            ],
-        })
+        self.order = self.create_pos_order([
+            (self.bottle, 2),
+            (self.bottle, 1),
+            (self.deposit, 2),
+            (self.deposit, 1),
+        ], state='draft')
         self.main_line, self.other_line, self.deposit_line, self.standalone_deposit_line = self.order.lines
         self.deposit_line.deposit_main_line_id = self.main_line
 
