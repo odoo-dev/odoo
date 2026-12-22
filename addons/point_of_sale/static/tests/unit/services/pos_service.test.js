@@ -80,6 +80,23 @@ describe("pos_store.js", () => {
         listenerCleanup();
     });
 
+    test("connectNewData keeps local lines linked when the order gets its server id", async () => {
+        const store = await setupPosEnv();
+        const order = await getFilledOrder(store);
+        const localLines = [...order.lines];
+        expect(order.isSynced).toBe(false);
+
+        // Server response that does not contain the lines added locally meanwhile
+        store.models.connectNewData({
+            "pos.order": [{ ...order.raw, id: 9999, lines: [] }],
+        });
+
+        expect(order.id).toBe(9999);
+        expect(order.lines.map((l) => l.uuid)).toEqual(localLines.map((l) => l.uuid));
+        expect(localLines.every((l) => l.order_id?.id === 9999)).toBe(true);
+        expect(order.prices.baseLineByLineUuids[localLines[0].uuid]).not.toBe(undefined);
+    });
+
     test("sendOrderInPreparation clears change state when no prep changes", async () => {
         const store = await setupPosEnv();
         const order = store.addNewOrder();

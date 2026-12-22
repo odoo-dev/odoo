@@ -313,6 +313,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
         _sanitizeRawData(vals, options = {}) {
             const { connectRecords = true, serverData = false, existingRecord = false } = options;
             let dataToConnect;
+            let localLinks;
             if (!vals.uuid && database[this.name]?.key === "uuid") {
                 vals.uuid = uuidv4();
             }
@@ -341,6 +342,10 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                     let localIds = [];
                     if (isX2Many && existingRecord && opts.databaseTable[field.relation]?.key) {
                         localIds = data.filter((r) => r.isSynced === false)?.map((r) => r.id) || [];
+                        if (localIds.length) {
+                            localLinks ??= {};
+                            localLinks[field.name] = localIds;
+                        }
                     }
 
                     if (connectRecords) {
@@ -401,7 +406,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                     extraFields.push(key);
                 }
             }
-            return { rawData, uiState, extraFields, dataToConnect };
+            return { rawData, uiState, extraFields, dataToConnect, localLinks };
         }
 
         _create(vals, opts = {}) {
@@ -751,6 +756,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                                 rawData,
                                 uiState: newUiState,
                                 dataToConnect,
+                                localLinks,
                             } = modelInstance._sanitizeRawData(vals, {
                                 connectRecords,
                                 serverData,
@@ -763,6 +769,16 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
                             recordStore.add(existingRecord);
                             if (dataToConnect) {
                                 modelInstance._connectRecords(existingRecord, dataToConnect);
+                            }
+                            if (localLinks) {
+                                // Local records kept in an x2many still point to the
+                                // previous id of the record when the server assigned it one
+                                const linkCommands = mapObj(localLinks, (_, ids) => [
+                                    ["link", ...ids],
+                                ]);
+                                modelInstance._update(existingRecord, linkCommands, {
+                                    silent: true,
+                                });
                             }
                             record = existingRecord;
                             uiState = newUiState;
