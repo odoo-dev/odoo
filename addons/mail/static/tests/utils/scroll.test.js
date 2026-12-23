@@ -38,6 +38,39 @@ test("list resized right after the scroll is applied on mount stays at the end",
     await contains(".o-list", { scroll: "bottom" });
 });
 
+test("list scrolled before its new size is applied stays at the end", async () => {
+    let listRef;
+    class List extends Component {
+        static template = xml`
+            <div class="o-list overflow-auto" style="height: 200px" t-ref="this.listRef">
+                <div t-foreach="this.items" t-as="item" t-key="item" style="height: 50px" t-out="item"/>
+            </div>
+        `;
+
+        setup() {
+            this.items = Array.from({ length: 20 }, (_, i) => i);
+            this.listRef = signal.ref();
+            listRef = this.listRef;
+            this.position = "bottom";
+            useScrollManager({
+                ref: this.listRef,
+                ready: () => true,
+                bounds: () => ({ start: 0, end: 19 }),
+                getPosition: () => this.position,
+                setPosition: (position) => (this.position = position),
+                getItemEl: () => undefined,
+                onNotReady: () => {},
+            });
+        }
+    }
+    await mountWithCleanup(List);
+    await contains(".o-list", { scroll: "bottom" });
+    // an animated height changes at each frame, after which comes the scroll event of the last one
+    listRef().style.height = "100px";
+    listRef().dispatchEvent(new Event("scroll"));
+    await contains(".o-list", { scroll: "bottom" });
+});
+
 test("smooth scroll to the position the list is already at ends at once", async () => {
     class List extends Component {
         static template = xml`

@@ -22,6 +22,11 @@ function isEndPosition(position) {
     return typeof position === "string" && position.includes("bottom");
 }
 
+/** @param {HTMLElement} el */
+function getSize(el) {
+    return { width: el.clientWidth, height: el.clientHeight };
+}
+
 /**
  * Delay in ms without scroll after which a scroll is considered ended when no
  * "scrollend" event is dispatched.
@@ -209,6 +214,12 @@ export class ScrollManager {
      * @type {{ start: number, end: number }|undefined}
      */
     renderedBounds = undefined;
+    /**
+     * Size when observed or last changed: only a change applies the scroll.
+     *
+     * @type {{ width: number, height: number }|undefined}
+     */
+    size = undefined;
     /** `hasMoreAfterEnd` at the last apply. */
     hadMoreAfterEnd = false;
     /** @type {Promise|undefined} */
@@ -276,13 +287,9 @@ export class ScrollManager {
         onPatched(saveRenderedBounds);
         onMounted(this.apply);
         onPatched(this.apply);
-        /** Size when observed or last changed: only a change applies the scroll. */
-        let size;
-        const getSize = (el) => ({ width: el.clientWidth, height: el.clientHeight });
         const observer = new ResizeObserver(([entry]) => {
-            const { width, height } = getSize(entry.target);
-            if (size.width !== width || size.height !== height) {
-                size = { width, height };
+            if (this.isResized(entry.target)) {
+                this.size = getSize(entry.target);
                 this.apply();
             }
         });
@@ -305,7 +312,7 @@ export class ScrollManager {
             if (el) {
                 el.addEventListener("scroll", this.onScroll);
                 observer.observe(el);
-                size = getSize(el);
+                this.size = getSize(el);
                 listenedEl = el;
             }
         };
@@ -319,6 +326,12 @@ export class ScrollManager {
                 this.save();
             }
         });
+    }
+
+    /** @param {HTMLElement} el */
+    isResized(el) {
+        const { width, height } = getSize(el);
+        return this.size.width !== width || this.size.height !== height;
     }
 
     isReversed() {
@@ -463,15 +476,17 @@ export class ScrollManager {
         return this.params.getItemScrollTarget?.(itemEl) ?? itemEl;
     }
 
-    onScroll() {
+    onScroll({ currentTarget }) {
         this.params.onScroll?.();
         if (
             !this.revealPromise &&
             !this.smoothScrollingPromise &&
-            this.params.getPosition() !== "bottom-smooth"
+            this.params.getPosition() !== "bottom-smooth" &&
+            !this.isResized(currentTarget)
         ) {
             // not during a reveal or smooth scroll, which restoring would stop,
-            // nor over a pending smooth scroll request
+            // nor over a pending smooth scroll request, nor before the scroll is
+            // applied to a new size, as a list at its end looks scrolled away
             this.save();
         }
     }

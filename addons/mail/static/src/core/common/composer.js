@@ -7,6 +7,7 @@ import {
     MAIL_HTML_PLUGINS_SMALL_UI,
     MAIL_TEXT_PLUGINS,
 } from "@mail/core/common/plugin/plugin_sets";
+import { useSmoothHeight } from "@mail/utils/common/animation";
 import { groupAttachments } from "@mail/utils/common/attachments";
 import { MessageHighlightPlugin } from "@mail/core/common/message_highlight_plugin";
 import { RecordLinkPlugin } from "@mail/core/common/record_link_plugin";
@@ -146,8 +147,10 @@ export class Composer extends Component {
 
     app = useApp();
 
+    attachmentsRef = signal.ref(HTMLDivElement);
     extraActionsRef = signal.ref(HTMLDivElement);
     fileUploaderRef = signal.ref(HTMLButtonElement);
+    headerRef = signal.ref(HTMLDivElement);
     moreActionsRef = signal.ref(HTMLDivElement);
     quickActionsRef = signal.ref(HTMLDivElement);
     /**
@@ -240,6 +243,8 @@ export class Composer extends Component {
                 { capture: true }
             );
         }
+        useSmoothHeight(this.headerRef);
+        useSmoothHeight(this.attachmentsRef);
         this.rootRef = signal.ref(HTMLDivElement);
         this.notification = usePlugin(NotificationPlugin);
         this.messageHighlight = useMaybePlugin(MessageHighlightPlugin);
