@@ -48,6 +48,15 @@ class AccountMove(models.Model):
                 move.l10n_in_ewaybill_name = False
                 move.l10n_in_ewaybill_expiry_date = False
 
+    def _check_draftable(self):
+        """ Block the reset to draft while the e-waybill is active on the portal. """
+        self._l10n_in_ewaybill_check_cancelled()
+        return super()._check_draftable()
+
+    def _l10n_in_ewaybill_check_cancelled(self):
+        if any(ewaybill.state in ('generated', 'extended') for ewaybill in self.l10n_in_ewaybill_ids):
+            raise UserError(_("The e-Waybill is still active. Cancel it first."))
+
     @api.ondelete(at_uninstall=False)
     def _unlink_l10n_in_ewaybill_moves(self):
         if moves := self.filtered(lambda m: m.l10n_in_ewaybill_ids.filtered(lambda e: e.state in ('generated', 'extended'))):
