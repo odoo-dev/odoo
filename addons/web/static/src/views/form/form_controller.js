@@ -228,7 +228,7 @@ export class FormController extends Component {
                 this.props.updateActionState({ resId: this.model.root.resId });
             });
         });
-        onWillDestroy(disposeEffect);
+        onWillDestroy(() => disposeEffect());
         let disposeOnlineEffect = () => {};
         onMounted(() => {
             disposeOnlineEffect = effect(() => {
