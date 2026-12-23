@@ -5,8 +5,8 @@ import { onMounted, onPatched, onWillPatch } from "@odoo/owl";
 const SLIDE_OPTIONS = { duration: 120 };
 
 /**
- * Animates a sent message added at the end of a thread, when this end is visible:
- * the thread slides up to make room.
+ * Animates a message added at the end of a thread, when this end is visible: the
+ * thread slides up to make room.
  *
  * @param {Object} params
  * @param {() => import("models").Message[]} params.messages in their display order.
@@ -42,10 +42,6 @@ export function useMessageArrival({ messages, thread, getMessageEl, threadRef, i
             !isAtEnd() ||
             !canAnimate()
         ) {
-            return;
-        }
-        const message = messages().at(-1);
-        if (!message.isPending && !message.temporaryId) {
             return;
         }
         const distance = lastTop - previous.el.getBoundingClientRect().top;
