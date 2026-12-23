@@ -339,7 +339,8 @@ export const websiteEditService = {
 
         // Clean up parent document listeners when iframe unloads to prevent
         // stale handlers from serving an outdated service to new plugins.
-        window.addEventListener("beforeunload", () => {
+        // "beforeunload" is not fired when the iframe is removed from the page.
+        window.addEventListener("pagehide", () => {
             window.parent.document.removeEventListener("edit_page", handleEditPage);
             window.parent.document.removeEventListener(
                 "edit_interaction_plugin_loaded",
