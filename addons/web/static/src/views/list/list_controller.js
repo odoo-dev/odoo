@@ -1,12 +1,16 @@
 import {
     Component,
+    onMounted,
+    onPatched,
     onWillPatch,
     onWillStart,
+    useOnChange,
     usePlugin,
     proxy,
     signal,
     t,
     useProps,
+    useScope,
 } from "@odoo/owl";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
@@ -18,7 +22,7 @@ import { omit } from "@web/core/utils/objects";
 import { useModelWithSampleData } from "@web/model/model";
 import { DynamicRecordList } from "@web/model/relational_model/dynamic_record_list";
 import { extractFieldsFromArchInfo } from "@web/model/relational_model/utils";
-import { onWillRender, render, useLayoutEffect } from "@web/owl2/utils";
+import { onWillRender, render } from "@web/owl2/utils";
 import { useSetupAction } from "@web/search/action_hook";
 import { ActionMenus, STATIC_ACTIONS_GROUP_NUMBER } from "@web/search/action_menus/action_menus";
 import { CogMenu } from "@web/search/cog_menu/cog_menu";
@@ -145,24 +149,34 @@ export class ListController extends Component {
             },
         });
 
-        useLayoutEffect(
-            (isReady) => {
-                if (!isReady) {
-                    return;
-                }
-                if (this.uiService.isSmall) {
-                    setScrollFromState();
-                } else {
-                    const { rendererScrollPositions } = this.props.state || {};
-                    if (rendererScrollPositions) {
-                        const renderer = this.rootRef().querySelector(".o_list_renderer");
-                        renderer.scrollLeft = rendererScrollPositions.left;
-                        renderer.scrollTop = rendererScrollPositions.top;
-                    }
-                }
-            },
-            () => [this.model.isReady()]
+        // `isReady` is only read in the slots of the Layout, so it renders the Layout and not this
+        // component, which would keep the empty root if the model is loaded before it is mounted.
+        const scope = useScope();
+        useOnChange(
+            () => [this.model.isReady()],
+            () => scope.render(),
+            { initialRun: false }
         );
+
+        let scrollRestored = false;
+        const restoreScrollPositions = () => {
+            if (scrollRestored || !this.model.isReady()) {
+                return;
+            }
+            scrollRestored = true;
+            if (this.uiService.isSmall) {
+                setScrollFromState();
+            } else {
+                const { rendererScrollPositions } = this.props.state || {};
+                if (rendererScrollPositions) {
+                    const renderer = this.rootRef().querySelector(".o_list_renderer");
+                    renderer.scrollLeft = rendererScrollPositions.left;
+                    renderer.scrollTop = rendererScrollPositions.top;
+                }
+            }
+        };
+        onMounted(restoreScrollPositions);
+        onPatched(restoreScrollPositions);
 
         usePager(() => {
             if (this.model.useSampleModel) {
@@ -189,11 +203,18 @@ export class ListController extends Component {
             };
         });
 
-        useLayoutEffect(
+        useOnChange(
             () => {
-                this.onSelectionChanged();
+                this.model.updated();
+                return this.rootRef() && this.model.isReady()
+                    ? [true, this.model.root.selection.length, this.model.root.isDomainSelected]
+                    : [false];
             },
-            () => [this.model.root.selection.length, this.model.root.isDomainSelected]
+            (isReady) => {
+                if (isReady) {
+                    this.onSelectionChanged();
+                }
+            }
         );
         this.searchBarToggler = useSearchBarToggler();
         this.firstLoad = true;

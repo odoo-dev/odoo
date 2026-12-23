@@ -4668,6 +4668,27 @@ test("order by count reset", async () => {
 });
 
 test.tags("desktop");
+test(`onSelectionChanged is called without control panel`, async () => {
+    patchWithCleanup(ListController.prototype, {
+        onSelectionChanged() {
+            expect.step(`selection: ${this.model.root.selection.length}`);
+            return super.onSelectionChanged();
+        },
+    });
+
+    await mountView({
+        resModel: "foo",
+        type: "list",
+        arch: `<list><field name="foo"/></list>`,
+        display: { controlPanel: false },
+    });
+    expect.verifySteps(["selection: 0"]);
+
+    await contains(`tbody .o_list_record_selector input`).click();
+    expect.verifySteps(["selection: 1"]);
+});
+
+test.tags("desktop");
 test(`selection changes are triggered correctly on desktop`, async () => {
     patchWithCleanup(ListController.prototype, {
         setup() {
