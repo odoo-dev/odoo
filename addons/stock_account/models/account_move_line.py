@@ -38,7 +38,11 @@ class AccountMoveLine(models.Model):
                 )
                 if not locked and cogs_line:
                     vals['balance'] += cogs_line.balance
-                    cogs_line.with_context(check_move_validity=False).write(vals)
+                    # COGS lines are outside the invoice's dynamic lines (taxes, payment terms,
+                    # rounding, discounts, EPD) and are rewritten as balanced stock/expense
+                    # pairs: skip the whole-invoice sync, whose cost grows with the number of
+                    # invoice lines and is paid again for every COGS line of a revaluation.
+                    cogs_line.with_context(check_move_validity=False, skip_invoice_sync=True).write(vals)
                 else:
                     product = cogs_line.product_id or self.env['product.product'].browse(vals['product_id'])
                     vals['name'] = f"{account_move.name} - {product.name}"
