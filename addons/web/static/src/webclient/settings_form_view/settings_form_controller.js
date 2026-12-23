@@ -1,5 +1,5 @@
-import { onMounted, onPatched, proxy, signal, useOnChange } from "@odoo/owl";
-import { useLayoutEffect, useSubEnv } from "@web/owl2/utils";
+import { onMounted, onPatched, proxy, signal, useOnChange, useScope } from "@odoo/owl";
+import { useSubEnv } from "@web/owl2/utils";
 import { _t } from "@web/core/l10n/translation";
 import { useAutofocus } from "@web/core/utils/hooks";
 import { pick } from "@web/core/utils/objects";
@@ -56,25 +56,35 @@ export class SettingsFormController extends formView.Controller {
         });
         this.canCreate = false;
         useSubEnv({ searchState: this.searchState });
-        useLayoutEffect(
-            () => {
-                if (this.searchState.value) {
-                    if (
-                        this.rootRef().querySelector(".o_settings_container:not(.d-none)") ||
-                        this.rootRef().querySelector(
-                            ".settings .o_settings_container:not(.d-none) .o_setting_box.o_searchable_setting"
-                        )
-                    ) {
-                        this.state.displayNoContent = false;
-                    } else {
-                        this.state.displayNoContent = true;
-                    }
-                } else {
-                    this.state.displayNoContent = false;
-                }
-            },
-            () => [this.searchState.value]
+        const scope = useScope();
+        useOnChange(
+            () => [this.searchState.value],
+            () => scope.render(),
+            { initialRun: false }
         );
+        let prevSearch;
+        const updateNoContent = () => {
+            if (this.searchState.value === prevSearch) {
+                return;
+            }
+            prevSearch = this.searchState.value;
+            if (this.searchState.value) {
+                if (
+                    this.rootRef().querySelector(".o_settings_container:not(.d-none)") ||
+                    this.rootRef().querySelector(
+                        ".settings .o_settings_container:not(.d-none) .o_setting_box.o_searchable_setting"
+                    )
+                ) {
+                    this.state.displayNoContent = false;
+                } else {
+                    this.state.displayNoContent = true;
+                }
+            } else {
+                this.state.displayNoContent = false;
+            }
+        };
+        onMounted(updateNoContent);
+        onPatched(updateNoContent);
         const removeLocalStateGetter = () => {
             if (this.env.__getLocalState__) {
                 this.env.__getLocalState__.remove(this);
