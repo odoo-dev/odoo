@@ -193,13 +193,13 @@ useService.handleCallWhenDestroyed = function handleCallWhenDestroyed() {
  * behavior, use the spellcheck attribute on the element.
  */
 export function useSpellCheck({ ref } = {}) {
-    const elements = [];
     function toggleSpellcheck(ev) {
         ev.target.spellcheck = document.activeElement === ev.target;
     }
     useOnChange(
         () => [ref()],
         (el) => {
+            const elements = [];
             if (el) {
                 const inputs =
                     ["INPUT", "TEXTAREA"].includes(el.nodeName) || el.isContentEditable
