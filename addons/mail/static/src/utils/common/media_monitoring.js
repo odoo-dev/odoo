@@ -174,7 +174,7 @@ async function _loadAudioWorkletProcessor(
 ) {
     await audioContext.resume();
     // Safari does not support Worklet.addModule
-    await audioContext.audioWorklet.addModule("/mail/rtc/audio_worklet_processor_v2?v=3");
+    await audioContext.audioWorklet.addModule("/mail/static/src/worklets/audio_processor.js");
     const thresholdProcessor = new window.AudioWorkletNode(audioContext, "audio-processor", {
         processorOptions: {
             minimumActiveCycles,
