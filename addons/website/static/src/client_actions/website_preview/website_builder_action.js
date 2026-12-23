@@ -87,7 +87,6 @@ export class WebsiteBuilderClientAction extends Component {
 
         this.websiteContent = signal.ref();
         this.builderSidebarRef = signal.ref();
-        this.cleanups = [];
 
         this.isRestored = this.props.action.jsId === this.websiteService.actionJsId;
         this.websiteService.actionJsId = this.props.action.jsId;
@@ -147,7 +146,7 @@ export class WebsiteBuilderClientAction extends Component {
             }
         });
         onMounted(() => {
-            this.addListeners(document);
+            this.removeDocumentListeners = this.addListeners(document);
             this.addSystrayItems();
             const edition = !!(this.enableEditor || this.editTranslations);
             if (edition) {
@@ -166,9 +165,8 @@ export class WebsiteBuilderClientAction extends Component {
             }
         });
         onWillUnmount(() => {
-            for (const fn of this.cleanups) {
-                fn();
-            }
+            this.removeDocumentListeners?.();
+            this.removeIframeListeners?.();
         });
         this.publicRootReady = Promise.withResolvers();
         this.setIframeLoaded();
@@ -743,7 +741,11 @@ export class WebsiteBuilderClientAction extends Component {
                     this.onPageUnload.bind(this)
                 );
 
-                this.addListeners(this.websiteContent().contentDocument);
+                // Each load brings a new document: let go of the previous one.
+                this.removeIframeListeners?.();
+                this.removeIframeListeners = this.addListeners(
+                    this.websiteContent().contentDocument
+                );
                 this.iframefallback()?.contentDocument.documentElement.replaceChildren();
                 resolve(this.websiteContent());
             };
@@ -833,13 +835,12 @@ export class WebsiteBuilderClientAction extends Component {
      * whitelisted, specifically F5 which we want to override.
      *
      * @param {HTMLElement} target - document or iframe document
+     * @returns {() => void} function removing the listeners
      */
     addListeners(target) {
         const listener = (ev) => this.onKeydownRefresh(ev);
         target.addEventListener("keydown", listener);
-        this.cleanups.push(() => {
-            target.removeEventListener("keydown", listener);
-        });
+        return () => target.removeEventListener("keydown", listener);
     }
 
     get isMicrosoftEdge() {
