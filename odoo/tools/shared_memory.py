@@ -31,8 +31,8 @@ Memory shared by the processes of a prefork server, for the values of
 One anonymous shared mapping for all the caches, created before forking the
 workers; ``--shared-memory=templates:64,stable:8`` lists the caches, the size
 of the mapping is the sum of theirs, in MB. The key of a value starts with
-the name of its cache. The hashtable starts at 5% of the mapping and resizes
-itself once::
+the name of its cache. The hashtable starts at 5% of the mapping and doubles
+itself, up to half of the mapping::
 
     +-----------+---------+---------+-----------+
     | key hash  | len     | pos     | signature |
@@ -49,14 +49,15 @@ itself once::
 
 - header: ``written``, the absolute write position in the ring (bytes
     written since the creation, from 1, never wraps), the number of slots,
-    and ``resized``: 0 before the resizing, then the number of slots of the
-    old hashtable while its values are recovered, then the number of slots.
+    ``resized``: 0 before the first resizing, then the number of slots of
+    the old hashtable while its values are recovered, then the number of
+    slots; and ``resized_at``, the write position at the last resizing.
 - ring: a value goes at ``ring start + pos % ring size``; a value never
     crosses the end of the ring, the writing goes back to its start and
     overwrites the oldest values.
 - slot (64 bytes, one cache line): ``key hash (32) | len (4) | pos (8) |
-    signature (20)``; the key hash is the SHA-256 of the ``repr`` of the key,
-    the signature a HMAC-SHA-256 (truncated) of that ``repr`` and the pickled
+    signature (20)``; the key hash is the BLAKE2b of the ``repr`` of the key,
+    the signature a HMAC-SHA-256 (truncated) of that ``repr`` and the serialized
     value, with a secret never written in the shared memory; pos is
     ``written`` at write time.
 
@@ -70,23 +71,27 @@ LRU: a value read in the oldest half of the ring (``pos < written - ring
 size * REFRESH_RATIO``), or from the old hashtable, is written again at the
 head of the ring, so the values in use are not overwritten.
 
-The first time an alive slot gets replaced or the ring is full, the
-hashtable grows over the start of the ring, sized from the average size of
-the alive values. Until the write position passes the size of both
-hashtables (``(old slots + new slots) * SLOT_SIZE``, about a turn of the
-new ring when the resizing comes early), a lookup that misses in the new
-hashtable tries the old one, with the old layout: the values not
-overwritten yet (by the new slots or values) are recovered, the others
-fail the signature.
+When an alive slot gets replaced, or the ring is full for the first time,
+the hashtable doubles over the start of the ring, while it stays within
+half of the mapping. Until the write position passes ``resized_at`` by the
+size of both hashtables (``(old slots + new slots) * SLOT_SIZE``), a
+lookup that misses in the new hashtable tries the old one, with the old
+layout: the values not overwritten yet (by the new slots or values) are
+recovered, the others fail the signature. The start of the ring taken by
+the new slots is zeroed once they are published, so that its values do not
+become slots; a writer that read the old layout before may still write a
+value there, which the signature rejects as a slot. The next resizing waits
+until the old hashtable is not read anymore.
 
 A writer reserves its bytes of the ring with a compare-and-swap of
 ``written``, and a process resizes the hashtable by a compare-and-swap of
-``resized`` from 0. These are not atomic between the processes: two of them
+``slots`` and ``resized``. These are not atomic between the processes: two of them
 may reserve the same bytes or both resize, which ends like the other races.
 
 No lock: every other race (concurrent or late writes) ends in a signature
-mismatch, i.e. a miss. The values are pickled (see :class:`_Pickler`) and
-unpickled only once their signature checks.
+mismatch, i.e. a miss. The values are serialized (only the builtin
+types, code objects included) and deserialized only once their signature
+checks.
 """
 
 from __future__ import annotations
@@ -94,66 +99,47 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import hmac
-import io
 import logging
 import marshal
 import mmap
 import os
-import pickle
 import struct
-from types import CodeType, MappingProxyType
-
-from .misc import frozendict
 
 _logger = logging.getLogger(__name__)
 
-# header: 3 unsigned 64-bit integers
+# header: 4 unsigned 64-bit integers
 WRITTEN = 0                     # absolute position of the next value in the ring
 SLOTS = 8                       # number of hashtable slots
 RESIZED = 16                    # 0, then the slots of the old hashtable while it is read, then slots
+RESIZED_AT = 24                 # write position at the last resizing
 
 HASHTABLE_SLOT = struct.Struct('=32sIQ20s')     # key hash, len, pos, signature: 64 bytes, one cache line
 SLOT_SIZE = HASHTABLE_SLOT.size
 HASH_SIZE = 32
 SIGN_SIZE = 20
 PROBES = 3                      # number of candidate slots of a key, for the collisions
+PROBES_STRUCT = struct.Struct(f'>{PROBES}I')  # the candidate slots, from the start of the key hash
 
 assert SLOT_SIZE == 64, "slots must be aligned with memory"
-HEADER_SIZE = SLOT_SIZE         # the 3 integers, padded to a cache line
+HEADER_SIZE = SLOT_SIZE         # the 4 integers, padded to a cache line
 
-SLOTS_PER_VALUE = 2.6           # 3 candidate slots: ~1 % of the alive values lost
-MAX_INDEX_RATIO = 0.5           # the hashtable takes at most half of the mapping
-MIN_GROWTH = 1.25               # do not resize for a few slots
 DEFAULT_HASHTABLE_RATIO = 0.05  # initial size of the hashtable, ratio of the mapping
+MAX_HASHTABLE_RATIO = 0.5       # the hashtable doubles up to half of the mapping
 MAX_VALUE_RATIO = 10            # a value takes at most a tenth of the ring
-REFRESH_RATIO = 0.2             # a value read in the oldest half of the ring is written again
-
-
-class _Pickler(pickle.Pickler):
-    """ Pickle ``frozendict`` values (``MappingProxyType``) and code objects
-    (with ``marshal``, e.g. the compiled templates), at any depth. """
-
-    def reducer_override(self, obj):
-        if type(obj) is MappingProxyType:
-            return frozendict, (dict(obj),)
-        if type(obj) is CodeType:
-            return marshal.loads, (marshal.dumps(obj),)
-        return NotImplemented
+REFRESH_RATIO = 0.8             # a value read in the oldest half of the ring is written again
 
 
 def serialize(obj) -> bytes:
-    buf = io.BytesIO()
     try:
-        _Pickler(buf, protocol=pickle.HIGHEST_PROTOCOL).dump(obj)
-    except (pickle.PicklingError, AttributeError, TypeError) as e:
-        raise TypeError(f"shared memory: the value is not picklable: {e}") from None
-    return buf.getvalue()
+        return marshal.dumps(obj)
+    except ValueError as e:
+        raise TypeError(f"shared memory: the value is not serializable: {e}") from None
 
 
 def deserialize(b: bytes):
-    """ Unpickle a value of the shared memory: only after its signature was
-    checked, as unpickling may call any function. """
-    return pickle.loads(b)
+    """ Deserialize a value of the shared memory: only after its signature was
+    checked, as marshal is not safe against crafted data. """
+    return marshal.loads(b)
 
 
 class SharedMemory:
@@ -167,11 +153,15 @@ class SharedMemory:
         self.written = ctypes.c_uint64.from_buffer(self.buffer, WRITTEN)
         self.slots = ctypes.c_uint64.from_buffer(self.buffer, SLOTS)
         self.resized = ctypes.c_uint64.from_buffer(self.buffer, RESIZED)
+        self.resized_at = ctypes.c_uint64.from_buffer(self.buffer, RESIZED_AT)
         self.written.value = 1
         self.slots.value = int(size * DEFAULT_HASHTABLE_RATIO) // SLOT_SIZE
         self.resized.value = 0
-        # in the memory of the processes only, never in the shared memory
-        self.__secret = os.urandom(32)
+        self.resized_at.value = 0
+        # the HMAC of the signatures, keyed with a secret: in the memory of the
+        # processes only, never in the shared memory; copied for each
+        # signature, without computing the key again
+        self.__mac = hmac.new(os.urandom(32), digestmod='sha256')
 
     def _ring_size(self, slots: int) -> int:
         return self.size - HEADER_SIZE - slots * SLOT_SIZE
@@ -185,59 +175,39 @@ class SharedMemory:
         rkey = repr(key).encode()
         if b' at 0x' in rkey:
             raise TypeError(f"shared memory: the repr of the key is not stable between processes: {rkey}")
-        return rkey, hashlib.sha256(rkey).digest()[:HASH_SIZE]
+        return rkey, hashlib.blake2b(rkey, digest_size=HASH_SIZE).digest()
 
-    @staticmethod
-    def _slots(key_hash: bytes, slots: int):
-        """ The offsets of the candidate slots of a key. """
-        return [
-            HEADER_SIZE + SLOT_SIZE * (int.from_bytes(key_hash[4 * i:4 * i + 4]) % slots)
-            for i in range(PROBES)
-        ]
+    def _can_resize(self, slots: int, resized: int) -> bool:
+        """ Whether the hashtable of ``slots`` slots can double: not being
+        resized, and within half of the mapping once doubled. """
+        return resized in (0, slots) and 2 * slots * SLOT_SIZE <= self.size * MAX_HASHTABLE_RATIO
 
-    @staticmethod
-    def _alive(length: int, pos: int, written: int, ring_size: int) -> bool:
-        """ Whether the value of a slot is still in the ring (not overwritten). """
-        return bool(
-            pos and written - ring_size <= pos and pos + length <= written
-            and length <= ring_size // MAX_VALUE_RATIO
-            and pos % ring_size + length <= ring_size
-        )
-
-    def _resize_hashtable(self) -> None:
-        """ Called once by _set__(), when it replaces an alive slot or the ring
-        is full for the first time. """
-        if self.resized.value:
+    def _resize_hashtable(self, slots: int) -> None:
+        """ Called by _set__(), when it replaces an alive slot or the ring is
+        full for the first time: double the hashtable of ``slots`` slots. """
+        resized = self.resized.value
+        if self.slots.value != slots or not self._can_resize(slots, resized):
             return  # done by another process
-
-        # average size of the values: from the alive slots, no counter needed
+        new_slots = slots * 2
         written = self.written.value
-        slots = self.slots.value
-        ring_size = self._ring_size(slots)
-        with memoryview(self.buffer)[HEADER_SIZE:HEADER_SIZE + slots * SLOT_SIZE] as view:
-            lens = [length for _hash, length, pos, _sign in HASHTABLE_SLOT.iter_unpack(view)
-                    if self._alive(length, pos, written, ring_size)]
-        avg = sum(lens) / len(lens) if lens else 0
-
-        # slots = k * values in the ring, the ring being what the slots leave:
-        #   slots = k * (total - header - slots * 64) / avg
-        space = self.size - HEADER_SIZE
-        new_slots = min(
-            int(SLOTS_PER_VALUE * space / (avg + SLOTS_PER_VALUE * SLOT_SIZE)),
-            int(space * MAX_INDEX_RATIO) // SLOT_SIZE,
-        )
         # publish the old hashtable first, then the new one: the slots and the
-        # values read with the wrong layout fail the signature (the bytes of
-        # the ring now in the hashtable too, no need to zero it); slots does
-        # not change while resized is 0
-        if self.resized.value:
+        # values read with the wrong layout fail the signature
+        if self.resized.value != resized or self.slots.value != slots:
             return  # done by another process meanwhile
+        self.resized_at.value = written
         self.resized.value = slots
-        if new_slots < slots * MIN_GROWTH:
-            return  # too small a change
         self.slots.value = new_slots
+        # zero the start of the ring taken by the new slots, after publishing
+        # them: the writers of the old layout do not write there anymore, and
+        # its values do not become slots (a slot written meanwhile is lost)
+        buffer = self.buffer
+        end = HEADER_SIZE + new_slots * SLOT_SIZE
+        ZERO_CHUNK = bytes(1 << 20)     # zeroes, to clear the ring taken by the hashtable
+        for start in range(HEADER_SIZE + slots * SLOT_SIZE, end, len(ZERO_CHUNK)):
+            size = min(len(ZERO_CHUNK), end - start)
+            buffer[start:start + size] = ZERO_CHUNK[:size]
 
-        _logger.info("shared memory: hashtable %d -> %d slots (avg value %d bytes)", slots, new_slots, avg)
+        _logger.info("shared memory: hashtable %d -> %d slots", slots, new_slots)
 
     def get__(self, key):
         """ Return the value of ``key``, or raise ``KeyError``. Raise
@@ -269,15 +239,25 @@ class SharedMemory:
         buffer = self.buffer
         ring_size = self._ring_size(slots)
         ring_start = self.size - ring_size
+        max_length = ring_size // MAX_VALUE_RATIO
 
-        for slot in self._slots(key_hash, slots):
+        # the candidate slots of the key
+        for probe in PROBES_STRUCT.unpack_from(key_hash):
+            slot = HEADER_SIZE + SLOT_SIZE * (probe % slots)
             slot_hash, length, pos, sign = HASHTABLE_SLOT.unpack_from(buffer, slot)
-            if slot_hash != key_hash or not self._alive(length, pos, written, ring_size):
+            if slot_hash != key_hash or not (
+                # alive: still in the ring, not overwritten
+                pos and written - ring_size <= pos and pos + length <= written
+                and length <= max_length and pos % ring_size + length <= ring_size
+            ):
                 continue  # other key, old or not a value: do not copy it
             at = ring_start + pos % ring_size
             # copy before checking: the checked bytes are the returned ones
             data = buffer[at:at + length]
-            if hmac.compare_digest(self.sign__(key_bytes, data), sign):
+            mac = self.__mac.copy()
+            mac.update(key_bytes)
+            mac.update(data)
+            if hmac.compare_digest(mac.digest()[:SIGN_SIZE], sign):
                 return data, sign, pos
             # being written, overwritten, or not written by set__()
         return None
@@ -288,8 +268,10 @@ class SharedMemory:
         be shared. """
         key_bytes, key_hash = self._hash(key)
         data = serialize(value)
-        sign = self.sign__(key_bytes, data)
-        self._set__(key_hash, data, sign)
+        mac = self.__mac.copy()
+        mac.update(key_bytes)
+        mac.update(data)
+        self._set__(key_hash, data, mac.digest()[:SIGN_SIZE])
 
     def _set__(self, key_hash: bytes, data: bytes, sign: bytes, stale_pos: int = 0) -> None:
         """ Write ``data`` for ``key_hash``. ``sign`` is its signature, if
@@ -299,15 +281,22 @@ class SharedMemory:
         slots = self.slots.value
         ring_size = self._ring_size(slots)
         length = len(data)
-        if length > ring_size // MAX_VALUE_RATIO:
+        max_length = ring_size // MAX_VALUE_RATIO
+        if length > max_length:
             return
 
         written = self.written.value
         candidate = None
         oldest_pos = None
-        for slot in self._slots(key_hash, slots):
+        # the candidate slots of the key
+        for probe in PROBES_STRUCT.unpack_from(key_hash):
+            slot = HEADER_SIZE + SLOT_SIZE * (probe % slots)
             slot_hash, slot_length, slot_pos, slot_sign = HASHTABLE_SLOT.unpack_from(buffer, slot)
-            if not self._alive(slot_length, slot_pos, written, ring_size):
+            if not (
+                # alive: still in the ring, not overwritten
+                slot_pos and written - ring_size <= slot_pos and slot_pos + slot_length <= written
+                and slot_length <= max_length and slot_pos % ring_size + slot_length <= ring_size
+            ):
                 # not alive: overwrite it
                 candidate, oldest_pos = slot, None
                 break
@@ -323,10 +312,11 @@ class SharedMemory:
                 oldest_pos, candidate = slot_pos, slot
 
         resized = self.resized.value
-        if not resized and (oldest_pos is not None or written + length > ring_size):
-            # once, when an alive slot is replaced or after the first turn: the
-            # alive values give their average size
-            self._resize_hashtable()
+        if self._can_resize(slots, resized) and (
+            oldest_pos is not None or (not resized and written + length > ring_size)
+        ):
+            # an alive slot is replaced, or the end of the first turn
+            self._resize_hashtable(slots)
             return self._set__(key_hash, data, sign, stale_pos)
 
         # reserve the bytes, write the value, then its slot: the slot points to
@@ -341,17 +331,12 @@ class SharedMemory:
                 self.written.value = pos + length
                 break
             written = current  # reserved by another process meanwhile
-        if resized and resized != slots and pos > (resized + slots) * SLOT_SIZE:
+        if resized and resized != slots and pos > self.resized_at.value + (resized + slots) * SLOT_SIZE:
             # far enough from the resizing: stop reading the old hashtable
             self.resized.value = slots
         at = self.size - ring_size + pos % ring_size
         buffer[at:at + length] = data
         HASHTABLE_SLOT.pack_into(buffer, candidate, key_hash, length, pos, sign)
-
-    def sign__(self, key_bytes: bytes, data: bytes) -> bytes:
-        mac = hmac.new(self.__secret, key_bytes, 'sha256')
-        mac.update(data)
-        return mac.digest()[:SIGN_SIZE]
 
     def report(self) -> str:
         written = self.written.value

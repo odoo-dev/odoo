@@ -3,7 +3,7 @@ import os
 import struct
 import warnings
 from functools import partial
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lxml import etree
 from markupsafe import Markup
@@ -14,7 +14,9 @@ from odoo.exceptions import MissingError, ValidationError
 from odoo.tests.common import BaseCase, TransactionCase
 from odoo.tools.lru import LRU
 from odoo.tools import shared_memory
-from odoo.tools.shared_memory import HASHTABLE_SLOT, SharedMemory, deserialize, serialize
+from odoo.tools.shared_memory import (
+    HASHTABLE_SLOT, HEADER_SIZE, PROBES_STRUCT, SLOT_SIZE, SharedMemory, deserialize, serialize,
+)
 
 HEADER = struct.Struct('=QQQ')  # written, slots, resized
 
@@ -30,11 +32,17 @@ def get(shm, k):
         return None
 
 
+def candidate_slots(k_hash, slots):
+    """ The offsets of the candidate slots of a key hash, in a hashtable of
+    ``slots`` slots. """
+    return [HEADER_SIZE + SLOT_SIZE * (probe % slots) for probe in PROBES_STRUCT.unpack_from(k_hash)]
+
+
 def slot_of(shm, k):
     """ The offset of the slot holding the key ``k``. """
     _k_bytes, k_hash = shm._hash(k)
     return next(
-        slot for slot in shm._slots(k_hash, shm.slots.value)
+        slot for slot in candidate_slots(k_hash, shm.slots.value)
         if HASHTABLE_SLOT.unpack_from(shm.buffer, slot)[0] == k_hash
     )
 
@@ -85,7 +93,7 @@ class TestSharedMemory(BaseCase):
         self.assertEqual(other.get__(key('kept')), b'value', "the other caches are untouched")
 
     def test_resize(self):
-        """ Small values: the hashtable grows once; the values of the old
+        """ Small values: the hashtable doubles; the values of the old
         hashtable are recovered until the write position passes the size of
         both hashtables. """
         shm = SharedMemory(1 << 20)
@@ -133,7 +141,7 @@ class TestSharedMemory(BaseCase):
         s = slot_of(shm, a)
         _hash, length, pos, sign = HASHTABLE_SLOT.unpack_from(shm.buffer, s)
         HASHTABLE_SLOT.pack_into(shm.buffer, s, shm._hash(b)[1], length, pos, sign)
-        for s in shm._slots(shm._hash(b)[1], shm.slots.value):
+        for s in candidate_slots(shm._hash(b)[1], shm.slots.value):
             shm.buffer[s:s + HASHTABLE_SLOT.size] = other.buffer[slot_of(other, b):slot_of(other, b) + HASHTABLE_SLOT.size]
         self.assertIsNone(get(shm, b))
 
@@ -145,7 +153,8 @@ class TestSharedMemory(BaseCase):
         s = slot_of(shm, a)
         k_hash, _length, pos, sign = HASHTABLE_SLOT.unpack_from(shm.buffer, s)
         HASHTABLE_SLOT.pack_into(shm.buffer, s, k_hash, 200_000, pos, sign)  # more than 10 % of the ring
-        with patch.object(SharedMemory, 'sign__', side_effect=AssertionError("copied and hashed")):
+        hashed = Mock(copy=Mock(side_effect=AssertionError("copied and hashed")))
+        with patch.object(shm, '_SharedMemory__mac', hashed):
             self.assertIsNone(get(shm, a))
 
     def test_not_shareable(self):
@@ -165,7 +174,7 @@ class TestSharedMemory(BaseCase):
         self.assertEqual(shm.get__(k), b'from child')
 
     def test_code_object(self):
-        """ Code objects are pickled with marshal, at any depth. """
+        """ Code objects are serialized, at any depth. """
         shm = SharedMemory(1 << 20)
         code = compile('result = 6 * 7', '<test>', 'exec')
         shm.set__(key('code'), ('x', {'code': code}))
@@ -263,7 +272,7 @@ class TestSharedMemoryHeader(BaseCase):
 
         def resize():
             with patch.object(shared_memory._logger, 'info') as info:
-                shm._resize_hashtable()
+                shm._resize_hashtable(slots)
             return info.call_count
 
         self.assertEqual(sum(run_forked(resize, resize, resize, resize)), 1)
@@ -279,7 +288,7 @@ class TestSharedMemoryHeader(BaseCase):
         slots = shm.slots.value
         self.patch(shm, 'resized', RacingInt(shm.resized, lambda resized: setattr(resized, 'value', slots)))
         with self.assertNoLogs(shared_memory._logger, 'INFO'):
-            shm._resize_hashtable()
+            shm._resize_hashtable(slots)
         self.assertEqual(shm.slots.value, slots)
         self.assertEqual([get(shm, key(i)) for i in range(100)], list(range(100)))
 
@@ -448,7 +457,7 @@ class TestSharedQwebCode(TransactionCase):
         self.render()
         self.assertEqual(self.compiled, [self.view.id], "kept for the transaction")
 
-    def test_not_found_template_is_picklable(self):
+    def test_not_found_template_is_serializable(self):
         """ The error keeps its class (e.g. MissingError, see http_routing). """
         qweb = self.env['ir.qweb']
         code = qweb._compile_code(-1)
@@ -495,7 +504,7 @@ class TestSharedQwebCode(TransactionCase):
             action.run()
 
     def test_not_shareable(self):
-        """ Unpicklable value or unstable key in a shared cache: an error,
+        """ Unserializable value or unstable key in a shared cache: an error,
         the method must use a cache that is not shared. """
         qweb = self.env['ir.qweb']
         self.patch(self.env.transaction, '_wrote__', False)
@@ -504,7 +513,7 @@ class TestSharedQwebCode(TransactionCase):
             return (char for char in arg)
         cache = ormcache('arg', cache='templates')
         cache(method)
-        with self.assertRaisesRegex(TypeError, "not picklable"):
+        with self.assertRaisesRegex(TypeError, "not serializable"):
             cache.lookup(qweb, 'a')
 
         # the rollback of the savepoint of assertRaises marks the transaction as written
