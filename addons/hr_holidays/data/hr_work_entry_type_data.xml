@@ -1011,6 +1011,24 @@
         <field name="count_days_as">calendar</field>
     </record>
 
+<!-- DK : Denmark -->
+    <!-- Overtime is encoded by HR, not requested by the employees -->
+    <record id="hr_work_entry.dk_work_entry_type_overtime" model="hr.work.entry.type">
+        <field name="requires_allocation">False</field>
+        <field name="request_unit">hour</field>
+        <field name="time_off_selectable">False</field>
+        <field name="include_public_holidays_in_duration">True</field>
+    </record>
+
+    <!-- Sickness without salary, compensated by the municipality -->
+    <record id="hr_work_entry.l10n_dk_work_entry_type_sickness_benefit" model="hr.work.entry.type">
+        <field name="requires_allocation">False</field>
+        <field name="request_unit">day</field>
+        <field name="unit_of_measure">day</field>
+        <field name="leave_notif_subtype_id" ref="hr_holidays.mt_leave_sick"/>
+        <field name="country_id" ref="base.dk"/>
+    </record>
+
 <!-- EG: Egypt -->
     <record id="hr_work_entry.l10n_eg_work_entry_type_marriage" model="hr.work.entry.type">
         <field name="name">Marriage Leave</field>
