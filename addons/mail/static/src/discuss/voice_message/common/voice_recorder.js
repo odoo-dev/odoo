@@ -2,7 +2,7 @@ import { Component, onWillUnmount, proxy, types, useProps, useScope } from "@odo
 
 import { CallPermissionDeniedDialog } from "@mail/discuss/call/common/call_permission_denied_dialog";
 import { loadLamejs } from "@mail/discuss/voice_message/common/voice_message_service";
-import { monitorAudio } from "@mail/utils/common/media_monitoring";
+import { monitorAudio, stopAudioWorklet } from "@mail/utils/common/media_monitoring";
 import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
@@ -240,14 +240,10 @@ export function useVoiceRecorder(params = {}, options = {}) {
     function cleanUp() {
         if (processor && streamSource) {
             // Clean up the Web Audio API resources.
+            const context = audioContext;
             streamSource.disconnect();
-            processor.disconnect();
-
-            if (audioContext && audioContext.state !== "closed") {
-                // If all references using audioContext are destroyed, context is
-                // closed automatically. DOMException is fired when trying to close again
-                audioContext.close();
-            }
+            stopAudioWorklet(processor).then(() => context.close());
+            streamSource = processor = audioContext = undefined;
         }
 
         disconnectAudioMonitor?.();
