@@ -116,6 +116,33 @@ class TestUpdateEvents(TestCommon):
         )
         self.assertEqual(self.simple_event.name, "my new simple event")
 
+    @patch.object(MicrosoftCalendarService, 'patch')
+    def test_update_simple_event_from_odoo_by_user_with_stopped_sync(self, mock_patch):
+        """ The change of a user who stopped their synchronization must reach Outlook when the organizer syncs. """
+        self.attendee_user.microsoft_synchronization_stopped = True
+        self.simple_event.need_sync_m = False
+        event = self.simple_event.with_user(self.attendee_user)
+
+        # The organizer never connected Outlook, then stopped their synchronization.
+        self.organizer_user.microsoft_calendar_rtoken = False
+        event.name = "first name"
+        self.assertFalse(event.need_sync_m)
+        self.organizer_user.microsoft_calendar_rtoken = "organizer_rtoken"
+        self.organizer_user.microsoft_synchronization_stopped = True
+        event.name = "second name"
+        self.assertFalse(event.need_sync_m)
+
+        # The organizer syncs.
+        self.organizer_user.microsoft_synchronization_stopped = False
+        event.name = "third name"
+        self.call_post_commit_hooks()
+        mock_patch.assert_called_once_with(
+            event.microsoft_id,
+            {"subject": "third name", "isOnlineMeeting": False},
+            token=mock_get_token(self.organizer_user),
+            timeout=ANY,
+        )
+
     # ------ One event in a recurrence ------
 
     @patch.object(MicrosoftCalendarService, 'patch')

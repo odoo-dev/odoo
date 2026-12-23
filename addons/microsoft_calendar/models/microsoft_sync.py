@@ -66,8 +66,14 @@ class MicrosoftSync(models.AbstractModel):
 
     def write(self, vals):
         fields_to_sync = [x for x in vals if x in self._get_microsoft_synced_fields()]
-        if fields_to_sync and 'need_sync_m' not in vals and self.env.user._get_microsoft_sync_status() == "sync_active":
-            vals['need_sync_m'] = True
+        if fields_to_sync and 'need_sync_m' not in vals:
+            sync_status = self.env.user._get_microsoft_sync_status()
+            # The organizer sends the request, so it does not matter that the current user stopped their synchronization.
+            if sync_status == "sync_active" or sync_status == "sync_stopped" and all(
+                organizer._microsoft_calendar_authenticated() and not organizer.sudo().microsoft_synchronization_stopped
+                for organizer in (record._get_organizer() for record in self)
+            ):
+                vals['need_sync_m'] = True
 
         result = super().write(vals)
 
