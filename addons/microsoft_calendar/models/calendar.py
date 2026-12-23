@@ -65,6 +65,14 @@ class Meeting(models.Model):
         outlook_connected = self.env.user._get_microsoft_calendar_token()
         return outlook_connected and self.env.user.sudo().microsoft_synchronization_stopped is False
 
+    def _has_organizer_syncing_outlook(self):
+        """ Whether the organizer of at least one of these events synchronizes their Outlook calendar. """
+        # Not _check_microsoft_sync_status: it refreshes an expired token, here from another user's request.
+        return any(
+            organizer._microsoft_calendar_authenticated() and not organizer.sudo().microsoft_synchronization_stopped
+            for organizer in self._get_organizer()
+        )
+
     def _skip_send_mail_status_update(self):
         """If microsoft calendar is not syncing, don't send a mail."""
         user_id = self._get_event_user_m()
@@ -228,11 +236,18 @@ class Meeting(models.Model):
 
     def unlink(self):
         # Forbid recurrent events unlinking from calendar list view with sync active.
-        if self and self._check_microsoft_sync_status():
+        if self:
             synced_events = self._get_synced_events()
             change_from_microsoft = self.env.context.get('dont_notify', False)
-            recurrence_deletion = any(ev.recurrency and ev.recurrence_id and ev.follow_recurrence for ev in synced_events)
-            if not change_from_microsoft and recurrence_deletion:
+            recurring_events = synced_events.filtered(
+                lambda event: event.recurrency and event.recurrence_id and event.follow_recurrence
+            )
+            if not change_from_microsoft and recurring_events and (
+                self._check_microsoft_sync_status()
+                # The occurrences would stay in the Outlook calendar of the organizer. Deletions made by the
+                # system (crons, sudo) are let through: an error would fail the whole process.
+                or not self.env.su and recurring_events._has_organizer_syncing_outlook()
+            ):
                 self._forbid_recurrence_update()
         return super().unlink()
 

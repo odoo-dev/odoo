@@ -347,6 +347,22 @@ class TestDeleteEvents(TestCommon):
         with self.assertRaises(UserError):
             self.recurrent_events.unlink()
 
+        # A user who does not sync can delete it as long as the organizer never connected Outlook.
+        self.attendee_user.microsoft_synchronization_stopped = True
+        self.organizer_user.microsoft_calendar_rtoken = False
+        events_as_attendee = self.recurrent_events.with_user(self.attendee_user)
+        self.assertFalse(events_as_attendee._check_microsoft_sync_status())
+        events_as_attendee[6].unlink()
+        self.assertFalse(self.recurrent_events[6].exists())
+
+        # Once the organizer syncs, only the system can.
+        self.organizer_user.microsoft_calendar_rtoken = "organizer_rtoken"
+        with self.assertRaises(UserError):
+            events_as_attendee[:6].unlink()
+        events_as_attendee[5].sudo().unlink()
+        self.assertFalse(self.recurrent_events[5].exists())
+        self.recurrent_events = self.recurrent_events[:5]
+
         # Allow recurrence unlinking when update comes from Microsoft (dont_notify=True).
         self.recurrent_events[2:].with_context(dont_notify=True).unlink()
         self.assertTrue(all(not event.exists() for event in self.recurrent_events[2:]), "Recurrent event must be deleted after unlink from Microsoft.")
