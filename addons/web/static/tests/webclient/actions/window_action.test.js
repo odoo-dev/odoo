@@ -236,6 +236,23 @@ test("can execute act_window actions from db ID", async () => {
     ]);
 });
 
+test("the breadcrumbs don't hold the views that were left", async () => {
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(1);
+    const controller = getService("action").currentController;
+    expect(controller.getGlobalState).toBeInstanceOf(Function);
+    expect(controller.getLocalState).toBeInstanceOf(Function);
+
+    await getService("action").doAction(3);
+    expect(controller.getGlobalState).toBe(undefined);
+    expect(controller.getLocalState).toBe(undefined);
+
+    await getService("action").restore(controller.jsId);
+    expect(".o_kanban_view").toHaveCount(1);
+    expect(controller.getGlobalState).toBeInstanceOf(Function);
+    expect(controller.getLocalState).toBeInstanceOf(Function);
+});
+
 test("click on a list row when there is no form in the action", async () => {
     stepAllNetworkCalls();
     await mountWithCleanup(WebClient);
