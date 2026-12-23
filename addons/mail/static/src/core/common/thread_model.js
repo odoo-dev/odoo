@@ -690,6 +690,30 @@ export class Thread extends Record {
     }
 
     /**
+     * Keep only the newest page of messages of a channel when its newest messages are shown.
+     * The list is then the same as after a reload: older messages are loaded again on scroll.
+     */
+    unloadOlderMessages() {
+        const count = this.messages.length - this.initialFetchLimit;
+        if (
+            !this.channel ||
+            count <= 0 ||
+            this.status === "loading" ||
+            this.scrollTop !== "bottom" ||
+            this.loadNewer ||
+            !this.isLoaded
+        ) {
+            return;
+        }
+        const oldestId = this.messages.slice(count).find((message) => message.persistent)?.id;
+        if (oldestId === undefined) {
+            return;
+        }
+        this.messages.splice(0, count);
+        this.messagesLoader.shared.around.unloadOlder(oldestId);
+    }
+
+    /**
      * Insert the given messages at their place in `messages`, ordered by id.
      *
      * @param {import("models").Message[]} messages
@@ -811,6 +835,7 @@ export class Thread extends Record {
             return;
         }
         this.messages.add(message);
+        this.unloadOlderMessages();
     }
 
     /**
@@ -852,6 +877,7 @@ export class Thread extends Record {
                 thread: this,
             });
             this.messages.push(tmpMsg);
+            this.unloadOlderMessages();
             this.onNewSelfMessage(tmpMsg);
         }
         const data = await this.store.doMessagePost(params, tmpMsg);

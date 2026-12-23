@@ -180,6 +180,104 @@ test("load more messages from channel (auto-load on scroll)", async () => {
     });
 });
 
+test("older messages are unloaded when leaving a channel at the bottom", async () => {
+    const pyEnv = await startServer();
+    const [channelId, otherChannelId] = pyEnv["discuss.channel"].create([
+        { name: "General" },
+        { name: "Other" },
+    ]);
+    const messageIds = pyEnv["mail.message"].create(
+        range(61).map((i) => ({
+            body: i.toString(),
+            model: "discuss.channel",
+            res_id: channelId,
+        }))
+    );
+    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+        ["partner_id", "=", serverState.partnerId],
+        ["channel_id", "=", channelId],
+    ]);
+    pyEnv["discuss.channel.member"].write([selfMember.id], {
+        new_message_separator: messageIds.at(-1) + 1,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message:count(30)");
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await scroll(".o-mail-Thread", 0);
+    await waitFor(".o-mail-Message:count(60)");
+    await scroll(".o-mail-Thread", "bottom");
+    await openDiscuss(otherChannelId);
+    await waitForNone(".o-mail-Message");
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message:count(30)");
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await scroll(".o-mail-Thread", 0);
+    await waitFor(".o-mail-Message:count(60)");
+    await mailContains(".o-mail-Message:has(:text('30'))", {
+        after: [".o-mail-Message:has(:text('29'))"],
+    });
+});
+
+test("older messages are not unloaded while older messages are loading", async () => {
+    const pyEnv = await startServer();
+    const userId = pyEnv["res.users"].create({ name: "Bob" });
+    const partnerId = pyEnv["res.partner"].create({ name: "Bob", user_ids: [userId] });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "General",
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: partnerId }),
+        ],
+    });
+    const messageIds = pyEnv["mail.message"].create(
+        range(92).map((i) => ({
+            body: `message ${i}`,
+            model: "discuss.channel",
+            res_id: channelId,
+        }))
+    );
+    const [selfMember] = pyEnv["discuss.channel.member"].search_read([
+        ["partner_id", "=", serverState.partnerId],
+        ["channel_id", "=", channelId],
+    ]);
+    pyEnv["discuss.channel.member"].write([selfMember.id], {
+        new_message_separator: messageIds.at(-1) + 1,
+    });
+    let fetchDeferred;
+    patch(ThreadModel.prototype, {
+        async fetchMessagesData() {
+            await fetchDeferred?.promise;
+            return super.fetchMessagesData(...arguments);
+        },
+    });
+    const receiveMessage = () =>
+        withUser(userId, () =>
+            rpc("/mail/message/post", {
+                post_data: { body: "hello", message_type: "comment" },
+                thread_id: channelId,
+                thread_model: "discuss.channel",
+            })
+        );
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message:count(30)");
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    await scroll(".o-mail-Thread", 0);
+    await waitFor(".o-mail-Message:count(60)");
+    fetchDeferred = Promise.withResolvers();
+    await scroll(".o-mail-Thread", 0);
+    await scroll(".o-mail-Thread", "bottom");
+    receiveMessage();
+    await waitFor(".o-mail-Message:count(61)");
+    fetchDeferred.resolve();
+    await waitFor(".o-mail-Message:count(91)");
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
+    receiveMessage();
+    await waitFor(".o-mail-Message:count(30)");
+    await waitFor(".o-mail-Message:has(:text('hello')):count(2)");
+});
+
 test("load more messages again only once the loaded ones are rendered", async () => {
     const pyEnv = await startServer();
     const channelId = pyEnv["discuss.channel"].create({
