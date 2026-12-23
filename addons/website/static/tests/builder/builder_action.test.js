@@ -43,6 +43,26 @@ test("trigger mobile view", async () => {
     expect(".o_website_preview.o_is_mobile").toHaveCount(1);
 });
 
+test("loading the iframe again replaces its listeners", async () => {
+    let action;
+    patchWithCleanup(WebsiteBuilderClientAction.prototype, {
+        setup() {
+            super.setup();
+            action = this;
+        },
+        onKeydownRefresh() {
+            expect.step("keydown");
+        },
+    });
+    await setupWebsiteBuilder(`<h1> Homepage </h1>`);
+    action.resolveIframeLoaded();
+    action.resolveIframeLoaded();
+
+    const { contentDocument } = queryOne("iframe[data-src^='/website/force/1']");
+    contentDocument.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    expect.verifySteps(["keydown"]);
+});
+
 test("the editor is frozen while offline", async () => {
     await setupWebsiteBuilder(`<h1> Homepage </h1>`);
     expect(".o_blockUI:not(.o_blockUI_invisible)").toHaveCount(0);
