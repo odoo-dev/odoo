@@ -1076,6 +1076,9 @@ export function useActionManager(router = _router) {
             }
             onWillUnmount() {
                 controller.isMounted = false;
+                // They hold this component, and the breadcrumbs hold the controller
+                delete controller.getGlobalState;
+                delete controller.getLocalState;
             }
             get componentProps() {
                 const componentProps = { ...this.props };
