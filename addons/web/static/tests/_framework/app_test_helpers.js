@@ -6,7 +6,7 @@ import {
     getCurrent,
     trackObject,
 } from "@odoo/hoot";
-import { App, Scope } from "@odoo/owl";
+import { App, blockDom, Scope } from "@odoo/owl";
 import { startRouter } from "@web/core/browser/router";
 import { appTranslateFn } from "@web/core/l10n/translation";
 import { OfflinePlugin } from "@web/core/offline/offline_plugin";
@@ -75,6 +75,18 @@ beforeEach(function registerMainRegistryForCleanup() {
 afterEach(function restoreMainRegistry() {
     restoreRegistry(registry);
     clearTestEnv();
+});
+
+/**
+ * Owl moves a single text node to each place where it switches between blocks, and
+ * leaves it there: it keeps the DOM of the last switch, and the app behind it.
+ * Switching blocks in a detached element takes it out of there.
+ */
+afterEach(function releaseOwlTogglerAnchor() {
+    const { mount, patch, text, toggler } = blockDom;
+    const tree = toggler("before", text(""));
+    mount(tree, document.createElement("div"));
+    patch(tree, toggler("after", text("")));
 });
 
 beforeEach(() => {
