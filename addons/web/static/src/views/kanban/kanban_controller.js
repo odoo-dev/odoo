@@ -1,4 +1,4 @@
-import { render, useLayoutEffect } from "@web/owl2/utils";
+import { render } from "@web/owl2/utils";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
@@ -28,13 +28,16 @@ import { SelectionBox } from "@web/views/view_components/selection_box";
 import {
     Component,
     onMounted,
+    onPatched,
     onWillStart,
+    useOnChange,
     usePlugin,
     proxy,
     signal,
     t,
     useEffect,
     useProps,
+    useScope,
 } from "@odoo/owl";
 import { OfflinePlugin } from "@web/core/offline/offline_plugin";
 import { QuickCreateState } from "./kanban_record_quick_create";
@@ -170,30 +173,41 @@ export class KanbanController extends Component {
                 return state;
             },
         });
-        useLayoutEffect(
-            (isReady) => {
-                if (isReady) {
-                    if (this.uiService.isSmall && this.model.root.isGrouped) {
-                        const { scrollPositions } = this.props.state || {};
-                        if (scrollPositions) {
-                            const { scrollLeft, columnScrollTops } = scrollPositions;
-                            this.rootRef().querySelector(".o_renderer").scrollLeft = scrollLeft;
-                            const groups = this.model.root.groups;
-                            for (const [serverValue, scrollTop] of columnScrollTops) {
-                                const group = groups.find((g) => g.serverValue === serverValue);
-                                if (group) {
-                                    const sel = `.o_kanban_group[data-id=${group.id}]`;
-                                    this.rootRef().querySelector(sel).scrollTop = scrollTop;
-                                }
-                            }
+        // `isReady` is only read in the slots of the Layout, so it renders the Layout and not this
+        // component, which would keep the empty root if the model is loaded before it is mounted.
+        const scope = useScope();
+        useOnChange(
+            () => [this.model.isReady()],
+            () => scope.render(),
+            { initialRun: false }
+        );
+
+        let scrollRestored = false;
+        const restoreScrollPositions = () => {
+            if (scrollRestored || !this.model.isReady()) {
+                return;
+            }
+            scrollRestored = true;
+            if (this.uiService.isSmall && this.model.root.isGrouped) {
+                const { scrollPositions } = this.props.state || {};
+                if (scrollPositions) {
+                    const { scrollLeft, columnScrollTops } = scrollPositions;
+                    this.rootRef().querySelector(".o_renderer").scrollLeft = scrollLeft;
+                    const groups = this.model.root.groups;
+                    for (const [serverValue, scrollTop] of columnScrollTops) {
+                        const group = groups.find((g) => g.serverValue === serverValue);
+                        if (group) {
+                            const sel = `.o_kanban_group[data-id=${group.id}]`;
+                            this.rootRef().querySelector(sel).scrollTop = scrollTop;
                         }
-                    } else {
-                        setScrollFromState();
                     }
                 }
-            },
-            () => [this.model.isReady()]
-        );
+            } else {
+                setScrollFromState();
+            }
+        };
+        onMounted(restoreScrollPositions);
+        onPatched(restoreScrollPositions);
         usePager(() => {
             const root = this.model.root;
             const { count, hasLimitedCount, isGrouped, limit, offset } = root;
@@ -217,11 +231,18 @@ export class KanbanController extends Component {
         onMounted(() => {
             this.firstLoad = false;
         });
-        useLayoutEffect(
+        useOnChange(
             () => {
-                this.onSelectionChanged();
+                this.model.updated();
+                return this.rootRef() && this.model.isReady()
+                    ? [true, this.model.root.selection?.length, this.model.root.isDomainSelected]
+                    : [false];
             },
-            () => [this.model.root.selection?.length, this.model.root.isDomainSelected]
+            (isReady) => {
+                if (isReady) {
+                    this.onSelectionChanged();
+                }
+            }
         );
         onWillStart(async () => {
             this.isExportEnable = await user.hasGroup("base.group_allow_export");

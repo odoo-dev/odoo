@@ -49,6 +49,9 @@ export class Model {
         this.orm = services.orm;
         this.bus = new EventBus();
         this.isReady = signal(false);
+        // Triggered by `notify`. A load replaces the root on the raw model, which doesn't notify
+        // the effects reading it, so they can read this signal to be executed again.
+        this.updated = signal();
         this._useSampleModel = signal(false);
         this.whenReady = Promise.withResolvers();
         this.whenReady.promise.then(() => {
@@ -99,6 +102,7 @@ export class Model {
     }
 
     notify() {
+        signal.trigger(this.updated);
         this.bus.trigger("update");
     }
 }

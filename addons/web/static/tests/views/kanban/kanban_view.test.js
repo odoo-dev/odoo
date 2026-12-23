@@ -7945,6 +7945,36 @@ test("display the field's falsy_value_label for false group, if defined", async 
     expect(".o_kanban_group:first-child .o_column_title").toHaveText("I'm the false group\n(1)");
 });
 
+test("onSelectionChanged is called when the selection changes", async () => {
+    patchWithCleanup(KanbanController.prototype, {
+        onSelectionChanged() {
+            expect.step(`selection: ${this.model.root.selection.length}`);
+            return super.onSelectionChanged();
+        },
+    });
+
+    await mountView({
+        type: "kanban",
+        resModel: "partner",
+        arch: `
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <field name="foo"/>
+                    </t>
+                </templates>
+            </kanban>`,
+    });
+    expect.verifySteps(["selection: 0"]);
+    expect(".o_kanban_selection_available").toHaveCount(1);
+
+    await keyDown("alt");
+    await animationFrame();
+    await contains(".o_kanban_record:nth-of-type(1)").click();
+    expect.verifySteps(["selection: 1"]);
+    expect(".o_kanban_selection_active").toHaveCount(1);
+});
+
 test("selection can be enabled with the 'alt' key", async () => {
     Product._records[1].fold = true;
     await mountView({
