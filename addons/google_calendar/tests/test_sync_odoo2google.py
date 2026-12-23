@@ -364,6 +364,28 @@ class TestSyncOdoo2Google(TestSyncGoogle):
         self.assertGoogleEventNotInserted()
 
     @patch_api
+    def test_update_by_user_with_stopped_synchronization(self):
+        """ The change of a user who stopped their synchronization must reach Google when the organizer syncs. """
+        colleague = self.attendee_user
+        for user in self.organizer_user + colleague:
+            self.env['res.users.settings']._find_or_create_for_user(user).google_calendar_token = 'token'
+        colleague.stop_google_synchronization()
+        organizer_event, colleague_event = self.env['calendar.event'].create([{
+            'google_id': google_id,
+            'name': "Event",
+            'start': datetime(2020, 1, 15, 8, 0),
+            'stop': datetime(2020, 1, 15, 18, 0),
+            'user_id': user.id,
+            'need_sync': False,
+        } for google_id, user in [('organizer_event', self.organizer_user), ('colleague_event', colleague)]])
+
+        self.env.invalidate_all()
+        organizer_event.with_user(colleague).name = "Renamed"
+        colleague_event.with_user(colleague).name = "Renamed"
+
+        self.assertEqual(list(self._gsync_patch_values), ['organizer_event'])
+
+    @patch_api
     def test_restart_synchronization(self):
         # Test new event created after stopping synchronization are correctly patched when restarting sync.
         google_id = 'aaaaaaaaa'

@@ -68,7 +68,11 @@ class GoogleSync(models.AbstractModel):
         if 'google_id' in vals:
             self.env.registry.clear_cache()  # _event_ids_from_google_ids
         synced_fields = self._get_google_synced_fields()
-        if 'need_sync' not in vals and vals.keys() & synced_fields and not self.env.user.google_synchronization_stopped:
+        if 'need_sync' not in vals and vals.keys() & synced_fields and (
+            not self.env.user.google_synchronization_stopped
+            # The organizer sends the request, so it does not matter that the current user stopped their synchronization.
+            or all(not record._get_event_user().sudo().google_synchronization_stopped for record in self)
+        ):
             vals['need_sync'] = True
 
         result = super().write(vals)
