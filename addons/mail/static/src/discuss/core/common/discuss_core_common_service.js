@@ -135,6 +135,7 @@ export class DiscussCoreCommon {
             member.persona?.eq(message.author)
         );
         if (authorMember) {
+            authorMember.isTyping = false;
             authorMember.seen_message_id = message;
         }
     }

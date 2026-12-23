@@ -84,6 +84,35 @@ test('receive other member typing status "is typing" then "no longer is typing"'
     await waitForNone(".o-discuss-Typing:text('Demo is typing...')");
 });
 
+test("typing status of a member ends when their message is received", async () => {
+    const pyEnv = await startServer();
+    const userId = pyEnv["res.users"].create({ name: "Demo" });
+    const partnerId = pyEnv["res.partner"].create({ name: "Demo", user_ids: [userId] });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "channel",
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: partnerId }),
+        ],
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-discuss-Typing:count(1)");
+    withUser(userId, () =>
+        rpc("/discuss/channel/notify_typing", { channel_id: channelId, is_typing: true })
+    );
+    await waitFor(".o-discuss-Typing:text('Demo is typing...'):count(1)");
+    withUser(userId, () =>
+        rpc("/mail/message/post", {
+            post_data: { body: "Hello", message_type: "comment" },
+            thread_id: channelId,
+            thread_model: "discuss.channel",
+        })
+    );
+    await waitFor(".o-mail-Message:contains(Hello)");
+    await waitForNone(".o-discuss-Typing:text('Demo is typing...')");
+});
+
 test('assume other member typing status becomes "no longer is typing" after long without any updated typing status', async () => {
     const pyEnv = await startServer();
     const userId = pyEnv["res.users"].create({ name: "Demo" });
