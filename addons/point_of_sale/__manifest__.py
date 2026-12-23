@@ -238,7 +238,7 @@
             ("include", "point_of_sale.base_tests"),
             # account
             'account/static/src/helpers/*.js',
-            'account/static/src/services/account_move_service.js',
+            'account/static/src/services/account_move_plugin.js',
 
             'mail/static/src/core/common/sound_effects_plugin.js',
             "web/static/src/core/browser/router.js",

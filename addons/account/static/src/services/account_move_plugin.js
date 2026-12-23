@@ -1,18 +1,13 @@
 import { _t } from "@web/core/l10n/translation";
-import { markup } from "@odoo/owl";
+import { markup, Plugin, usePlugin } from "@odoo/owl";
+import { ORM } from "@web/core/orm_plugin";
 import { registry } from "@web/core/registry";
+import { services } from "@web/core/services";
+import { ActionPlugin } from "@web/webclient/actions/action_plugin";
 
-export class AccountMoveService {
-    constructor(env, services) {
-        this.setup(env, services);
-    }
-
-    setup(env, services) {
-        this.env = env;
-        this.action = services.action;
-        this.dialog = services.dialog;
-        this.orm = services.orm;
-    }
+export class AccountMovePlugin extends Plugin {
+    action = usePlugin(ActionPlugin);
+    orm = usePlugin(ORM);
 
     async getDeletionDialogBody(body, moveIds) {
         const isMoveEndOfChain = await this.orm.call("account.move", "check_move_sequence_chain", [moveIds]);
@@ -33,10 +28,18 @@ export class AccountMoveService {
     }
 }
 
+services.add(AccountMovePlugin);
+
+/**
+ * -----------------------------------------------------------------------------
+ * @todo owl3 migration
+ * temporary - to remove when all use of the account_move service are removed
+ * -----------------------------------------------------------------------------
+ */
 export const accountMoveService = {
     dependencies: ["action", "dialog", "orm"],
-    start(env, services) {
-        return new AccountMoveService(env, services);
+    start() {
+        return usePlugin(AccountMovePlugin);
     },
 };
 
