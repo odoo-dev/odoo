@@ -1,6 +1,7 @@
 import { DateSection } from "@mail/core/common/date_section";
 import { Message } from "@mail/core/common/message";
 import { NotificationMessage } from "./notification_message";
+import { useMessageArrival } from "@mail/core/common/message_arrival";
 import { MessageHighlightPlugin } from "@mail/core/common/message_highlight_plugin";
 import { useChildRefs, useMaybePlugin, useVisible } from "@mail/utils/common/hooks";
 import { useScrollManager } from "@mail/utils/common/scroll";
@@ -186,6 +187,15 @@ export class Thread extends Component {
                     this.onJumpToPresentEnd();
                 }
             },
+        });
+        // after `useScrollManager`: measures the messages once the scroll is applied
+        useMessageArrival({
+            messages: () => this.orderedMessages,
+            thread: () => this.props.thread,
+            getMessageEl: (message) => this.messageRefs.get(message.id)?.(),
+            threadRef: this.rootRef,
+            isAtEnd: () =>
+                this.props.order === "asc" && this.state.mountedAndLoaded && this.scroll.isAtEnd(),
         });
         useListener(this.scrollableRef, "wheel", this.onWheel);
         useOnChange(
