@@ -14946,3 +14946,26 @@ test("related field tooltip in debug mode", async () => {
     expect(`.o-tooltip--technical > li[data-item="related"]`).toHaveCount(1);
     expect(`.o-tooltip--technical > li[data-item="related"]`).toHaveText("Related:product_id.name");
 });
+
+test("the action state is not updated anymore once the form is destroyed", async () => {
+    let controller;
+    patchWithCleanup(FormController.prototype, {
+        setup() {
+            super.setup();
+            controller = this;
+        },
+    });
+    await mountView({
+        resModel: "partner",
+        type: "form",
+        arch: `<form><field name="foo"/></form>`,
+        resId: 1,
+        updateActionState: ({ resId }) => expect.step(resId),
+    });
+    expect.verifySteps([1]);
+
+    destroyApp();
+    controller.model.root = { resId: 2 };
+    await tick();
+    expect.verifySteps([]);
+});
