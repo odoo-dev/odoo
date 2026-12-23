@@ -507,6 +507,37 @@ describe("useService", () => {
 });
 
 describe("useSpellCheck", () => {
+    test("forgets the previous elements when the ref changes", async () => {
+        class MyComponent extends Component {
+            static template = xml`<textarea t-key="this.state.id" t-att-id="this.state.id" t-ref="this.spellcheckRef"/>`;
+            spellcheckRef = signal.ref();
+            state = proxy({ id: "first" });
+            setup() {
+                useSpellCheck({ ref: this.spellcheckRef });
+            }
+        }
+        patchWithCleanup(HTMLTextAreaElement.prototype, {
+            removeEventListener(type) {
+                if (type === "blur") {
+                    expect.step(this.id);
+                }
+                return super.removeEventListener(...arguments);
+            },
+        });
+
+        const component = await mountWithCleanup(MyComponent);
+        component.state.id = "second";
+        await animationFrame();
+        expect.verifySteps(["first"]);
+
+        component.state.id = "third";
+        await animationFrame();
+        expect.verifySteps(["second"]);
+
+        destroyApp();
+        expect.verifySteps(["third"]);
+    });
+
     test("ref is on the textarea", async () => {
         // To understand correctly the test, refer to the MDN documentation of spellcheck.
         class MyComponent extends Component {
