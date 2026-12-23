@@ -111,6 +111,12 @@ export class Message extends Record {
     );
     /** @type {number|string} */
     id;
+    /**
+     * Id of the temporary message that this one replaced once posted, if any.
+     *
+     * @type {number|undefined}
+     */
+    temporaryId;
     /** @type {Array[Array[string]]} */
     incoming_email_cc;
     /** @type {Array[Array[string]]} */
@@ -365,6 +371,11 @@ export class Message extends Record {
         const defaultSubject = this.default_subject ? this.default_subject.toLowerCase() : "";
         const candidates = new Set([defaultSubject, threadName]);
         return candidates.has(this.subject?.toLowerCase());
+    }
+
+    /** Key of the message in a list: a posted message keeps the element of its temporary one. */
+    get renderKey() {
+        return this.temporaryId ?? this.id;
     }
 
     get persistent() {

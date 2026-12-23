@@ -14,7 +14,7 @@
                 </t>
                 <span t-else="" class="pt-1" t-ref="this.present"/>
                 <t t-set="messages" t-value="this.orderedMessages"/>
-                <t t-foreach="messages" t-as="msg" t-key="msg.id">
+                <t t-foreach="messages" t-as="msg" t-key="msg.renderKey">
                     <t t-set="prevMsg" t-value="messages[msg_index -1]"/>
                     <t t-if="msg.dateDay !== currentDay and this.props.showDates">
                         <DateSection date="msg.dateDay" className="'pt-2 px-2'"/>

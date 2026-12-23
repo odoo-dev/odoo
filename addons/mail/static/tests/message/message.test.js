@@ -1312,6 +1312,22 @@ test("basic rendering of message", async () => {
     );
 });
 
+test("a sent message keeps its element once posted", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "test" });
+    const { promise, resolve } = Promise.withResolvers();
+    onRpcBefore("/mail/message/post", () => promise);
+    await start();
+    await openDiscuss(channelId);
+    await insertTextInComposer(".o-mail-Composer", "Hello");
+    await press("Enter");
+    await waitFor(".o-mail-Message-content.opacity-50");
+    const messageEl = queryFirst(".o-mail-Message");
+    resolve();
+    await waitFor(".o-mail-Message-content:not(.opacity-50)");
+    expect(queryFirst(".o-mail-Message")).toBe(messageEl);
+});
+
 test("should not be able to reply to temporary/transient messages", async () => {
     const pyEnv = await startServer();
     const channelId = pyEnv["discuss.channel"].create({ name: "general" });

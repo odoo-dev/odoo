@@ -807,6 +807,7 @@ export class Thread extends Record {
     addOrReplaceMessage(message, tmpMsg) {
         // The message from other personas (not self) should not replace the tmpMsg
         if (tmpMsg && tmpMsg.in(this.messages) && message.isSelfAuthored) {
+            message.temporaryId = tmpMsg.id;
             this.messages.splice(this.messages.indexOf(tmpMsg), 1, message);
             return;
         }
