@@ -15,7 +15,13 @@ import {
 import { CONVERSATION_SEARCH_DELAY } from "@mail/discuss/core/public_web/discuss_command_palette";
 
 import { advanceTime, describe, expect, test } from "@odoo/hoot";
-import { animationFrame, click as hootClick, waitFor, waitForNone } from "@odoo/hoot-dom";
+import {
+    animationFrame,
+    click as hootClick,
+    freezeTime,
+    waitFor,
+    waitForNone,
+} from "@odoo/hoot-dom";
 import {
     contains,
     defineActions,
@@ -24,6 +30,7 @@ import {
     serverState,
 } from "@web/../tests/web_test_helpers";
 import { cookie } from "@web/core/browser/cookie";
+import { patch } from "@web/core/utils/patch";
 import { getOrigin } from "@web/core/utils/urls";
 
 describe.current.tags("desktop");
@@ -123,6 +130,41 @@ test("code block embedded in an email message's body should be ignored", async (
         "pre[data-embedded='readonlySyntaxHighlighting']:not([data-embedded-mounted]):text(print('hello'))",
         { parent: [".o-mail-Message-shadowBody", { shadowRoot: true }] }
     );
+    await mailContains(".o-mail-Message-codeBlockCopy", {
+        count: 0,
+        parent: [".o-mail-Message-shadowBody", { shadowRoot: true }],
+    });
+});
+
+test("copy button on message code blocks", async () => {
+    patch(window.navigator.clipboard, {
+        writeText(text) {
+            expect.step(text);
+            return super.writeText(text);
+        },
+    });
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    pyEnv["mail.message"].create({
+        author_id: serverState.partnerId,
+        body: `<p>inline <code>x</code></p><pre data-embedded="readonlySyntaxHighlighting" data-language-id="python">print('hello')</pre><pre class="ai-pre-response"><code>a = 1</code></pre>`,
+        message_type: "comment",
+        model: "discuss.channel",
+        res_id: channelId,
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message-codeBlockCopy button:count(2)");
+    expect(".o-mail-Message-body p .o-mail-Message-codeBlockCopy").toHaveCount(0);
+    freezeTime();
+    const [humanCopyEl, aiCopyEl] = document.querySelectorAll(
+        ".o-mail-Message-codeBlockCopy button"
+    );
+    await hootClick(aiCopyEl);
+    expect.verifySteps(["a = 1"]);
+    await hootClick(humanCopyEl);
+    expect.verifySteps(["print('hello')"]);
+    await waitFor(".o_popover:contains(Copied)");
 });
 
 test("read more button of an email message shows its icon", async () => {

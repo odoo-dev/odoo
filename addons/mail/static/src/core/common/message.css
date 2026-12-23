@@ -129,6 +129,39 @@
     table[align="left"][width="100%"] {
         float: none;
     }
+
+    .o-mail-Message-codeBlockCopy {
+        position: relative;
+        display: block;
+        height: 0;
+
+        > .o_clipboard_button {
+            position: absolute;
+            top: var(--o-bs-spacer-1);
+            inset-inline-end: var(--o-bs-spacer-1);
+            z-index: 1;
+            opacity: 0;
+        }
+
+        &:hover,
+        &:focus-within,
+        &:has(+ pre:hover),
+        &:has(+ pre:focus-within) {
+            > .o_clipboard_button {
+                opacity: 1;
+            }
+        }
+
+        + pre {
+            padding-inline-end: 2.5rem;
+        }
+
+        @media (hover: none) {
+            > .o_clipboard_button {
+                opacity: 1;
+            }
+        }
+    }
 }
 
 .o_track {

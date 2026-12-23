@@ -117,6 +117,32 @@ test("edit a message with styling keeps the styling", async () => {
     );
 });
 
+test("edit a message with a code block keeps one copy button", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "general",
+        channel_type: "channel",
+    });
+    pyEnv["mail.message"].create({
+        author_id: serverState.partnerId,
+        body: "<pre>a = 1</pre>",
+        model: "discuss.channel",
+        res_id: channelId,
+        message_type: "comment",
+    });
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message-codeBlockCopy:count(1)");
+    await hover(".o-mail-Message");
+    await click(".o-mail-Message [title='Expand']");
+    await click(".o-dropdown-item:text('Edit')");
+    await insertTextInComposer(".o-mail-Message .o-mail-Composer", "b = 2");
+    await click(".o-mail-Message button:text('save')");
+    await waitFor(".o-mail-Message-body:contains('b = 2'):contains('(edited)'):count(1)");
+    await animationFrame();
+    expect(".o-mail-Message-codeBlockCopy").toHaveCount(1);
+});
+
 test.tags("advanced composer");
 test("edit a message styling", async () => {
     const pyEnv = await startServer();

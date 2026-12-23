@@ -1,5 +1,6 @@
 import { useRootComponents } from "@html_editor/others/embedded_component_utils";
 import { readonlySyntaxHighlightingEmbedding } from "@html_editor/others/embedded_components/core/syntax_highlighting/readonly_syntax_highlighting";
+import { getPreValue } from "@html_editor/others/embedded_components/core/syntax_highlighting/syntax_highlighting_utils";
 
 import { AttachmentList } from "@mail/core/common/attachment_list";
 import { Composer } from "@mail/core/common/composer";
@@ -35,6 +36,7 @@ import {
 import { MessageSearchPlugin, useSearchHighlight } from "@mail/core/common/message_search_plugin";
 
 import { isMobileOS } from "@web/core/browser/feature_detection";
+import { CopyButton } from "@web/core/copy_button/copy_button";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { _t } from "@web/core/l10n/translation";
@@ -648,7 +650,10 @@ export class Message extends Component {
         this.store.handleValidChannelMention(Array.from(channelLinks));
         this.recordLink.renderRecordLinks(bodyEl.querySelectorAll(RECORD_LINK_SELECTOR));
         this.renderBodyPartnerMentions(bodyEl);
-        return this.renderEmbeddedCodeBlocks(bodyEl);
+        return [
+            ...this.renderCodeBlockCopyButtons(bodyEl),
+            ...this.renderEmbeddedCodeBlocks(bodyEl),
+        ];
     }
 
     /** @param {HTMLElement} [bodyEl] */
@@ -694,6 +699,37 @@ export class Message extends Component {
         ev.clipboardData.setData("text/plain", selection.toString());
         mentionEls.forEach((mentionEl) => mentionEl.style.removeProperty("user-select"));
         ev.preventDefault();
+    }
+
+    /** @param {HTMLElement} bodyEl */
+    renderCodeBlockCopyButtons(bodyEl) {
+        if (this.message.hasEmailLikeBody) {
+            return [];
+        }
+        bodyEl.querySelectorAll(".o-mail-Message-codeBlockCopy").forEach((el) => el.remove());
+        const roots = [];
+        for (const preEl of bodyEl.querySelectorAll("pre")) {
+            const hostEl = document.createElement("span");
+            hostEl.className = "o-mail-Message-codeBlockCopy";
+            // a sibling, not a wrapper: the body is a t-out, and Owl patches its nodes in place
+            preEl.before(hostEl);
+            const props = {
+                content: getPreValue(preEl),
+                successText: _t("Copied"),
+                icon: "content_copy",
+                className: "btn-sm btn-light",
+            };
+            const { root, mountPromise } = this.rootComponents.mount(
+                CopyButton,
+                hostEl,
+                props,
+                this.env,
+                { onBeforeComplete: () => hostEl.isConnected }
+            );
+            mountPromise.catch();
+            roots.push(root);
+        }
+        return roots;
     }
 
     /** @param {HTMLElement} bodyEl */

@@ -11,10 +11,11 @@ import {
     startServer,
 } from "@mail/../tests/mail_test_helpers";
 
-import { describe, expect, test, waitFor, waitForNone } from "@odoo/hoot";
+import { click, describe, expect, test, waitFor, waitForNone } from "@odoo/hoot";
 import { markup } from "@odoo/owl";
 
 import { contains, serverState } from "@web/../tests/web_test_helpers";
+import { patch } from "@web/core/utils/patch";
 
 describe.current.tags("desktop");
 defineMailModels();
@@ -205,6 +206,7 @@ test("Search update keeps embedded code block rendering in Discuss", async () =>
     await waitFor(
         `${actionPanel("Search Messages")} pre[data-embedded='readonlySyntaxHighlighting']:count(1)`
     );
+    await waitFor(`${actionPanel("Search Messages")} .o-mail-Message-codeBlockCopy:count(1)`);
     await insertText(".o-mail-SearchMessageInput .o-mail-SearchInput input", " suffix");
     await waitFor(
         `${actionPanel(
@@ -214,6 +216,15 @@ test("Search update keeps embedded code block rendering in Discuss", async () =>
     await waitFor(
         `${actionPanel("Search Messages")} pre[data-embedded='readonlySyntaxHighlighting']:count(1)`
     );
+    await waitFor(`${actionPanel("Search Messages")} .o-mail-Message-codeBlockCopy:count(1)`);
+    patch(window.navigator.clipboard, {
+        writeText(text) {
+            expect.step(text);
+            return super.writeText(text);
+        },
+    });
+    await click(`${actionPanel("Search Messages")} .o-mail-Message-codeBlockCopy button`);
+    expect.verifySteps(["print('hello')"]);
 });
 
 test("Display highlighted with escaped character must ignore them", async () => {
