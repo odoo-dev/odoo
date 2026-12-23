@@ -42,9 +42,9 @@ export async function monitorAudio(track, processorOptions) {
     }
 
     return async () => {
-        processor.disconnect();
         source.disconnect();
         monitoredTrack.stop();
+        await processor.disconnect();
         try {
             await audioContext.close();
         } catch (e) {
@@ -54,6 +54,26 @@ export async function monitorAudio(track, processorOptions) {
             throw e;
         }
     };
+}
+
+/**
+ * Stops the processor of a worklet node, then disconnects the node. Chrome never
+ * releases an audio context that is closed while a processor is still active.
+ *
+ * @param {AudioWorkletNode} node its processor answers "stopped" to "stop"
+ */
+export async function stopAudioWorklet(node) {
+    const { context, port } = node;
+    port.onmessage = null;
+    // the processor of a suspended context does not run, it would never answer
+    if (context?.state === "running") {
+        await new Promise((resolve) => {
+            port.onmessage = ({ data }) => data === "stopped" && resolve();
+            port.postMessage("stop");
+        });
+        port.onmessage = null;
+    }
+    node.disconnect();
 }
 
 //------------------------------------------------------------------------------
@@ -154,7 +174,7 @@ async function _loadAudioWorkletProcessor(
 ) {
     await audioContext.resume();
     // Safari does not support Worklet.addModule
-    await audioContext.audioWorklet.addModule("/mail/rtc/audio_worklet_processor_v2");
+    await audioContext.audioWorklet.addModule("/mail/rtc/audio_worklet_processor_v2?v=3");
     const thresholdProcessor = new window.AudioWorkletNode(audioContext, "audio-processor", {
         processorOptions: {
             minimumActiveCycles,
@@ -175,10 +195,7 @@ async function _loadAudioWorkletProcessor(
         }
     };
     return {
-        disconnect: () => {
-            thresholdProcessor.port.onmessage = null;
-            thresholdProcessor.disconnect();
-        },
+        disconnect: () => stopAudioWorklet(thresholdProcessor),
     };
 }
 

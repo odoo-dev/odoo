@@ -63,6 +63,7 @@ class ThresholdProcessor extends globalThis.AudioWorkletProcessor {
         },
     }) {
         super();
+        this.port.onmessage = () => (this.isStopping = true);
 
         // timing variables
         this.processInterval = processInterval; // how many ms between each computation
@@ -90,9 +91,13 @@ class ThresholdProcessor extends globalThis.AudioWorkletProcessor {
     }
 
     process(inputs, outputs, parameters) {
+        if (this.isStopping) {
+            this.port.postMessage("stopped");
+            return false;
+        }
         const input = inputs[0];
         if (input.length < 1) {
-            return;
+            return true;
         }
         const samples = input[0];
         // filter frequencies
