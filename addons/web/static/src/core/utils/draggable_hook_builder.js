@@ -61,7 +61,7 @@ function pointerInsideElementOffset(pointer, elementRect) {
  * Setup hooks
  * @property {{
  *  addListener: typeof import("@odoo/owl")["useListener"];
- *  setup: typeof import("@odoo/owl")["useLayoutEffect"];
+ *  setup: (effect: (...deps: any[]) => any, computeDependencies: () => any[]) => void;
  *  teardown: typeof import("@odoo/owl")["onWillUnmount"];
  *  throttle: typeof import("./timing")["useThrottleForAnimation"];
  *  wrapState: typeof import("@odoo/owl")["reactive"];
