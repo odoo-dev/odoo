@@ -31,6 +31,9 @@
         'web.assets_backend': [
             'l10n_fr_pdp/static/src/js/**',
         ],
+        'web.assets_unit_tests': [
+            'l10n_fr_pdp/static/tests/**/*',
+        ],
     },
     'license': 'LGPL-3',
     'pre_init_hook': '_pre_init_pdp',
