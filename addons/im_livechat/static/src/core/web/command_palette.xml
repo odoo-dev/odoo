@@ -2,9 +2,9 @@
 <templates xml:space="preserve">
     <t t-name="im_livechat.LivechatChannelCommand">
         <div class="o_command_default d-flex align-items-center justify-content-between px-4 py-2">
-            <i class="oi me-2" t-att-class="this.props.iconClass" t-att-data-icon="this.props.icon"/>
+            <i class="oi me-2" t-att-class="this.props.channel.are_you_inside ? 'text-danger' : 'text-success'" t-att-data-icon="this.props.channel.are_you_inside ? 'logout' : 'login'"/>
             <span class="flex-grow-1 text-ellipsis">
-                <t t-call-slot="name"/>
+                <span class="o_command_name text-ellipsis" t-att-title="this.title" t-out="this.highlightedTitle"/>
             </span>
         </div>
     </t>
