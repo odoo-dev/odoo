@@ -117,7 +117,7 @@ export class WebsiteBuilderClientAction extends Component {
                 }
             });
         });
-        onWillDestroy(disposeToggleMobileEffect);
+        onWillDestroy(() => disposeToggleMobileEffect());
 
         this.overlayRef = signal.ref();
         this.localOverlayContainerKey = uniqueId("website");

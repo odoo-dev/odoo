@@ -14,6 +14,7 @@ import { BuilderAction } from "@html_builder/core/builder_action";
 import {
     contains,
     defineModels,
+    destroyApp,
     fields,
     getService,
     models,
@@ -346,4 +347,26 @@ test("the traceback of an error dialog in the iframe can be toggled", async () =
     await contains(":iframe .o_error_dialog summary").click();
     expect(":iframe .o_error_dialog details").toHaveAttribute("open");
     expect.verifyErrors(["boom"]);
+});
+
+test("the website preview does not react to the website context once destroyed", async () => {
+    let clientAction;
+    patchWithCleanup(WebsiteBuilderClientAction.prototype, {
+        setup() {
+            super.setup();
+            clientAction = this;
+        },
+    });
+    await setupWebsiteBuilder(`<h1> Homepage </h1>`, { openEditor: false });
+    const { context } = getService("website");
+
+    destroyApp();
+    Object.defineProperty(clientAction, "websiteContext", {
+        get() {
+            expect.step("websiteContext read");
+            return context;
+        },
+    });
+    context.isMobile = !context.isMobile;
+    expect.verifySteps([]);
 });
