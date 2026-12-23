@@ -2468,6 +2468,36 @@ class IrModelData(models.Model):
         return record
 
     @api.model
+    def _get_inherited_field_copies_data(self, modules_to_remove, module_data):
+        """ Return the xmlids of the copies of fields removed with ``modules_to_remove``
+        on the models inheriting from their model (``_inherit`` with another ``_name``).
+        Those copies can be owned by the module of the child model only, and would be
+        kept otherwise, although no remaining module defines them anymore.
+        """
+        removed = set(modules_to_remove)
+        field_ids = {data.res_id for data in module_data if data.model == 'ir.model.fields'}
+        # fields still owned by another module are kept, and so are their copies
+        field_ids -= set(self.search([
+            ('model', '=', 'ir.model.fields'), ('res_id', 'in', list(field_ids)), ('module', 'not in', list(removed)),
+        ]).mapped('res_id'))
+        names_by_model = defaultdict(set)
+        for field in self.env['ir.model.fields'].browse(field_ids):
+            if (model := self.pool.get(field.model)) is not None and model._inherit_children:
+                names_by_model[field.model].add(field.name)
+
+        domains = []
+        for model_name, names in names_by_model.items():
+            for child in self.pool.descendants([model_name], '_inherit') - {model_name}:
+                child_fields = self.pool[child]._fields
+                copied = [n for n in names if (f := child_fields.get(n)) and f._modules and removed.issuperset(f._modules)]
+                if copied:
+                    domains.append([('model', '=', child), ('name', 'in', copied)])
+        if not domains:
+            return self.browse()
+        fields = self.env['ir.model.fields'].search(expression.AND([[('state', '=', 'base')], expression.OR(domains)]))
+        return self.search([('model', '=', 'ir.model.fields'), ('res_id', 'in', fields.ids)])
+
+    @api.model
     def _module_data_uninstall(self, modules_to_remove):
         """Deletes all the records referenced by the ir.model.data entries
         ``ids`` along with their corresponding database backed (including
@@ -2493,6 +2523,7 @@ class IrModelData(models.Model):
         constraint_ids = []
 
         module_data = self.search([('module', 'in', modules_to_remove)], order='id DESC')
+        module_data |= self._get_inherited_field_copies_data(modules_to_remove, module_data)
         for data in module_data:
             if data.model == 'ir.model':
                 model_ids.append(data.res_id)
