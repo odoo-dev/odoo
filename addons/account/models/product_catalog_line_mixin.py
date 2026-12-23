@@ -1,6 +1,8 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import models
+from collections import defaultdict
+
+from odoo import api, models
 
 
 class ProductCatalogLineMixin(models.AbstractModel):
@@ -44,3 +46,21 @@ class ProductCatalogLineMixin(models.AbstractModel):
             and line.parent_id.parent_id == self
         )
         return is_direct_child or is_indirect_child
+
+    @api.model
+    def _get_line_ids_by_section(self, lines):
+        """Return the ids of `lines` by the id of their section or subsection, as
+        `_is_line_in_section` decides it, in one pass over the lines: reports render every
+        section of large documents, and checking each section against all the lines is quadratic.
+        """
+        line_ids_by_section = defaultdict(list)
+        for line in lines:
+            parent = line.parent_id
+            if not parent:
+                continue
+            line_ids_by_section[parent.id].append(line.id)
+            if parent.display_type == "line_subsection":
+                section = parent.parent_id
+                if section.display_type == "line_section":
+                    line_ids_by_section[section.id].append(line.id)
+        return line_ids_by_section
