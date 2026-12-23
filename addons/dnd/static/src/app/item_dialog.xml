@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.ItemDialog">
+        <Dialog title="this.title" size="'sm'" contentClass="'o_dnd_dialog o_dnd_item_dialog'">
+            <div class="d-flex flex-column gap-3">
+                <div>
+                    <label class="form-label" for="o_dnd_item_name">Name</label>
+                    <input id="o_dnd_item_name" class="form-control" type="text"
+                        placeholder="e.g. Flame Tongue" t-model="this.name"/>
+                </div>
+                <div>
+                    <label class="form-label" for="o_dnd_item_category">Category</label>
+                    <select id="o_dnd_item_category" class="form-select" t-model="this.category">
+                        <option t-foreach="this.props.selections.category" t-as="option" t-key="option[0]"
+                            t-att-value="option[0]" t-out="option[1]"/>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="o_dnd_item_rarity">Rarity</label>
+                    <select id="o_dnd_item_rarity" class="form-select" t-model="this.rarity">
+                        <option t-foreach="this.props.selections.rarity" t-as="option" t-key="option[0]"
+                            t-att-value="option[0]" t-out="option[1]"/>
+                    </select>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="o_dnd_item_save btn btn-primary"
+                    t-att-disabled="!this.canSave"
+                    t-on-click="this.save">Add</button>
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

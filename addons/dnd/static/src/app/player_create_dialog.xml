@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.PlayerCreateDialog">
+        <Dialog title="this.title" size="'md'" contentClass="'o_dnd_dialog o_dnd_player_create_dialog'">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label" for="o_dnd_new_name">Name</label>
+                    <input id="o_dnd_new_name" class="form-control" type="text"
+                        placeholder="e.g. Gandrel the Bold" t-model="this.name"/>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="o_dnd_new_race">Race</label>
+                    <select id="o_dnd_new_race" class="form-select" t-model="this.race">
+                        <option t-foreach="this.props.selections.race" t-as="option" t-key="option[0]"
+                            t-att-value="option[0]" t-out="option[1]"/>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label" for="o_dnd_new_class">Class</label>
+                    <select id="o_dnd_new_class" class="form-select" t-model="this.characterClass">
+                        <option t-foreach="this.props.selections.character_class" t-as="option" t-key="option[0]"
+                            t-att-value="option[0]" t-out="option[1]"/>
+                    </select>
+                </div>
+                <div class="col-4">
+                    <label class="form-label" for="o_dnd_new_ac">Armor Class</label>
+                    <input id="o_dnd_new_ac" class="form-control" type="number" min="0" inputmode="numeric"
+                        t-model="this.armorClass"/>
+                </div>
+                <div class="col-4">
+                    <label class="form-label" for="o_dnd_new_max_hp">Max HP</label>
+                    <input id="o_dnd_new_max_hp" class="form-control" type="number" min="1" inputmode="numeric"
+                        t-model="this.maxHp"/>
+                </div>
+                <div class="col-4">
+                    <label class="form-label" for="o_dnd_new_coins">Coins</label>
+                    <input id="o_dnd_new_coins" class="form-control" type="number" min="0" inputmode="numeric"
+                        t-model="this.coins"/>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="o_dnd_new_user">Linked user</label>
+                    <select id="o_dnd_new_user" class="form-select" t-model="this.userId">
+                        <option value="">None</option>
+                        <option t-foreach="this.props.users" t-as="user" t-key="user.id"
+                            t-att-value="user.id" t-out="user.name"/>
+                    </select>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="o_dnd_player_save btn btn-primary"
+                    t-att-disabled="!this.canSave"
+                    t-on-click="this.save">Create</button>
+                <button type="button" class="btn btn-secondary" t-on-click="this.props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

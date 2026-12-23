@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.InventoryScreen">
+        <div class="o_dnd_inventory">
+            <div t-if="!this.props.player" class="o_dnd_empty text-center text-muted py-5">
+                Pick a player in <b>My squad</b> to see his inventory.
+            </div>
+            <t t-else="">
+                <div class="d-flex align-items-center justify-content-between mb-3 gap-2">
+                    <h2 class="h5 mb-0 text-truncate">
+                        <t t-out="this.props.player.name"/>
+                        <small class="text-muted ms-1">(<t t-out="this.props.items.length"/>)</small>
+                    </h2>
+                    <button t-if="this.props.isGameMaster" type="button"
+                        class="o_dnd_add_item btn btn-primary btn-sm text-nowrap"
+                        t-on-click="() => this.props.onAddItem(this.props.player)">
+                        <i class="oi" data-icon="add" aria-hidden="true"/> Add item
+                    </button>
+                </div>
+                <div t-if="!this.props.items.length" class="o_dnd_empty text-center text-muted py-5">
+                    This inventory is empty.
+                </div>
+                <div class="o_dnd_grid">
+                    <div t-foreach="this.props.items" t-as="item" t-key="item.id"
+                        t-attf-class="o_dnd_card o_dnd_item o_dnd_rarity_{{ item.rarity }} card"
+                        t-att-data-rarity="item.rarity">
+                        <div class="card-body p-2 d-flex flex-column">
+                            <div class="d-flex align-items-start gap-1">
+                                <span class="o_dnd_item_name fw-bold flex-grow-1" t-out="item.name"/>
+                                <button t-if="this.props.isGameMaster" type="button"
+                                    class="o_dnd_remove_item btn btn-link text-danger p-0"
+                                    title="Remove item"
+                                    t-on-click="() => this.props.onRemoveItem(item)">
+                                    <i class="oi" data-icon="delete" aria-hidden="true"/>
+                                </button>
+                            </div>
+                            <span class="o_dnd_item_category small text-muted" t-out="this.selectionLabel('category', item.category)"/>
+                            <span class="o_dnd_item_rarity small mt-auto pt-1" t-out="this.selectionLabel('rarity', item.rarity)"/>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

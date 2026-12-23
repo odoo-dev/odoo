@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.SquadScreen">
+        <div class="o_dnd_squad">
+            <div class="d-flex align-items-center justify-content-between mb-3 gap-2">
+                <h2 class="h5 mb-0">My squad</h2>
+                <button t-if="this.props.isGameMaster" type="button"
+                    class="o_dnd_create_player btn btn-primary btn-sm text-nowrap"
+                    t-on-click="() => this.props.onCreatePlayer()">
+                    <i class="oi" data-icon="add" aria-hidden="true"/> New player
+                </button>
+            </div>
+            <div t-if="!this.props.players.length" class="o_dnd_empty text-center text-muted py-5">
+                No adventurer has joined the squad yet.
+            </div>
+            <div class="o_dnd_grid">
+                <button t-foreach="this.props.players" t-as="player" t-key="player.id" type="button"
+                    t-attf-class="o_dnd_card o_dnd_squad_card card text-start {{ player.id === this.props.selectedPlayerId ? 'o_dnd_selected' : '' }}"
+                    t-on-click="() => this.props.onOpenPlayer(player.id)">
+                    <div class="card-body p-2 d-flex flex-column gap-1 w-100">
+                        <div class="d-flex align-items-center gap-1">
+                            <span class="o_dnd_squad_name fw-bold text-truncate flex-grow-1" t-out="player.name"/>
+                            <span t-if="player.is_mine" class="badge text-bg-primary">You</span>
+                        </div>
+                        <div class="o_dnd_squad_stats small d-flex justify-content-between gap-1">
+                            <span class="text-nowrap">
+                                <i class="oi text-danger me-1" data-icon="favorite" aria-hidden="true"/>
+                                <t t-out="player.hp"/>/<t t-out="player.max_hp"/>
+                            </span>
+                            <span class="text-nowrap">
+                                <i class="oi me-1" data-icon="security" aria-hidden="true"/>
+                                <t t-out="player.armor_class"/>
+                            </span>
+                        </div>
+                        <div class="progress o_dnd_hp_bar o_dnd_hp_bar_sm">
+                            <div t-attf-class="progress-bar {{ this.hpColorClass(player) }}" t-attf-style="width: {{ this.hpPercent(player) }}%"/>
+                        </div>
+                        <span class="o_dnd_squad_race_class small text-muted text-truncate" t-out="this.raceAndClass(player)"/>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </t>
+</templates>

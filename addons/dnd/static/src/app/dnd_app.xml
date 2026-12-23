@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.DndApp">
+        <div class="o_dnd_app d-flex flex-column">
+            <header class="o_dnd_header d-flex align-items-center px-3">
+                <h1 class="h5 mb-0 flex-grow-1 text-truncate">Dungeons &amp; Dragons</h1>
+                <span t-if="this.props.isGameMaster" class="badge o_dnd_gm_badge">Game Master</span>
+            </header>
+            <main class="o_dnd_main flex-grow-1 overflow-auto p-3">
+                <InventoryScreen t-if="this.state.screen === 'inventory'"
+                    player="this.selectedPlayer"
+                    items="this.selectedPlayerItems"
+                    selections="this.state.selections"
+                    isGameMaster="this.props.isGameMaster"
+                    onAddItem.bind="this.addItem"
+                    onRemoveItem.bind="this.removeItem"/>
+                <PlayerScreen t-elif="this.state.screen === 'player'"
+                    player="this.selectedPlayer"
+                    selections="this.state.selections"
+                    isGameMaster="this.props.isGameMaster"
+                    canEdit="this.canEdit(this.selectedPlayer)"
+                    users="this.state.users"
+                    onFullHeal.bind="this.fullHeal"
+                    onEditCoins.bind="this.editCoins"
+                    onEditHp.bind="this.editHp"
+                    onSetUser.bind="this.setPlayerUser"/>
+                <SquadScreen t-else=""
+                    players="this.state.players"
+                    selections="this.state.selections"
+                    selectedPlayerId="this.state.selectedPlayerId || 0"
+                    isGameMaster="this.props.isGameMaster"
+                    onOpenPlayer.bind="this.openPlayer"
+                    onCreatePlayer.bind="this.createPlayer"/>
+            </main>
+            <nav class="o_dnd_nav d-flex">
+                <button type="button" t-attf-class="o_dnd_nav_button o_dnd_nav_inventory btn {{ this.state.screen === 'inventory' ? 'active' : '' }}"
+                    t-on-click="() => this.goTo('inventory')">
+                    <i class="oi" data-icon="inventory_2" aria-hidden="true"/>
+                    <span>Inventory</span>
+                </button>
+                <button type="button" t-attf-class="o_dnd_nav_button o_dnd_nav_player btn {{ this.state.screen === 'player' ? 'active' : '' }}"
+                    t-on-click="() => this.goTo('player')">
+                    <i class="oi" data-icon="person" aria-hidden="true"/>
+                    <span>Player</span>
+                </button>
+                <button type="button" t-attf-class="o_dnd_nav_button o_dnd_nav_squad btn {{ this.state.screen === 'squad' ? 'active' : '' }}"
+                    t-on-click="() => this.goTo('squad')">
+                    <i class="oi" data-icon="group" aria-hidden="true"/>
+                    <span>My squad</span>
+                </button>
+            </nav>
+            <MainComponentsContainer/>
+        </div>
+    </t>
+</templates>

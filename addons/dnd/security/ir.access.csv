@@ -1,0 +1,6 @@
+id,name,model_id,group_id/id,operation,domain
+access_dnd_player_game_master,Game Master: manage all players,dnd.player,dnd.group_dnd_game_master,crud,
+access_dnd_player_player_read,Player: see the whole party,dnd.player,dnd.group_dnd_player,r,
+access_dnd_player_player_own,Player: update his own character,dnd.player,dnd.group_dnd_player,u,"[('user_id', '=', user.id)]"
+access_dnd_item_game_master,Game Master: manage all items,dnd.item,dnd.group_dnd_game_master,crud,
+access_dnd_item_player_read,Player: see the party's items,dnd.item,dnd.group_dnd_player,r,

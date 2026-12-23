@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dnd_item_view_list" model="ir.ui.view">
+        <field name="name">dnd.item.list</field>
+        <field name="model">dnd.item</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="name"/>
+                <field name="category"/>
+                <field name="rarity"/>
+                <field name="player_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="dnd_item_view_search" model="ir.ui.view">
+        <field name="name">dnd.item.search</field>
+        <field name="model">dnd.item</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="player_id"/>
+                <field name="category"/>
+                <group>
+                    <filter name="group_by_player" string="Player" context="{'group_by': 'player_id'}"/>
+                    <filter name="group_by_rarity" string="Rarity" context="{'group_by': 'rarity'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="dnd_item_action" model="ir.actions.act_window">
+        <field name="name">Items</field>
+        <field name="res_model">dnd.item</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'search_default_group_by_player': 1}</field>
+    </record>
+</odoo>

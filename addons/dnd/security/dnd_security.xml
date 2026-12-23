@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_groups_privilege_dnd" model="res.groups.privilege">
+        <field name="name">Dungeons &amp; Dragons</field>
+        <field name="sequence">50</field>
+        <field name="category_id" ref="base.module_category_productivity"/>
+    </record>
+
+    <record id="group_dnd_player" model="res.groups">
+        <field name="name">Player</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_dnd"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        <field name="comment">Sees the whole party and manages the coins and hit points of his own character.</field>
+    </record>
+
+    <record id="group_dnd_game_master" model="res.groups">
+        <field name="name">Game Master</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_dnd"/>
+        <field name="implied_ids" eval="[(4, ref('group_dnd_player'))]"/>
+        <field name="comment">Creates players and gives or takes away their items.</field>
+        <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
+    </record>
+</odoo>

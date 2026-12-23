@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.PlayerScreen">
+        <div t-if="!this.props.player" class="o_dnd_empty text-center text-muted py-5">
+            Pick a player in <b>My squad</b>.
+        </div>
+        <div t-else="" class="o_dnd_player card">
+            <div class="card-body d-flex flex-column gap-3">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <h2 class="o_dnd_player_name h4 mb-0 text-truncate" t-out="this.props.player.name"/>
+                    <button t-if="this.props.canEdit" type="button"
+                        class="o_dnd_full_heal btn btn-success btn-sm text-nowrap"
+                        t-att-disabled="this.props.player.hp >= this.props.player.max_hp"
+                        t-on-click="() => this.props.onFullHeal(this.props.player)">
+                        <i class="oi" data-icon="local_hospital" aria-hidden="true"/> Fully Heal
+                    </button>
+                </div>
+                <hr class="my-0"/>
+                <div class="o_dnd_player_race_class fs-5" t-out="this.raceAndClass"/>
+                <div class="o_dnd_stat d-flex align-items-center">
+                    <i class="oi me-2" data-icon="security" aria-hidden="true"/>
+                    <span class="flex-grow-1">Armor Class</span>
+                    <span class="o_dnd_player_ac fw-bold fs-5" t-out="this.props.player.armor_class"/>
+                    <span class="o_dnd_edit_placeholder"/>
+                </div>
+                <div class="o_dnd_stat d-flex align-items-center">
+                    <i class="oi me-2" data-icon="money_bag" aria-hidden="true"/>
+                    <span class="flex-grow-1">Coins</span>
+                    <span class="o_dnd_player_coins fw-bold fs-5" t-out="this.props.player.coins"/>
+                    <button t-if="this.props.canEdit" type="button"
+                        class="o_dnd_edit_coins btn btn-outline-secondary btn-sm" title="Edit coins"
+                        t-on-click="() => this.props.onEditCoins(this.props.player)">
+                        <i class="oi" data-icon="edit" aria-hidden="true"/>
+                    </button>
+                    <span t-else="" class="o_dnd_edit_placeholder"/>
+                </div>
+                <div class="o_dnd_stat">
+                    <div class="d-flex align-items-center">
+                        <i class="oi me-2 text-danger" data-icon="favorite" aria-hidden="true"/>
+                        <span class="flex-grow-1">HP</span>
+                        <span class="o_dnd_player_hp fw-bold fs-5">
+                            <t t-out="this.props.player.hp"/> / <t t-out="this.props.player.max_hp"/>
+                        </span>
+                        <button t-if="this.props.canEdit" type="button"
+                            class="o_dnd_edit_hp btn btn-outline-secondary btn-sm" title="Edit HP"
+                            t-on-click="() => this.props.onEditHp(this.props.player)">
+                            <i class="oi" data-icon="edit" aria-hidden="true"/>
+                        </button>
+                        <span t-else="" class="o_dnd_edit_placeholder"/>
+                    </div>
+                    <div class="progress o_dnd_hp_bar mt-2" role="progressbar"
+                        t-att-aria-valuenow="this.hpPercent" aria-valuemin="0" aria-valuemax="100">
+                        <div t-attf-class="progress-bar {{ this.hpColorClass }}" t-attf-style="width: {{ this.hpPercent }}%"/>
+                    </div>
+                </div>
+                <div t-if="this.props.isGameMaster" class="o_dnd_stat d-flex align-items-center gap-2">
+                    <i class="oi" data-icon="account_circle" aria-hidden="true"/>
+                    <label class="text-nowrap" for="o_dnd_player_user">Linked user</label>
+                    <select id="o_dnd_player_user" class="o_dnd_player_user form-select form-select-sm"
+                        t-on-change="this.onUserChange">
+                        <option value="" t-att-selected="!this.props.player.user_id">None</option>
+                        <option t-foreach="this.props.users" t-as="user" t-key="user.id"
+                            t-att-value="user.id"
+                            t-att-selected="this.props.player.user_id and this.props.player.user_id[0] === user.id"
+                            t-out="user.name"/>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

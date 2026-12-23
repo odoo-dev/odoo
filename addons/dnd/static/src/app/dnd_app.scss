@@ -1,0 +1,155 @@
+$o-dnd-ink: #1f1a2e;
+$o-dnd-parchment: #f5efe3;
+$o-dnd-accent: #c8902e;
+$o-dnd-rarities: (
+    "common": #9aa0a6,
+    "uncommon": #2e9e4f,
+    "rare": #2f7fd6,
+    "epic": #8e44ad,
+    "mythical": #d63031,
+    "legendary": #e8920c,
+);
+
+html,
+body.o_dnd_body {
+    height: 100%;
+    margin: 0;
+    background-color: $o-dnd-parchment;
+    overscroll-behavior: none;
+}
+
+.o_dnd_app {
+    height: 100dvh;
+    max-width: 40rem;
+    margin: 0 auto;
+    background-color: $o-dnd-parchment;
+}
+
+.o_dnd_header {
+    flex: 0 0 auto;
+    min-height: 3.25rem;
+    padding-top: env(safe-area-inset-top);
+    background-color: $o-dnd-ink;
+    color: #fff;
+
+    h1 {
+        color: #fff;
+        font-family: Georgia, "Times New Roman", serif;
+        letter-spacing: 0.02em;
+    }
+}
+
+.o_dnd_gm_badge {
+    background-color: $o-dnd-accent;
+    color: $o-dnd-ink;
+}
+
+.o_dnd_grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.o_dnd_card {
+    border-radius: 0.6rem;
+    box-shadow: 0 1px 3px rgba($o-dnd-ink, 0.12);
+}
+
+.o_dnd_item {
+    min-height: 5.5rem;
+    border: 3px solid map-get($o-dnd-rarities, "common");
+    word-break: break-word;
+}
+
+@each $rarity, $color in $o-dnd-rarities {
+    .o_dnd_rarity_#{$rarity} {
+        border-color: $color;
+        background: linear-gradient(160deg, rgba($color, 0.12), #fff 60%);
+
+        .o_dnd_item_rarity {
+            color: darken($color, 10%);
+            font-weight: 600;
+        }
+    }
+}
+
+.o_dnd_squad_card {
+    border: 2px solid transparent;
+    padding: 0;
+
+    &.o_dnd_selected {
+        border-color: $o-dnd-accent;
+    }
+}
+
+.o_dnd_player {
+    border-radius: 0.75rem;
+    border: 0;
+    box-shadow: 0 1px 4px rgba($o-dnd-ink, 0.15);
+
+    .o_dnd_player_name {
+        font-family: Georgia, "Times New Roman", serif;
+    }
+
+    .o_dnd_stat .btn,
+    .o_dnd_edit_placeholder {
+        width: 2.25rem;
+        margin-inline-start: 0.75rem;
+        flex: 0 0 auto;
+    }
+}
+
+.o_dnd_hp_bar {
+    height: 0.5rem;
+
+    &.o_dnd_hp_bar_sm {
+        height: 0.25rem;
+    }
+}
+
+.o_dnd_nav {
+    flex: 0 0 auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    background-color: $o-dnd-ink;
+
+    .o_dnd_nav_button {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.1rem;
+        padding: 0.5rem 0;
+        border: 0;
+        border-radius: 0;
+        color: rgba(#fff, 0.6);
+        font-size: 0.8rem;
+
+        .oi {
+            font-size: 1.5rem;
+        }
+
+        &.active {
+            color: $o-dnd-accent;
+            border-top: 3px solid $o-dnd-accent;
+        }
+    }
+}
+
+.o_dnd_amount_dialog {
+    .o_dnd_spinner {
+        width: 3.5rem;
+
+        .btn {
+            width: 100%;
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+    }
+
+    .o_dnd_spinner_value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.3;
+    }
+}

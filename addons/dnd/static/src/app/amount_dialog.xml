@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dnd.AmountDialog">
+        <Dialog title="this.props.title" size="'sm'" contentClass="'o_dnd_dialog o_dnd_amount_dialog'">
+            <div class="d-flex flex-column align-items-center gap-3">
+                <div class="o_dnd_amount_current fs-5">
+                    <t t-out="this.props.label"/>: <b t-out="this.props.value"/>
+                </div>
+                <div class="o_dnd_spinners d-flex gap-2">
+                    <div t-foreach="this.state.digits" t-as="digit" t-key="digit_index"
+                        t-attf-class="o_dnd_spinner o_dnd_spinner_{{ digit_index }} d-flex flex-column align-items-center">
+                        <button type="button" class="o_dnd_spinner_up btn btn-light"
+                            t-on-click="() => this.increment(digit_index)" aria-label="Increase">
+                            <i class="oi" data-icon="keyboard_arrow_up" aria-hidden="true"/>
+                        </button>
+                        <span class="o_dnd_spinner_value" t-out="digit"/>
+                        <button type="button" class="o_dnd_spinner_down btn btn-light"
+                            t-on-click="() => this.decrement(digit_index)" aria-label="Decrease">
+                            <i class="oi" data-icon="keyboard_arrow_down" aria-hidden="true"/>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <div class="d-flex w-100 gap-2">
+                    <button type="button" class="o_dnd_amount_positive btn btn-success flex-grow-1"
+                        t-att-disabled="!this.amount or this.state.applying"
+                        t-on-click="() => this.apply(1)" t-out="this.props.positiveLabel"/>
+                    <button type="button" class="o_dnd_amount_negative btn btn-danger flex-grow-1"
+                        t-att-disabled="!this.amount or this.state.applying"
+                        t-on-click="() => this.apply(-1)" t-out="this.props.negativeLabel"/>
+                </div>
+            </t>
+        </Dialog>
+    </t>
+</templates>

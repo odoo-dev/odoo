@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="dnd_app_action" model="ir.actions.act_url">
+        <field name="name">Open the D&amp;D app</field>
+        <field name="url">/dnd</field>
+        <field name="target">self</field>
+    </record>
+
+    <menuitem id="dnd_menu_root" name="Dungeons &amp; Dragons" sequence="300"
+        groups="group_dnd_player" web_icon="dnd,static/description/icon.png">
+        <menuitem id="dnd_menu_app" name="Play" action="dnd_app_action" sequence="10"/>
+        <menuitem id="dnd_menu_players" name="Players" action="dnd_player_action" sequence="20"
+            groups="group_dnd_game_master"/>
+        <menuitem id="dnd_menu_items" name="Items" action="dnd_item_action" sequence="30"
+            groups="group_dnd_game_master"/>
+    </menuitem>
+</odoo>

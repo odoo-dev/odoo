@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="base.user_demo" model="res.users">
+        <field name="group_ids" eval="[(4, ref('dnd.group_dnd_player'))]"/>
+    </record>
+
+    <record id="dnd_player_brakka" model="dnd.player">
+        <field name="name">Brakka Ironfist</field>
+        <field name="race">dwarf</field>
+        <field name="character_class">fighter</field>
+        <field name="armor_class">18</field>
+        <field name="max_hp">44</field>
+        <field name="hp">31</field>
+        <field name="coins">125</field>
+    </record>
+
+    <record id="dnd_player_lyra" model="dnd.player">
+        <field name="name">Lyra Moonwhisper</field>
+        <field name="race">elf</field>
+        <field name="character_class">wizard</field>
+        <field name="armor_class">12</field>
+        <field name="max_hp">22</field>
+        <field name="hp">22</field>
+        <field name="coins">340</field>
+        <field name="user_id" ref="base.user_demo"/>
+    </record>
+
+    <record id="dnd_player_pip" model="dnd.player">
+        <field name="name">Pip Underbough</field>
+        <field name="race">halfling</field>
+        <field name="character_class">rogue</field>
+        <field name="armor_class">15</field>
+        <field name="max_hp">27</field>
+        <field name="hp">9</field>
+        <field name="coins">58</field>
+    </record>
+
+    <record id="dnd_item_lyra_staff" model="dnd.item">
+        <field name="name">Staff of the Magi</field>
+        <field name="category">staff</field>
+        <field name="rarity">legendary</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_lyra_ring" model="dnd.item">
+        <field name="name">Ring of Protection</field>
+        <field name="category">ring</field>
+        <field name="rarity">rare</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_lyra_scroll" model="dnd.item">
+        <field name="name">Scroll of Fireball</field>
+        <field name="category">scroll</field>
+        <field name="rarity">uncommon</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_lyra_potion" model="dnd.item">
+        <field name="name">Potion of Healing</field>
+        <field name="category">potion</field>
+        <field name="rarity">common</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_lyra_amulet" model="dnd.item">
+        <field name="name">Amulet of the Planes</field>
+        <field name="category">amulet</field>
+        <field name="rarity">mythical</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_lyra_wand" model="dnd.item">
+        <field name="name">Wand of Lightning Bolts</field>
+        <field name="category">wand</field>
+        <field name="rarity">epic</field>
+        <field name="player_id" ref="dnd_player_lyra"/>
+    </record>
+    <record id="dnd_item_brakka_axe" model="dnd.item">
+        <field name="name">Dwarven Thrower</field>
+        <field name="category">axe</field>
+        <field name="rarity">epic</field>
+        <field name="player_id" ref="dnd_player_brakka"/>
+    </record>
+    <record id="dnd_item_brakka_shield" model="dnd.item">
+        <field name="name">Iron Shield</field>
+        <field name="category">shield</field>
+        <field name="rarity">common</field>
+        <field name="player_id" ref="dnd_player_brakka"/>
+    </record>
+    <record id="dnd_item_pip_dagger" model="dnd.item">
+        <field name="name">Dagger of Venom</field>
+        <field name="category">dagger</field>
+        <field name="rarity">rare</field>
+        <field name="player_id" ref="dnd_player_pip"/>
+    </record>
+</odoo>
