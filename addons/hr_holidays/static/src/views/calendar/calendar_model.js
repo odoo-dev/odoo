@@ -17,12 +17,17 @@ export class TimeOffCalendarModel extends CalendarModel {
 
         this.dialog = services.dialog;
         this.data.mandatoryDays = {};
+        this.data.specialDays = { mandatoryDays: [], bankHolidays: [] };
         if (this.uiService.isSmall) {
             this.meta.scale = "month";
         }
 
         this._mandatoryDaysCache = new Cache(
             (data) => this.fetchMandatoryDays(data),
+            (data) => `${serializeDateTime(data.range.start)},${serializeDateTime(data.range.end)}`
+        );
+        this._specialDaysCache = new Cache(
+            (data) => this.fetchSpecialDays(data),
             (data) => `${serializeDateTime(data.range.start)},${serializeDateTime(data.range.end)}`
         );
     }
@@ -158,7 +163,15 @@ export class TimeOffCalendarModel extends CalendarModel {
 
     async updateData(data) {
         const prom = super.updateData(data);
-        data.mandatoryDays = await this._mandatoryDaysCache.read(data);
+        const [mandatoryDays, specialDays] = await Promise.all([
+            this._mandatoryDaysCache.read(data),
+            this._specialDaysCache.read(data),
+        ]);
+        data.mandatoryDays = mandatoryDays;
+        data.specialDays = {
+            mandatoryDays: this._mapIsoToDatetimes(specialDays.mandatoryDays || []),
+            bankHolidays: this._mapIsoToDatetimes(specialDays.bankHolidays || []),
+        };
         return prom;
     }
 
@@ -185,6 +198,27 @@ export class TimeOffCalendarModel extends CalendarModel {
             serializeDate(data.range.start, "datetime"),
             serializeDate(data.range.end, "datetime"),
         ]);
+    }
+
+    async fetchSpecialDays(data) {
+        return this.orm.call(
+            "hr.employee",
+            "get_special_days_data",
+            [serializeDate(data.range.start, "datetime"), serializeDate(data.range.end, "datetime")],
+            { context: { employee_id: this.employeeId } }
+        );
+    }
+
+    _mapIsoToDatetimes(days) {
+        return days.map((day) => ({
+            ...day,
+            start: luxon.DateTime.fromISO(day.start),
+            end: luxon.DateTime.fromISO(day.end),
+        }));
+    }
+
+    get specialDays() {
+        return this.data.specialDays;
     }
 
     get mandatoryDays() {

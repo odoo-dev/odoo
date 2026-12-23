@@ -2,6 +2,7 @@ import { describe, expect, test } from "@odoo/hoot";
 import { mockDate } from "@odoo/hoot-mock";
 import { defineModels, fields, getService, models, mountWebClient, onRpc } from "@web/../tests/web_test_helpers";
 import { defineHrHolidaysModels } from "./hr_holidays_test_helpers";
+import { navigate } from "@web/../tests/views/calendar/calendar_test_helpers";
 
 describe.current.tags("desktop");
 
@@ -105,4 +106,51 @@ test(`test basic rendering`, async () => {
     expect(`.o_calendar_filter:contains("To Approve")`).toHaveCount(1);
     expect(`.o_calendar_filter:contains("Mar 17, 2025 : Test Mandatory Day")`).toHaveCount(1);
     expect(`.fc-day.hr_mandatory_day_5[data-date="2025-03-17"]`).toHaveCount(1);
+});
+
+test(`side panel special days follow the displayed year`, async () => {
+    mockDate("2025-03-18 08:00:00");
+    const specialDay = (year, id, title) => ({
+        id,
+        colorIndex: 5,
+        start: `${year}-03-17T00:00:00`,
+        end: `${year}-03-17T23:59:59.999999`,
+        startType: "datetime",
+        endType: "datetime",
+        isAllDay: true,
+        title,
+    });
+    onRpc("hr.employee", "get_special_days_data", ({ args }) => {
+        const year = args[0] > "2025-06-01" ? 2026 : 2025;
+        expect.step(year);
+        return {
+            mandatoryDays: [specialDay(year, -year, `Mandatory ${year}`)],
+            bankHolidays: [specialDay(year, -year - 1, `Public ${year}`)],
+        };
+    });
+
+    await mountWebClient();
+    await getService("action").doAction({
+        id: 1,
+        res_model: "hr.leave",
+        type: "ir.actions.act_window",
+        views: [[false, "calendar"]],
+        context: { employee_id: [200] },
+        domain: [["employee_id", "in", [200]]],
+    });
+    expect(`.o_calendar_filter:contains("Mar 17, 2025 : Mandatory 2025")`).toHaveCount(1);
+    expect(`.o_calendar_filter:contains("Mar 17, 2025 : Public 2025")`).toHaveCount(1);
+    expect.verifySteps([2025]);
+
+    await navigate("next");
+    expect(`.o_calendar_filter:contains("Mar 17, 2026 : Mandatory 2026")`).toHaveCount(1);
+    expect(`.o_calendar_filter:contains("Mar 17, 2026 : Public 2026")`).toHaveCount(1);
+    expect(`.o_calendar_filter:contains("Mandatory 2025")`).toHaveCount(0);
+    expect.verifySteps([2026]);
+
+    // going back reads 2025 from the cache and must still render valid dates
+    await navigate("prev");
+    expect(`.o_calendar_filter:contains("Mar 17, 2025 : Mandatory 2025")`).toHaveCount(1);
+    expect(`.o_calendar_filter:contains("Mar 17, 2025 : Public 2025")`).toHaveCount(1);
+    expect.verifySteps([]);
 });

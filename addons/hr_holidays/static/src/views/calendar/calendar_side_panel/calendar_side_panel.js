@@ -1,8 +1,6 @@
 import { CalendarSidePanel } from "@web/views/calendar/calendar_side_panel/calendar_side_panel";
-import { serializeDate, serializeDateTime } from "@web/core/l10n/dates";
-import { Cache } from "@web/core/utils/cache";
 import { useService } from "@web/core/utils/hooks";
-import { asyncComputed, computed, onWillStart } from "@odoo/owl";
+import { asyncComputed, onWillStart } from "@odoo/owl";
 
 export class TimeOffCalendarSidePanel extends CalendarSidePanel {
     static components = {
@@ -28,47 +26,19 @@ export class TimeOffCalendarSidePanel extends CalendarSidePanel {
             );
         };
 
-        this._specialDaysCache = new Cache(
-            (start, end) => this.fetchSpecialDays(start, end),
-            (start, end) => `${serializeDateTime(start)},${serializeDateTime(end)}`
-        );
-
         this.currentDateTime = luxon.DateTime.now();
 
-        this.specialDays = asyncComputed(() => this.getSpecialDays());
         this.holidays = asyncComputed(() => this.getHolidayData(), { initial: [] });
-        this.bankHolidays = computed(() =>
-            this._mapIsoToDatetimes(this.specialDays().bankHolidays || [])
-        );
-        this.mandatoryDays = computed(() =>
-            this._mapIsoToDatetimes(this.specialDays().mandatoryDays || [])
-        );
 
-        onWillStart(async () => {
-            await Promise.all([this.specialDays.currentPromise(), this.holidays.currentPromise()]);
-        });
+        onWillStart(() => this.holidays.currentPromise());
     }
 
-    _mapIsoToDatetimes(days) {
-        return days.map((day) => {
-            day.start = luxon.DateTime.fromISO(day.start);
-            day.end = luxon.DateTime.fromISO(day.end);
-            return day;
-        });
+    mandatoryDays() {
+        return this.props.model.specialDays.mandatoryDays;
     }
 
-    fetchSpecialDays(start, end) {
-        const context = {
-            employee_id: this.props.model.employeeId,
-        };
-        return this.orm.call(
-            "hr.employee",
-            "get_special_days_data",
-            [serializeDate(start, "datetime"), serializeDate(end, "datetime")],
-            {
-                context: context,
-            }
-        );
+    bankHolidays() {
+        return this.props.model.specialDays.bankHolidays;
     }
 
     async getHolidayData() {
@@ -95,10 +65,5 @@ export class TimeOffCalendarSidePanel extends CalendarSidePanel {
             filterData[leave[3]] = leave;
         });
         return Object.values(filterData);
-    }
-
-    async getSpecialDays() {
-        const { rangeStart, rangeEnd } = this.props.model;
-        return await this._specialDaysCache.read(rangeStart, rangeEnd);
     }
 }
