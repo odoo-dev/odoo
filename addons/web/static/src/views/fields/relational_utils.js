@@ -1,5 +1,7 @@
 import {
     Component,
+    onMounted,
+    onPatched,
     onWillUpdateProps,
     proxy,
     signal,
@@ -24,7 +26,7 @@ import { highlightText, odoomark } from "@web/core/utils/html";
 import { deepEqual } from "@web/core/utils/objects";
 import { createElement, parseXML } from "@web/core/utils/xml";
 import { extractFieldsFromArchInfo, useRecordObserver } from "@web/model/relational_model/utils";
-import { render, useEnv, useLayoutEffect, useSubEnv } from "@web/owl2/utils";
+import { render, useEnv, useSubEnv } from "@web/owl2/utils";
 import { FormArchParser } from "@web/views/form/form_arch_parser";
 import { loadSubViews } from "@web/views/form/form_controller";
 import { FormRenderer } from "@web/views/form/form_renderer";
@@ -770,31 +772,36 @@ export class X2ManyFieldDialog extends Component {
 
         const { autofocusFieldIds, disableAutofocus } = this.archInfo;
         if (!disableAutofocus) {
-            // to simplify
-            useLayoutEffect(
-                (isInEdition) => {
-                    let elementToFocus;
-                    if (isInEdition) {
-                        for (const id of autofocusFieldIds) {
-                            elementToFocus = this.modalRef().querySelector(`#${id}`);
-                            if (elementToFocus) {
-                                break;
-                            }
+            let prevRecord;
+            let prevIsInEdition;
+            const updateFocus = () => {
+                const isInEdition = this.record.isInEdition;
+                if (this.record === prevRecord && isInEdition === prevIsInEdition) {
+                    return;
+                }
+                prevRecord = this.record;
+                prevIsInEdition = isInEdition;
+                let elementToFocus;
+                if (isInEdition) {
+                    for (const id of autofocusFieldIds) {
+                        elementToFocus = this.modalRef().querySelector(`#${id}`);
+                        if (elementToFocus) {
+                            break;
                         }
-                        elementToFocus =
-                            elementToFocus ||
-                            this.modalRef().querySelector(".o_field_widget input");
-                    } else {
-                        elementToFocus = this.modalRef().querySelector("button.btn-primary");
                     }
-                    if (elementToFocus) {
-                        elementToFocus.focus();
-                    } else {
-                        this.modalRef().focus();
-                    }
-                },
-                () => [this.record.isInEdition]
-            );
+                    elementToFocus =
+                        elementToFocus || this.modalRef().querySelector(".o_field_widget input");
+                } else {
+                    elementToFocus = this.modalRef().querySelector("button.btn-primary");
+                }
+                if (elementToFocus) {
+                    elementToFocus.focus();
+                } else {
+                    this.modalRef().focus();
+                }
+            };
+            onMounted(updateFocus);
+            onPatched(updateFocus);
         }
     }
 

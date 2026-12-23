@@ -9238,6 +9238,38 @@ test('add a line, edit it and "Save & New"', async () => {
 });
 
 test.tags("desktop");
+test('"Save & New" focuses the first field of the new record', async () => {
+    let def;
+    onRpc("partner", "onchange", () => def?.promise);
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: `
+            <form>
+                <field name="p">
+                    <list>
+                        <field name="name"/>
+                    </list>
+                    <form>
+                        <field name="name"/>
+                    </form>
+                </field>
+            </form>`,
+    });
+    await contains(".o_field_x2many_list_row_add button").click();
+    expect(".modal .o_field_widget input").toBeFocused();
+
+    await contains(".modal .o_field_widget input").edit("new record", { confirm: false });
+    def = Promise.withResolvers();
+    await contains(".modal .o_form_button_save_new").click();
+    await animationFrame();
+    def.resolve();
+    await animationFrame();
+    expect(".modal .o_field_widget input").toHaveValue("");
+    expect(".modal .o_field_widget input").toBeFocused();
+});
+
+test.tags("desktop");
 test('add a line with a context depending on the parent record, created a second record with "Save & New"', async () => {
     await mountView({
         type: "form",
