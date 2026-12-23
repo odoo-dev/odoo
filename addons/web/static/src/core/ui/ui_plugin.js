@@ -1,4 +1,3 @@
-import { useLayoutEffect } from "@web/owl2/utils";
 import { registry } from "@web/core/registry";
 import { services } from "@web/core/services";
 import { BlockUI } from "./block_ui";
@@ -6,7 +5,17 @@ import { isFocusable } from "@web/core/utils/ui";
 import { getActiveHotkey } from "../hotkeys/hotkey_utils";
 import { getFirstAndLastTabableElements, refreshMedias, utils } from "./ui_utils";
 
-import { computed, EventBus, Plugin, signal, untrack, useListener, usePlugin } from "@odoo/owl";
+import {
+    computed,
+    EventBus,
+    onMounted,
+    Plugin,
+    signal,
+    untrack,
+    useImmediateEffect,
+    useListener,
+    usePlugin,
+} from "@odoo/owl";
 
 /**
  * This hook will set the UI active element
@@ -55,58 +64,65 @@ export function useActiveElement(ref) {
         }
     }
 
-    useLayoutEffect(
-        (el) => {
-            if (el) {
-                const [firstTabableEl] = getFirstAndLastTabableElements(el);
-                if (!firstTabableEl && !isFocusable(el)) {
-                    // no tabable elements: no need to trap focus nor become the UI active element
-                    return;
-                }
-                const oldActiveElement = document.activeElement;
-                uiService.activateElement(el);
+    const isMounted = signal(false);
+    onMounted(() => isMounted.set(true));
 
-                el.addEventListener("keydown", trapFocus);
-
-                if (firstTabableEl) {
-                    if (!el.contains(document.activeElement)) {
-                        firstTabableEl.focus();
-                    }
-                } else if (el !== document.activeElement) {
-                    el.focus();
-                }
-                return async () => {
-                    // Deactivate right away: the element is being removed, so it mustn't be seen
-                    // as active anymore (e.g. by hotkeys registered by components mounted in the
-                    // same render).
-                    uiService.deactivateElement(el);
-                    // Components are destroyed from top to bottom, meaning that this cleanup is
-                    // called before the ones of children. As a consequence, event handlers added on
-                    // the current active element in children aren't removed yet, and can thus be
-                    // executed if we move the focus right away (e.g. the blur and change events
-                    // could be triggered). For that reason, we wait for a micro-tick.
-                    await Promise.resolve();
-                    el.removeEventListener("keydown", trapFocus);
-
-                    /**
-                     * In some cases, the current active element is not
-                     * anymore in el (e.g. with ConfirmationDialog, the
-                     * confirm button is disabled when clicked, so the
-                     * focus is lost). In that case, we also want to restore
-                     * the focus to the previous active element so we
-                     * check if the current active element is the body
-                     */
-                    if (
-                        el.contains(document.activeElement) ||
-                        document.activeElement === document.body
-                    ) {
-                        oldActiveElement.focus();
-                    }
-                };
+    useImmediateEffect(() => {
+        if (!isMounted()) {
+            return;
+        }
+        const el = ref();
+        if (!el) {
+            return;
+        }
+        return untrack(() => {
+            const [firstTabableEl] = getFirstAndLastTabableElements(el);
+            if (!firstTabableEl && !isFocusable(el)) {
+                // no tabable elements: no need to trap focus nor become the UI active element
+                return;
             }
-        },
-        () => [untrack(ref)]
-    );
+            const oldActiveElement = document.activeElement;
+            uiService.activateElement(el);
+
+            el.addEventListener("keydown", trapFocus);
+
+            if (firstTabableEl) {
+                if (!el.contains(document.activeElement)) {
+                    firstTabableEl.focus();
+                }
+            } else if (el !== document.activeElement) {
+                el.focus();
+            }
+            return async () => {
+                // Deactivate right away: the element is being removed, so it mustn't be seen
+                // as active anymore (e.g. by hotkeys registered by components mounted in the
+                // same render).
+                uiService.deactivateElement(el);
+                // Components are destroyed from top to bottom, meaning that this cleanup is
+                // called before the ones of children. As a consequence, event handlers added on
+                // the current active element in children aren't removed yet, and can thus be
+                // executed if we move the focus right away (e.g. the blur and change events
+                // could be triggered). For that reason, we wait for a micro-tick.
+                await Promise.resolve();
+                el.removeEventListener("keydown", trapFocus);
+
+                /**
+                 * In some cases, the current active element is not
+                 * anymore in el (e.g. with ConfirmationDialog, the
+                 * confirm button is disabled when clicked, so the
+                 * focus is lost). In that case, we also want to restore
+                 * the focus to the previous active element so we
+                 * check if the current active element is the body
+                 */
+                if (
+                    el.contains(document.activeElement) ||
+                    document.activeElement === document.body
+                ) {
+                    oldActiveElement.focus();
+                }
+            };
+        });
+    });
 }
 
 export class UIPlugin extends Plugin {
