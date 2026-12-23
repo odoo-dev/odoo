@@ -93,14 +93,25 @@ class TestSponsorData(TestEventExhibitorCommon):
             sponsor.invalidate_model(fnames=['is_in_opening_hours'])
             self.assertFalse(sponsor.is_in_opening_hours)
 
+    def test_sponsor_level_text_color(self):
+        """ The badge text is white, or a shade of the badge color when it is too light. """
+        for bg_color, text_color in [
+            ('#000000', '#FFFFFF'), ('#5e76fe', '#FFFFFF'), ('#EE2D2D', '#FFFFFF'), ('#949494', '#FFFFFF'),
+            ('#FFFFFF', '#666666'), ('#f4dc9d', '#62583f'), ('#61C36E', '#274e2c'), ('#959595', '#3c3c3c'),
+            ('red', '#FFFFFF'),
+        ]:
+            with self.subTest(bg_color=bg_color):
+                self.sponsor_type_0.bg_color = bg_color
+                self.assertEqual(self.sponsor_type_0.text_color, text_color)
+
 
 @tagged('post_install', '-at_install')
 class TestSponsorLevelBadge(HttpCase, TestEventExhibitorCommon):
 
     def test_sponsor_level_badge(self):
-        """ Only the levels with a ribbon style have a badge, in the matching color. """
+        """ Only the levels showing a badge have one, in the chosen color. """
         self.event_0.write({'is_published': True, 'website_menu': True, 'exhibitor_menu': True})
-        self.sponsor_type_0.display_ribbon_style = 'Gold'
+        self.sponsor_type_0.write({'show_badge': True, 'bg_color': '#123456'})
         self.sponsor_0.write({'exhibitor_type': 'exhibitor', 'is_published': True})
         sponsor_no_badge = self.sponsor_0.copy({
             'is_published': True,
@@ -110,7 +121,7 @@ class TestSponsorLevelBadge(HttpCase, TestEventExhibitorCommon):
         footer = html.fromstring(self.url_open(f'{self.event_0.website_url}/register').content)
         cards = footer.xpath("//a[contains(@class, 'o_wevent_sponsor_card')]")
         self.assertEqual([bool(card.xpath(".//span[contains(@class, 'badge')]")) for card in cards], [True, False])
-        self.assertTrue(cards[0].xpath(".//span[contains(@class, 'badge') and contains(@class, 'ribbon_Gold')]"))
+        self.assertIn('--badge-bg: #123456; --badge-color: #FFFFFF;', cards[0].xpath(".//span[contains(@class, 'badge')]/@style")[0])
 
         page = html.fromstring(self.url_open(sponsor_no_badge.website_url).content)
         self.assertFalse(page.xpath("//div[contains(@class, 'o_wesponsor_exhibitor_main')]//span[contains(@class, 'badge')]"))

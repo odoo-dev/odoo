@@ -1,22 +1,4 @@
 /*
- * SPONSOR LEVEL BADGES
- */
-.badge.ribbon_Gold {
-    --badge-bg: #F4DC9D;
-    --badge-color: #62583F;
-}
-
-.badge.ribbon_Silver {
-    --badge-bg: #D7D7D7;
-    --badge-color: #565656;
-}
-
-.badge.ribbon_Bronze {
-    --badge-bg: #FEDEC5;
-    --badge-color: #66594F;
-}
-
-/*
  * EVENT TOOL: SPONSOR WIDGET
  */
 .o_wevent_event .o_wevent_sponsor_card {

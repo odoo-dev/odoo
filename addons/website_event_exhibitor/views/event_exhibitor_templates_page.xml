@@ -81,8 +81,9 @@
                 <div class="d-flex flex-column">
                     <div class="d-flex flex-wrap align-items-center column-gap-3">
                         <span t-field="sponsor.name" class="h4 mb-0"/>
-                        <span t-if="sponsor.sponsor_type_id.display_ribbon_style not in [False, 'no_ribbon']"
-                              t-field="sponsor.sponsor_type_id" t-attf-class="badge text-wrap ribbon_#{sponsor.sponsor_type_id.display_ribbon_style}"/>
+                        <span t-if="sponsor.sponsor_type_show_badge"
+                              t-field="sponsor.sponsor_type_id" class="badge text-wrap"
+                              t-attf-style="--badge-bg: #{sponsor.sponsor_type_bg_color}; --badge-color: #{sponsor.sponsor_type_text_color};"/>
                     </div>
                     <span t-field="sponsor.subtitle"
                         t-att-class="'text-muted %s' % '' if sponsor.hour_from and sponsor.hour_to else 'mb-3'"/>
@@ -156,9 +157,10 @@
                             class="w-100 mb-1"
                             t-att-src="sponsor_other.partner_id.country_id.image_url"
                             t-att-alt="sponsor_other.partner_id.country_id.name"/>
-                            <span t-if="sponsor_other.sponsor_type_id.display_ribbon_style not in [False, 'no_ribbon']"
+                            <span t-if="sponsor_other.sponsor_type_show_badge"
                                 t-att-title="sponsor_other.sponsor_type_id.name"
-                                t-attf-class="badge mw-100 px-1 fw-medium text-truncate ribbon_#{sponsor_other.sponsor_type_id.display_ribbon_style}"
+                                class="badge mw-100 px-1 fw-medium text-truncate"
+                                t-attf-style="--badge-bg: #{sponsor_other.sponsor_type_bg_color}; --badge-color: #{sponsor_other.sponsor_type_text_color};"
                                 t-out="sponsor_other.sponsor_type_id.name"/>
                         </div>
                         <div class="flex-grow-1 overflow-auto px-2">

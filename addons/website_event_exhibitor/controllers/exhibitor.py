@@ -189,6 +189,7 @@ class ExhibitorController(WebsiteEventController):
             'website_description', 'website_image_url',
             'hour_from', 'hour_to', 'is_in_opening_hours',
             'event_date_tz', 'country_flag_url',
+            'sponsor_type_show_badge', 'sponsor_type_bg_color', 'sponsor_type_text_color',
         ])[0]
         if sponsor.country_id:
             sponsor_data['country_name'] = sponsor.country_id.name
@@ -199,7 +200,6 @@ class ExhibitorController(WebsiteEventController):
         # needs sudo access as public users can't read the model
         sponsor_type_sudo = sponsor.sponsor_type_id.sudo()
         sponsor_data['sponsor_type_name'] = sponsor_type_sudo.name
-        sponsor_data['sponsor_type_ribbon_style'] = sponsor_type_sudo.display_ribbon_style
         sponsor_data['sponsor_type_id'] = sponsor_type_sudo.id
         sponsor_data['event_name'] = sponsor.event_id.name
         sponsor_data['event_is_ongoing'] = sponsor.event_id.is_ongoing

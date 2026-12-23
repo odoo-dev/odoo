@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
 
     <record id="event_sponsor_type1" model="event.sponsor.type">
         <field name="name">Bronze</field>
         <field name="sequence">3</field>
-        <field name="display_ribbon_style">Bronze</field>
+        <field name="show_badge" eval="True"/>
+        <field name="bg_color">#FEDEC5</field>
     </record>
     <record id="event_sponsor_type2" model="event.sponsor.type">
         <field name="name">Silver</field>
         <field name="sequence">2</field>
-        <field name="display_ribbon_style">Silver</field>
+        <field name="show_badge" eval="True"/>
+        <field name="bg_color">#D7D7D7</field>
     </record>
     <record id="event_sponsor_type3" model="event.sponsor.type">
         <field name="name">Gold</field>
         <field name="sequence">1</field>
-        <field name="display_ribbon_style">Gold</field>
+        <field name="show_badge" eval="True"/>
+        <field name="bg_color">#F4DC9D</field>
     </record>
 
 </odoo>

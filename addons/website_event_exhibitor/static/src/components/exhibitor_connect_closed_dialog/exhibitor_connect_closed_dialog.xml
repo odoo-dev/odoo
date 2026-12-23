@@ -55,8 +55,9 @@
                         <div class="d-flex flex-column me-2">
                             <div class="mb4">
                                 <h4 class="d-inline" t-out="this.sponsorData.name"/>
-                                <span t-if="this.sponsorData.sponsor_type_ribbon_style and this.sponsorData.sponsor_type_ribbon_style != 'no_ribbon'"
-                                    t-attf-class="badge ms-2 text-wrap ribbon_{{this.sponsorData.sponsor_type_ribbon_style}}"
+                                <span t-if="this.sponsorData.sponsor_type_show_badge"
+                                    class="badge ms-2 text-wrap"
+                                    t-attf-style="--badge-bg: {{this.sponsorData.sponsor_type_bg_color}}; --badge-color: {{this.sponsorData.sponsor_type_text_color}};"
                                     t-out="this.sponsorData.sponsor_type_name"/>
                             </div>
                             <span class="text-muted" t-if="this.sponsorData.subtitle" t-out="this.sponsorData.subtitle"/>
