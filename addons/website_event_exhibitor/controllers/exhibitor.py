@@ -199,6 +199,7 @@ class ExhibitorController(WebsiteEventController):
         # needs sudo access as public users can't read the model
         sponsor_type_sudo = sponsor.sponsor_type_id.sudo()
         sponsor_data['sponsor_type_name'] = sponsor_type_sudo.name
+        sponsor_data['sponsor_type_ribbon_style'] = sponsor_type_sudo.display_ribbon_style
         sponsor_data['sponsor_type_id'] = sponsor_type_sudo.id
         sponsor_data['event_name'] = sponsor.event_id.name
         sponsor_data['event_is_ongoing'] = sponsor.event_id.is_ongoing

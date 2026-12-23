@@ -3,9 +3,10 @@
 
 from datetime import datetime
 from freezegun import freeze_time
+from lxml import html
 
 from odoo.addons.website_event_exhibitor.tests.common import TestEventExhibitorCommon
-from odoo.tests.common import tagged, users
+from odoo.tests.common import HttpCase, tagged, users
 
 
 class TestSponsorData(TestEventExhibitorCommon):
@@ -91,3 +92,26 @@ class TestSponsorData(TestEventExhibitorCommon):
         with freeze_time(datetime(2020, 7, 6, 5, 0, 1)):
             sponsor.invalidate_model(fnames=['is_in_opening_hours'])
             self.assertFalse(sponsor.is_in_opening_hours)
+
+
+@tagged('post_install', '-at_install')
+class TestSponsorLevelBadge(HttpCase, TestEventExhibitorCommon):
+
+    def test_sponsor_level_badge(self):
+        """ Only the levels with a ribbon style have a badge, in the matching color. """
+        self.event_0.write({'is_published': True, 'website_menu': True, 'exhibitor_menu': True})
+        self.sponsor_type_0.display_ribbon_style = 'Gold'
+        self.sponsor_0.write({'exhibitor_type': 'exhibitor', 'is_published': True})
+        sponsor_no_badge = self.sponsor_0.copy({
+            'is_published': True,
+            'sponsor_type_id': self.env['event.sponsor.type'].create({'name': 'Partner'}).id,
+        })
+
+        footer = html.fromstring(self.url_open(f'{self.event_0.website_url}/register').content)
+        cards = footer.xpath("//a[contains(@class, 'o_wevent_sponsor_card')]")
+        self.assertEqual([bool(card.xpath(".//span[contains(@class, 'badge')]")) for card in cards], [True, False])
+        self.assertTrue(cards[0].xpath(".//span[contains(@class, 'badge') and contains(@class, 'ribbon_Gold')]"))
+
+        page = html.fromstring(self.url_open(sponsor_no_badge.website_url).content)
+        self.assertFalse(page.xpath("//div[contains(@class, 'o_wesponsor_exhibitor_main')]//span[contains(@class, 'badge')]"))
+        self.assertTrue(page.xpath("//ul[@id='collapse_exhibitor_aside']//span[contains(@class, 'badge') and text()='GigaTop']"))
