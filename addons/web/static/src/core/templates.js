@@ -14,13 +14,6 @@ function getClone(template) {
 }
 
 /**
- * @param {Iterable<unknown>} args
- */
-function getKey(args) {
-    return JSON.stringify([...args]);
-}
-
-/**
  * @param {string} templateString
  */
 function getParsedTemplate(templateString) {
@@ -111,7 +104,6 @@ const parsedTemplates = Object.create(null);
 const parser = new DOMParser();
 /** @type {Map<string, Element>} */
 const processedTemplates = new Map();
-const registered = new Set();
 /** @type {Record<string, Record<number, ({ templateString: string, url: string })[]>>} */
 const templateExtensions = Object.create(null);
 /** @type {((document: Document) => void)[]} */
@@ -154,17 +146,15 @@ export function getTemplate(name) {
  * @param {string} templateString
  */
 export function registerTemplate(name, url, templateString) {
-    const key = getKey(arguments);
-    if (registered.has(key)) {
-        return;
+    if (name in templates) {
+        if (info[name].url === url && templates[name] === templateString) {
+            return;
+        }
+        throw new Error(`Template ${name} already exists`);
     }
-    registered.add(key);
     if (blockType !== "templates") {
         blockType = "templates";
         blockId++;
-    }
-    if (name in templates && (info[name].url !== url || templates[name] !== templateString)) {
-        throw new Error(`Template ${name} already exists`);
     }
     templates[name] = templateString;
     info[name] = { blockId, url };
@@ -175,7 +165,6 @@ export function registerTemplate(name, url, templateString) {
         delete parsedTemplates[name];
         delete parsedTemplateExtensions[name];
         processedTemplates.delete(name);
-        registered.delete(key);
     };
 }
 
@@ -185,11 +174,10 @@ export function registerTemplate(name, url, templateString) {
  * @param {string} templateString
  */
 export function registerTemplateExtension(inheritFrom, url, templateString) {
-    const key = getKey(arguments);
-    if (registered.has(key)) {
+    const isSame = (ext) => ext.templateString === templateString && ext.url === url;
+    if (Object.values(templateExtensions[inheritFrom] || {}).some((exts) => exts.some(isSame))) {
         return;
     }
-    registered.add(key);
     if (blockType !== "extensions") {
         blockType = "extensions";
         blockId++;
@@ -200,19 +188,14 @@ export function registerTemplateExtension(inheritFrom, url, templateString) {
     if (!templateExtensions[inheritFrom][blockId]) {
         templateExtensions[inheritFrom][blockId] = [];
     }
-    templateExtensions[inheritFrom][blockId].push({
-        templateString,
-        url,
-    });
+    const extensions = templateExtensions[inheritFrom][blockId];
+    extensions.push({ templateString, url });
 
     return function unregisterTemplateExtension() {
-        const index = templateExtensions[inheritFrom]?.[blockId]?.findIndex(
-            (ext) => ext.templateString === templateString && ext.url === url
-        );
-        if (Number.isInteger(index) && index > -1) {
-            templateExtensions[inheritFrom][blockId].splice(index, 1);
+        const index = extensions.findIndex(isSame);
+        if (index > -1) {
+            extensions.splice(index, 1);
         }
-        registered.delete(key);
     };
 }
 

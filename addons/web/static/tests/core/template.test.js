@@ -1,7 +1,12 @@
 import { after, expect, test } from "@odoo/hoot";
 import { Component, signal, xml } from "@odoo/owl";
 import { mountWithCleanup, patchTranslations } from "@web/../tests/web_test_helpers";
-import { registerTemplate, registerTemplateExtension, setUrlFilters } from "@web/core/templates";
+import {
+    getTemplate,
+    registerTemplate,
+    registerTemplateExtension,
+    setUrlFilters,
+} from "@web/core/templates";
 
 function makeTemplate({ name, content, inheritFrom }) {
     return `<t t-name="${name}" ${inheritFrom ? `t-inherit="${inheritFrom}"` : ``}>${content}</t>`;
@@ -501,4 +506,30 @@ test("template extensions: ignore properties added on Array.prototype", async ()
     } finally {
         delete Array.prototype.pollution;
     }
+});
+
+test("the same template and extension are registered only once", async () => {
+    const template = `<t t-name="A"><div/></t>`;
+    const extension = `<t t-inherit="A" t-inherit-mode="extension"><div position="inside"><i/></div></t>`;
+    after(registerTemplate("A", "/web/a.xml", template));
+    after(registerTemplateExtension("A", "/web/b.xml", extension));
+    after(registerTemplate("B", "/web/a.xml", `<t t-name="B"/>`));
+
+    expect(registerTemplate("A", "/web/a.xml", template)).toBe(undefined);
+    expect(registerTemplateExtension("A", "/web/b.xml", extension)).toBe(undefined);
+    expect(() => registerTemplate("A", "/web/c.xml", template)).toThrow(
+        "Template A already exists"
+    );
+    expect(getTemplate("A").querySelectorAll("i").length).toBe(1);
+});
+
+test("an extension can be unregistered after other templates were registered", async () => {
+    const extension = `<t t-inherit="A" t-inherit-mode="extension"><div position="inside"><i/></div></t>`;
+    after(registerTemplate("A", "/web/a.xml", `<t t-name="A"><div/></t>`));
+    const unregister = registerTemplateExtension("A", "/web/b.xml", extension);
+    after(registerTemplate("B", "/web/a.xml", `<t t-name="B"/>`));
+    after(registerTemplateExtension("B", "/web/b.xml", `<t t-inherit="B"/>`));
+
+    unregister();
+    expect(getTemplate("A").querySelectorAll("i").length).toBe(0);
 });
