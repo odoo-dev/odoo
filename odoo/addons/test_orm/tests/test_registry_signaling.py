@@ -13,7 +13,7 @@ from odoo.sql_db import db_connect
 from odoo.tests import tagged, common
 from odoo.tests.common import BaseCase, HttpCase, TransactionCase
 from odoo.tests.test_cursor import TestCursor
-from odoo.tools.misc import config
+from odoo.tools.misc import config, mute_logger
 
 ADMIN_USER_ID = common.ADMIN_USER_ID
 
@@ -318,6 +318,26 @@ class TestOrmCacheSignalingRaw(BaseCase):
                 # SerializationFailure if the snapshot predates the hook
                 cr.execute("UPDATE res_users SET login = login WHERE id = %s", [api.SUPERUSER_ID])
                 self.assertEqual(IMD._xmlid_lookup.__cache__.get_value(IMD, 'base.group_no_one', cache_default='none'), 'none')
+
+    @mute_logger('odoo.sql_db')
+    def test_retrying_after_wait(self):
+        """ A request retried after a concurrency error sees what the other
+        requests committed while it was waiting. """
+        from odoo.http.retrying import retrying  # noqa: PLC0415
+
+        def update_user(cr):
+            cr.execute("UPDATE res_users SET login = login WHERE id = %s", [api.SUPERUSER_ID])
+
+        def concurrent_update(*args):
+            with self.registry.cursor() as other_cr:
+                update_user(other_cr)
+
+        with self.registry.cursor() as cr, patch('odoo.http.retrying.time.sleep', side_effect=concurrent_update) as sleep:
+            env = api.Environment(cr, api.SUPERUSER_ID, {})
+            env.cr.execute("SELECT 1")  # take a snapshot
+            concurrent_update()
+            retrying(lambda: update_user(env.cr), env)
+        self.assertEqual(sleep.call_count, 1, "The first retry should succeed")
 
 
 @tagged('at_install', '-post_install')

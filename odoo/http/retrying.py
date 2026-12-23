@@ -105,6 +105,10 @@ def retrying[T](func: Callable[[], T], env: Environment, *, close_on_commit: boo
             _logger.info("%s, %s tries left, try again in %.04f sec...",
                 error, tryleft, wait_time)
             time.sleep(wait_time)
+            # The rollback above already started a new transaction, to check the
+            # signaling. End it so that the next try sees what was committed
+            # during the wait, otherwise it fails again on the same conflict.
+            env.cr.rollback()
 
     if not env.cr.closed:
         env.cr._closing = close_on_commit  # cursor should not be used after the commit
