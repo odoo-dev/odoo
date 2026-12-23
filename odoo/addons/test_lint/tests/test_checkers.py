@@ -91,6 +91,39 @@ class TestGetTextLint(TestPylintChecks):
         self.assertEqual(errs[0]['line'], 2, errs)
 
 
+@unittest.skipUnless(pylint and pylint_bin, "testing lints requires pylint")
+class TestBasicLint(TestPylintChecks):
+    def check(self, test_content):
+        _exit_code, errors = super().check(test_content, "_odoo_checker_basic", "odoo-eval-used,odoo-unreachable")
+        return [(error["symbol"], error["line"]) for error in errors]
+
+    def test_eval(self):
+        errors = self.check("""
+        eval("1 + 1")
+        safe_eval("1 + 1")
+        """)
+        self.assertEqual(errors, [("odoo-eval-used", 1)])
+
+    def test_unreachable(self):
+        errors = self.check("""
+        def method(records):
+            for record in records:
+                continue
+                print(record)
+            raise ValueError
+            return records
+        """)
+        self.assertEqual(errors, [("odoo-unreachable", 4), ("odoo-unreachable", 6)])
+
+    def test_empty_generator(self):
+        errors = self.check("""
+        def method():
+            return
+            yield
+        """)
+        self.assertEqual(errors, [])
+
+
 class TestSqlLint(LintCase):
     def setUp(self):
         super().setUp()

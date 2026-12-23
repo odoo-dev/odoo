@@ -49,8 +49,6 @@ class TestPyLint(LintCase):
             '--enable=' + ','.join([
                 'used-before-assignment',
                 'undefined-variable',
-                'eval-used',
-                'unreachable',
                 'function-redefined',
 
                 # custom checkers
@@ -60,6 +58,8 @@ class TestPyLint(LintCase):
                 'gettext-placeholders',
                 'gettext-repr',
                 'raise-unlink-override',
+                'odoo-eval-used',
+                'odoo-unreachable',
             ]),
             '--reports=n',
             "--msg-template='{msg} ({msg_id}) at {path}:{line}'",
@@ -69,6 +69,7 @@ class TestPyLint(LintCase):
                 "_odoo_checker_sql_injection",
                 "_odoo_checker_gettext",
                 "_odoo_checker_unlink_override",
+                "_odoo_checker_basic",
             ]),
             '--bad-functions=input',
             '--deprecated-modules=' + ','.join([
