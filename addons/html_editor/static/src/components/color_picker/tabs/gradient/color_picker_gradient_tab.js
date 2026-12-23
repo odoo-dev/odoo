@@ -3,7 +3,9 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import {
     applyOpacityToGradient,
+    extractGradientData,
     isColorGradient,
+    normalizeCSSColor,
     standardizeGradient,
 } from "@web/core/utils/colors";
 import { GradientPicker } from "../../gradient_picker/gradient_picker";
@@ -97,6 +99,22 @@ export class ColorPickerGradientTab extends Component {
         if (isColorGradient(this.props.selectedColor)) {
             return this.props.selectedColor;
         }
+    }
+
+    getGradientTooltip(gradient) {
+        const data = extractGradientData(gradient);
+        if (!data.colors.length) {
+            return;
+        }
+        const { type, angle } = data;
+        const colors = data.colors.map((color) => normalizeCSSColor(color.hex)).join(", ");
+        if (type === "linear") {
+            return _t("Linear gradient %(angle)s°: %(colors)s", { angle, colors });
+        }
+        if (type === "conic") {
+            return _t("Conic gradient %(angle)s°: %(colors)s", { angle, colors });
+        }
+        return _t("Radial gradient: %(colors)s", { colors });
     }
 
     toggleGradientPicker() {
