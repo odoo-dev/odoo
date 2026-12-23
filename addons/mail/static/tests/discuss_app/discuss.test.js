@@ -890,6 +890,32 @@ test("messages marked as read leave the unread filter but remain in the full inb
     await waitFor(".o-mail-MessageInCard:count(2)");
 });
 
+test("marking all as read several times in a row only notifies about the messages read", async () => {
+    const pyEnv = await startServer();
+    pyEnv["res.users"].write(serverState.userId, { notification_type: "inbox" });
+    const messageId = pyEnv["mail.message"].create({ body: "not empty", needaction: true });
+    pyEnv["mail.notification"].create({
+        mail_message_id: messageId,
+        notification_type: "inbox",
+        res_partner_id: serverState.partnerId,
+    });
+    onRpc("mail.message", "mark_all_as_read", async ({ parent }) => {
+        const readMessageIds = await parent();
+        expect.step(`${readMessageIds.length} read`);
+        return readMessageIds;
+    });
+    await start();
+    await openDiscuss(MENU_ACTIVE_IDS.NOTIFICATION);
+    const button = await waitFor("button:enabled:text('Mark all read')");
+    // Both clicks happen before the counter update disables the button.
+    button.click();
+    button.click();
+    await expect.waitForSteps(["1 read", "0 read"]);
+    await waitFor(".o_notification:has(:text('1 item marked as read')):count(1)");
+    await animationFrame();
+    expect(".o_notification").toHaveCount(1);
+});
+
 test("mark a single message as read removes it from the unread filter but keeps it in the full inbox", async () => {
     const pyEnv = await startServer();
     pyEnv["res.users"].write(serverState.userId, { notification_type: "inbox" });

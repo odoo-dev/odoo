@@ -185,6 +185,10 @@ const StorePatch = {
         }
         const unreadFilter = notificationTab.filters.find(({ id }) => id === "notification_unread");
         notificationTab.getLoader(unreadFilter).markFullyLoaded();
+        if (!readMessageIds.length) {
+            // Already read by a previous click or from another tab.
+            return;
+        }
         const close = this.notification.add(
             readMessageIds.length === 1
                 ? _t("1 item marked as read")
