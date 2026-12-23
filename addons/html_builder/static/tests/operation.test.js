@@ -318,6 +318,9 @@ describe("Async operations", () => {
         expect(":iframe .test-options-target").toHaveClass("blue");
         expect(":iframe .test-options-target").not.toHaveClass("red");
         expect.verifySteps(["apply red", "revert", "apply blue"]);
+        // Close the tooltip of the hovered color, which takes the first Escape.
+        await press(["Escape"]);
+        await animationFrame();
         // Escape the colorpicker to trigger an explicit revert. Otherwise, the
         // test sometimes fails with an unverified step.
         await press(["Escape"]);
