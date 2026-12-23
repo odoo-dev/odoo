@@ -52,7 +52,7 @@
                         <t t-if="!this.isAlignedRight and !this.message.bubbleColor" t-call="mail.Message.actions"/>
                     </div>
                     <div class="o-mail-Message-contentContainer position-relative d-flex" t-att-class="this.contentContainerAttClass">
-                        <div class="o-mail-Message-content position-relative min-w-0" t-att-class="{ 'w-100': this.isEditing, 'opacity-50': this.message.isPending, 'o-mail-Message-pollContent flex-grow-1': this.message.poll}">
+                        <div class="o-mail-Message-content position-relative min-w-0" t-att-class="{ 'w-100': this.isEditing, 'o-pending': this.message.isPending, 'o-mail-Message-pollContent flex-grow-1': this.message.poll}">
                             <span t-if="this.isMobileOS and this.canSwipeToReply" class="o-mail-Message-swipeIcon position-absolute top-50 d-flex align-items-center justify-content-center rounded-circle pe-none" t-att-class="{ 'o-inChatWindow': this.ancestors.inChatWindow, 'o-alignedRight': this.isAlignedRight }"><i class="oi" data-icon="reply"/></span>
                             <div class="o-mail-Message-textContent position-relative d-flex" t-att-class="this.textContentAttClass">
                                 <t t-if="['notification', 'tracking'].includes(this.message.message_type) and this.message.richBody and !this.message.isEmpty" t-call="mail.Message.bodyAsNotification" name="bodyAsNotification"/>

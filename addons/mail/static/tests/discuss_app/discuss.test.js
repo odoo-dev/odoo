@@ -1134,9 +1134,9 @@ test("post several messages with failures", async () => {
     // check all genuinely posted
     await mailContains(".o-mail-Thread", {
         contains: [
-            [".o-mail-Message-content:not(.opacity-50):text('1')"], // was ok before
-            [".o-mail-Message-content:not(.opacity-50):text('0')"],
-            [".o-mail-Message-content:not(.opacity-50):text('2')"],
+            [".o-mail-Message-content:not(.o-pending):text('1')"], // was ok before
+            [".o-mail-Message-content:not(.o-pending):text('0')"],
+            [".o-mail-Message-content:not(.o-pending):text('2')"],
         ],
     });
     expect(".o-mail-Message-content:eq(0)").toHaveStyle({ opacity: "1" });

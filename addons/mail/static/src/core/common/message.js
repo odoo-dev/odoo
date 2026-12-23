@@ -739,12 +739,12 @@ export class Message extends Component {
     }
 
     getAuthorAttClass() {
-        return { "opacity-50": this.message.isPending };
+        return { "o-pending": this.message.isPending };
     }
 
     getAvatarContainerAttClass() {
         return {
-            "opacity-50": this.message.isPending,
+            "o-pending": this.message.isPending,
             "o-inChatWindow": this.ancestors.inChatWindow,
         };
     }

@@ -26,6 +26,22 @@
     }
 }
 
+.o-mail-Message-author,
+.o-mail-Message-avatarContainer,
+.o-mail-Message-content {
+    transition: opacity .2s ease-out;
+
+    /* A message posted fast never looks pale: wait as long as for the pending icon. */
+    &.o-pending {
+        opacity: .5;
+        transition-delay: .5s;
+
+        @starting-style {
+            opacity: 1;
+        }
+    }
+}
+
 .o-mail-Message.o-isMobileOS {
     overflow-x: clip;
 }

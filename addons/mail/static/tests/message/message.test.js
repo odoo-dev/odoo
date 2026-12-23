@@ -1321,10 +1321,10 @@ test("a sent message keeps its element once posted", async () => {
     await openDiscuss(channelId);
     await insertTextInComposer(".o-mail-Composer", "Hello");
     await press("Enter");
-    await waitFor(".o-mail-Message-content.opacity-50");
+    await waitFor(".o-mail-Message-content.o-pending");
     const messageEl = queryFirst(".o-mail-Message");
     resolve();
-    await waitFor(".o-mail-Message-content:not(.opacity-50)");
+    await waitFor(".o-mail-Message-content:not(.o-pending)");
     expect(queryFirst(".o-mail-Message")).toBe(messageEl);
 });
 
