@@ -1,7 +1,19 @@
-import { useLayoutEffect, useSubEnv } from "@web/owl2/utils";
+import { useSubEnv } from "@web/owl2/utils";
 import { HighlightText } from "../highlight_text/highlight_text";
 
-import { Component, computed, proxy, signal, t, useProps } from "@odoo/owl";
+import {
+    Component,
+    computed,
+    onMounted,
+    onPatched,
+    proxy,
+    shallowEqual,
+    signal,
+    t,
+    useOnChange,
+    useProps,
+    useScope,
+} from "@odoo/owl";
 import { normalize } from "@web/core/l10n/utils";
 
 export class SettingsBlock extends Component {
@@ -25,20 +37,31 @@ export class SettingsBlock extends Component {
         useSubEnv({
             showAllContainer: this.showAllContainer,
         });
-        useLayoutEffect(
-            () => {
-                const containerEl = this.settingsContainerRef();
-                if (!containerEl) {
-                    return;
-                }
-                const force =
-                    this.state.search.value &&
-                    !this.showAllContainer() &&
-                    !containerEl.querySelector(".o_setting_box.o_searchable_setting");
-                this.toggleContainer(force);
-            },
-            () => [this.state.search.value, this.settingsContainerRef()]
+        const scope = useScope();
+        useOnChange(
+            () => [this.state.search.value, this.settingsContainerRef()],
+            () => scope.render(),
+            { initialRun: false }
         );
+        let prevDeps = null;
+        const updateVisibility = () => {
+            const deps = [this.state.search.value, this.settingsContainerRef()];
+            if (prevDeps && shallowEqual(deps, prevDeps)) {
+                return;
+            }
+            prevDeps = deps;
+            const containerEl = this.settingsContainerRef();
+            if (!containerEl) {
+                return;
+            }
+            const force =
+                this.state.search.value &&
+                !this.showAllContainer() &&
+                !containerEl.querySelector(".o_setting_box.o_searchable_setting");
+            this.toggleContainer(force);
+        };
+        onMounted(updateVisibility);
+        onPatched(updateVisibility);
     }
 
     showAllContainer = computed(() =>
