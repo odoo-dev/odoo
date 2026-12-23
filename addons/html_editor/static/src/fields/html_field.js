@@ -25,6 +25,7 @@ import {
     proxy,
     signal,
     t,
+    toRaw,
     useApp,
     useEffect,
     useProps,
@@ -56,6 +57,37 @@ function computeContainsComplexHTML(value) {
     }
     const parsedOriginal = domParser.parseFromString(value, "text/html");
     return !!parsedOriginal.head.innerHTML.trim();
+}
+
+const modelsWithPendingAttachments = new WeakSet();
+
+/**
+ * Extends the hooks of a model once, whatever the number of html fields it
+ * displays. The hooks must not refer to a field, as they live as long as the
+ * model.
+ */
+function handlePendingAttachments(model, pendingAttachmentsService) {
+    model = toRaw(model);
+    if (modelsWithPendingAttachments.has(model)) {
+        return;
+    }
+    modelsWithPendingAttachments.add(model);
+    const { onRecordDiscarded, onWillSaveRecord, onRecordSaved } = model.hooks;
+    model.hooks.onRecordDiscarded = (record, ...args) => {
+        if (record.isNew) {
+            pendingAttachmentsService.unlinkPendingAttachments(record.id);
+        }
+        return onRecordDiscarded(record, ...args);
+    };
+    model.hooks.onWillSaveRecord = (record, ...args) => {
+        pendingAttachmentsService.addAttachmentsIdsToContext(record);
+        return onWillSaveRecord(record, ...args);
+    };
+    model.hooks.onRecordSaved = (record, ...args) => {
+        pendingAttachmentsService.clearPendingAttachments(record.id);
+        pendingAttachmentsService.clearAttachmentsIdsFromContext(record);
+        return onRecordSaved(record, ...args);
+    };
 }
 
 export const htmlFieldProps = {
@@ -149,28 +181,7 @@ export class HtmlField extends Component {
             }
         });
 
-        const onRecordDiscarded = model.hooks.onRecordDiscarded;
-        const onWillSaveRecord = model.hooks.onWillSaveRecord;
-        const onRecordSaved = model.hooks.onRecordSaved;
-        model.hooks.onRecordDiscarded = (record, ...args) => {
-            if (record.isNew) {
-                this.pendingAttachmentsService.unlinkPendingAttachments(record.id);
-            }
-            return onRecordDiscarded(record, ...args);
-        };
-        model.hooks.onWillSaveRecord = (record, ...args) => {
-            if (record.id === this.props.record.id) {
-                this.pendingAttachmentsService.addAttachmentsIdsToContext(record);
-            }
-            return onWillSaveRecord(record, ...args);
-        };
-        model.hooks.onRecordSaved = (record, ...args) => {
-            if (record.id === this.props.record.id) {
-                this.pendingAttachmentsService.clearPendingAttachments(record.id);
-                this.pendingAttachmentsService.clearAttachmentsIdsFromContext(record);
-            }
-            return onRecordSaved(record, ...args);
-        };
+        handlePendingAttachments(model, this.env.services.pending_attachment_service);
     }
 
     get value() {

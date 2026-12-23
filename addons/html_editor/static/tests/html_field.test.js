@@ -43,6 +43,7 @@ import {
     mountView,
     mountViewInDialog,
     onRpc,
+    patchWithCleanup,
     serverState,
     toggleActionMenu,
     toggleMenuItem,
@@ -194,6 +195,43 @@ test("html field in readonly", async () => {
     expect(".odoo-editor-editable").toHaveCount(0);
     expect(`[name="txt"] .o_readonly`).toHaveCount(1);
     expect(`[name="txt"] .o_readonly`).toHaveInnerHTML("<p>first</p>");
+});
+
+test("the hooks of the model are extended once and still work after the field is destroyed", async () => {
+    const hooks = [];
+    let field;
+    patchWithCleanup(HtmlField.prototype, {
+        setup() {
+            super.setup();
+            field = this;
+            hooks.push(this.props.record.model.hooks.onWillSaveRecord);
+        },
+    });
+    onRpc("partner", "web_save", ({ kwargs }) => {
+        expect.step(kwargs.context.pending_attachment_ids);
+    });
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: `
+            <form>
+                <notebook>
+                    <page string="Text" name="text"><field name="txt" widget="html"/></page>
+                    <page string="Name" name="name"><field name="name"/></page>
+                </notebook>
+            </form>`,
+    });
+    await contains(".o_notebook .nav-link[name=name]").click();
+    await contains(".o_notebook .nav-link[name=text]").click();
+    expect(hooks).toHaveLength(2);
+    expect(hooks[0]).toBe(hooks[1]);
+
+    const { record } = field.props;
+    field.pendingAttachmentsService.addPendingAttachments(record.id, [7], true, "txt");
+    await contains(".o_notebook .nav-link[name=name]").click();
+    await contains(".o_field_widget[name=name] input").edit("hello");
+    await clickSave();
+    expect.verifySteps([[7]]);
 });
 
 test("html field in readonly updated by onchange", async () => {
