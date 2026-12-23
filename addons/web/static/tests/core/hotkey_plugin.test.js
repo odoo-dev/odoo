@@ -868,6 +868,20 @@ test("within iframes", async () => {
     expect.verifySteps(["called"]);
 });
 
+test("registered iframes are forgotten once unloaded", async () => {
+    await makeTestApp();
+    const hotkey = getService(HotkeyPlugin);
+    const initialListeners = hotkey.listeners.length;
+
+    const iframe = document.createElement("iframe");
+    getFixture().appendChild(iframe);
+    hotkey.registerIframe(iframe);
+    expect(hotkey.listeners.length).toBeGreaterThan(initialListeners);
+
+    iframe.remove();
+    expect(hotkey.listeners).toHaveLength(initialListeners);
+});
+
 test("callback: received context", async () => {
     class A extends Component {
         static template = xml`<button class="a">a</button>`;

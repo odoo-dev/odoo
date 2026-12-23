@@ -67,12 +67,20 @@ export class HotkeyPlugin extends Plugin {
         this.listeners.push([target, type, listener]);
     }
 
-    /** @private */
-    removeListeners() {
+    /**
+     * @private
+     * @param {EventTarget} [onlyTarget] all targets by default
+     */
+    removeListeners(onlyTarget) {
+        const kept = [];
         for (const [target, type, listener] of this.listeners) {
-            target.removeEventListener(type, listener);
+            if (onlyTarget && target !== onlyTarget) {
+                kept.push([target, type, listener]);
+            } else {
+                target.removeEventListener(type, listener);
+            }
         }
-        this.listeners = [];
+        this.listeners = kept;
     }
 
     /**
@@ -435,7 +443,7 @@ export class HotkeyPlugin extends Plugin {
      * @param {HTMLIFrameElement} iframe
      */
     registerIframe(iframe) {
-        this.addListeners(iframe.contentWindow);
+        this.registerWindow(iframe.contentWindow);
     }
 
     /**
@@ -443,6 +451,8 @@ export class HotkeyPlugin extends Plugin {
      */
     registerWindow(window) {
         this.addListeners(window);
+        // Do not keep the window (and its whole document) once it is unloaded
+        window.addEventListener("pagehide", () => this.removeListeners(window), { once: true });
     }
 }
 
