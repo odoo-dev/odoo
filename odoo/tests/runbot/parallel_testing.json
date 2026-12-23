@@ -39,11 +39,8 @@
             "name": "Create post install",
             "job_type": "create_build",
             "for_each_vars": [
-                {"test_module_filter": "-> !account_auto_transfer"},
                 {"test_module_filter": "account_auto_transfer -> !auth_totp"},
                 {"test_module_filter": "auth_totp -> !html_builder"},
-                {"test_module_filter": "html_builder -> !l10n_be"},
-                {"test_module_filter": "l10n_be -> !mail"},
                 {"test_module_filter": "mail -> !partner_autocomplete"},
                 {"test_module_filter": "partner_autocomplete -> !pos"},
                 {"test_module_filter": "pos -> !pos_sale"},
@@ -54,7 +51,6 @@
                 {"test_module_filter": "test_main_flows -> !web"},
                 {"test_module_filter": "web -> web"},
                 {"test_module_filter": "!web -> !website"},
-                {"test_module_filter": "website -> website"},
                 {"test_module_filter": "!website -> "}
             ],
             "children": [{
@@ -62,6 +58,47 @@
                 "description": "Post install tests for **{{test_module_filter}}**",
                 "steps": [
                     {"name": "restore", "job_type": "restore", "db_name": "all"},
+                    {
+                        "name": "Start post install tests",
+                        "job_type": "odoo",
+                        "test_tags": "-at_install,{{test_module_filter|filter_all_modules|make_module_test_tags}}",
+                        "db_name": "all"
+                    }
+                ]
+            }]
+        },
+        {
+            "name": "Create small post install",
+            "job_type": "create_build",
+            "for_each_vars": [
+                {
+                    "test_module_filter": "-> !account_auto_transfer",
+                    "modules_to_install": "account_3way_match,account_accountant_payment_interco,account_asset_fleet,account_debit_note,account_tax_python,documents_account,payment_demo,pos_enterprise,sale,sign,test_mail,web_studio"
+                },
+                {
+                    "test_module_filter": "html_builder -> !l10n_be",
+                    "modules_to_install": "html_builder,im_livechat,iot,knowledge,pos_enterprise,web_studio"
+                },
+                {
+                    "test_module_filter": "l10n_be -> !mail",
+                    "modules_to_install": "l10n_be_codabox,l10n_be_hr_contract_salary,l10n_be_hr_payroll_attendance,l10n_be_hr_payroll_expense,l10n_be_hr_payroll_planning,l10n_be_intrastat,l10n_be_pos_sale,l10n_be_reports_hr_payroll,l10n_be_saft,l10n_us_hr_payroll_account,l10n_us_reports_avatax,link_tracker,loyalty,lunch,web_studio"
+                },
+                {
+                    "test_module_filter": "website -> website",
+                    "modules_to_install": "mail_group,pos_enterprise,theme_default,web_studio,website_blog,website_event,website_partnership,website_sale"
+                }
+            ],
+            "children": [{
+                "name": "Test Post Install Small",
+                "description": "Post install tests for **{{test_module_filter}}** (small database)",
+                "steps": [
+                    {
+                        "name": "Install small",
+                        "job_type": "odoo",
+                        "install_modules": "{{modules_to_install}}",
+                        "with_test_data": true,
+                        "db_name": "all"
+                    },
                     {
                         "name": "Start post install tests",
                         "job_type": "odoo",
