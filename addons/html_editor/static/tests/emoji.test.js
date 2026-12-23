@@ -1,7 +1,8 @@
 import { advanceTime, describe, expect, test } from "@odoo/hoot";
 import { click, manuallyDispatchProgrammaticEvent, press, waitFor } from "@odoo/hoot-dom";
 import { animationFrame, mockTouch } from "@odoo/hoot-mock";
-import { preloadBundle } from "@web/../tests/web_test_helpers";
+import { patchWithCleanup, preloadBundle } from "@web/../tests/web_test_helpers";
+import { EmojiPlugin } from "@html_editor/main/emoji_plugin";
 import { setupEditor } from "./_helpers/editor";
 import { getContent } from "./_helpers/selection";
 import { expectElementCount } from "./_helpers/ui_expectations";
@@ -86,6 +87,21 @@ test("should not reapply emoji conversion after undoing it with backspace on mob
         inputType: "deleteContentBackward",
     });
     expect(getContent(el)).toBe("<p>:p[]</p>");
+});
+
+test("document keydown listener is removed when the editor is destroyed", async () => {
+    patchWithCleanup(EmojiPlugin.prototype, {
+        onKeyDown() {
+            expect.step("keydown");
+        },
+    });
+    const { editor } = await setupEditor("<p>ab[]</p>");
+    await press("Escape");
+    expect.verifySteps(["keydown"]);
+
+    editor.destroy();
+    await press("Escape");
+    expect.verifySteps([]);
 });
 
 describe("Emoji list picker", () => {
