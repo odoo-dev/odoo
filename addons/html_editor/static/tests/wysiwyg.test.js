@@ -1,11 +1,15 @@
 import { describe, expect, test } from "@odoo/hoot";
-import { waitFor } from "@odoo/hoot-dom";
+import { hover, waitFor } from "@odoo/hoot-dom";
 import { animationFrame } from "@odoo/hoot-mock";
 import { setupWysiwyg } from "./_helpers/editor";
 import { getContent, setContent, setSelection } from "./_helpers/selection";
 import { expectElementCount } from "./_helpers/ui_expectations";
+import { registry } from "@web/core/registry";
 import { htmlJoin } from "@web/core/utils/html";
-import { markup } from "@odoo/owl";
+import { Component, markup, signal, xml } from "@odoo/owl";
+import { mountWithCleanup } from "@web/../tests/web_test_helpers";
+import { MAIN_PLUGINS } from "@html_editor/plugin_sets";
+import { Wysiwyg } from "@html_editor/wysiwyg";
 
 describe("Wysiwyg Component", () => {
     test("Wysiwyg component can be instantiated", async () => {
@@ -27,6 +31,33 @@ describe("Wysiwyg Component", () => {
             config: { content: markup`<p>hello rodolpho</p>` },
         });
         expect(el.innerHTML).toBe(`<p>hello rodolpho</p>`);
+    });
+
+    test.tags("desktop");
+    test("the table menus are released with the editor", async () => {
+        class Parent extends Component {
+            static components = { Wysiwyg };
+            static template = xml`<Wysiwyg t-if="this.show()" config="this.config"/>`;
+
+            show = signal(true);
+            config = {
+                Plugins: MAIN_PLUGINS,
+                content: markup`<table><tbody><tr><td>1</td></tr></tbody></table>`,
+            };
+        }
+
+        const getRegistries = () =>
+            Object.keys(registry.subRegistries).filter((name) => name.startsWith("wysiwyg"));
+        const before = getRegistries().length;
+        const parent = await mountWithCleanup(Parent);
+        await hover(".odoo-editor-editable td");
+        await waitFor(".o-we-table-menu");
+        expect(getRegistries()).toHaveLength(before + 1);
+
+        parent.show.set(false);
+        await animationFrame();
+        expect(".odoo-editor-editable").toHaveCount(0);
+        expect(getRegistries()).toHaveLength(before);
     });
 
     test("Wysiwyg in iframe with a contentClass that need to be trim", async () => {

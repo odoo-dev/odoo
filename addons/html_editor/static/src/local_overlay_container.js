@@ -1,4 +1,4 @@
-import { useProps, signal, t } from "@odoo/owl";
+import { onWillDestroy, signal, t, useProps } from "@odoo/owl";
 import { MainComponentsContainer } from "@web/core/main_components_container";
 import { registry } from "@web/core/registry";
 import { useRegistry } from "@web/core/registry_hook";
@@ -31,5 +31,11 @@ export class LocalOverlayContainer extends MainComponentsContainer {
             );
         }
         this.Components = useRegistry(overlayComponents);
+
+        const { identifier } = this.props;
+        if (identifier !== "overlay_components") {
+            // Each editor has its own registry, whose components hold the editor.
+            onWillDestroy(() => delete registry.subRegistries[identifier]);
+        }
     }
 }
