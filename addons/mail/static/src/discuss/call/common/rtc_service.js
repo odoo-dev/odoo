@@ -471,6 +471,7 @@ export class Rtc extends Record {
     micMuteToRestore;
     /** id of the latest microphone request, older ones are discarded */
     micRequestId = 0;
+    voiceActivationRequestId = 0;
     // cross tab sync
     _broadcastChannel = new browser.BroadcastChannel("call_sync_state");
     _remotelyHostedSessionId;
@@ -2275,6 +2276,7 @@ export class Rtc extends Record {
         this.audioContext = undefined;
         this._p2pRecoveryCount = 0;
         this.micRequestId++;
+        this.voiceActivationRequestId++;
         this.micMuteToRestore = undefined;
         this.closeCallPermissionDialog?.();
         this.updateAndBroadcastDebounce?.cancel();
@@ -2823,7 +2825,9 @@ export class Rtc extends Record {
      * attaches an audio monitor for voice activation if necessary.
      */
     async linkVoiceActivation() {
+        const requestId = ++this.voiceActivationRequestId;
         this.disconnectAudioMonitor?.();
+        this.disconnectAudioMonitor = undefined;
         if (!this.localSession) {
             return;
         }
@@ -2833,14 +2837,23 @@ export class Rtc extends Record {
             return;
         }
         try {
-            this.disconnectAudioMonitor = await monitorAudio(this.micAudioTrack, {
+            const disconnectAudioMonitor = await monitorAudio(this.micAudioTrack, {
                 onThreshold: this.store.settings.usePushToTalk
                     ? undefined
                     : async (isAboveThreshold) => this.setTalking(isAboveThreshold),
                 onTic: (volume) => this.updateTalkingVolume(this.localSession, volume),
                 volumeThreshold: this.store.settings.voiceActivationThreshold,
             });
+            if (requestId !== this.voiceActivationRequestId) {
+                // the call ended or the monitor was replaced during its setup
+                disconnectAudioMonitor();
+                return;
+            }
+            this.disconnectAudioMonitor = disconnectAudioMonitor;
         } catch {
+            if (requestId !== this.voiceActivationRequestId) {
+                return;
+            }
             /**
              * The browser is probably missing audioContext,
              * in that case, voice activation is not enabled
