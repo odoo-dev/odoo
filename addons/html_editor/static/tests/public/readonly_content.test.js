@@ -66,4 +66,40 @@ describe("copy", () => {
             clipboardData.getData("text/html")
         );
     });
+
+    test("copies a selection in the rendered part of an embedded component as foreign html", async () => {
+        await startInteractions(
+            `<div class="o_readonly"><div data-embedded="clipboard"><span>Clipboard</span><div data-embedded-editable="clipboardContent"><p>a</p></div></div></div>`
+        );
+        const range = new Range();
+        range.setStart(queryOne("span"), 0);
+        range.setEnd(queryOne("p"), 1);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+
+        const clipboardData = new DataTransfer();
+        queryOne(".o_readonly").dispatchEvent(
+            new ClipboardEvent("copy", { bubbles: true, clipboardData })
+        );
+
+        expect(clipboardData.types).not.toInclude("application/vnd.odoo.odoo-editor");
+    });
+
+    test("copies a selection in a highlighted code block as foreign html", async () => {
+        await startInteractions(
+            `<div class="o_readonly"><pre data-embedded="readonlySyntaxHighlighting"><span class="token keyword">def</span> <span class="token function">f</span></pre></div>`
+        );
+        const range = new Range();
+        range.setStart(queryOne(".keyword"), 0);
+        range.setEnd(queryOne(".function"), 1);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+
+        const clipboardData = new DataTransfer();
+        queryOne(".o_readonly").dispatchEvent(
+            new ClipboardEvent("copy", { bubbles: true, clipboardData })
+        );
+
+        expect(clipboardData.types).not.toInclude("application/vnd.odoo.odoo-editor");
+    });
 });

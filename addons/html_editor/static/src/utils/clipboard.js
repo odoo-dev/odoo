@@ -55,8 +55,25 @@ export function fillHtmlTransferData(
 export function fillClipboardWithSelection(ev) {
     ev.preventDefault();
     const selection = ev.target.ownerDocument.defaultView.getSelection();
-    const clonedContents = selection.getRangeAt(0).cloneContents();
-    fillHtmlTransferData(ev, "clipboardData", clonedContents, {
+    const range = selection.getRangeAt(0);
+    fillHtmlTransferData(ev, "clipboardData", range.cloneContents(), {
+        setEditorTransferData: !isInRenderedPartOfEmbeddedComponent(range.commonAncestorContainer),
         textContent: selection.toString(),
     });
+}
+
+/**
+ * Whether the node is in what an embedded component rendered, outside of its
+ * editable parts. Like a copy from a non editable node in the editor, such
+ * content should not be pasted as editor content, as it would keep the
+ * component's structure and classes (e.g. code highlighting, toolbars).
+ *
+ * @param {Node} node
+ * @returns {boolean}
+ */
+function isInRenderedPartOfEmbeddedComponent(node) {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    return !!element
+        ?.closest("[data-embedded], [data-embedded-editable]")
+        ?.matches("[data-embedded]");
 }
