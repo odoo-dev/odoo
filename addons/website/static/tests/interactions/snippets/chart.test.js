@@ -1,6 +1,6 @@
 import { startInteractions, setupInteractionWhiteList } from "@web/../tests/public/helpers";
 
-import { describe, expect, test } from "@odoo/hoot";
+import { afterEach, describe, expect, test } from "@odoo/hoot";
 import { queryOne } from "@odoo/hoot-dom";
 import { advanceTime } from "@odoo/hoot-mock";
 import { markup } from "@odoo/owl";
@@ -10,6 +10,11 @@ import { Chart } from "@website/snippets/s_chart/chart";
 setupInteractionWhiteList("website.chart");
 
 describe.current.tags("interaction_dev");
+
+// The chart registers it in the global library, with the page it belongs to
+afterEach(() => {
+    delete window.Chart?.Tooltip.positioners.custom;
+});
 
 patch(Chart.prototype, {
     setup() {
