@@ -1113,7 +1113,8 @@ class MockAudioContext {
         return new MockMediaStreamAudioSourceNode();
     }
     decodeAudioData(...args) {
-        return new SilentAudioContext().decodeAudioData(...args);
+        // Unlike an `AudioContext`, it does not have to be closed
+        return new OfflineAudioContext(1, 1, 44100).decodeAudioData(...args);
     }
     async resume() {}
 }
