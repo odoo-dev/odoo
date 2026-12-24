@@ -123,7 +123,9 @@ export class TourPointer extends Component {
             triggerBelow: false,
         });
 
+        // No prototype: Chrome keeps the first getter defined on a plain object
         const anchorPositionOptions = {
+            __proto__: null,
             margin: -10,
         };
 
@@ -145,6 +147,7 @@ export class TourPointer extends Component {
          */
 
         const pointerPositionOptions = {
+            __proto__: null,
             onPositioned: (pointer, position) => {
                 // When trigger position changes (in <=> out)
                 const triggerPosition = this.triggerPosition;
@@ -240,6 +243,7 @@ export class TourPointer extends Component {
         );
 
         const popoverOptions = {
+            __proto__: null,
             setActiveElement: false,
             onClose: () => {
                 this.state.showContent = false;
