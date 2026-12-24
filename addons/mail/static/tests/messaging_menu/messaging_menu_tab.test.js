@@ -337,6 +337,42 @@ test("advanced settings of a channel opened from the channels dialog", async () 
     await waitForNone(".o_dialog");
 });
 
+test("clicking a channel in the channels dialog shows it in discuss", async () => {
+    mailModels.DiscussChannel._views = {
+        kanban: `
+            <kanban action="open_chat_window_action" type="object" default_group_by="discuss_category_id" js_class="discuss_category_kanban">
+                <templates>
+                    <t t-name="card"><field name="name"/></t>
+                </templates>
+            </kanban>
+        `,
+    };
+    const pyEnv = await startServer();
+    const categoryId = pyEnv["discuss.category"].create({ name: "Favorites" });
+    pyEnv["discuss.channel"].create({
+        channel_member_ids: [],
+        discuss_category_id: categoryId,
+        name: "General",
+    });
+    defineActions([
+        {
+            id: 1,
+            name: "Channels",
+            res_model: "discuss.channel",
+            views: [[false, "kanban"]],
+            xml_id: "mail.discuss_channel_action",
+        },
+    ]);
+    await start();
+    await openDiscuss("discuss.tab_channel");
+    await contains("button[title='New channel']:count(1)").click();
+    await contains(".o_dialog .o_kanban_record:has(:text('General')):count(1)").click();
+    await waitFor(".o-mail-DiscussContent-threadName:value('General'):count(1)");
+    await waitFor(".o-mail-MessagingMenu-tab[data-id='channel'].active:count(1)");
+    await waitForNone(".o_dialog");
+    expect(getService("mail.store").chatHub.opened).toHaveLength(0);
+});
+
 test("join most popular channel from empty channel tab", async () => {
     const pyEnv = await startServer();
     const [partner1, partner2] = pyEnv["res.partner"].create([

@@ -619,6 +619,20 @@ export class DiscussChannel extends models.ServerModel {
         }
     }
 
+    /** @param {number[]} ids */
+    open_chat_window_action(ids) {
+        return {
+            params: {
+                next_action: { type: "ir.actions.act_window_close" },
+                store_values: new Store()
+                    .add(this.browse(ids), "_store_open_chat_window_fields")
+                    .as_dict(),
+            },
+            tag: "mail.store_insert",
+            type: "ir.actions.client",
+        };
+    }
+
     _store_open_chat_window_fields(res) {
         this._store_channel_fields(res);
         res.attr("open_chat_window", true);

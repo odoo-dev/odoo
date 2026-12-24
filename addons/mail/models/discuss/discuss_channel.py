@@ -2157,7 +2157,12 @@ class DiscussChannel(models.Model):
 
     def open_chat_window_action(self):
         """Return an action the web client can use to open this channel."""
-        return Store().add(self, "_store_open_chat_window_fields").get_client_action()
+        # The action can come from a dialog, which would cover the opened conversation.
+        return (
+            Store()
+            .add(self, "_store_open_chat_window_fields")
+            .get_client_action(next_action={"type": "ir.actions.act_window_close"})
+        )
 
     @api.model
     def _create_channel(self, name, group_id, is_readonly=False):

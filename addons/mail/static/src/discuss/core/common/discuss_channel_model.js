@@ -99,10 +99,11 @@ export class DiscussChannel extends Record {
             function onChangeOpenChatWindow(openChatWindow) {
                 if (openChatWindow) {
                     this.open_chat_window = undefined;
-                    this.openChatWindow({ focus: true, highlight: this.chatWindow?.isOpen });
+                    if (!this._openChannel()) {
+                        this.openChatWindow({ focus: true, highlight: this.chatWindow?.isOpen });
+                    }
                 }
-            },
-            { immediate: true }
+            }
         );
         this.onChange(
             () => [this.id],
