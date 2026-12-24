@@ -36,6 +36,7 @@ export const mailPopoutService = {
     start(env, { hotkey }) {
         /**
          * @type {Map<any, {
+         *  closeWindow: () => void;
          *  externalWindow: Window | null;
          *  hooks: {
          *      beforePopout?: Function;
@@ -176,12 +177,8 @@ export const mailPopoutService = {
                     hooks?.afterPopoutClosed?.();
                     return null;
                 }
-                window.addEventListener("beforeunload", () => {
-                    if (externalWindow && !externalWindow.closed) {
-                        externalWindow.close();
-                    }
-                });
                 popout.externalWindow = externalWindow;
+                window.addEventListener("beforeunload", popout.closeWindow);
                 pollClosedWindow(id);
             }
             reset(id);
@@ -214,6 +211,8 @@ export const mailPopoutService = {
             popouts.set(id, {
                 externalWindow: null,
                 hooks: {},
+                // Must not hold the window itself, to release it once closed.
+                closeWindow: () => getExternalWindow(id)?.close(),
             });
             return {
                 /**
