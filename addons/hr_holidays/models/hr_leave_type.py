@@ -505,10 +505,10 @@ class HolidaysType(models.Model):
                     },
                     leave_type.requires_allocation,
                     leave_type.id)
-                for excess_date, excess_days in extra_data[employee][leave_type]['excess_days'].items():
+                for leave_id, excess_days in extra_data[employee][leave_type]['excess_days'].items():
                     amount = excess_days['amount']
                     lt_info[1]['virtual_excess_data'].update({
-                        excess_date.strftime('%Y-%m-%d'): excess_days
+                        str(leave_id): excess_days,  # XML-RPC only supports string keys
                     }),
                     lt_info[1]['total_virtual_excess'] += amount
                     if not leave_type.allows_negative:

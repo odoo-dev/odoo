@@ -153,7 +153,7 @@ class HrEmployeeBase(models.AbstractModel):
         #          |--exceeding_duration
         # - VALUES:
         # "to_recheck_leaves" stores every leave that is not yet taken into account by the "allocation_leaves_consumed" dictionary.
-        # "excess_days" represents the excess amount that somehow isn't taken into account by the first dictionary.
+        # "excess_days" represents the excess amount that somehow isn't taken into account by the first dictionary, per leave id.
         # "exceeding_duration" sum up the to_recheck_leaves duration and compares it to the maximum allocated for that time period.
         allocations_leaves_consumed = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: 0))))
 
@@ -262,7 +262,8 @@ class HrEmployeeBase(models.AbstractModel):
                             if not leave_duration:
                                 break
                         if round(leave_duration, 2) > 0 and not skip_excess:
-                            to_recheck_leaves_per_leave_type[employee][leave_type]['excess_days'][leave.date_to.date()] = {
+                            to_recheck_leaves_per_leave_type[employee][leave_type]['excess_days'][leave.id] = {
+                                'date': leave.date_to.date(),
                                 'amount': leave_duration,
                                 'is_virtual': leave.state != 'validate',
                                 'leave_id': leave.id,

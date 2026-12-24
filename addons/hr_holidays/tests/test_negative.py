@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import datetime
+from datetime import date, datetime
+
 from freezegun import freeze_time
 
-from odoo.tests.common import tagged
-from odoo.addons.hr_holidays.tests.common import TestHrHolidaysCommon
 from odoo.models import ValidationError
+from odoo.tests.common import tagged
+
+from odoo.addons.hr_holidays.tests.common import TestHrHolidaysCommon
 
 
 @tagged('negative_time_off')
@@ -88,3 +90,29 @@ class TestNegative(TestHrHolidaysCommon):
                 one_day_leave.with_user(self.user_hrmanager_id).write({
                     'date_to': datetime(2023, 10, 24),
                 })
+
+    @freeze_time('2022-10-02')
+    def test_negative_limit_leaves_ending_same_day(self):
+        self.leave_type.write({'request_unit': 'half_day', 'max_allowed_negative': 1})
+
+        def create_half_day(day, period):
+            return self.env['hr.leave'].with_user(self.user_employee_id).create({
+                'name': 'half day',
+                'holiday_status_id': self.leave_type.id,
+                'employee_id': self.employee_emp_id,
+                'request_date_from': day,
+                'request_date_to': day,
+                'request_unit_half': True,
+                'request_date_from_period': period,
+            })
+
+        # The first two use the allocated day, the last two bring the balance to -1
+        for day in ('2022-10-24', '2022-10-25'):
+            for period in ('am', 'pm'):
+                create_half_day(day, period)
+
+        allocation_data = self.leave_type.get_allocation_data(self.employee_emp, date(2022, 10, 25))
+        self.assertEqual(allocation_data[self.employee_emp][0][1]['virtual_remaining_leaves'], -1)
+
+        with self.assertRaises(ValidationError):
+            create_half_day('2022-10-26', 'am')
