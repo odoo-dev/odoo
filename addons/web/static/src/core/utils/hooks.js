@@ -232,17 +232,22 @@ export function useSpellCheck({ ref } = {}) {
 export function useOwnedDialogs(options = {}) {
     const scope = useScope();
     const dialogService = useService("dialog");
-    const cbs = [];
+    const cbs = new Set();
     onWillUnmount(() => {
         cbs.forEach((cb) => cb());
     });
     const addDialog = (component, props, dialogOptions = {}) => {
         const newOptions = Object.create(dialogOptions);
+        newOptions.onClose = async (closeParams) => {
+            await dialogOptions.onClose?.(closeParams);
+            // The close function keeps the whole dialog in memory.
+            cbs.delete(close);
+        };
         if (options.withScope) {
             newOptions.scope = scope;
         }
         const close = dialogService.add(component, props, newOptions);
-        cbs.push(close);
+        cbs.add(close);
         return close;
     };
     return addDialog;
