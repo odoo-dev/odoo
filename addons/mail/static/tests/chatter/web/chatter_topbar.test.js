@@ -9,8 +9,11 @@ import {
     startServer,
     waitStoreFetch,
 } from "@mail/../tests/mail_test_helpers";
-import { describe, expect, test, mockUserAgent } from "@odoo/hoot";
+import { describe, expect, getFixture, test, mockUserAgent } from "@odoo/hoot";
 import { advanceTime } from "@odoo/hoot-mock";
+import { Component, xml } from "@odoo/owl";
+import { getService, patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { browser } from "@web/core/browser/browser";
 
 import { DELAY_FOR_SPINNER } from "@mail/chatter/web_portal_project/chatter";
 
@@ -55,6 +58,40 @@ test("Attachment popout button is shown on desktop", async () => {
     await start();
     await openFormView("res.partner", partnerId);
     await hasAttachmentPopoutButton(1);
+});
+
+test("a closed popout window is released", async () => {
+    const usedWindows = new Set();
+    let openCount = 0;
+    patchWithCleanup(browser, {
+        open() {
+            const name = `window ${++openCount}`;
+            const iframe = document.createElement("iframe");
+            getFixture().append(iframe);
+            iframe.contentDocument.write = () => {};
+            let closed = false;
+            return {
+                document: iframe.contentDocument,
+                get closed() {
+                    usedWindows.add(name);
+                    return closed;
+                },
+                close: () => (closed = true),
+            };
+        },
+    });
+    await start();
+    class Popout extends Component {
+        static template = xml`<div/>`;
+    }
+    const popout = getService("mail.popout");
+    popout.popout(Popout, {}).close();
+    popout.popout(Popout, {});
+    expect(openCount).toBe(2);
+
+    usedWindows.clear();
+    window.dispatchEvent(new Event("beforeunload"));
+    expect([...usedWindows]).toEqual(["window 2"]);
 });
 
 test("Attachment popout button is hidden on mobile", async () => {
