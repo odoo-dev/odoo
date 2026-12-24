@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.DynamicSnippetCardOption">
+    <BuilderRow label.translate="Background">
+        <t t-call="html_builder.BackgroundColorWidgetOption"/>
+    </BuilderRow>
+    <BackgroundShapeOption/>
+    <BorderConfigurator label.translate="Border"/>
+    <ShadowOption/>
+</t>
+
+<t t-inherit="website.BuilderOptions" t-inherit-mode="extension">
+    <xpath expr="//t[@id='snippet_specific_options']" position="after">
+        <dynamic_snippet_card_option
+            t-attf-selector=".o_savable {{this.dynamicSnippetCardSelector}}"
+            title="Card"
+            editableOnly="false"/>
+    </xpath>
+</t>
+
+</templates>

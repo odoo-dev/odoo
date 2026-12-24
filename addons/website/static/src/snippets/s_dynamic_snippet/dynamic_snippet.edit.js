@@ -7,6 +7,17 @@ const DynamicSnippetEdit = (I) =>
             super.setup();
             this.withSample = true;
         }
+
+        getConfigurationSnapshot() {
+            const snapshot = super.getConfigurationSnapshot();
+            if (!snapshot) {
+                return snapshot;
+            }
+            // The card style is applied without rendering the cards again.
+            const { dataset, style } = JSON.parse(snapshot);
+            delete dataset.cardStyle;
+            return JSON.stringify({ dataset, style });
+        }
     };
 
 registry.category("public.interactions.edit").add("website.dynamic_snippet", {
