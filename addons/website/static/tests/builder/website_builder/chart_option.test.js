@@ -1,4 +1,11 @@
-import { describe, expect, test, advanceTime, manuallyDispatchProgrammaticEvent } from "@odoo/hoot";
+import {
+    advanceTime,
+    afterEach,
+    describe,
+    expect,
+    manuallyDispatchProgrammaticEvent,
+    test,
+} from "@odoo/hoot";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
@@ -7,6 +14,11 @@ import { contains } from "@web/../tests/web_test_helpers";
 import { animationFrame, press, queryFirst } from "@odoo/hoot-dom";
 
 defineWebsiteModels();
+
+// The chart registers it in the global library, with the page it belongs to
+afterEach(() => {
+    delete window.Chart?.Tooltip.positioners.custom;
+});
 
 const openChartSlidingPanel = async () => {
     await contains("[data-label='Chart Data'] button.o-hb-btn").click();
