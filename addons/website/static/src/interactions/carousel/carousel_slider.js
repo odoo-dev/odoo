@@ -143,18 +143,16 @@ export class CarouselSlider extends Interaction {
         // "updateContent()" is necessary to reset the min-height before the
         // following check.
         this.updateContent();
-        for (const itemEl of this.el.querySelectorAll(".carousel-item")) {
-            const isActive = itemEl.classList.contains("active");
-            itemEl.classList.add("active");
-            // We must use "offsetHeight" instead of "getBoundingClientRect()"
-            // otherwise it is not correct in the snippet dialog because of
-            // the "transform: scale" on "o_snippets_preview_row" elements.
-            const height = itemEl.offsetHeight;
-            if (height > this.maxHeight || this.maxHeight === undefined) {
-                this.maxHeight = height;
-            }
-            itemEl.classList.toggle("active", isActive);
-        }
+        // Show all the items before measuring them, so that the browser only
+        // computes the layout once.
+        const inactiveItemEls = this.el.querySelectorAll(".carousel-item:not(.active)");
+        inactiveItemEls.forEach((el) => el.classList.add("active"));
+        const itemEls = [...this.el.querySelectorAll(".carousel-item")];
+        // We must use "offsetHeight" instead of "getBoundingClientRect()"
+        // otherwise it is not correct in the snippet dialog because of
+        // the "transform: scale" on "o_snippets_preview_row" elements.
+        this.maxHeight = Math.max(0, ...itemEls.map((el) => el.offsetHeight));
+        inactiveItemEls.forEach((el) => el.classList.remove("active"));
     }
 
     /**
