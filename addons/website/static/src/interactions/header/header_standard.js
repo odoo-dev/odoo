@@ -29,6 +29,12 @@ export class HeaderStandard extends BaseHeader {
         const scrollEl = this.scrollingElement;
         const remainingScroll =
             scrollEl.scrollHeight - scrollEl.clientHeight - this.transitionPoint;
+        const headerHeight = this.getHeaderHeight();
+        // The header cannot shrink by more than its own height: only clone it
+        // on short pages, as this computes the layout of the whole page twice.
+        if (remainingScroll > headerHeight) {
+            return true;
+        }
         const clonedHeader = this.el.cloneNode(true);
         scrollEl.append(clonedHeader);
         clonedHeader.classList.add(
@@ -38,7 +44,7 @@ export class HeaderStandard extends BaseHeader {
         );
         const endHeaderHeight = clonedHeader.offsetHeight;
         clonedHeader.remove();
-        const requiredScroll = this.getHeaderHeight() - endHeaderHeight;
+        const requiredScroll = headerHeight - endHeaderHeight;
         return requiredScroll > 0 ? remainingScroll > requiredScroll : true;
     }
 
@@ -49,7 +55,7 @@ export class HeaderStandard extends BaseHeader {
 
         const isScrolled = scroll > this.transitionPoint;
         if (this.isScrolled !== isScrolled) {
-            this.transitionPossible = this.canTransition() || !isScrolled;
+            this.transitionPossible = !isScrolled || this.canTransition();
             if (this.transitionPossible) {
                 this.adaptToHeaderChangeLoop(1);
             }
