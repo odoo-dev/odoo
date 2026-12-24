@@ -105,6 +105,8 @@ export class StaticList extends DataPoint {
         // tracks of records we already opened in dialog and thus for which we already modified the
         // config to add the form view's fields in activeFields.
         this._extendedRecords = new Set();
+        // Last new record opened in a dialog, as long as it has not been added to the list.
+        this._draftRecord = undefined;
 
         this.count = this.resIds.length;
         this.handleField = Object.keys(this.activeFields).find(
@@ -357,6 +359,11 @@ export class StaticList extends DataPoint {
             } else {
                 // case 2: the record is a new record
                 // -> simply create one with the extended config
+                if (this._draftRecord) {
+                    // the previous dialog has been discarded
+                    delete this._cache[this._draftRecord._virtualId];
+                    this._draftRecord = undefined;
+                }
                 record = await this._createNewRecordDatapoint({
                     activeFields,
                     context: params.context,
@@ -365,6 +372,7 @@ export class StaticList extends DataPoint {
                 });
                 record._activeFieldsToRestore = { ...this.config.activeFields };
                 record._noUpdateParent = true;
+                this._draftRecord = record;
             }
             // mark the record as being extended, to go through case 1.1 next time
             this._extendedRecords.add(record.id);
@@ -526,6 +534,9 @@ export class StaticList extends DataPoint {
     }
 
     async _addRecord(record, { position, sort = true } = {}) {
+        if (record === this._draftRecord) {
+            this._draftRecord = undefined;
+        }
         const command = [x2ManyCommands.CREATE, record._virtualId];
         if (position === "top") {
             this.records.unshift(record);

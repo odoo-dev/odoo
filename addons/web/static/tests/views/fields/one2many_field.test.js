@@ -37,6 +37,7 @@ import { x2ManyCommands } from "@web/core/orm_plugin";
 import { registry } from "@web/core/registry";
 import { pick } from "@web/core/utils/objects";
 import { Record } from "@web/model/relational_model/record";
+import { StaticList } from "@web/model/relational_model/static_list";
 import { X2ManyField, x2ManyField } from "@web/views/fields/x2many/x2many_field";
 import { WebClient } from "@web/webclient/webclient";
 
@@ -2168,6 +2169,46 @@ test("discard new o2m record opened in dialog with extra x2many, then discard ma
     await contains(".o_form_button_cancel").click();
     expect("[name=foo] input").toHaveValue("yop");
     expect("article.o_kanban_record").toHaveCount(0);
+});
+
+test("records discarded from a form dialog are not kept by the list", async () => {
+    let list;
+    patchWithCleanup(StaticList.prototype, {
+        setup() {
+            super.setup(...arguments);
+            if (this.resModel === "turtle") {
+                list = this;
+            }
+        },
+    });
+    Partner._records[0].turtles = [];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: `
+            <form>
+                <field name="turtles">
+                    <list><field name="turtle_foo"/></list>
+                    <form><field name="turtle_foo"/></form>
+                </field>
+            </form>`,
+        resId: 1,
+    });
+
+    for (let i = 0; i < 3; i++) {
+        await contains(".o_field_x2many_list_row_add button").click();
+        await contains(".modal .o_form_button_cancel").click();
+        expect(".modal").toHaveCount(0);
+    }
+    expect(Object.keys(list._cache)).toHaveLength(1);
+
+    for (const value of ["first", "second"]) {
+        await contains(".o_field_x2many_list_row_add button").click();
+        await contains(".modal [name=turtle_foo] input").edit(value);
+        await contains(".modal .o_form_button_save").click();
+    }
+    expect(queryAllTexts(".o_data_row")).toEqual(["first", "second"]);
+    expect(Object.keys(list._cache)).toHaveLength(2);
 });
 
 test("discard a form dialog view and then reopen it with a domain based on a text field", async () => {
