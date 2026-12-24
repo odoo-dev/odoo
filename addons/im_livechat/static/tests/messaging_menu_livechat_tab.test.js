@@ -1,11 +1,12 @@
 import { waitForChannels } from "@bus/../tests/bus_test_helpers";
 
-import { defineLivechatModels } from "@im_livechat/../tests/livechat_test_helpers";
+import { defineLivechatModels, livechatModels } from "@im_livechat/../tests/livechat_test_helpers";
 
 import {
     assertMessagingMenuFilter,
     click,
     contains,
+    openDiscuss,
     openMessagingMenu,
     start,
     startServer,
@@ -13,9 +14,15 @@ import {
 } from "@mail/../tests/mail_test_helpers";
 
 import { describe, expect, test } from "@odoo/hoot";
-import { waitFor } from "@odoo/hoot-dom";
+import { hover, waitFor, waitForNone } from "@odoo/hoot-dom";
 
-import { Command, mockService, serverState } from "@web/../tests/web_test_helpers";
+import {
+    Command,
+    contains as webContains,
+    defineActions,
+    mockService,
+    serverState,
+} from "@web/../tests/web_test_helpers";
 
 describe.current.tags("desktop");
 defineLivechatModels();
@@ -68,6 +75,45 @@ test("live chat tab opens the live chat channels in a dialog", async () => {
     await openMessagingMenu(MENU_ACTIVE_IDS.LIVECHAT);
     await click("button[title='Join or leave live chat channels']:text('Channel')");
     await expect.waitForSteps(["im_livechat.im_livechat_channel_action new extra-large"]);
+});
+
+test("configure a live chat channel from the live chat channels dialog", async () => {
+    livechatModels.LivechatChannel._views = {
+        kanban: `
+            <kanban js_class="im_livechat.livechat_channel_kanban">
+                <field name="available_operator_ids"/>
+                <templates>
+                    <t t-name="menu"><a type="open" class="dropdown-item">Configure Channel</a></t>
+                    <t t-name="card"><field name="name"/></t>
+                </templates>
+            </kanban>
+        `,
+        form: `<form><field name="name"/></form>`,
+    };
+    const pyEnv = await startServer();
+    pyEnv["res.users"].write([serverState.userId], {
+        group_ids: pyEnv["res.groups"]
+            .search_read([["id", "=", serverState.groupLivechatId]])
+            .map(({ id }) => id),
+    });
+    pyEnv["im_livechat.channel"].create({ name: "Support" });
+    defineActions([
+        {
+            id: 1,
+            name: "Live Chat Channels",
+            res_model: "im_livechat.channel",
+            views: [[false, "kanban"]],
+            xml_id: "im_livechat.im_livechat_channel_action",
+        },
+    ]);
+    await start();
+    await openDiscuss("discuss.tab_livechat");
+    await webContains("button[title='Join or leave live chat channels']:count(1)").click();
+    await hover(await waitFor(".o_dialog .o_kanban_record:has(:text('Support')):count(1)"));
+    await webContains(".o_dialog .o_kanban_record .o_dropdown_kanban button:count(1)").click();
+    await webContains(".dropdown-item:text('Configure Channel'):count(1)").click();
+    await waitFor(".o_form_view .o_field_widget[name='name'] input:value('Support'):count(1)");
+    await waitForNone(".o_dialog");
 });
 
 test("live chat tab display live chat channels", async () => {

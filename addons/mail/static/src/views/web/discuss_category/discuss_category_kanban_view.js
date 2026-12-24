@@ -1,9 +1,12 @@
+import { ChannelKanbanController } from "@mail/views/web/kanban/channel_kanban_controller";
+
 import { registry } from "@web/core/registry";
 import { KanbanRenderer } from "@web/views/kanban/kanban_renderer";
 import { kanbanView } from "@web/views/kanban/kanban_view";
 
 export const discussCategoryKanbanView = {
     ...kanbanView,
+    Controller: ChannelKanbanController,
     Renderer: class DiscussCategoryKanbanRenderer extends KanbanRenderer {
         static template = "mail.DiscussCategoryKanbanRenderer";
 

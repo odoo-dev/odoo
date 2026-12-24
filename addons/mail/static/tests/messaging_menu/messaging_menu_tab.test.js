@@ -7,6 +7,7 @@ import {
     defineMailModels,
     insertText,
     listenStoreFetch,
+    mailModels,
     openDiscuss,
     openMessagingMenu,
     start,
@@ -38,6 +39,7 @@ import { animationFrame, mockDate } from "@odoo/hoot-mock";
 import {
     Command,
     contains,
+    defineActions,
     getService,
     mockService,
     serverState,
@@ -299,6 +301,40 @@ test("channel tab opens the channels in a dialog", async () => {
     await openMessagingMenu(MENU_ACTIVE_IDS.CHANNEL);
     await contains("button[title='New channel']:text(Channel):count(1)").click();
     await expect.waitForSteps(["mail.discuss_channel_action new extra-large"]);
+});
+
+test("advanced settings of a channel opened from the channels dialog", async () => {
+    mailModels.DiscussChannel._views = {
+        kanban: `
+            <kanban default_group_by="discuss_category_id" js_class="discuss_category_kanban">
+                <templates>
+                    <t t-name="menu"><a type="open" class="dropdown-item">Advanced Settings</a></t>
+                    <t t-name="card"><field name="name"/></t>
+                </templates>
+            </kanban>
+        `,
+        form: `<form><field name="name"/></form>`,
+    };
+    const pyEnv = await startServer();
+    const categoryId = pyEnv["discuss.category"].create({ name: "Favorites" });
+    pyEnv["discuss.channel"].create({ discuss_category_id: categoryId, name: "General" });
+    defineActions([
+        {
+            id: 1,
+            name: "Channels",
+            res_model: "discuss.channel",
+            views: [[false, "kanban"]],
+            xml_id: "mail.discuss_channel_action",
+        },
+    ]);
+    await start();
+    await openDiscuss("discuss.tab_channel");
+    await contains("button[title='New channel']:count(1)").click();
+    await hover(await waitFor(".o_dialog .o_kanban_record:has(:text('General')):count(1)"));
+    await contains(".o_dialog .o_kanban_record .o_dropdown_kanban button:count(1)").click();
+    await contains(".dropdown-item:text('Advanced Settings'):count(1)").click();
+    await waitFor(".o_form_view .o_field_widget[name='name'] input:value('General'):count(1)");
+    await waitForNone(".o_dialog");
 });
 
 test("join most popular channel from empty channel tab", async () => {
