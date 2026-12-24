@@ -19,7 +19,7 @@ registry.category("web_tour.tours").add('website_sale_stock.message_after_close_
         },
         {
             content: "Check that the stock quantity is displayed and correct after adding to cart",
-            trigger: '#threshold_message:contains("29")',
+            trigger: '#product_stock_availability:only-child #threshold_message:contains("29")',
         },
     ]
 });
@@ -34,7 +34,7 @@ registry.category("web_tour.tours").add('website_sale_stock.message_after_close_
         ...wsTourUtils.addToCartFromProductPage(),
         {
             content: "Check that the stock quantity is displayed and correct after adding to cart",
-            trigger: '#threshold_message:contains("29")',
+            trigger: '#product_stock_availability:only-child #threshold_message:contains("29")',
         },
     ]
 });
