@@ -90,6 +90,27 @@ class TestSelfOrderReceiptLang(SelfOrderCommonTest):
                 if unexpected:
                     self.assertNotIn(unexpected, html)
 
+    def test_change_receipt_fits_the_printer_dpi(self):
+        order, receipt_printer, _label_printer = self._setup_change_receipt_order()
+        rendered = []
+
+        def fake_run_image_engine(report, engine_name, bodies, width, height, image_format='jpg'):
+            rendered.append((width, str(bodies[0])))
+            return [b'image' for _body in bodies]
+
+        for printer_dpi, expected_width in (('203', 576), ('180', 512)):
+            with self.subTest(printer_dpi=printer_dpi):
+                rendered.clear()
+                receipt_printer.printer_dpi = printer_dpi
+                with patch.object(self.env.registry['ir.actions.report'], '_run_image_engine', fake_run_image_engine):
+                    self.make_request_to_controller(
+                        f'{CHANGE_RECEIPT_ROUTE}/{order.id}',
+                        {'access_token': self.pos_config.access_token, 'order_access_token': order.access_token},
+                    )
+                [(width, html)] = rendered
+                self.assertEqual(width, expected_width)
+                self.assertIn(f'#pos-receipt {{ width: {expected_width}px !important; font-size: 22px', html)
+
     def test_change_receipt_skips_printers_of_other_categories(self):
         order, receipt_printer, _label_printer = self._setup_change_receipt_order()
         receipt_printer.product_categories_ids = self.env['pos.category'].create({'name': 'Unmatched'})

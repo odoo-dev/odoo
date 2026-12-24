@@ -3,6 +3,7 @@ import { registerTemplate } from "@web/core/templates";
 import { getFilledOrder, setupPosEnv } from "../utils";
 import { definePosModels } from "../data/generate_model_definitions";
 import { patchWithCleanup } from "@web/../tests/web_test_helpers";
+import { patch } from "@web/core/utils/patch";
 
 definePosModels();
 
@@ -144,4 +145,30 @@ test("generateIframe decodes the receipt images synchronously", async () => {
     });
     const [img] = iframe.contentDocument.images;
     expect(img.decoding).toBe("sync");
+});
+
+test("Receipt style: the iframe takes the width and font size of the printer", async () => {
+    const store = await setupPosEnv();
+    const printer = store.models["pos.printer"].get(3);
+    const getAppliedStyle = async (values) => {
+        const instance = await store.ticketPrinter.createPrinterInstance({
+            printer_type: "epson_epos",
+            printer_ip: "0.0.0.0",
+            ...values,
+        });
+        patch(printer, { _instance: instance });
+        const iframe = document.createElement("iframe");
+        getFixture().appendChild(iframe);
+        iframe.contentDocument.documentElement.id = "pos-receipt";
+        await store.ticketPrinter.setIframeSizeFromPrinter(iframe, printer);
+        return iframe.contentDocument.getElementById("printer-receipt-style").textContent;
+    };
+
+    expect(await getAppliedStyle({ receipt_width: 200, receipt_font_size: 12 })).toInclude(
+        "#pos-receipt { width: 200px !important; font-size: 12px !important; }"
+    );
+    // A printer without style falls back on 80mm paper at 203 dpi
+    expect(await getAppliedStyle({})).toInclude(
+        "#pos-receipt { width: 576px !important; font-size: 22px !important; }"
+    );
 });

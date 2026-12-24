@@ -26,15 +26,19 @@ def format_epson_certified_domain(serial_number):
     return f"{base32_text.lower()}.{epson_domain}"
 
 
-EPSON_MODELS = [
-    ('tm_u22_76', 'TM-U220 series (76mm)'),
-    ('tm_u22_70', 'TM-U220 series (70mm)'),
-    ('tm_u22_58', 'TM-U220 series (58mm)'),
-    ('tm_u33_76', 'TM-U330 series (76mm)'),
-    ('tm_u33_70', 'TM-U330 series (70mm)'),
-    ('tm_p60_60', 'TM-P60 series (60mm)'),
-    ('tm_l100_40', 'TM-L100 series (40mm)'),
-]
+DEFAULT_PAPER_SIZE = '80'
+DEFAULT_PRINTER_DPI = '203'
+# Printable width in dots. It can't be computed from the paper size and the DPI,
+# as the margins differ from one kind of printer to another.
+RECEIPT_WIDTHS = {
+    '40': {'203': 280, '180': 248, '160': 216, '80': 104},
+    '58': {'203': 384, '180': 360, '160': 296, '80': 144},
+    '60': {'203': 432, '180': 376, '160': 336, '80': 168},
+    '70': {'203': 480, '180': 424, '160': 376, '80': 176},
+    '76': {'203': 504, '180': 448, '160': 400, '80': 200},
+    '80': {'203': 576, '180': 512, '160': 448, '80': 224},
+    '112': {'203': 832, '180': 736, '160': 648, '80': 320},
+}
 
 
 class PosPrinter(models.Model):
@@ -73,25 +77,37 @@ class PosPrinter(models.Model):
     use_lna = fields.Boolean(string="Use Local Network Access")
     use_cashdrawer = fields.Boolean(string='Link Cashdrawer', help="Automatically open the cashdrawer.")
     paper_size = fields.Selection(string="Paper Size", selection=[
-        ('80', 'Standard 80mm'),
-        ('58', 'Standard 58mm'),
-        ('label', 'Zebra (>=2.75in)'),
-        *EPSON_MODELS,
-    ], required=True, default='80')
-    paper_size_keys = fields.Char(compute='_compute_paper_size_keys')
+        ('40', '40mm'),
+        ('58', '58mm'),
+        ('60', '60mm'),
+        ('70', '70mm'),
+        ('label', '70mm - label'),
+        ('76', '76mm'),
+        ('80', '80mm'),
+        ('112', '112mm'),
+    ], required=True, default=DEFAULT_PAPER_SIZE)
+    printer_dpi = fields.Selection(string="Printer DPI", selection=[
+        ('80', '80 dpi'),
+        ('160', '160 dpi'),
+        ('180', '180 dpi'),
+        ('203', '203 dpi'),
+    ], required=True, default=DEFAULT_PRINTER_DPI)
+    receipt_width = fields.Integer(compute='_compute_receipt_style')
+    receipt_font_size = fields.Integer(compute='_compute_receipt_style')
     timeout = fields.Integer(string="Connection Timeout (ms)", default=15000, help="Time in milliseconds before considering that the printer is not responding.")
     is_split_per_product = fields.Boolean(string='Split per product', help="Print one ticket for each product instead of one ticket grouping all products of the order.")
 
-    @api.depends('printer_type')
-    def _compute_paper_size_keys(self):
-        for record in self:
-            standard_size = ['58', '80', 'label']
-
-            if record.printer_type == 'epson_epos':
-                epson_models = [key for key, _ in EPSON_MODELS]
-                standard_size.extend(epson_models)
-
-            record.paper_size_keys = ",".join(standard_size)
+    @api.depends('paper_size', 'printer_dpi')
+    def _compute_receipt_style(self):
+        for printer in self:
+            widths = RECEIPT_WIDTHS.get(printer.paper_size, RECEIPT_WIDTHS[DEFAULT_PAPER_SIZE])
+            printer.receipt_width = widths.get(printer.printer_dpi, widths[DEFAULT_PRINTER_DPI])
+            if printer.printer_dpi == '80':
+                printer.receipt_font_size = 12
+            elif printer.paper_size == '40':
+                printer.receipt_font_size = 14
+            else:
+                printer.receipt_font_size = 22
 
     @api.depends('receipt_pos_config_ids', 'preparation_pos_config_ids')
     def _compute_pos_config_ids(self):
@@ -141,7 +157,7 @@ class PosPrinter(models.Model):
 
     @api.model
     def _load_pos_data_fields(self, config):
-        return ['id', 'name', 'product_categories_ids', 'printer_type', 'use_type', 'use_lna', 'printer_ip', 'paper_size', 'use_cashdrawer', 'timeout', 'is_split_per_product']
+        return ['id', 'name', 'product_categories_ids', 'printer_type', 'use_type', 'use_lna', 'printer_ip', 'paper_size', 'receipt_width', 'receipt_font_size', 'use_cashdrawer', 'timeout', 'is_split_per_product']
 
     @api.constrains('printer_ip')
     def _constrains_printer_ip(self):
@@ -154,9 +170,3 @@ class PosPrinter(models.Model):
         for rec in self:
             if rec.printer_ip:
                 rec.printer_ip = format_epson_certified_domain(rec.printer_ip)
-
-    @api.onchange('printer_type')
-    def _onchange_printer_type(self):
-        for rec in self:
-            if rec.paper_size not in rec.paper_size_keys.split(","):
-                rec.paper_size = '80'
