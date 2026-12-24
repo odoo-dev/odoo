@@ -311,10 +311,9 @@ class AccountAnalyticPlan(models.Model):
 
     def _sync_all_plan_column(self):
         model_names = self.env.registry.descendants(['analytic.plan.fields.mixin'], '_inherit') - {'analytic.plan.fields.mixin'}
-        for model in model_names:
-            self._sync_plan_column(model)
+        self._sync_plan_column(*model_names)
 
-    def _sync_plan_column(self, model):
+    def _sync_plan_column(self, *models):
         # Create/delete a new field/column on related models for this plan (and its sub plans), and keep the name
         # in sync.
         # Every write/create/unlink on ir.model.fields reloads the registry, so everything is done in batch: the
@@ -341,61 +340,59 @@ class AccountAnalyticPlan(models.Model):
 
         IrModelFields = self.env['ir.model.fields'].sudo()
         existing = IrModelFields.search([
-            ('model', '=', model),
+            ('model', 'in', models),
             ('name', 'in', list(stored_vals.keys() | related_vals.keys() | to_remove)),
-        ]).grouped('name')
+        ]).grouped(lambda field: (field.model, field.name))
 
         # Remove the stored fields of the plans that got a parent and the related fields of the plans that lost it
-        to_unlink = IrModelFields.browse(existing[fname].id for fname in to_remove if fname in existing)
+        to_unlink = IrModelFields.browse(field.id for (_model, fname), field in existing.items() if fname in to_remove)
         to_unlink.with_context(force_delete=True).unlink()
 
         to_create = []
         to_write = {}  # {description: fields}
-        model_id = self.env['ir.model']._get_id(model)
 
-        def field_vals(fname, description):
+        def field_vals(model, fname, description):
             return {
                 'name': fname,
                 'field_description': description,
                 'state': 'manual',
                 'model': model,
-                'model_id': model_id,
+                'model_id': self.env['ir.model']._get_id(model),
                 'ttype': 'many2one',
             }
 
-        for column, description in stored_vals.items():
-            if column in existing:
-                to_write.setdefault(description, []).append(existing[column])
-            else:
-                to_create.append({
-                    **field_vals(column, description),
-                    'relation': 'account.analytic.account',
-                    'copied': True,
-                    'on_delete': 'restrict',
-                })
-        for fname, (root, depth) in related_vals.items():
-            description = f"{root.name} ({depth})"
-            if fname in existing:
-                to_write.setdefault(description, []).append(existing[fname])
-            else:
-                to_create.append({
-                    **field_vals(fname, description),
-                    'relation': 'account.analytic.plan',
-                    'related': root._strict_column_name() + '.plan_id' + '.parent_id' * (depth - 1),
-                    'store': False,
-                    'readonly': True,
-                })
+        for model in models:
+            for column, description in stored_vals.items():
+                if field := existing.get((model, column)):
+                    to_write.setdefault(description, []).append(field)
+                else:
+                    to_create.append({
+                        **field_vals(model, column, description),
+                        'relation': 'account.analytic.account',
+                        'copied': True,
+                        'on_delete': 'restrict',
+                    })
+            for fname, (root, depth) in related_vals.items():
+                description = f"{root.name} ({depth})"
+                if field := existing.get((model, fname)):
+                    to_write.setdefault(description, []).append(field)
+                else:
+                    to_create.append({
+                        **field_vals(model, fname, description),
+                        'relation': 'account.analytic.plan',
+                        'related': root._strict_column_name() + '.plan_id' + '.parent_id' * (depth - 1),
+                        'store': False,
+                        'readonly': True,
+                    })
 
         if to_create:
             created = IrModelFields.with_context(update_custom_fields=True).create(to_create)
-            Model = self.env[model]
-            if Model._auto:
-                tablename = Model._table
-                stored = created.filtered('store')
-                for column in stored.mapped('name'):
-                    indexname = make_index_name(tablename, column)
-                    create_index(self.env.cr, indexname, tablename, [column], 'btree', f'{column} IS NOT NULL')
-                stored.index = True
+            stored = created.filtered(lambda field: field.store and self.env[field.model]._auto)
+            for field in stored:
+                tablename = self.env[field.model]._table
+                indexname = make_index_name(tablename, field.name)
+                create_index(self.env.cr, indexname, tablename, [field.name], 'btree', f'{field.name} IS NOT NULL')
+            stored.index = True
         for description, fields_list in to_write.items():
             IrModelFields.browse(
                 f.id for f in fields_list if f.field_description != description
