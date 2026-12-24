@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <record id="payment_method_online_payment" model="account.payment.method">
+            <field name="name">Online Payment</field>
+            <field name="code">online_pay</field>
+            <field name="payment_type">outbound</field>
+        </record>
+
+    </data>
+</odoo>

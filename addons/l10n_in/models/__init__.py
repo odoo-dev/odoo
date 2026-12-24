@@ -4,6 +4,7 @@ from . import account_invoice
 from . import account_journal
 from . import account_move_line
 from . import account_payment
+from . import account_payment_method
 from . import account_tax
 from . import account_withholding_line
 from . import company

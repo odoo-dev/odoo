@@ -34,6 +34,7 @@ Odoo provides the Indian chart of accounts in two formats:
         'data/res_country_state_data.xml',
         'data/res_country_group.xml',
         'data/uom_data.xml',
+        'data/online_payment_method.xml',
         'data/res_partner_industry.xml',
         'data/account_tax_report_tcs_data.xml',
         'data/account_tax_report_tds_data.xml',
