@@ -3329,6 +3329,47 @@ test("remote audio monitors are closed when replaced or when the remote leaves",
     await waitUntil(() => currentMonitor.state === "closed" && lateMonitor.state === "closed");
 });
 
+test("microphone monitor stops when the call ends during its setup", async () => {
+    const pyEnv = await startServer();
+    const channelId = pyEnv["discuss.channel"].create({ name: "General" });
+    await start();
+    await openDiscuss(channelId);
+    await click("[title='Start Call']");
+    await contains(".o-discuss-CallParticipantCard[aria-label='Mitchell Admin']");
+    const rtc = getService("discuss.rtc");
+    await waitUntil(() => rtc.micAudioTrack);
+    rtc.linkVoiceActivationDebounce.cancel();
+    const audioContexts = [];
+    const clones = [];
+    const audioReady = Promise.withResolvers();
+    patchWithCleanup(window, {
+        AudioContext: class extends window.AudioContext {
+            constructor() {
+                super(...arguments);
+                audioContexts.push(this);
+            }
+            async resume() {
+                await audioReady.promise;
+                return super.resume();
+            }
+        },
+    });
+    patchWithCleanup(rtc.micAudioTrack, {
+        clone() {
+            clones.push(super.clone());
+            return clones.at(-1);
+        },
+    });
+    const replacedLink = rtc.linkVoiceActivation();
+    const lateLink = rtc.linkVoiceActivation();
+    await click("[title='Disconnect']");
+    await contains(".o-discuss-Call", { count: 0 });
+    audioReady.resolve();
+    await Promise.all([replacedLink, lateLink]);
+    await waitUntil(() => audioContexts.every((context) => context.state === "closed"));
+    expect(clones.map((track) => track.readyState)).toEqual(["ended", "ended"]);
+});
+
 test("camera turns on without blur when the blur model fails", async () => {
     patchWithCleanup(navigator.mediaDevices, {
         getUserMedia(constraints) {
