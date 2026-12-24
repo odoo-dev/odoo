@@ -14,7 +14,7 @@ from odoo.addons.mail.tools.jwt import InvalidVapidError
 from odoo.addons.mail.tools.web_push import ENCRYPTION_BLOCK_OVERHEAD, ENCRYPTION_HEADER_SIZE
 from odoo.addons.sms.tests.common import SMSCommon
 from odoo.addons.test_mail.data.test_mail_data import MAIL_TEMPLATE
-from odoo.tests import tagged
+from odoo.tests import tagged, users
 from markupsafe import Markup
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -535,6 +535,25 @@ class TestWebPushNotification(SMSCommon):
                 partner_id=self.user_email.partner_id.id,
                 vapid_public_key=self.vapid_public_key,
             )
+
+    @users("employee")
+    def test_push_notification_register_renewed_subscription(self):
+        """A renewed subscription moves the device to the new endpoint, also when the old endpoint is given again."""
+        device = self.env["mail.push.device"].sudo().search([("partner_id", "=", self.env.user.partner_id.id)])
+        renewed_subscription = {
+            "endpoint": "https://test.odoo.com/webpush/user1-renewed",
+            "keys": {"p256dh": "renewed-p256dh", "auth": "renewed-auth"},
+            "previousEndpoint": "https://test.odoo.com/webpush/user1",
+            "vapid_public_key": self.vapid_public_key,
+        }
+        self.env["mail.push.device"].register_devices(**renewed_subscription)
+        self.assertEqual(device.endpoint, renewed_subscription["endpoint"])
+        self.assertEqual(device.keys, json.dumps(renewed_subscription["keys"]))
+        self.env["mail.push.device"].register_devices(**renewed_subscription)
+        self.assertEqual(
+            self.env["mail.push.device"].sudo().search([("partner_id", "=", self.env.user.partner_id.id)]),
+            device,
+        )
 
     @patch.object(
         odoo.addons.mail.models.mail_thread.Session, 'post', return_value=SimpleNamespace(status_code=201, text='Ok')

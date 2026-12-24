@@ -43,6 +43,11 @@ class MailPushDevice(models.Model):
 
     @api.model
     def register_devices(self, **kw):
+        """Register the push subscription of the current user's browser.
+
+        A renewed subscription also gives its old endpoint as ``previousEndpoint``, and the device of the old endpoint
+        moves to the new one. Later calls may still give that old endpoint, so the new endpoint is searched first.
+        """
         sw_vapid_public_key = kw.get('vapid_public_key')
         valid_sub = self._verify_vapid_public_key(sw_vapid_public_key)
         if not valid_sub:
@@ -51,10 +56,12 @@ class MailPushDevice(models.Model):
         browser_keys = kw.get('keys')
         if not endpoint or not browser_keys:
             return
-        search_endpoint = kw.get('previousEndpoint', endpoint)
-        mail_push_device = self.sudo().search([('endpoint', '=', search_endpoint)])
+        # sudo: mail.push.device - only the browser holding a subscription knows its endpoints
+        mail_push_device = self.sudo().search([("endpoint", "=", endpoint)])
+        if not mail_push_device and kw.get("previousEndpoint"):
+            mail_push_device = self.sudo().search([("endpoint", "=", kw["previousEndpoint"])])
         if mail_push_device:
-            if mail_push_device.partner_id != self.env.user.partner_id:
+            if mail_push_device.endpoint != endpoint or mail_push_device.partner_id != self.env.user.partner_id:
                 mail_push_device.write({
                     'endpoint': endpoint,
                     'expiration_time': kw.get('expirationTime'),
