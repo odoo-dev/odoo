@@ -15,11 +15,8 @@ export class Store extends Record {
         this._.ERRORS.push(err);
     }
 
-    /**
-     * @param {Object} [dataByModelName={}]
-     * @param {Object} [options={}]
-     */
-    insert(dataByModelName = {}, options = {}) {
+    /** @param {Object} [dataByModelName={}] */
+    insert(dataByModelName = {}) {
         const store = this;
         this._.MAKE_UPDATE(function storeInsert() {
             const recordsDataToDelete = [];
@@ -37,7 +34,7 @@ export class Store extends Record {
                         insertData.push(vals);
                     }
                 }
-                store[modelName].insert(insertData, options);
+                store[modelName].insert(insertData);
             }
             // Delete after all inserts to make sure a relation potentially registered before the
             // delete doesn't re-add the deleted record by mistake.

@@ -222,7 +222,7 @@ export class Record {
         });
     }
     /** @returns {Record|Record[]} */
-    static insert(data, options = {}) {
+    static insert(data) {
         const Model = this;
         return Model.store._.MAKE_UPDATE(function RecordInsert() {
             const isMulti = Array.isArray(data);
@@ -230,7 +230,7 @@ export class Record {
                 data = [data];
             }
             const res = data.map(function RecordInsertMap(d) {
-                return Model._insert(d, options);
+                return Model._insert(d);
             });
             if (!isMulti) {
                 return res[0];

@@ -44,8 +44,6 @@ async function saveUnreadCounter(counter, retry = true) {
 const StorePatch = {
     setup() {
         super.setup(...arguments);
-        /** @type {BroadcastChannel|null} synchronizes activity data between tabs */
-        this.activityBroadcastChannel = null;
         this.activityCounter = 0;
         this.activity_counter_bus_id = 0;
         this.activities_to_assign_count = undefined;
@@ -69,18 +67,6 @@ const StorePatch = {
         if (this.self_user?.share === false) {
             this.fetchStoreData("failures");
             this.fetchStoreData("systray_get_activities");
-        }
-    },
-    onStarted() {
-        super.onStarted(...arguments);
-        try {
-            // useful for synchronizing activity data between multiple tabs
-            this.activityBroadcastChannel = new window.BroadcastChannel("mail.activity.channel");
-            this.activityBroadcastChannel.onmessage =
-                this._onActivityBroadcastChannelMessage.bind(this);
-        } catch {
-            // BroadcastChannel API is not supported (e.g. Safari < 15.4), so disabling it.
-            this.activityBroadcastChannel = null;
         }
     },
     get activityGroups() {
@@ -141,22 +127,6 @@ const StorePatch = {
             const counter = this.messagingMenu.globalCounter;
             saveUnreadCounter(counter);
             Promise.resolve(navigator.setAppBadge?.(counter)).catch(() => {}); // FIXME: Illegal invocation error in HOOT
-        }
-    },
-    /**
-     * @param {object} param0
-     * @param {{ type: "INSERT"|"DELETE", payload: Partial<import("models").Activity> }} param0.data
-     */
-    _onActivityBroadcastChannelMessage({ data }) {
-        switch (data.type) {
-            case "INSERT":
-                this.insert(data.payload, { broadcast: false });
-                break;
-            case "DELETE": {
-                const activity = this["mail.activity"].insert(data.payload, { broadcast: false });
-                activity.remove({ broadcast: false });
-                break;
-            }
         }
     },
     async removeAllBookmarks() {

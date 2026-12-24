@@ -1,27 +1,7 @@
 import { fields, Record } from "@mail/model/export";
-import { assignDefined } from "@mail/utils/common/misc";
 
 export class Activity extends Record {
     static _name = "mail.activity";
-    /**
-     * @param {Object} data
-     * @param {Object} [param1]
-     * @param {boolean} param1.broadcast
-     * @returns {import("models").Activity}
-     */
-    static _insert(data, { broadcast = true } = {}) {
-        /** @type {import("models").Activity} */
-        const activity = this.preinsert(data);
-        assignDefined(activity, data);
-        if (broadcast) {
-            this.store.activityBroadcastChannel?.postMessage({
-                type: "INSERT",
-                payload: activity.serialize(),
-            });
-        }
-        return activity;
-    }
-
     /** @type {number} */
     id;
     /** @type {boolean} */
@@ -73,10 +53,6 @@ export class Activity extends Record {
             model: this.res_model,
             id: this.res_id,
         });
-    }
-
-    serialize() {
-        return JSON.parse(JSON.stringify(this.toData(["user_id", "role_id"])));
     }
 }
 

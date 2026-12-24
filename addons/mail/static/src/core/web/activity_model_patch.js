@@ -59,16 +59,7 @@ patch(Activity.prototype, {
             feedback: this.feedback,
         });
     },
-    remove({ broadcast = true } = {}) {
-        if (!this.exists()) {
-            return;
-        }
+    remove() {
         this.delete();
-        if (broadcast) {
-            this.store.activityBroadcastChannel?.postMessage({
-                type: "DELETE",
-                payload: { id: this.id },
-            });
-        }
     },
 });
