@@ -86,6 +86,12 @@ class TestWebsiteBlogUi(odoo.tests.HttpCase, TestWebsiteBlogCommon):
             meta = self.blog_post.get_website_meta()
             self.assertEqual(meta['opengraph_meta']['og:image'], 'http://example.com/3.jpg')
             self.assertEqual(meta['twitter_meta']['twitter:image'], 'http://example.com/3.jpg')
+            # A cover added by its URL before 17.0 is still on its own domain, an imported one can be a data URI
+            for image in ('https://other.example.com/4.jpg', 'data:image/png;base64,iVBORw0KGgo='):
+                self.blog_post.cover_properties = '{"background-image": "url(%s)"}' % image
+                meta = self.blog_post.get_website_meta()
+                self.assertEqual(meta['opengraph_meta']['og:image'], image)
+                self.assertEqual(meta['twitter_meta']['twitter:image'], image)
 
     def test_avatar_comment(self):
         mail_message = self.env['mail.message'].create({

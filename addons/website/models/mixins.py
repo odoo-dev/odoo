@@ -94,8 +94,11 @@ class WebsiteSeoMetadata(models.AbstractModel):
         og_image = self.website_meta_og_img and urllib.parse.urlunsplit(
             ["", "", *urllib.parse.urlsplit(self.website_meta_og_img)[2:]]
         )
-        opengraph_meta['og:image'] = url_join(root_url, self.env['ir.http']._url_for(og_image or opengraph_meta['og:image']))
-        twitter_meta['twitter:image'] = url_join(root_url, self.env['ir.http']._url_for(og_image or twitter_meta['twitter:image']))
+        for meta, key in ((opengraph_meta, 'og:image'), (twitter_meta, 'twitter:image')):
+            image_url = self.env['ir.http']._url_for(og_image or meta[key])
+            # The cover of a record can be on another domain, or be a data URI: url_join would raise
+            is_absolute = any(urllib.parse.urlsplit(image_url)[:2])
+            meta[key] = image_url if is_absolute else url_join(root_url, image_url)
         return {
             'opengraph_meta': opengraph_meta,
             'twitter_meta': twitter_meta,
