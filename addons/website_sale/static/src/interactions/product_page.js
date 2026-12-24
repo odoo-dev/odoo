@@ -375,6 +375,10 @@ export class ProductPage extends Interaction {
         // ready).
         if (images && !isEditorEnabled && newImages) {
             this.services["public.interactions"].stopInteractions(images);
+            // Bootstrap keeps the replaced carousel in memory until it is disposed.
+            this.bootstrap.disposeBootstrapInstance(
+                this.bootstrap.getInstance(window.Carousel, images)
+            );
             images.insertAdjacentHTML('beforebegin', markup(newImages));
             images.remove();
 
