@@ -11,6 +11,7 @@ import {
     watchKeys,
     watchListeners,
 } from "@odoo/hoot";
+import { globalTemplates } from "@odoo/owl";
 import { collectGarbageAndReport } from "@web/../lib/hoot/core/gc";
 
 import { disposeBootstrapInstances } from "./bootstrap.hoot";
@@ -446,6 +447,8 @@ class ModuleSetLoader extends loader.constructor {
         this.cleanups.push(
             watchKeys(window.odoo),
             watchKeys(window, ALLOWED_GLOBAL_KEYS),
+            // Each module set registers its own inline templates (xml`...`)
+            watchKeys(globalTemplates),
             watchListeners(window),
             watchAddedNodes(window)
         );
@@ -700,6 +703,9 @@ export async function runTests(options) {
 
         lastSuiteName = suite.fullName;
         lastNumberTests = suite.reporting.tests;
+
+        // A test file is only run once: do not keep its code until the last one
+        loader.factories.delete(moduleName + fileSuffix);
 
         if (!running) {
             break;

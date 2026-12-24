@@ -1,6 +1,7 @@
 // ! WARNING: this module cannot depend on modules not ending with ".hoot" (except libs) !
 
 import { after } from "@odoo/hoot";
+import { patchFullCalendar } from "./full_calendar.hoot";
 
 const { loader } = odoo;
 
@@ -66,7 +67,7 @@ export function mockAssetsFactory(name) {
         }
         const assetsModule = startWithMockModules(name, { "@web/session": { session: {} } });
         const { assets } = assetsModule;
-        const { getBundle } = assets;
+        const { getBundle, loadBundle } = assets;
         assets.getBundle = function mockGetBundle(bundleName) {
             const { globalCache } = assets;
             const isCached = globalCache.has(bundleName);
@@ -78,6 +79,11 @@ export function mockAssetsFactory(name) {
                     }
                 });
             }
+            return promise;
+        };
+        assets.loadBundle = function mockLoadBundle() {
+            const promise = loadBundle.apply(assets, arguments);
+            promise.then(patchFullCalendar, () => {});
             return promise;
         };
         return assetsModule;

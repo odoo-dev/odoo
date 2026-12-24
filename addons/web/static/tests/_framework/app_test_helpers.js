@@ -232,9 +232,12 @@ export async function makeTestApp(options) {
         translatableAttributes: ["data-tooltip"],
         translateFn: appTranslateFn,
     });
+    // Fallback when a service crashes: the app would never be destroyed
+    after(() => destroyApp(app));
     await app.pluginManager.ready;
 
     currentApp = app;
+    // Hooks are called in reversed order: destroy the app before those of its services
     after(() => destroyApp(app));
 
     return app;
