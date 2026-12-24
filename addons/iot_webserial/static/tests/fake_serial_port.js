@@ -1,4 +1,4 @@
-import { expect, microTick } from "@odoo/hoot";
+import { after, expect, microTick } from "@odoo/hoot";
 
 export class FakeSerialPort {
     constructor() {
@@ -6,6 +6,8 @@ export class FakeSerialPort {
         this.options = null;
         this.dataPending = Promise.withResolvers();
         this.readable = new ReadableStream({
+            // A read still pending would be kept, with everything it references
+            start: (controller) => after(() => controller.close()),
             pull: async (controller) => {
                 // eslint-disable-next-line no-constant-condition
                 while (true) {
