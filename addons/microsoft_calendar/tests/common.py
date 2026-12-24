@@ -68,6 +68,7 @@ class TestCommon(HttpCase):
         # Add token validity with one hour of time window for properly checking the sync status.
         for user in [self.organizer_user, self.attendee_user]:
             user.microsoft_calendar_token_validity = fields.Datetime.now() + timedelta(hours=1)
+            user.microsoft_calendar_rtoken = f"RTOKEN_FOR_USER_{user.id}"
 
         # -----------------------------------------------------------------------------------------
         # To create Odoo events
@@ -553,6 +554,9 @@ class TestCommon(HttpCase):
         """
         manually calls postcommit hooks defined with the decorator @after_commit
         """
+
+        # the hooks read the database with their own cursor, after a commit that flushed everything
+        self.env.flush_all()
 
         # need to manually handle post-commit hooks calls as `self.env.cr.postcommit.run()` clean
         # the queue at the end of the first post-commit hook call ...

@@ -51,7 +51,9 @@ def after_commit(func):
 
 @contextmanager
 def microsoft_calendar_token(user):
-    yield user._get_microsoft_calendar_token()
+    # Never call Outlook with the account of a user who stopped their synchronization.
+    stopped = user.sudo().microsoft_synchronization_stopped
+    yield None if stopped else user._get_microsoft_calendar_token()
 
 class MicrosoftSync(models.AbstractModel):
     _name = 'microsoft.calendar.sync'
@@ -412,7 +414,7 @@ class MicrosoftSync(models.AbstractModel):
         microsoft_service = self._get_microsoft_service()
         sender_user = self._get_event_user_m(user_id)
         with microsoft_calendar_token(sender_user.sudo()) as token:
-            if token and not sender_user.microsoft_synchronization_stopped:
+            if token:
                 microsoft_service.delete(event_id, token=token, timeout=timeout)
 
     @after_commit

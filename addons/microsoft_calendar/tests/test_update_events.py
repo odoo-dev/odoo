@@ -1579,7 +1579,7 @@ class TestUpdateEvents(TestCommon):
     def test_update_synced_event_with_sync_config_paused(self, mock_patch):
         """
         Updates an event with the synchronization paused, the event must have its field 'need_sync_m' as True
-        for later synchronizing it with Outlook Calendar.
+        for later synchronizing it with Outlook Calendar. No request is sent if its users stop their synchronization.
         """
         # Set user synchronization configuration as active and pause it.
         self.organizer_user.microsoft_synchronization_stopped = False
@@ -1595,6 +1595,23 @@ class TestUpdateEvents(TestCommon):
         self.assertEqual(self.organizer_user._get_microsoft_sync_status(), "sync_paused")
         self.assertTrue(self.simple_event.need_sync_m, "Sync variable must be true for updating event when sync re-activates")
         mock_patch.assert_not_called()
+
+        # The event is still pending when its users stop their synchronization: their accounts must not be used anymore,
+        # not even to get a token, as this refreshes an expired one.
+        self.env.user.unpause_microsoft_synchronization()
+        (self.organizer_user + self.attendee_user).microsoft_synchronization_stopped = True
+        with patch.object(User, '_get_microsoft_calendar_token') as mock_get_user_token, \
+             patch.object(MicrosoftCalendarService, 'delete') as mock_delete:
+            for user in (self.attendee_user, self.organizer_user):
+                self.simple_event.with_user(user).write({"location": f"Room of {user.name}"})
+                self.call_post_commit_hooks()
+                self.simple_event.invalidate_recordset()
+            self.assertTrue(self.simple_event.need_sync_m, "The event must stay pending until the organizer resumes their sync")
+            self.simple_event.with_user(self.organizer_user).unlink()
+            self.call_post_commit_hooks()
+        mock_get_user_token.assert_not_called()
+        mock_patch.assert_not_called()
+        mock_delete.assert_not_called()
 
     @patch.object(MicrosoftCalendarService, 'get_events')
     @patch.object(MicrosoftCalendarService, 'delete')

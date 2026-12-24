@@ -62,8 +62,8 @@ class Meeting(models.Model):
         Returns True if synchronization with Outlook Calendar is active and False otherwise.
         The 'microsoft_synchronization_stopped' variable needs to be 'False' and Outlook account must be connected.
         """
-        outlook_connected = self.env.user._get_microsoft_calendar_token()
-        return outlook_connected and self.env.user.sudo().microsoft_synchronization_stopped is False
+        # Check the stop first: getting the token refreshes it when it is expired.
+        return self.env.user.sudo().microsoft_synchronization_stopped is False and bool(self.env.user._get_microsoft_calendar_token())
 
     def _skip_send_mail_status_update(self):
         """If microsoft calendar is not syncing, don't send a mail."""
@@ -690,7 +690,7 @@ class Meeting(models.Model):
         """ Get the user who will send the request to Microsoft (organizer if synchronized and current user otherwise). """
         self.ensure_one()
         # Current user must have access to token in order to access event properties (non-public user).
-        current_user_status = self.env.user._get_microsoft_calendar_token()
+        current_user_status = self.env.user._microsoft_calendar_authenticated()
         if user_id != self.env.user and current_user_status:
             if user_id is None:
                 user_id = self.user_id
