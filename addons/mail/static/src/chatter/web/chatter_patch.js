@@ -12,7 +12,7 @@ import { SearchMessageResult } from "@mail/core/common/search_message_result";
 import { Activity } from "@mail/core/web/activity";
 import { FollowerList } from "@mail/core/web/follower_list";
 import { groupAttachments } from "@mail/utils/common/attachments";
-import { assignGetter, isDragSourceExternalFile } from "@mail/utils/common/misc";
+import { isDragSourceExternalFile } from "@mail/utils/common/misc";
 
 import { status, t, untrack, useEffect, useOnChange, useProps } from "@odoo/owl";
 
@@ -49,6 +49,21 @@ Object.assign(Chatter.components, {
     SearchMessageInput,
     SearchMessageResult,
 });
+
+/**
+ * What the components under a chatter read from `env.inChatter`. The getter is on the
+ * class: Chrome keeps the first one defined on a plain object, and its chatter.
+ */
+class InChatter {
+    constructor(chatter) {
+        this.toggleComposer = chatter.toggleComposer.bind(chatter);
+        this.chatter = chatter;
+    }
+
+    get aside() {
+        return this.chatter.webChatterProps.isChatterAside;
+    }
+}
 
 /**
  * @type {import("@mail/chatter/web_portal_project/chatter").Chatter }
@@ -270,10 +285,7 @@ const chatterPatch = {
     },
 
     get subEnv() {
-        const res = super.subEnv;
-        assignGetter(res.inChatter, { aside: () => this.webChatterProps.isChatterAside });
-        Object.assign(res.inChatter, { toggleComposer: this.toggleComposer.bind(this) });
-        return res;
+        return { ...super.subEnv, inChatter: new InChatter(this) };
     },
 
     get followerButtonLabel() {
