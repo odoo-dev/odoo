@@ -27,6 +27,7 @@ import {
     destroyApp,
     getMockEnv,
     getService,
+    mockService,
     mountWithCleanup,
     patchWithCleanup,
 } from "@web/../tests/web_test_helpers";
@@ -974,5 +975,40 @@ describe("useOwnedDialogs", () => {
         await mountWithCleanup(Parent);
         await animationFrame();
         expect(".dialog").toHaveText("abc");
+    });
+
+    test("a closed dialog is not kept by its owner", async () => {
+        const onCloseCallbacks = [];
+        mockService("dialog", {
+            add(component, props, { onClose }) {
+                onCloseCallbacks.push(onClose);
+                return () => expect.step(`close ${props.name}`);
+            },
+        });
+
+        class Owner extends Component {
+            static template = xml``;
+
+            setup() {
+                const addDialog = useOwnedDialogs();
+                addDialog(Component, { name: "first" }, { onClose: () => expect.step("closed") });
+                addDialog(Component, { name: "second" });
+            }
+        }
+
+        class Parent extends Component {
+            static components = { Owner };
+            static template = xml`<Owner t-if="this.show()"/>`;
+
+            show = signal(true);
+        }
+
+        const parent = await mountWithCleanup(Parent);
+        await onCloseCallbacks[0]();
+        expect.verifySteps(["closed"]);
+
+        parent.show.set(false);
+        await animationFrame();
+        expect.verifySteps(["close second"]);
     });
 });
