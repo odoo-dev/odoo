@@ -177,6 +177,18 @@ class TimesheetCustomerPortal(CustomerPortal):
         })
         return request.render("hr_timesheet.portal_my_timesheets", values)
 
+    @http.route('/my/timesheets/download', type='http', auth='user', website=True, methods=['GET'])
+    def portal_my_timesheets_download(self, filterby=None, search=None, search_in='all', **kw):
+        domain = self._get_portal_timesheets_domain(filterby or 'all', search, search_in, **kw)
+        # sudo: records are restricted to the portal domain of the current user
+        timesheets_sudo = request.env['account.analytic.line'].sudo().search(domain)
+        # Rendered directly rather than through _show_report, so that timesheets
+        # of several companies can be printed, like in the backend.
+        report = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
+            'hr_timesheet.timesheet_report', timesheets_sudo.ids, data={'report_type': 'pdf'})[0]
+        headers = self._get_http_headers(timesheets_sudo, 'pdf', report, download=True)
+        return request.make_response(report, headers=list(headers.items()))
+
 
 class TimesheetProjectCustomerPortal(ProjectCustomerPortal):
 
