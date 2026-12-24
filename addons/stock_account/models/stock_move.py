@@ -162,11 +162,21 @@ class StockMove(models.Model):
 
     @api.depends('value', 'remaining_qty')
     def _compute_remaining_value(self):
+        # Like `_run_fifo`, a manual cost set after a receipt revalues what remains of it
+        product_value_by_company_product = {}
+        fifo_moves = self.filtered(lambda m: m.is_in and m.product_id.cost_method == 'fifo' and not m.product_id.lot_valuated)
+        for company, moves in fifo_moves.grouped('company_id').items():
+            for product, product_value in moves.product_id.with_company(company)._get_last_product_value().items():
+                product_value_by_company_product[company, product] = product_value
         for move in self:
             if not move.is_in:
                 move.remaining_value = 0
                 continue
             if move.product_id.cost_method == 'fifo':
+                product_value = product_value_by_company_product.get((move.company_id, move.product_id))
+                if product_value and product_value.date >= move.date:
+                    move.remaining_value = move.remaining_qty * product_value.value
+                    continue
                 ratio = move.remaining_qty / move.quantity if move.quantity else 0
                 move.remaining_value = ratio * move.value if ratio else 0
             else:
