@@ -4,6 +4,7 @@ from odoo.http import request, route
 from odoo.tools.image import image_data_uri
 
 from odoo.addons.sale.controllers.combo_configurator import SaleComboConfiguratorController
+from odoo.addons.website.models import ir_http
 from odoo.addons.website_sale.controllers.main import WebsiteSale
 
 
@@ -47,4 +48,11 @@ class WebsiteSaleComboConfiguratorController(SaleComboConfiguratorController, We
             and (combo_item_image := combo_item.product_id.image_256)
         ):
             data['product']['image_src'] = image_data_uri(combo_item_image)
+        elif (
+            (website := ir_http.get_request_website())  # Not set for a quotation of the backend
+            and combo_item.product_id.website_published  # The CDN has no access to the other ones
+        ):
+            data['product']['image_src'] = website._apply_cdn(
+                website.image_url(combo_item.product_id, 'image_256'),
+            )
         return data

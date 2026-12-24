@@ -1824,6 +1824,30 @@ class Website(models.Model):
                 return tools.urls.urljoin(cdn_url, uri)
         return uri
 
+    def _apply_cdn(self, url, base_url=''):
+        """ Return the URL on the CDN if it is activated and serves this URL, else on `base_url`.
+
+        `ir.qweb` already does it for the URL attributes of the rendered tags. This is for the URLs
+        put elsewhere: the content of a meta, JSON data, a feed...
+
+        As in the pages, the editors don't get the URL of the CDN: the SEO dialog would save it, and
+        the CDN has no access to the images of the unpublished records.
+
+        :param str url: a local URL
+        :param str base_url: the base to add to get an absolute URL
+        :rtype: str
+        """
+        self.ensure_one()
+        if (
+            self.cdn_activated
+            and not self.env.user.has_group('website.group_website_restricted_editor')
+        ):
+            cdn_url = self.get_cdn_url(url)
+            if cdn_url != url:
+                # The base gives its scheme to a CDN set as `//cdn.example.com`
+                return urlsplit(cdn_url, scheme=urlsplit(base_url).scheme).geturl()
+        return tools.urls.urljoin(base_url, url)
+
     @api.model
     def action_dashboard_redirect(self):
         if (self.env.user.has_group('base.group_system')

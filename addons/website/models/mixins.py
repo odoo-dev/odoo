@@ -94,8 +94,9 @@ class WebsiteSeoMetadata(models.AbstractModel):
         og_image = self.website_meta_og_img and urllib.parse.urlunsplit(
             ["", "", *urllib.parse.urlsplit(self.website_meta_og_img)[2:]]
         )
-        opengraph_meta['og:image'] = url_join(root_url, self.env['ir.http']._url_for(og_image or opengraph_meta['og:image']))
-        twitter_meta['twitter:image'] = url_join(root_url, self.env['ir.http']._url_for(og_image or twitter_meta['twitter:image']))
+        website = self.env['website'].get_current_website()
+        opengraph_meta['og:image'] = website._apply_cdn(self.env['ir.http']._url_for(og_image or opengraph_meta['og:image']), root_url)
+        twitter_meta['twitter:image'] = website._apply_cdn(self.env['ir.http']._url_for(og_image or twitter_meta['twitter:image']), root_url)
         return {
             'opengraph_meta': opengraph_meta,
             'twitter_meta': twitter_meta,

@@ -201,9 +201,11 @@ class ProductFeed(models.Model):
                 query = parsed_url.decode_query()
                 query['pricelist'] = self.pricelist_id.id
                 url_ = parsed_url._replace(query=url_encode(query)).to_url()
-            return urls.urljoin(
-                base_url, self.env['ir.http']._url_lang(url_, lang_code=self.lang_id.code)
-            )
+            # The language of the feed is forced for the visitors who prefer another language of the
+            # website. With a single language, it would only make each link redirect.
+            if len(self.website_id.language_ids) > 1:
+                url_ = self.env['ir.http']._url_lang(url_, lang_code=self.lang_id.code)
+            return urls.urljoin(base_url, url_)
 
         return {
             product: {
@@ -274,14 +276,18 @@ class ProductFeed(models.Model):
         :return: The main product image link, and the extra images. No videos.
         :rtype: dict
         """
+        # Force the public user, the feed is cached and must not depend on who opens it first
+        website = self.website_id.with_user(self.website_id.user_id)
         return {
             # Don't send any image link if there isn't. Google does not allow placeholder
             'image_link': (
-                urls.urljoin(base_url, product._get_image_1920_url()) if product.image_128 else ''
+                website._apply_cdn(product._get_image_1920_url(), base_url)
+                if product.image_128 else ''
             ),
             # Supports up to 10 extra images
             'additional_image_link': [
-                urls.urljoin(base_url, url) for url in product._get_extra_image_1920_urls()[:10]
+                website._apply_cdn(url, base_url)
+                for url in product._get_extra_image_1920_urls()[:10]
             ],
         }
 

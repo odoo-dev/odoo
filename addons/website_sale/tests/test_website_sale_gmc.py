@@ -1,11 +1,12 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import json
 from datetime import datetime, timedelta
-from lxml import etree
-from urllib.parse import urlparse
+from lxml import etree, html
+from urllib.parse import urlparse, urlsplit
 
 from odoo.fields import Command
-from odoo.tests import HttpCase, tagged
+from odoo.tests import HttpCase, new_test_user, tagged
 
 from odoo.addons.website_sale.tests.common import MockRequest
 from odoo.addons.website_sale.tests.common_gmc import WebsiteSaleGMCCommon
@@ -40,6 +41,11 @@ class TestWebsiteSaleGMC(WebsiteSaleGMCCommon, HttpCase):
     def test_gmc_xml_localization(self):
         fr_lang = self.env['res.lang']._activate_lang('fr_FR')
         self.website.language_ids += fr_lang
+
+        # Without its prefix, the default language would not be the one of a French visitor
+        self.update_items()
+        self.assertURLEqual(f'/en{self.red_sofa.website_url}', self.red_sofa_item['link'])
+
         self.gmc_feed.lang_id = fr_lang
         self.red_sofa.with_context(lang=fr_lang.code).name = 'Canapé'
         self.color_attribute_red.with_context(lang=fr_lang.code).name = 'rouge'
@@ -106,6 +112,7 @@ class TestWebsiteSaleGMC(WebsiteSaleGMCCommon, HttpCase):
             response = self.url_open(self.items[product]['link'])
 
             self.assertEqual(200, response.status_code)
+            self.assertFalse(response.history, "The link of the feed must not redirect.")
             self.assertURLEqual(product.website_url, response.url)
 
     def test_gmc_items_link_redirects_to_correct_product_case_specific_pricelist(self):
@@ -210,6 +217,99 @@ class TestWebsiteSaleGMC(WebsiteSaleGMCCommon, HttpCase):
         self.update_items()
 
         self.assertEqual(10, len(self.blue_sofa_item['additional_image_link']))
+
+    def test_product_images_use_cdn(self):
+        """The CDN serves the images whose URL isn't in a rendered `src`: the ones of the feed, of
+        the JSON-LD, and of the data sent to the visitors."""
+        website = self.website
+        website.write({'cdn_activated': True, 'cdn_url': '//cdn.example.com'})
+        image = self._create_image('blue')
+        template = self.product_template_sofa
+        template.write({'name': 'CDN couch', 'image_1920': image, 'website_published': True})
+        self.blue_sofa.product_variant_image_ids = [
+            Command.create({'name': 'image', 'image_1920': image}),
+        ]
+        self.color_attribute.preview_variants = 'visible'
+
+        def cdn_urls(size, *records):
+            return [f'//cdn.example.com{website.image_url(record, size)}' for record in records]
+
+        def call(route, **params):
+            return self.make_jsonrpc_request(route, params)
+
+        scheme = urlsplit(website.get_base_url()).scheme
+        self.update_items()
+        self.assertEqual(
+            [self.blue_sofa_item['image_link'], *self.blue_sofa_item['additional_image_link']],
+            [
+                f'{scheme}:{url}'
+                for url in cdn_urls(
+                    'image_1920', self.blue_sofa, self.blue_sofa.product_variant_image_ids,
+                )
+            ],
+        )
+
+        page = html.fromstring(self.url_open(template.website_url).content)
+        [markup_script] = page.xpath('//script[contains(text(), "ProductGroup")]')
+        markup_data = json.loads(markup_script.text)[0]
+        self.assertEqual(
+            [markup_data['image'], *(variant['image'] for variant in markup_data['hasVariant'])],
+            [
+                f'{scheme}:{url}'
+                for url in cdn_urls('image_1920', template, *template.product_variant_ids)
+            ],
+        )
+
+        shop = html.fromstring(self.url_open(f'/shop?search={template.name}').content)
+        self.assertEqual(
+            shop.xpath('//a/@data-variant-image'),
+            cdn_urls('image_512', *template.product_variant_ids),
+        )
+
+        search = call(
+            '/website/snippet/autocomplete',
+            search_type='products_only',
+            term=template.name,
+            options={
+                'displayImage': True,
+                'displayDescription': False,
+                'displayDetail': False,
+                'displayExtraLink': False,
+            },
+        )
+        self.assertIn(cdn_urls('image_128', template)[0], [r['image_url'] for r in search['results']])
+
+        cart = call('/shop/cart/add', product_template_id=template.id, product_id=self.red_sofa.id)
+        self.assertEqual(
+            [line['image_url'] for line in cart['notification_info']['lines']],
+            cdn_urls('image_128', self.red_sofa),
+        )
+
+        # The CDN has no access to an unpublished choice
+        self.blanket.website_published = False
+        self.blanket.image_1920 = image
+
+        def combo_images(app):
+            combo = call(
+                f'/{app}/combo_configurator/get_data',
+                product_tmpl_id=self.sofa_bundle.product_tmpl_id.id,
+                quantity=1,
+                date=str(self.env.cr.now()),
+            )
+            return [
+                [item['product'].get('image_src') for item in choices['combo_items']]
+                for choices in combo['combos']
+            ]
+
+        sofas, blanket = combo_images('website_sale')
+        self.assertEqual(sofas, cdn_urls('image_256', self.red_sofa, self.blue_sofa))
+        self.assertTrue(blanket[0].startswith('data:image/'))
+
+        # A salesperson has access to it, the local URL is kept on the website and in a quotation
+        new_test_user(self.env, 'salesperson', groups='sales_team.group_sale_salesman')
+        self.authenticate('salesperson', 'salesperson')
+        self.assertEqual(combo_images('website_sale'), [sofas, [None]])
+        self.assertEqual(combo_images('sale'), [[None, None], [None]])
 
     def test_gmc_items_additional_images_exclude_videos(self):
         image = self._create_image("blue")

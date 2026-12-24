@@ -365,6 +365,9 @@ class TestQwebProcessAtt(TransactionCase):
             self._test_att('/b', {'href': 'http://test.cdn/b'})
             self._test_att('/en/b', {'href': 'http://test.cdn/b'})
             self._test_att('/fr/b', {'href': '/fr/b'})
+            # the zoomed image of an image field is on the CDN too
+            atts = self.env['ir.qweb']._post_processing_att('img', {'src': '/b', 'data-zoom-image': '/b'})
+            self.assertEqual(atts['data-zoom-image'], 'http://test.cdn/b')
 
     def test_process_att_no_route(self):
         with MockRequest(self.env, website=self.website, context={'lang': 'fr_FR'}, routing=False):

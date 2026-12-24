@@ -365,6 +365,7 @@ class ProductTemplate(models.Model):
         """
         res = defaultdict(dict)
         show_count = 20
+        website = self.env['website'].get_current_website()
         for template in self:
             previewed_ptal = next((
                 p for p in template.attribute_line_ids
@@ -387,7 +388,9 @@ class ProductTemplate(models.Model):
                         }
                         previewed_ptavs_data.append({
                             'ptav': ptav,
-                            'variant_image_url': self.env['website'].image_url(matching_variant, 'image_512'),
+                            'variant_image_url': website._apply_cdn(
+                                website.image_url(matching_variant, 'image_512'),
+                            ),
                             'variant_url': template._get_product_url(category, variant_query_params),
                         })
 
@@ -955,7 +958,9 @@ class ProductTemplate(models.Model):
                     data['list_price'] = list_price
 
             if with_image:
-                data['image_url'] = '/web/image/product.template/%s/image_128' % data['id']
+                data['image_url'] = current_website._apply_cdn(
+                    current_website.image_url(product, 'image_128'),
+                )
             if with_category and categ_ids:
                 data['category'] = self.env['ir.ui.view'].sudo()._render_template(
                     "website_sale.product_category_extra_link",
@@ -1075,7 +1080,7 @@ class ProductTemplate(models.Model):
             '@context': 'https://schema.org/',
             '@type': 'ProductGroup',
             'name': self.name,
-            'image': f'{base_url}{website.image_url(self, "image_1920")}',
+            'image': website._apply_cdn(website.image_url(self, 'image_1920'), base_url),
             'url': url_join(base_url, self.env['ir.http']._url_for(self.website_url)),
             'hasVariant': [product._to_markup_data(website) for product in product_variant_ids]
         }

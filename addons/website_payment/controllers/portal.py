@@ -221,7 +221,7 @@ class PaymentPortal(payment_portal.PaymentPortal):
         ).mapped(lambda pm: {
             'name': pm.name,
             # Loading the image via this url caches the image on the client browser
-            'image_url': request.env['website'].image_url(pm, 'image'),
+            'image_url': website._apply_cdn(website.image_url(pm, 'image')),
         })
 
         if request.env.user._is_internal():

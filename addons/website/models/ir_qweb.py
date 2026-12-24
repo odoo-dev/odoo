@@ -148,6 +148,8 @@ class IrQweb(models.AbstractModel):
                 atts[name] = website.get_cdn_url(atts[name])
             if data_name in atts and atts[data_name] not in (False, None, ()):
                 atts[data_name] = website.get_cdn_url(atts[data_name])
+            if atts.get('data-zoom-image'):
+                atts['data-zoom-image'] = website.get_cdn_url(atts['data-zoom-image'])
         atts = self._adapt_style_background_image(atts, website.get_cdn_url)
 
         return atts

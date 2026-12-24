@@ -550,7 +550,9 @@ class Cart(PaymentPortal):
             'lines': [
                 { # For the cart_notification
                     'id': line.id,
-                    'image_url': order.website_id.image_url(line.product_id, 'image_128'),
+                    'image_url': order.website_id._apply_cdn(
+                        order.website_id.image_url(line.product_id, 'image_128'),
+                    ),
                     'quantity': added_qty_per_line[line.id],
                     'name': line._get_line_header(),
                     'combination_name': line._get_combination_name(),

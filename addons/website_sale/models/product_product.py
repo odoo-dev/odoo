@@ -183,7 +183,7 @@ class ProductProduct(models.Model):
             '@type': 'Product',
             'name': self.with_context(display_default_code=False).display_name,
             'url': url_join(base_url, self.env['ir.http']._url_for(self.website_url)),
-            'image': f'{base_url}{website.image_url(self, "image_1920")}',
+            'image': website._apply_cdn(website.image_url(self, 'image_1920'), base_url),
             'offers': {
                 '@type': 'Offer',
                 'price': price,

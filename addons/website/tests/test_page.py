@@ -491,6 +491,25 @@ class WithContext(HttpCase):
             self.assertIn(f'"og:image" content="{base_url}/logo"', r.text)
             self.assertIn(f'"twitter:image" content="{base_url}/logo"', r.text)
 
+            # A visitor gets the image on the CDN if it is activated, but not an editor: the SEO
+            # dialog would save its URL
+            website = self.env['website'].browse(1)
+            website.cdn_url = '//cdn.example.com'
+            cdn_url = f"{base_url.split('//')[0]}//cdn.example.com"
+            for login, cdn_activated, image, host in (
+                (None, False, '/web/image/1', base_url),
+                (None, True, '/web/image/1', cdn_url),
+                (None, True, '/logo', base_url),  # Not in the filters of the CDN
+                ('admin', True, '/web/image/1', base_url),
+            ):
+                with self.subTest(login=login, cdn_activated=cdn_activated, image=image):
+                    website.cdn_activated = cdn_activated
+                    self.page.website_meta_og_img = image
+                    self.authenticate(login, login)
+                    r = self.url_open(self.page.url)
+                    self.assertIn(f'"og:image" content="{host}{image}"', r.text)
+                    self.assertIn(f'"twitter:image" content="{host}{image}"', r.text)
+
     def test_website_homepage_url_change(self):
         website = self.env['website'].browse([1])
         self.assertFalse(website.homepage_url)

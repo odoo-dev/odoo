@@ -30,7 +30,7 @@ class TrackManifest(http.Controller):
         }
         icon_sizes = ['192x192', '512x512']
         manifest['icons'] = [{
-            'src': website.image_url(website, 'app_icon', size=size),
+            'src': website._apply_cdn(website.image_url(website, 'app_icon', size=size)),
             'sizes': size,
             'type': 'image/png',
         } for size in icon_sizes]
