@@ -10,7 +10,7 @@ class StockPickingType(models.Model):
     l10n_ar_document_type_id = fields.Many2one(
         comodel_name='l10n_latam.document.type',
         string="Document Type",
-        domain=lambda self: [('id', 'in', self._get_allowed_document_type_ids())],
+        domain=lambda self: [('id', 'in', self._l10n_ar_get_allowed_document_type_ids())],
         help="Argentina: Select the document type to be assigned on the Remito"
     )
     l10n_ar_cai_authorization_code = fields.Char(
@@ -55,7 +55,7 @@ class StockPickingType(models.Model):
 
     # === BUSINESS METHODS === #
 
-    def _get_allowed_document_type_ids(self):
+    def _l10n_ar_get_allowed_document_type_ids(self):
         """Limit document types to only those used for Remitos in Argentina"""
         return [
             self.env.ref('l10n_ar.dc_r_r').id,
@@ -90,6 +90,7 @@ class StockPickingType(models.Model):
         for picking_type in self:
             if not picking_type.l10n_ar_sequence_id:
 
+                # sudo: sequences can only be created by system administrators
                 picking_type.l10n_ar_sequence_id = self.env['ir.sequence'].sudo().create({
                     'name': _('%(company)s Sequence %(name)s', company=picking_type.company_id.name, name=picking_type.display_name),
                     'company_id': picking_type.company_id.id,

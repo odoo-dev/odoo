@@ -10,7 +10,7 @@ class AccountPayment(models.Model):
     withholding_line_ids = fields.One2many(write_sequence=30)
 
     @api.constrains('state', 'withholding_line_ids')
-    def _check_withholding_line_sequence_number(self):
+    def _check_l10n_ar_withholding_line_sequence_number(self):
         # AR withholdings are certificates: they must be numbered once the payment is posted.
         for payment in self.filtered(lambda p: p.state in ('paid', 'reconciled') and p.country_code == 'AR'):
             for line in payment.withholding_line_ids:

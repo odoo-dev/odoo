@@ -1,6 +1,6 @@
 from odoo import Command
 from odoo.exceptions import UserError
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from odoo.addons.l10n_ar.tests.common import TestArCommon
 from odoo.addons.mail.tests.common import MailCommon
@@ -98,6 +98,23 @@ class TestArDeliveryGuide(TestArCommon, MailCommon):
             self._new_mails.attachment_ids.name,
             "Email should contain the delivery guide PDF attachment."
         )
+
+    def test_delivery_guide_send_stock_user(self):
+        """ A stock user renders and sends the delivery guide with their own access rights. """
+        stock_user = new_test_user(
+            self.env,
+            login='ar_stock_user',
+            groups='stock.group_stock_user',
+            company_id=self.company.id,
+            company_ids=self.company.ids,
+        )
+        stock_picking = self.get_stock_picking()
+        stock_picking.l10n_ar_action_create_delivery_guide()
+
+        with self.mock_mail_gateway():
+            stock_picking.with_user(stock_user).l10n_ar_action_send_delivery_guide()
+
+        self.assertEqual(self._new_mails.attachment_ids.name, f'Remito - {stock_picking.l10n_ar_delivery_guide_number}.pdf')
 
     def test_delivery_guide_creation_sequence_validation(self):
         """Test Sequence numbers are only validated if CAI

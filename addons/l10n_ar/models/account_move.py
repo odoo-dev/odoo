@@ -29,7 +29,7 @@ class AccountMove(models.Model):
 
     # Mostly used on reports
     l10n_ar_afip_concept = fields.Selection(
-        compute='_compute_l10n_ar_afip_concept', selection='_get_afip_invoice_concepts', string="ARCA Concept",
+        compute='_compute_l10n_ar_afip_concept', selection='_l10n_ar_get_afip_invoice_concepts', string="ARCA Concept",
         help="A concept is suggested regarding the type of the products on the invoice.")
     l10n_ar_afip_service_start = fields.Date(string='ARCA Service Start Date')
     l10n_ar_afip_service_end = fields.Date(string='ARCA Service End Date')
@@ -57,7 +57,7 @@ class AccountMove(models.Model):
             not self.journal_id.l10n_ar_is_pos
 
     @api.constrains('move_type', 'journal_id')
-    def _check_moves_use_documents(self):
+    def _check_l10n_ar_moves_use_documents(self):
         """ Do not let to create not invoices entries in journals that use documents """
         not_invoices = self.filtered(lambda x: x.company_id.account_fiscal_country_id.code == "AR" and x.journal_id.type in ['sale', 'purchase'] and x.l10n_latam_use_documents and not x.is_invoice())
         if not_invoices:
@@ -82,7 +82,7 @@ class AccountMove(models.Model):
         # EXTENDS 'account'
         super()._compute_alerts()
 
-    def _get_afip_invoice_concepts(self):
+    def _l10n_ar_get_afip_invoice_concepts(self):
         """ Return the list of values of the selection field. """
         return [('1', 'Products / Definitive export of goods'), ('2', 'Services'), ('3', 'Products and Services'),
                 ('4', '4-Other (export)')]
@@ -91,7 +91,7 @@ class AccountMove(models.Model):
     def _compute_l10n_ar_afip_concept(self):
         recs_afip, remaining = self.partitioned(lambda x: x.company_id.account_fiscal_country_id.code == "AR" and x.l10n_latam_use_documents)
         for rec in recs_afip:
-            rec.l10n_ar_afip_concept = rec._get_concept()
+            rec.l10n_ar_afip_concept = rec._l10n_ar_get_concept()
         remaining.l10n_ar_afip_concept = ''
 
     @api.depends(
@@ -127,7 +127,7 @@ class AccountMove(models.Model):
             query.subselect(SQL("SUM(%s)", query.table.balance)),
         )
 
-    def _get_concept(self):
+    def _l10n_ar_get_concept(self):
         """ Method to get the concept of the invoice considering the type of the products on the invoice """
         self.ensure_one()
         invoice_lines = self.invoice_line_ids.filtered(lambda x: x.display_type not in ('line_section', 'line_subsection', 'line_note'))
@@ -167,21 +167,21 @@ class AccountMove(models.Model):
         self.ensure_one()
         domain = super()._get_l10n_latam_documents_domain()
         if self.journal_id.company_id.account_fiscal_country_id.code == "AR":
-            letters = self.journal_id._get_journal_letter(counterpart_partner=self.partner_id.commercial_partner_id)
+            letters = self.journal_id._l10n_ar_get_journal_letter(counterpart_partner=self.partner_id.commercial_partner_id)
             domain = Domain(domain)
             domain &= Domain('l10n_ar_letter', '=', False) | Domain('l10n_ar_letter', 'in', letters)
-            domain &= Domain(self.journal_id._get_journal_codes_domain())
+            domain &= Domain(self.journal_id._l10n_ar_get_journal_codes_domain())
             if self.is_refund():
                 domain = Domain('code', 'in', self._get_l10n_ar_codes_used_for_inv_and_ref()) | domain
         return domain
 
-    def _check_argentinean_invoice_taxes(self):
+    def _check_l10n_ar_invoice_taxes(self):
 
         # check vat on companies thats has it (Responsable inscripto)
         for inv in self.filtered(lambda x: x.company_id.l10n_ar_company_requires_vat):
             purchase_aliquots = 'not_zero'
             # we require a single vat on each invoice line except from some purchase documents
-            if inv.move_type in ['in_invoice', 'in_refund'] and inv.l10n_latam_document_type_id.purchase_aliquots == 'zero':
+            if inv.move_type in ['in_invoice', 'in_refund'] and inv.l10n_latam_document_type_id.l10n_ar_purchase_aliquots == 'zero':
                 purchase_aliquots = 'zero'
             for line in inv.mapped('invoice_line_ids').filtered(lambda x: x.display_type not in ('line_section', 'line_subsection', 'line_note')):
                 vat_taxes = line.tax_ids.filtered(lambda x: x.tax_group_id.l10n_ar_vat_afip_code)
@@ -193,21 +193,21 @@ class AccountMove(models.Model):
                 elif purchase_aliquots == 'not_zero' and vat_taxes.tax_group_id.l10n_ar_vat_afip_code == '0':
                     raise UserError(_('On invoice id “%s” you must use a VAT tax that is not VAT Not Applicable', inv.id))
 
-    def _set_afip_service_dates(self):
+    def _l10n_ar_set_afip_service_dates(self):
         for rec in self.filtered(lambda m: m.invoice_date and m.l10n_ar_afip_concept in ['2', '3', '4']):
             if not rec.l10n_ar_afip_service_start:
                 rec.l10n_ar_afip_service_start = rec.invoice_date + relativedelta(day=1)
             if not rec.l10n_ar_afip_service_end:
                 rec.l10n_ar_afip_service_end = rec.invoice_date + relativedelta(day=1, days=-1, months=+1)
 
-    def _set_afip_responsibility(self):
+    def _l10n_ar_set_afip_responsibility(self):
         """ We save the information about the receptor responsability at the time we validate the invoice, this is
         necessary because the user can change the responsability after that any time """
         for rec in self:
             rec.l10n_ar_afip_responsibility_type_id = rec.commercial_partner_id.l10n_ar_afip_responsibility_type_id.id
 
     @api.onchange('partner_id')
-    def _onchange_afip_responsibility(self):
+    def _onchange_l10n_ar_afip_responsibility(self):
         if self.company_id.account_fiscal_country_id.code == 'AR' and self.l10n_latam_use_documents and self.partner_id \
            and not self.partner_id.l10n_ar_afip_responsibility_type_id:
             return {'warning': {
@@ -216,7 +216,7 @@ class AccountMove(models.Model):
                     self.partner_id.name)}}
 
     @api.onchange('partner_id')
-    def _onchange_partner_journal(self):
+    def _onchange_l10n_ar_partner_journal(self):
         """ This method is used when the invoice is created from the sale or subscription """
         expo_journals = ['FEERCEL', 'FEEWS', 'FEERCELP']
         for rec in self.filtered(lambda x: x.company_id.account_fiscal_country_id.code == "AR" and x.journal_id.type == 'sale'
@@ -262,12 +262,12 @@ class AccountMove(models.Model):
         ar_invoices = self.filtered(lambda x: x.company_id.account_fiscal_country_id.code == "AR" and x.l10n_latam_use_documents)
         # We make validations here and not with a constraint because we want validation before sending electronic
         # data on l10n_ar_edi
-        ar_invoices._check_argentinean_invoice_taxes()
+        ar_invoices._check_l10n_ar_invoice_taxes()
         posted = super()._post(soft=soft)
 
         posted_ar_invoices = posted & ar_invoices
-        posted_ar_invoices._set_afip_responsibility()
-        posted_ar_invoices._set_afip_service_dates()
+        posted_ar_invoices._l10n_ar_set_afip_responsibility()
+        posted_ar_invoices._l10n_ar_set_afip_service_dates()
         posted_ar_invoices._l10n_ar_reverse_fx_note_exchange_moves()
         return posted
 
@@ -375,7 +375,7 @@ class AccountMove(models.Model):
                 # If there is no posted before invoices the user can change the POS number (x.l10n_latam_document_number)
                 if (not invoices):
                     rec.journal_id.l10n_ar_afip_pos_number = current_pos
-                    rec.journal_id._onchange_set_short_name()
+                    rec.journal_id._onchange_l10n_ar_set_short_name()
                 # If not, avoid that the user change the POS number
                 else:
                     raise UserError(_('The document number can not be changed for this journal, you can only modify'
@@ -396,7 +396,7 @@ class AccountMove(models.Model):
             }
         return alerts
 
-    def _get_formatted_sequence(self, number=0):
+    def _l10n_ar_get_formatted_sequence(self, number=0):
         return "%s %05d-%08d" % (self.l10n_latam_document_type_id.doc_code_prefix,
                                  self.journal_id.l10n_ar_afip_pos_number, number)
 
@@ -405,7 +405,7 @@ class AccountMove(models.Model):
         journal document number with a 8 padding number """
         if self.l10n_latam_use_documents and self.company_id.account_fiscal_country_id.code == "AR":
             if self.l10n_latam_document_type_id:
-                return self._get_formatted_sequence()
+                return self._l10n_ar_get_formatted_sequence()
         return super()._get_starting_sequence()
 
     def _get_last_sequence_domain(self, relaxed=False):
@@ -537,7 +537,7 @@ class AccountMove(models.Model):
 
         return res
 
-    def _get_vat(self, base_lines=None):
+    def _l10n_ar_get_vat(self, base_lines=None):
         """ Applies on wsfe web service and in the VAT digital books """
         # if we are on a document that works invoice and refund and it's a refund, we need to export it as negative
 
@@ -574,7 +574,7 @@ class AccountMove(models.Model):
             return 'l10n_ar.report_invoice_document'
         return super()._get_name_invoice_report()
 
-    def _apply_refund_adjustments(self, tax_totals):
+    def _l10n_ar_apply_refund_adjustments(self, tax_totals):
         """Helper method to adjust tax totals for refund invoices that share the same AFIP codes as the invoice
         it is reversing."""
         for suffix in ('', '_currency'):
@@ -602,7 +602,7 @@ class AccountMove(models.Model):
         self.ensure_one()
         tax_totals = self.tax_totals
         if self._l10n_ar_is_refund_invoice():
-            self._apply_refund_adjustments(tax_totals)
+            self._l10n_ar_apply_refund_adjustments(tax_totals)
         include_vat = self._l10n_ar_include_vat()
         if not include_vat:
             return tax_totals

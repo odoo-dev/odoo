@@ -262,12 +262,12 @@ class TestArCot(TestArCommon):
             'name': 'Sub Branch',
             'parent_id': branch.id,
         })
-        self.assertEqual(branch._l10n_ar_get_arba_cot_company(), self.company_ri)
-        self.assertEqual(sub_branch._l10n_ar_get_arba_cot_company(), self.company_ri)
+        self.assertEqual(branch._l10n_ar_get_arba_cot_company_sudo(), self.company_ri)
+        self.assertEqual(sub_branch._l10n_ar_get_arba_cot_company_sudo(), self.company_ri)
 
         branch.vat = self.company_ri.vat
-        self.assertEqual(branch._l10n_ar_get_arba_cot_company(), branch)
-        self.assertEqual(sub_branch._l10n_ar_get_arba_cot_company(), branch)
+        self.assertEqual(branch._l10n_ar_get_arba_cot_company_sudo(), branch)
+        self.assertEqual(sub_branch._l10n_ar_get_arba_cot_company_sudo(), branch)
 
     def test_cot_branch_file_number(self):
         self.company_ri.l10n_ar_arba_cot_file_sequence_id = self.env['ir.sequence'].create({

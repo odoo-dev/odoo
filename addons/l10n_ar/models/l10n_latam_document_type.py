@@ -12,7 +12,7 @@ class L10n_LatamDocumentType(models.Model):
         ' documents presented to the government and that depends on the'
         ' operation type, the responsibility of both the issuer and the'
         ' receptor of the document')
-    purchase_aliquots = fields.Selection(
+    l10n_ar_purchase_aliquots = fields.Selection(
         [('not_zero', 'Not Zero'), ('zero', 'Zero')], help='Raise an error if a vendor bill is miss encoded. "Not Zero"'
         ' means the VAT taxes are required for the invoices related to this document type, and those with "Zero" means'
         ' that only "VAT Not Applicable" tax is allowed.')

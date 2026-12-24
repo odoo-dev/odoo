@@ -7,12 +7,12 @@ from odoo.addons.portal.controllers.portal import CustomerPortal
 
 class L10nARPortalAccount(CustomerPortal):
 
-    def _is_argentinean_company(self):
+    def _l10n_ar_is_argentinean_company(self):
         return request.env.company.account_fiscal_country_id.code == 'AR'
 
     def _prepare_address_form_values(self, partner_sudo, *args, **kwargs):
         rendering_values = super()._prepare_address_form_values(partner_sudo, *args, **kwargs)
-        if self._is_argentinean_company() and rendering_values['is_used_as_billing']:
+        if self._l10n_ar_is_argentinean_company() and rendering_values['is_used_as_billing']:
             can_edit_commercial_fields = rendering_values["can_edit_commercial_fields"]
             ArAfipResponsibilityType = request.env['l10n_ar.afip.responsibility.type']
             default_afip_responsibility_type_id = (
@@ -39,7 +39,7 @@ class L10nARPortalAccount(CustomerPortal):
             address_values, partner_sudo, address_type, *args, **kwargs
         )
 
-        if address_type == 'billing' and self._is_argentinean_company():
+        if address_type == 'billing' and self._l10n_ar_is_argentinean_company():
             if 'l10n_ar_afip_responsibility_type_id' in missing_fields:
                 return invalid_fields, missing_fields, error_messages
 

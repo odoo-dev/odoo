@@ -32,7 +32,7 @@ class AccountTaxGroup(models.Model):
     ], string='VAT ARCA Code', index=True, readonly=True)
 
     @api.ondelete(at_uninstall=False)
-    def check_uninstall_required(self):
+    def _unlink_except_l10n_ar_required_tax_group(self):
         """
         Make sure we don't uninstall a required tax group
         """

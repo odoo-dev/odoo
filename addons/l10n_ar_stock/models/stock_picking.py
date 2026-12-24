@@ -102,7 +102,7 @@ class StockPicking(models.Model):
         for picking in self:
             picking.l10n_ar_is_cot_enabled = bool(
                 picking.company_id
-                and picking.company_id.sudo()._l10n_ar_get_arba_cot_company().l10n_ar_arba_cot_environment
+                and picking.company_id._l10n_ar_get_arba_cot_company_sudo().l10n_ar_arba_cot_environment
             )
 
     # === BUSINESS METHODS === #
@@ -236,9 +236,9 @@ class StockPicking(models.Model):
         and the merge helper raises UserError when pypdf can't stitch the
         intermediate PDFs together).
         """
-        report_sudo = self.env['ir.actions.report'].sudo()
+        report = self.env['ir.actions.report']
         try:
-            collected_streams, report_type = report_sudo._pre_render_qweb_pdf(pdf_action, self.ids)
+            collected_streams, report_type = report._pre_render_qweb_pdf(pdf_action, self.ids)
             if report_type != 'pdf':
                 # In test environments _pre_render_qweb_pdf falls back to
                 # _render_qweb_html which returns raw bytes, not a stream dict.
@@ -251,7 +251,7 @@ class StockPicking(models.Model):
         except UserError:
             pdf_contents = {}
             for picking in self:
-                pdf_content, _unused = report_sudo._render_qweb_pdf(pdf_action, picking.id)
+                pdf_content, _unused = report._render_qweb_pdf(pdf_action, picking.id)
                 pdf_contents[picking.id] = pdf_content
             return pdf_contents
 
@@ -344,7 +344,7 @@ class StockPicking(models.Model):
         if not self.l10n_ar_is_cot_enabled:
             raise UserError(self.env._("Select an ARBA COT Environment in the settings to generate a COT."))
         errors = []
-        if not self.company_id.sudo()._l10n_ar_get_arba_cot_company().vat:
+        if not self.company_id._l10n_ar_get_arba_cot_company_sudo().vat:
             errors.append(self.env._("The company has no CUIT."))
         if not self.l10n_ar_cot_license_plate:
             errors.append(self.env._("The Vehicle License Plate is missing."))
@@ -384,7 +384,7 @@ class StockPicking(models.Model):
             # The street number stays in the street, 'S/N' as suffix lets ARBA accept an empty number
             return [partner.street[:40], '', 'S/N', '', '', '', partner.zip, partner.city[:50], partner.state_id.code]
 
-        company_sudo = self.company_id.sudo()._l10n_ar_get_arba_cot_company()
+        company_sudo = self.company_id._l10n_ar_get_arba_cot_company_sudo()
         recipient = self.partner_id.commercial_partner_id
         has_cuit = recipient.l10n_ar_afip_code == AR_CUIT_AFIP_CODE
         document_type = not has_cuit and COT_DOCUMENT_TYPES.get(recipient.l10n_ar_afip_code)
@@ -401,7 +401,7 @@ class StockPicking(models.Model):
             'E',  # SUJETO_GENERADOR
             '1' if recipient.l10n_ar_afip_responsibility_type_id.code == '5' else '0',  # DESTINATARIO_CONSUMIDOR_FINAL
             document_type or '',  # DESTINATARIO_TIPO_DOCUMENTO
-            str(recipient._get_id_number_sanitize()) if document_type else '',  # DESTINATARIO_DOCUMENTO
+            str(recipient._l10n_ar_get_id_number_sanitize()) if document_type else '',  # DESTINATARIO_DOCUMENTO
             recipient.vat if has_cuit else '',  # DESTINATARIO_CUIT
             recipient.name[:50],  # DESTINATARIO_RAZON_SOCIAL
             '0',  # DESTINATARIO_TENEDOR
@@ -444,7 +444,7 @@ class StockPicking(models.Model):
     def _l10n_ar_send_cot_to_arba(self):
         """ Generate the COT file and send it to ARBA, return a tuple (response_content, error) where error is None on success. """
         self.ensure_one()
-        company_sudo = self.company_id.sudo()._l10n_ar_get_arba_cot_company()
+        company_sudo = self.company_id._l10n_ar_get_arba_cot_company_sudo()
         emission_date = fields.Date.context_today(self.with_context(tz='America/Argentina/Buenos_Aires'))
         file_name = f'TB_{company_sudo.vat}_000000_{emission_date:%Y%m%d}_{company_sudo._l10n_ar_get_arba_cot_file_sequence_num()}.txt'
         txt_content = self._l10n_ar_get_cot_txt(emission_date).encode('ISO-8859-1', errors='replace')
@@ -488,7 +488,7 @@ class StockPicking(models.Model):
         cot_number = root.findtext('.//remito/cot')
         if cot_number and root.findtext('.//remito/procesado') == 'SI':
             self.write({'l10n_ar_cot_number': cot_number, 'l10n_ar_cot_error': False})
-            if self.company_id.sudo()._l10n_ar_get_arba_cot_company().l10n_ar_arba_cot_environment == 'demo':
+            if self.company_id._l10n_ar_get_arba_cot_company_sudo().l10n_ar_arba_cot_environment == 'demo':
                 body = self.env._("Demo COT %s generated, it was not sent to ARBA.", cot_number)
             else:
                 body = self.env._("COT %s generated successfully.", cot_number)

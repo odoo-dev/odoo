@@ -25,14 +25,19 @@ class ResCompany(models.Model):
         help="Argentina: Sequence numbering the COT files sent to ARBA.",
     )
 
-    def _l10n_ar_get_arba_cot_company(self):
-        """ Return the closest company in the hierarchy, starting from itself, with a CUIT, whose CUIT and CIT are used for the COT. """
+    def _l10n_ar_get_arba_cot_company_sudo(self):
+        """ Return, as superuser, the closest company in the hierarchy, starting from itself, with a CUIT, whose CUIT and
+        CIT are used for the COT.
+        """
         self.ensure_one()
-        return self.parent_ids[::-1].filtered('vat')[:1] or self
+        # sudo: the user may not have access to the parent companies, and the CIT is restricted to system administrators
+        company_sudo = self.sudo()
+        return company_sudo.parent_ids[::-1].filtered('vat')[:1] or company_sudo
 
     def _l10n_ar_get_arba_cot_file_sequence_num(self):
         self.ensure_one()
         if not self.l10n_ar_arba_cot_file_sequence_id:
+            # sudo: sequences can only be created by system administrators
             self.l10n_ar_arba_cot_file_sequence_id = self.env['ir.sequence'].sudo().create({
                 'name': self.env._("%s COT File Sequence", self.name),
                 'company_id': self.id,

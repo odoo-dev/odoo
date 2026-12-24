@@ -1,4 +1,4 @@
-"id","sequence","code","name","l10n_ar_letter","report_name","internal_type","doc_code_prefix","country_id/id","purchase_aliquots","name@es_419","report_name@es_419"
+"id","sequence","code","name","l10n_ar_letter","report_name","internal_type","doc_code_prefix","country_id/id","l10n_ar_purchase_aliquots","name@es_419","report_name@es_419"
 "dc_a_f","10","1","INVOICES A","A","INVOICE","invoice","FA-A","base.ar","not_zero","FACTURAS A","FACTURA"
 "dc_a_nd","20","2","DEBIT MEMOS A","A","DEBIT NOTE","debit_note","ND-A","base.ar","not_zero","NOTAS DE DÉBITO A","NOTA DE DÉBITO"
 "dc_a_nc","30","3","CREDIT NOTES A","A","CREDIT NOTE","credit_note","NC-A","base.ar","not_zero","NOTAS DE CRÉDITO A","NOTA DE CRÉDITO"

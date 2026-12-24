@@ -12,4 +12,4 @@ class ResConfigSettings(models.TransientModel):
     def _compute_l10n_ar_arba_cot_uses_parent(self):
         for settings in self:
             company = settings.company_id
-            settings.l10n_ar_arba_cot_uses_parent = bool(company.sudo()._l10n_ar_get_arba_cot_company() != company)
+            settings.l10n_ar_arba_cot_uses_parent = bool(company._l10n_ar_get_arba_cot_company_sudo() != company)

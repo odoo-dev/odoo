@@ -68,6 +68,7 @@ class ResPartner(models.Model):
             ('l10n_ar_withholding_tax_type', 'in', EARNINGS_TAX_TYPES),
         ]) & (Domain('l10n_ar_code', '=', tax.l10n_ar_code) if tax.l10n_ar_code else Domain('id', '=', tax.id))
 
+        # sudo: the accumulation includes the journal items of the branches the user may not have access to
         withheld = self.env['account.move.line'].sudo()._read_group(
             domain & Domain('tax_line_id', 'any', regime_domain),
             ['partner_id'], ['balance:sum'],
