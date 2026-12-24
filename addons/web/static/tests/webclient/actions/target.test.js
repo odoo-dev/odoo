@@ -17,6 +17,7 @@ import {
     webModels,
 } from "@web/../tests/web_test_helpers";
 
+import { DialogPlugin } from "@web/core/dialog/dialog_plugin";
 import { ClientErrorDialog } from "@web/core/errors/error_dialogs";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -136,6 +137,29 @@ describe("new", () => {
             infos: "smallCandle",
         });
         expect.verifySteps(["Close Action"]);
+    });
+
+    test("a closed dialog is not kept until the next one", async () => {
+        let nextId = 1;
+        patchWithCleanup(DialogPlugin.prototype, {
+            add() {
+                const id = nextId++;
+                const remove = super.add(...arguments);
+                return () => {
+                    expect.step(`remove ${id}`);
+                    remove();
+                };
+            },
+        });
+        await mountWithCleanup(WebClient);
+        await getService("action").doAction(5);
+        await contains(".o_dialog .btn-close").click();
+        expect(".o_dialog").toHaveCount(0);
+        expect.verifySteps(["remove 1"]);
+
+        await getService("action").doAction(5);
+        expect(".o_dialog").toHaveCount(1);
+        expect.verifySteps([]);
     });
 
     test("footer buttons are moved to the dialog footer", async () => {

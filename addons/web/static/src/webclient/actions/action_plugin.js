@@ -344,12 +344,16 @@ export function useActionManager(router = _router) {
      */
     async function _removeDialog(closeParams) {
         if (dialog) {
-            const { onClose, remove } = dialog;
-            await onClose?.(closeParams);
+            const closedDialog = dialog;
+            await closedDialog.onClose?.(closeParams);
             dialog = null;
             // Remove the dialog from the dialog_plugin.
             // The code is well enough designed to avoid falling in a function call loop.
-            remove();
+            closedDialog.remove();
+            if (nextDialog === closedDialog) {
+                // its onClose keeps the screen that opened the dialog in memory
+                nextDialog = null;
+            }
         }
     }
 
