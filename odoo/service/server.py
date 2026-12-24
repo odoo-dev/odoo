@@ -60,7 +60,7 @@ from odoo.http.server import HTTPSocket
 from odoo.modules.registry import Registry
 from odoo.orm.cache import log_ormcache_stats
 from odoo.release import nt_service_name
-from odoo.tools import OrderedSet, config, gc, osutil, profiler
+from odoo.tools import OrderedSet, config, gc, osutil, profiler, shared_memory
 from odoo.tools.misc import dumpstacks, mute_logger, stripped_sys_argv
 from odoo.tools.osutil import memory_info
 
@@ -842,7 +842,13 @@ class PreforkServer(CommonServer):
     def gevent_spawn(self):
         nargs = stripped_sys_argv()
         cmd = [sys.executable, sys.argv[0], 'gevent'] + nargs[1:]
-        popen = subprocess.Popen(cmd)
+        # Popen uses fork+exec: gevent must monkey-patch before anything is
+        # imported, hence a fresh interpreter. The shared memory mapping does
+        # not survive exec(), so pass its file descriptor along.
+        env = os.environ.copy()
+        env_update, pass_fds = shared_memory.pass_to_child()
+        env.update(env_update)
+        popen = subprocess.Popen(cmd, env=env, pass_fds=pass_fds)
         self.servers_gevent[popen.pid] = popen
 
     def worker_pop(self, pid):
@@ -1625,6 +1631,9 @@ def start(preload=None, stop=False):
             else:
                 module = 'watchdog'
             _logger.warning("'%s' module not installed. Code autoreload feature is disabled", module)
+
+    # before forking or spawning any process
+    shared_memory.init()
 
     rc = server.run(preload, stop)
 
