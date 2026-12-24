@@ -905,7 +905,10 @@ export class Runner {
         let memoizedCalled = false;
         let memoizedValue;
 
-        this.after(() => instances.clear());
+        if (!this.dry) {
+            // The hooks of a dry run are never called nor released
+            this.after(() => instances.clear());
+        }
 
         return getInstance.bind(this);
     }
@@ -1051,7 +1054,8 @@ export class Runner {
      */
     async start(...jobs) {
         jobs = jobs.filter(Boolean);
-        if (!this._started) {
+        const isFirstStart = !this._started;
+        if (isFirstStart) {
             this._started = true;
             this._prepareRunner();
             await this._setupStart();
@@ -1078,11 +1082,15 @@ export class Runner {
 
         if (!this.debug) {
             // Warn user events
-            this.afterAll(
+            const removeListeners = [
                 on(window, "pointermove", warnUserEvent),
                 on(window, "pointerdown", warnUserEvent),
-                on(window, "keydown", warnUserEvent)
-            );
+                on(window, "keydown", warnUserEvent),
+            ];
+            if (isFirstStart) {
+                // Called once per test file, always with the same listener
+                this.afterAll(...removeListeners);
+            }
         }
 
         this.status.set("running");
