@@ -907,7 +907,7 @@ export class ProductPage extends Interaction {
         }
 
         this.el.querySelectorAll(
-            '.availability_message_' + combination.product_template
+            '#product_stock_availability, .availability_message_' + combination.product_template
         ).forEach(el => el.remove());
         if (combination.out_of_stock_message) {
             const outOfStockMessage = document.createElement('div');
