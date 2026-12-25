@@ -30,10 +30,15 @@ class TestIrSequenceDateRangeStandard(SingleTransactionCase):
         n = seq16.next_by_code('test_sequence_date_range')
         self.assertEqual(n, '2')
 
-        # modify the range of date created
+        # modify the range of date created, and add a later one
         domain = [('sequence_id.code', '=', 'test_sequence_date_range'), ('date_from', '=', january(1))]
         seq_date_range = self.env['ir.sequence.date_range'].search(domain)
-        seq_date_range.write({'date_from': january(18)})
+        seq_date_range.write({'date_from': january(18), 'date_to': january(20)})
+        seq_date_range.create({
+            'sequence_id': seq_date_range.sequence_id.id,
+            'date_from': january(25),
+            'date_to': january(31),
+        })
         n = seq16.next_by_code('test_sequence_date_range')
         self.assertEqual(n, '1')
 
