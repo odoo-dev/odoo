@@ -14,7 +14,7 @@ import {
 import { globalTemplates } from "@odoo/owl";
 import { collectGarbageAndReport } from "@web/../lib/hoot/core/gc";
 
-import { disposeBootstrapInstances } from "./bootstrap.hoot";
+import { disposeBootstrapInstances, restoreBootstrap } from "./bootstrap.hoot";
 import { mockAssetsFactory, mockEmojiLoaderFactory } from "./mock_assets.hoot";
 import { mockBrowserFactory } from "./mock_browser.hoot";
 import { mockCurrencyFactory } from "./mock_currency.hoot";
@@ -700,6 +700,7 @@ export async function runTests(options) {
 
         await moduleSetLoader.cleanup();
         disposeBootstrapInstances();
+        restoreBootstrap();
 
         lastSuiteName = suite.fullName;
         lastNumberTests = suite.reporting.tests;

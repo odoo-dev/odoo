@@ -4,7 +4,7 @@
 // Global
 //-----------------------------------------------------------------------------
 
-const { Data } = globalThis;
+const { Data, Modal, Tooltip } = globalThis;
 
 //-----------------------------------------------------------------------------
 // Internal
@@ -12,6 +12,19 @@ const { Data } = globalThis;
 
 /** @type {[element: Element, key: string][]} */
 const instanceKeys = [];
+/** @type {(() => void)[]} */
+const restoreFunctions = [];
+
+/**
+ * @param {object} target
+ * @param {string[]} keys
+ */
+function saveMethods(target, keys) {
+    for (const key of keys) {
+        const method = target[key];
+        restoreFunctions.push(() => (target[key] = method));
+    }
+}
 
 //-----------------------------------------------------------------------------
 // Exports
@@ -29,6 +42,16 @@ export function disposeBootstrapInstances() {
     }
 }
 
+/**
+ * "@web/libs/bootstrap" extends the library each time it is executed, i.e. once per
+ * test file: each extension would call, and retain, those of the previous files.
+ */
+export function restoreBootstrap() {
+    for (const restore of restoreFunctions) {
+        restore();
+    }
+}
+
 //-----------------------------------------------------------------------------
 // Execution
 //-----------------------------------------------------------------------------
@@ -39,4 +62,15 @@ if (Data) {
         instanceKeys.push([element, key]);
         return set.apply(this, arguments);
     };
+}
+
+if (Modal) {
+    saveMethods(Modal.prototype, ["_adjustDialog", "_resetAdjustments"]);
+}
+
+if (Tooltip) {
+    saveMethods(Tooltip.prototype, ["show"]);
+    const allowedAttributes = Tooltip.Default.allowList["*"];
+    const { length } = allowedAttributes;
+    restoreFunctions.push(() => allowedAttributes.splice(length));
 }
