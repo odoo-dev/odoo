@@ -6,6 +6,17 @@ import { patchFullCalendar } from "./full_calendar.hoot";
 const { loader } = odoo;
 
 /**
+ * Lazy bundles whose modules are all part of the unit tests bundle: loading their
+ * scripts again defines nothing, but keeps their whole source text in memory.
+ */
+const BUNDLES_IN_UNIT_TESTS = new Set([
+    "mass_mailing.assets_builder",
+    "spreadsheet.o_spreadsheet",
+    "web_tour.interactive",
+    "website.website_builder_assets",
+]);
+
+/**
  * @param {string} moduleName
  * @param {Record<string, unknown>} mockModules
  */
@@ -81,8 +92,12 @@ export function mockAssetsFactory(name) {
             }
             return promise;
         };
-        assets.loadBundle = function mockLoadBundle() {
-            const promise = loadBundle.apply(assets, arguments);
+        assets.loadBundle = function mockLoadBundle(bundleName, options) {
+            const targetDoc = options?.targetDoc || document;
+            if (targetDoc === document && BUNDLES_IN_UNIT_TESTS.has(bundleName)) {
+                options = { ...options, js: false };
+            }
+            const promise = loadBundle.call(assets, bundleName, options);
             promise.then(patchFullCalendar, () => {});
             return promise;
         };
