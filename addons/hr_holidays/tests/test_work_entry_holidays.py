@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from datetime import datetime, date
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
@@ -699,3 +699,124 @@ class TestWorkEntryHolidays(TestWorkEntryBase, TestHolidayContract):
         self.assertEqual(public_holiday_entries_vals[0]['date'], date(2026, 1, 6))
         # the public holiday wet is auto-computed from the resource.calendar.leaves
         self.assertEqual(public_holiday_entries_vals[0]['work_entry_type_id'], public_holiday_wet)
+
+    def _create_calendar_days_leave(self, attendances, date_from, date_to, **leave_type_vals):
+        """ Approve a time off counted in calendar days for an employee working on ``attendances``
+        from Monday to Friday. Return it with its local start and end, and the durations of the
+        work entries of its days, by day and type. """
+        calendar = self.env['resource.calendar'].create({
+            'name': 'Monday to Friday',
+            'attendance_ids': [
+                Command.create({'dayofweek': str(day), **attendance})
+                for day in range(5)
+                for attendance in attendances
+            ],
+        })
+        employee = self.env['hr.employee'].create({
+            'name': 'Calendar Days Employee',
+            'resource_calendar_id': calendar.id,
+            'tz': 'Europe/Brussels',
+            'date_version': date(2024, 1, 1),
+            'contract_date_start': date(2024, 1, 1),
+            'wage': 5000.0,
+        })
+        leave_type = self.env['hr.work.entry.type'].create({
+            'name': 'Calendar Days',
+            'code': 'CALENDARDAYS',
+            'count_as': 'absence',
+            'count_days_as': 'calendar',
+            'request_unit': 'day',
+            'unit_of_measure': 'day',
+            'requires_allocation': False,
+            **leave_type_vals,
+        })
+        leave = self.env['hr.leave'].create({
+            'employee_id': employee.id,
+            'work_entry_type_id': leave_type.id,
+            'request_date_from': date_from,
+            'request_date_to': date_to,
+        })
+        leave.action_approve()
+        bounds = tuple(
+            bound.replace(tzinfo=UTC).astimezone(ZoneInfo('Europe/Brussels')).replace(tzinfo=None)
+            for bound in (leave.date_from, leave.date_to)
+        )
+        durations = {}
+        for vals in employee.generate_work_entries(date_from, date_to):
+            day_durations = durations.setdefault(vals['date'], {})
+            day_durations.setdefault(vals['work_entry_type_id'], 0)
+            day_durations[vals['work_entry_type_id']] += vals['duration']
+        return leave, bounds, durations
+
+    def test_calendar_days_leave_covers_lunch_break_schedule(self):
+        """ A time off counted in calendar days leaves no work on its last day when the lunch
+        break makes the day end later than its hours centered on noon. """
+        leave, bounds, durations = self._create_calendar_days_leave(
+            [{'hour_from': 8, 'hour_to': 12}, {'hour_from': 13, 'hour_to': 17}],
+            date(2024, 6, 3), date(2024, 6, 5),  # Monday to Wednesday
+        )
+        self.assertEqual(bounds, (datetime(2024, 6, 3, 8), datetime(2024, 6, 5, 17)))
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (3, 24))
+        self.assertEqual(durations, {
+            date(2024, 6, day): {leave.work_entry_type_id: 8} for day in (3, 4, 5)
+        })
+
+    def test_calendar_days_leave_covers_shifted_schedules(self):
+        """ The time off follows a schedule starting later or earlier than the hours per day
+        centered on noon, on its first day as on its last one. """
+        for hours in ((9, 12, 13, 18), (7, 12, 13, 16)):
+            with self.subTest(hours=hours):
+                leave, bounds, durations = self._create_calendar_days_leave(
+                    [{'hour_from': hours[0], 'hour_to': hours[1]}, {'hour_from': hours[2], 'hour_to': hours[3]}],
+                    date(2024, 6, 4), date(2024, 6, 5),
+                    code=f'CALENDARDAYS{hours[0]}',
+                )
+                self.assertEqual(bounds, (datetime(2024, 6, 4, hours[0]), datetime(2024, 6, 5, hours[3])))
+                self.assertEqual((leave.number_of_days, leave.number_of_hours), (2, 16))
+                self.assertEqual(durations, {
+                    date(2024, 6, day): {leave.work_entry_type_id: 8} for day in (4, 5)
+                })
+
+    def test_calendar_days_leave_bounded_by_days_off(self):
+        """ On a day off, the time off borrows the hours of the nearest working day and still
+        counts the day. """
+        attendances = [{'hour_from': 9, 'hour_to': 12}, {'hour_from': 13, 'hour_to': 18}]
+        # Saturday to Monday
+        leave, bounds, durations = self._create_calendar_days_leave(
+            attendances, date(2024, 6, 1), date(2024, 6, 3), code='CALENDARDAYSSTART')
+        self.assertEqual(bounds, (datetime(2024, 6, 1, 9), datetime(2024, 6, 3, 18)))
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (3, 24))
+        self.assertEqual(durations, {date(2024, 6, 3): {leave.work_entry_type_id: 8}})
+        # Friday to Sunday
+        leave, bounds, durations = self._create_calendar_days_leave(
+            attendances, date(2024, 6, 7), date(2024, 6, 9), code='CALENDARDAYSEND')
+        self.assertEqual(bounds, (datetime(2024, 6, 7, 9), datetime(2024, 6, 9, 18)))
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (3, 24))
+        self.assertEqual(durations, {date(2024, 6, 7): {leave.work_entry_type_id: 8}})
+
+    def test_calendar_days_leave_duration_based_schedule(self):
+        """ Without fixed hours in the schedule, the time off stays centered on noon. """
+        leave, bounds, durations = self._create_calendar_days_leave(
+            [{'duration_hours': 8}], date(2024, 6, 3), date(2024, 6, 5))
+        self.assertEqual(bounds, (datetime(2024, 6, 3, 8), datetime(2024, 6, 5, 16)))
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (3, 24))
+        self.assertEqual(durations, {
+            date(2024, 6, day): {leave.work_entry_type_id: 8} for day in (3, 4, 5)
+        })
+
+    def test_calendar_days_leave_public_holiday_shorter_than_the_day(self):
+        """ A public holiday set on office hours removes its day from the time off, even when the
+        schedule ends later. """
+        self.env['resource.calendar.leaves'].create({
+            'name': 'Public Holiday',
+            'company_id': self.env.company.id,
+            'date_from': datetime(2024, 6, 5, 6),  # 8:00 to 17:00 in Brussels
+            'date_to': datetime(2024, 6, 5, 15),
+        })
+        leave, bounds, _durations = self._create_calendar_days_leave(
+            [{'hour_from': 8, 'hour_to': 12}, {'hour_from': 14, 'hour_to': 18}],
+            date(2024, 6, 3), date(2024, 6, 9),  # Monday to Sunday
+            include_public_holidays_in_duration=False,
+        )
+        self.assertEqual(bounds, (datetime(2024, 6, 3, 8), datetime(2024, 6, 9, 18)))
+        self.assertEqual((leave.number_of_days, leave.number_of_hours), (6, 48))

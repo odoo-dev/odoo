@@ -801,7 +801,7 @@ class HrLeave(models.Model):
                     _, hour_to = holiday._get_hour_from_to(holiday.request_date_to, holiday.request_date_to, to_period, count_non_working_days=is_calendar_leave)
 
             else:
-                hour_from, hour_to = holiday._get_hour_from_to(holiday.request_date_from, holiday.request_date_to, count_non_working_days=is_calendar_leave)
+                hour_from, hour_to = holiday._get_hour_from_to(holiday.request_date_from, holiday.request_date_to)
 
             holiday.date_from = self._to_utc(holiday.request_date_from, hour_from, holiday.employee_id or holiday)
             holiday.date_to = self._to_utc(holiday.request_date_to, hour_to, holiday.employee_id or holiday)
@@ -1023,7 +1023,11 @@ class HrLeave(models.Model):
                             (h.calendar_id == calendar or not h.calendar_id) and
                             h.company_id == leave.company_id
                         )
-                        days = ceil(leave._subtract_public_holidays(filtered_public_holiday) / 24)
+                        # breaks make the bounds wider than the hours of a day: leave them out, for a
+                        # public holiday shorter than the working day to still remove its day
+                        break_hours = (leave.date_to - leave.date_from).total_seconds() / 3600 \
+                            - (end_date - start_date).days * 24 - (day_end - day_start)
+                        days = ceil((leave._subtract_public_holidays(filtered_public_holiday) - max(break_hours, 0)) / 24)
                     hours = days * (day_end - day_start)
                 else:
                     # Partial Day Leave
