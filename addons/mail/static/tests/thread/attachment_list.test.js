@@ -9,7 +9,7 @@ import {
     start,
     startServer,
 } from "@mail/../tests/mail_test_helpers";
-import { describe, expect, test } from "@odoo/hoot";
+import { describe, expect, runAllTimers, test, waitUntil } from "@odoo/hoot";
 import { mockFetch, mockUserAgent } from "@odoo/hoot-mock";
 import {
     makeServerError,
@@ -308,6 +308,9 @@ test("triggers GET on download attachment from the file viewer", async () => {
     // Attachment routes of discuss channels only allow GET, a POST download
     // would be rejected with "405 Method Not Allowed".
     await expect.waitForSteps([`GET /web/image/${attachmentId}`]);
+    // The download link removes itself from the page after a delay
+    await waitUntil(() => document.querySelector(".download-js-link"));
+    await runAllTimers();
 });
 
 test("can view pdf url", async () => {
