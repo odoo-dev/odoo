@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mail.MessageSearchDateRange">
+        <div t-if="this.interval()" class="o-mail-MessageSearchDateRange btn-group mw-100" t-att-title="this.title()">
+            <span class="btn btn-secondary active border-end-0 pe-none text-truncate" t-out="this.text()"/>
+            <button class="btn btn-secondary active border-start-0 flex-grow-0 px-2" aria-label="Remove Date Filter" title="Remove Date Filter" t-on-click="() => this.messageSearch.dateRange.set(undefined)">
+                <i class="oi" data-icon="close_small" aria-hidden="true"/>
+            </button>
+        </div>
+    </t>
+</templates>

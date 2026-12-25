@@ -603,6 +603,8 @@ export class MailMessage extends models.ServerModel {
         thread,
         search_term,
         search_filter,
+        date_from,
+        date_to,
         before,
         after,
         around,
@@ -618,6 +620,8 @@ export class MailMessage extends models.ServerModel {
             thread,
             search_term,
             search_filter,
+            date_from,
+            date_to,
             before,
             after,
             around,
@@ -629,6 +633,8 @@ export class MailMessage extends models.ServerModel {
             "thread",
             "search_term",
             "search_filter",
+            "date_from",
+            "date_to",
             "before",
             "after",
             "around",
@@ -645,6 +651,12 @@ export class MailMessage extends models.ServerModel {
                 ["model", "=", thread._name],
                 ["message_type", "!=", "user_notification"],
             ]);
+        }
+        if (date_from) {
+            domain = domain.concat([["date", ">=", date_from]]);
+        }
+        if (date_to) {
+            domain = domain.concat([["date", "<=", date_to]]);
         }
         if (search_filter === "messages") {
             domain.push(

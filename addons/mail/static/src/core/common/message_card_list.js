@@ -1,3 +1,4 @@
+import { DateSection } from "@mail/core/common/date_section";
 import { Message } from "@mail/core/common/message";
 import { MessageHighlightPlugin } from "@mail/core/common/message_highlight_plugin";
 import { useMaybePlugin, useVisible } from "@mail/utils/common/hooks";
@@ -9,7 +10,7 @@ import { UIPlugin } from "@web/core/ui/ui_plugin";
 import { useService } from "@web/core/utils/hooks";
 
 export class MessageCardList extends Component {
-    static components = { Message };
+    static components = { DateSection, Message };
     static template = "mail.MessageCardList";
 
     messageListRef = signal.ref();
@@ -27,6 +28,7 @@ export class MessageCardList extends Component {
             mode: t.string(),
             onClickJump: t.function([]).optional(),
             onLoadMoreVisible: t.function([]).optional(),
+            showDates: t.boolean().optional(),
             showEmpty: t.boolean().optional(),
             thread: t.instanceOf(this.store["mail.thread"]),
         });

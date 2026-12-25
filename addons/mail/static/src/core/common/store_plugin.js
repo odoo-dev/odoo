@@ -21,6 +21,7 @@ import { cookie } from "@web/core/browser/cookie";
 import { isMobileOS } from "@web/core/browser/feature_detection";
 import { DebugModePlugin } from "@web/core/debug_mode_plugin";
 import { DialogPlugin } from "@web/core/dialog/dialog_plugin";
+import { serializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
 import { normalize } from "@web/core/l10n/utils";
 import { rpc, RPCError } from "@web/core/network/rpc";
@@ -897,7 +898,7 @@ export class Store extends BaseStore {
      * @param {number} before
      * @param {string|undefined} search_filter
      */
-    async searchMessagesInThread(searchTerm, thread, before, search_filter) {
+    async searchMessagesInThread(searchTerm, thread, before, search_filter, dateRange) {
         const { messages } = await this.fetchStoreData(
             thread.getFetchRoute(),
             {
@@ -906,6 +907,8 @@ export class Store extends BaseStore {
                     search_filter,
                     search_term: searchTerm,
                     before,
+                    date_from: dateRange && serializeDateTime(dateRange.from),
+                    date_to: dateRange && serializeDateTime(dateRange.to),
                     // one extra message to know whether there are more results
                     limit: this.FETCH_LIMIT + 1,
                 },

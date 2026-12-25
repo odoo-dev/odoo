@@ -992,14 +992,15 @@ class MailMessage(models.Model):
 
     @api.model
     def _message_fetch(
-        self, domain, *, thread=None, search_term=None, search_filter=None, before=None,
-        after=None, around=None, exclude_ids=None, limit=30,
+        self, domain, *, thread=None, search_term=None, search_filter=None, date_from=None,
+        date_to=None, before=None, after=None, around=None, exclude_ids=None, limit=30,
     ):
         """Fetch the messages matching `domain` (and `thread`), newest first.
 
         Pages are relative to a reference message id: `before`/`after` (excluded) give the
         `limit` closest older/newer messages, `around` (included in the older half) gives half
-        of `limit` on each side. `exclude_ids` are skipped.
+        of `limit` on each side. `exclude_ids` are skipped. `date_from` and `date_to` (UTC, both
+        included) restrict the messages to a period.
         """
         res = {}
         domain = Domain(True if domain is None else domain)
@@ -1011,6 +1012,10 @@ class MailMessage(models.Model):
                 & Domain("model", "=", thread._name)
                 & Domain("message_type", "!=", "user_notification")
             )
+        if date_from:
+            domain &= Domain("date", ">=", date_from)
+        if date_to:
+            domain &= Domain("date", "<=", date_to)
         is_filtered = search_filter in MESSAGE_SEARCH_FILTERS
         if is_filtered:
             def subtype_domain(xmlid):

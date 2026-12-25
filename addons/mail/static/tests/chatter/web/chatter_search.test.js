@@ -315,3 +315,97 @@ test("Switching chatter filters after empty result should show messages", async 
     await contains(".o-dropdown-item:text('Messages'):count(1)").click();
     await waitFor(".o-mail-SearchMessageResult .o-mail-Message-content:text('not empty'):count(1)");
 });
+
+describe("date filter", () => {
+    /** Opens the search of a record with one message on each given date. */
+    async function openDateFilter(dates) {
+        mockDate("2024-10-20 10:00:00", +0);
+        patchUiSize({ size: SIZES.XXL });
+        const pyEnv = await startServer();
+        const partnerId = pyEnv["res.partner"].create({ name: "John Doe" });
+        pyEnv["mail.message"].create(
+            dates.map((date) => ({
+                body: `Sent on ${date}`,
+                date,
+                message_type: "comment",
+                model: "res.partner",
+                res_id: partnerId,
+            }))
+        );
+        await start();
+        await openFormView("res.partner", partnerId);
+        await contains("[title='Search Messages']:count(1)").click();
+        await contains("[title='Filter by Date']:count(1)").click();
+        await waitFor(".o_datetime_picker:count(1)");
+        return { partnerId, pyEnv };
+    }
+
+    /** @param {number} day of the month shown by the picker */
+    async function selectDay(day) {
+        await contains(`.o_date_item_cell:not(.o_out_of_range):text('${day}'):count(1)`).click();
+    }
+
+    test("Filter on a range keeps the messages of the first to the last day", async () => {
+        await openDateFilter([
+            "2024-09-30 23:59:59",
+            "2024-10-01 00:00:00",
+            "2024-10-03 09:10:00",
+            "2024-10-06 23:59:59",
+            "2024-10-07 00:00:00",
+        ]);
+        await selectDay(1);
+        await selectDay(6);
+        await contains(".o-mail-MessageSearchDatePicker-buttons button:text('Apply')").click();
+        await waitForNone(".o_datetime_picker");
+        await waitFor(".o-mail-SearchMessageResult .o-mail-Message:count(3)");
+        await waitFor(".o-mail-Message-content:text('Sent on 2024-10-01 00:00:00'):count(1)");
+        await waitFor(".o-mail-Message-content:text('Sent on 2024-10-03 09:10:00'):count(1)");
+        await waitFor(".o-mail-Message-content:text('Sent on 2024-10-06 23:59:59'):count(1)");
+        await waitFor(".o-mail-SearchMessageResult .o-mail-DateSection:count(3)");
+        await waitFor(".o-mail-SearchMessageResult .o-mail-DateSection:text('Oct 3, 2024')");
+        await contains("[title='Remove Date Filter']:count(1)").click();
+        await waitFor(".o-mail-Thread .o-mail-Message:count(5)");
+        await waitForNone(".o-mail-MessageSearchDateRange");
+        await waitFor(".o-mail-SearchMessageInput:count(1)");
+    });
+
+    test("Filter on a single day", async () => {
+        await openDateFilter(["2024-10-02 12:00:00", "2024-10-03 09:10:00", "2024-10-04 12:00:00"]);
+        await contains(".o_toggle_range:text('Date')").click();
+        await selectDay(3);
+        await contains(".o-mail-MessageSearchDatePicker-buttons button:text('Apply')").click();
+        await waitFor(".o-mail-SearchMessageResult .o-mail-Message:count(1)");
+        await waitFor(".o-mail-Message-content:text('Sent on 2024-10-03 09:10:00'):count(1)");
+    });
+
+    test("Date filter combines with the search term", async () => {
+        const { partnerId, pyEnv } = await openDateFilter([
+            "2024-10-02 12:00:00",
+            "2024-10-19 12:00:00",
+        ]);
+        pyEnv["mail.message"].create({
+            body: "needle",
+            date: "2024-10-03 12:00:00",
+            message_type: "comment",
+            model: "res.partner",
+            res_id: partnerId,
+        });
+        await selectDay(1);
+        await selectDay(6);
+        await contains(".o-mail-MessageSearchDatePicker-buttons button:text('Apply')").click();
+        await waitFor(".o-mail-SearchMessageResult .o-mail-Message:count(2)");
+        await insertText(".o-mail-SearchInput input", "needle");
+        await waitFor(".o-mail-SearchMessageResult .o-mail-Message:count(1)");
+        await waitFor(".o-mail-SearchMessageResult .o-mail-Message-content:text('needle')");
+    });
+
+    test("Closing the picker with Escape keeps the search open and the messages unfiltered", async () => {
+        await openDateFilter(["2024-10-02 12:00:00", "2024-10-19 12:00:00"]);
+        await selectDay(1);
+        triggerHotkey("Escape");
+        await waitForNone(".o_datetime_picker");
+        await waitFor(".o-mail-SearchMessageInput:count(1)");
+        await waitFor(".o-mail-Thread .o-mail-Message:count(2)");
+        await waitForNone(".o-mail-MessageSearchDateRange");
+    });
+});

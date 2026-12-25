@@ -1,10 +1,15 @@
+import { MessageSearchDatePicker } from "@mail/core/common/message_search_date_picker";
+import { MessageSearchDateRange } from "@mail/core/common/message_search_date_range";
 import { MessageSearchPlugin } from "@mail/core/common/message_search_plugin";
-import { Component, t, useListener, usePlugin, useProps } from "@odoo/owl";
+import { Component, signal, t, useListener, usePlugin, useProps } from "@odoo/owl";
 import { SearchInput } from "@mail/core/common/search_input";
 import { useAncestors } from "@mail/core/common/ancestor_plugin";
+import { hasTouch } from "@web/core/browser/feature_detection";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
+import { usePopover } from "@web/core/popover/popover_hook";
+import { UIPlugin } from "@web/core/ui/ui_plugin";
 import { useService } from "@web/core/utils/hooks";
 
 /**
@@ -29,7 +34,9 @@ export const MESSAGE_SEARCH_FILTERS = [
 
 export class SearchMessageInput extends Component {
     static template = "mail.SearchMessageInput";
-    static components = { Dropdown, DropdownItem, SearchInput };
+    static components = { Dropdown, DropdownItem, MessageSearchDateRange, SearchInput };
+
+    dateButtonRef = signal.ref();
 
     setup() {
         super.setup();
@@ -37,6 +44,10 @@ export class SearchMessageInput extends Component {
         this.store = useService("mail.store");
         this.MESSAGE_SEARCH_FILTERS = MESSAGE_SEARCH_FILTERS;
         this.messageSearch = usePlugin(MessageSearchPlugin);
+        this.ui = usePlugin(UIPlugin);
+        this.datePopover = usePopover(MessageSearchDatePicker, {
+            useBottomSheet: this.ui.isSmall() && hasTouch(),
+        });
         this.props = useProps({
             closeSearch: t.function([]).optional(),
             thread: t.instanceOf(this.store["mail.thread"]),
@@ -45,7 +56,8 @@ export class SearchMessageInput extends Component {
             window,
             "keydown",
             (ev) => {
-                if (ev.key === "Escape") {
+                // with the date picker open, Escape only closes the picker
+                if (ev.key === "Escape" && !this.datePopover.isOpen()) {
                     this.props.closeSearch?.();
                 }
             },
@@ -58,6 +70,17 @@ export class SearchMessageInput extends Component {
         if (searchFilter.id !== this.messageSearch.searchFilter()) {
             this.messageSearch.searchFilter.set(searchFilter.id);
         }
+    }
+
+    onClickDateFilter() {
+        if (this.datePopover.isOpen()) {
+            this.datePopover.close();
+            return;
+        }
+        this.datePopover.open(this.dateButtonRef(), {
+            dateRange: this.messageSearch.dateRange(),
+            onApply: (dateRange) => this.messageSearch.dateRange.set(dateRange),
+        });
     }
 
     get inputPlaceholder() {

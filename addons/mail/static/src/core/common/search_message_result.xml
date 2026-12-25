@@ -2,6 +2,9 @@
 <templates xml:space="preserve">
     <t t-name="mail.SearchMessageResult">
         <div class="o-mail-SearchMessageResult">
+            <div t-if="this.messageSearch.dateRange() and this.ui.isSmall()" class="d-flex justify-content-center pt-2">
+                <MessageSearchDateRange/>
+            </div>
             <p t-if="this.MESSAGE_FOUND" class="o-mail-SearchMessagesPanel-title py-1 mb-0 fw-bold text-center text-uppercase text-muted smaller">
                 <t t-out="this.MESSAGE_FOUND" />
             </p>
@@ -9,6 +12,7 @@
                 messages="this.messageSearch.messages()"
                 thread="this.props.thread"
                 mode="'search'"
+                showDates="!!this.messageSearch.dateRange()"
                 showEmpty="this.messageSearch.messages().length === 0 and this.messageSearch.searched()"
                 onClickJump="() => this.props.onClickJump?.()"
                 loadMore="this.messageSearch.hasMore()"

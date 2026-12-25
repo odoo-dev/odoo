@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="mail.MessageSearchDatePicker">
+        <DateTimePicker
+            focusedDateIndex="this.focusedDateIndex()"
+            onSelect.bind="this.onSelect"
+            onToggleRange.bind="this.toggleRange"
+            range="this.isRange()"
+            rounding="1"
+            showRangeToggler="true"
+            type="this.isRange() ? 'datetime' : 'date'"
+            value="this.isRange() ? this.value() : this.value()[0]"
+        />
+        <div class="o-mail-MessageSearchDatePicker-buttons d-flex justify-content-end gap-2 p-2 pt-0">
+            <button class="btn btn-sm btn-secondary" t-on-click="this.clear">Clear</button>
+            <button class="btn btn-sm btn-primary" t-on-click="this.apply">Apply</button>
+        </div>
+    </t>
+</templates>

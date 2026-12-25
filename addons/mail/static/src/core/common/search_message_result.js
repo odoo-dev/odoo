@@ -1,17 +1,20 @@
 import { Component, t, usePlugin, useProps } from "@odoo/owl";
 import { MessageCardList } from "./message_card_list";
+import { MessageSearchDateRange } from "@mail/core/common/message_search_date_range";
 import { MessageSearchPlugin } from "@mail/core/common/message_search_plugin";
 import { _t } from "@web/core/l10n/translation";
+import { UIPlugin } from "@web/core/ui/ui_plugin";
 import { useService } from "@web/core/utils/hooks";
 
 export class SearchMessageResult extends Component {
     static template = "mail.SearchMessageResult";
-    static components = { MessageCardList };
+    static components = { MessageCardList, MessageSearchDateRange };
 
     setup() {
         super.setup(...arguments);
         this.store = useService("mail.store");
         this.messageSearch = usePlugin(MessageSearchPlugin);
+        this.ui = usePlugin(UIPlugin);
         this.props = useProps({
             onClickJump: t.function([]).optional(),
             thread: t.instanceOf(this.store["mail.thread"]),

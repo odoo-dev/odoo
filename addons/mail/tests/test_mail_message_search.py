@@ -113,3 +113,34 @@ class TestMailMessageSearch(MailCommon, HttpCase):
                     search_term=search_term,
                 )
                 self.assertEqual(result["messages"], message)
+
+    @users("employee")
+    def test_message_search_date_range(self):
+        """Both bounds of the period are included, and each one is optional."""
+        before, first, last, after = self.env["mail.message"].create([
+            {
+                "body": "Dated",
+                "date": date,
+                "message_type": "comment",
+                "model": "discuss.channel",
+                "res_id": self.channel.id,
+            }
+            for date in (
+                "2024-08-31 23:59:59",
+                "2024-09-01 00:00:00",
+                "2024-09-30 23:59:59",
+                "2024-10-01 00:00:00",
+            )
+        ])
+        date_from, date_to = "2024-09-01 00:00:00", "2024-09-30 23:59:59"
+        for params, expected_messages in (
+            ({"date_from": date_from, "date_to": date_to}, last | first),
+            ({"date_from": date_from}, after | last | first),
+            ({"date_to": date_to}, last | first | before),
+            ({"date_from": date_from, "date_to": date_to, "before": last.id}, first),
+        ):
+            with self.subTest(params=params):
+                result = self.env["mail.message"]._message_fetch(
+                    domain=[], thread=self.channel, search_term="dated", **params,
+                )
+                self.assertEqual(result["messages"], expected_messages)

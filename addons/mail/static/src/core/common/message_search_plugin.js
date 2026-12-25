@@ -83,16 +83,19 @@ export function useSearchHighlight() {
 }
 
 /**
- * Searches messages in a thread by term and message type.
+ * Searches messages in a thread by term, message type and period.
  * Config:
  * - `thread`: function returning the thread to search.
  */
 export class MessageSearchPlugin extends SearchStatePlugin {
-    deps = computed(() => [this.searchFilter()]);
+    /** @type {import("@odoo/owl").Signal<{ from: luxon.DateTime, to: luxon.DateTime } | undefined>} */
+    dateRange = signal(undefined);
+    deps = computed(() => [this.searchFilter(), this.dateRange()]);
     fetch = this.fetchMessages.bind(this);
     /** @type {import("@odoo/owl").Signal<boolean>} */
     hasMore = signal(false);
-    isActive = computed(() => !!this.searchTerm() || this.searchFilter() !== undefined);
+    hasFilter = computed(() => this.searchFilter() !== undefined || this.dateRange() !== undefined);
+    isActive = computed(() => !!this.searchTerm() || this.hasFilter());
     loadMoreBeforeMessageId;
     /** @type {import("@odoo/owl").Signal<import("@mail/core/common/message_model").Message[]>} */
     messages = signal([]);
@@ -107,7 +110,7 @@ export class MessageSearchPlugin extends SearchStatePlugin {
     /** @param {string} term */
     async fetchMessages(term) {
         term = term.trim();
-        if (!term && this.searchFilter() === undefined) {
+        if (!term && !this.hasFilter()) {
             this.searching.set(false);
             this.searched.set(false);
             this.messages.set([]);
@@ -122,7 +125,8 @@ export class MessageSearchPlugin extends SearchStatePlugin {
             term,
             this.thread(),
             before ?? false,
-            this.searchFilter()
+            this.searchFilter(),
+            this.dateRange()
         );
         if (!data || currentSearchId !== this.searchId) {
             return; // Search was cleared or superseded during request.
@@ -149,6 +153,7 @@ export class MessageSearchPlugin extends SearchStatePlugin {
         this.searchId++;
         super.reset();
         this.searchFilter.set(undefined);
+        this.dateRange.set(undefined);
         this.messages.set([]);
         this.searched.set(false);
         this.hasMore.set(false);
