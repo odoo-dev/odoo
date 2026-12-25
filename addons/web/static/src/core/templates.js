@@ -127,6 +127,12 @@ export function checkPrimaryTemplateParents(namesToCheck) {
 
 export function clearProcessedTemplates() {
     processedTemplates.clear();
+    // Also forget the parsed ones: each of them is a whole XML document
+    for (const cache of [parsedTemplates, parsedTemplateExtensions]) {
+        for (const name of Object.keys(cache)) {
+            delete cache[name];
+        }
+    }
 }
 
 /**
