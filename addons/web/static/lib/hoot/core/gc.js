@@ -32,6 +32,18 @@ let currentObjects = new Set();
 /** @type {Set<TrackedObject>} */
 let previousObjects = new Set();
 
+function countCSSRules() {
+    let count = 0;
+    for (const sheet of document.styleSheets) {
+        try {
+            count += sheet.cssRules.length;
+        } catch {
+            // Rules of cross-origin stylesheets cannot be read
+        }
+    }
+    return count;
+}
+
 //-----------------------------------------------------------------------------
 // Exports
 //-----------------------------------------------------------------------------
@@ -83,6 +95,15 @@ export async function collectGarbageAndReport(label, testCount) {
     if (Number.isInteger(testCount)) {
         logs.push("- tests:", testCount);
     }
+    // Browser objects are not part of the JS heap: count those a test can leave behind
+    logs.push(
+        "- nodes:",
+        document.getElementsByTagName("*").length,
+        "- css rules:",
+        countCSSRules(),
+        "- fonts:",
+        document.fonts.size
+    );
     console.log(...logs);
 }
 
