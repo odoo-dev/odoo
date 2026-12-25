@@ -38,6 +38,33 @@ const SRC_REPLACERS = [
 const ATTRIBUTE_PREFIXES = ["", "t-att-", "t-attf-"];
 
 const { loader } = odoo;
+const NativeFunction = globalThis.Function;
+
+/**
+ * Chrome caches the functions compiled from a string, and never forgets those that
+ * are called often, with all they reference: the templates of all test files would
+ * be retained. Code containing a tagged template cannot be cached.
+ *
+ * @param {string} params
+ * @param {string} code
+ */
+function UncachedFunction(params, code) {
+    return new NativeFunction(params, `String.raw\`\`;${code}`);
+}
+
+/**
+ * @template T
+ * @param {() => T} callback
+ * @returns {T}
+ */
+function withUncachedFunctions(callback) {
+    globalThis.Function = UncachedFunction;
+    try {
+        return callback();
+    } finally {
+        globalThis.Function = NativeFunction;
+    }
+}
 
 //-----------------------------------------------------------------------------
 // Exports
@@ -72,7 +99,10 @@ export function mockTemplatesFactory(name, factory) {
                     return rawTemplate;
                 }
                 if (!compiledTemplates.has(rawTemplate)) {
-                    compiledTemplates.set(rawTemplate, this._compileTemplate(name, rawTemplate));
+                    compiledTemplates.set(
+                        rawTemplate,
+                        withUncachedFunctions(() => this._compileTemplate(name, rawTemplate))
+                    );
                 }
                 return compiledTemplates.get(rawTemplate);
             };
