@@ -158,6 +158,9 @@ def route(
           database. Mainly used by the framework and authentication
           modules. The request code will not have any facilities to
           access the current user.
+        * ``'nodb'``: Like ``'none'``, but the request is always served
+          without a database, even if one is selected. Those routes are
+          matched before any database is loaded.
     :param str bearer_scope: The scope of the bearer token which will be
         used to authenticate the user. If the bearer_scope is set to 'A'
         on a route, then only tokens generated with scope 'A' (but not
@@ -329,7 +332,7 @@ def _generate_routing_rules(modules: Collection[str], nodb_only: bool, converter
                 _logger.warning("%s is a controller endpoint without any route, skipping.", f'{cls.__module__}.{cls.__name__}.{method_name}')
                 continue
 
-            if nodb_only and merged_routing['auth'] != "none":
+            if nodb_only and merged_routing['auth'] not in ('none', 'nodb'):
                 continue
 
             for url in merged_routing['routes']:
@@ -364,7 +367,7 @@ def _check_and_complete_route_definition(controller_cls: type[Controller], subme
     submethod.original_routing['type'] = routing_type
 
     default_auth = submethod.original_routing.get('auth', merged_routing['auth'])
-    default_mode = submethod.original_routing.get('replica', default_auth == 'none')
+    default_mode = submethod.original_routing.get('replica', default_auth in ('none', 'nodb'))
     parent_replica = merged_routing.setdefault('replica', default_mode)
     child_replica = submethod.original_routing.get('replica')
     if child_replica not in (None, parent_replica) and not callable(child_replica):

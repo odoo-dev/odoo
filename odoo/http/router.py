@@ -276,6 +276,8 @@ class Application:
 
                 if self.get_static_file(httprequest.path):
                     response = serve_static(request)
+                elif nodb_match := _match_nodb_route(request):
+                    response = _serve_nodb_rule(request, *nodb_match)
                 elif request.db:
                     try:
                         with _get_profiler_context_manager(request):
@@ -354,14 +356,39 @@ def serve_nodb(request: Request) -> Response:
     Dispatch the request to its matching controller in a
     database-free environment.
     """
+    router = root.nodb_routing_map.bind_to_environ(request.httprequest.environ)
     try:
-        router = root.nodb_routing_map.bind_to_environ(request.httprequest.environ)
-        try:
-            rule, args = router.match(return_rule=True)
-        except NotFound as exc:
-            with file_open(f'{__file__}/../not_found_nodb.html', 'rb') as f:
-                exc.response = Response(f.read(), status=exc.code, mimetype='text/html')
-            raise
+        rule, args = router.match(return_rule=True)
+    except NotFound as exc:
+        with file_open(f'{__file__}/../not_found_nodb.html', 'rb') as f:
+            exc.response = Response(f.read(), status=exc.code, mimetype='text/html')
+        raise
+    return _serve_nodb_rule(request, rule, args)
+
+
+def _match_nodb_route(request: Request) -> tuple[werkzeug.routing.Rule, dict] | None:
+    """
+    Match the request against the ``auth='nodb'`` routes, those are
+    served without a database, even if one is selected.
+    """
+    router = root.nodb_routing_map.bind_to_environ(request.httprequest.environ)
+    try:
+        rule, args = router.match(return_rule=True)
+    except HTTPException:
+        return None
+    if rule.endpoint.routing['auth'] != 'nodb':  # type: ignore
+        return None
+    return rule, args
+
+
+def _serve_nodb_rule(request: Request, rule: werkzeug.routing.Rule, args: dict) -> Response:
+    """ Dispatch the request to the controller of a nodb route. """
+    if request.db:
+        # serve without database, the session cannot be saved as it may
+        # require an environment (e.g. to compute the session token)
+        request.session.can_save = False
+        request.db = None
+    try:
         _set_request_dispatcher(request, rule)
         request.dispatcher.pre_dispatch(rule, args)
         endpoint: Endpoint = rule.endpoint  # type: ignore

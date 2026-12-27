@@ -366,6 +366,10 @@ class IrHttp(models.AbstractModel):
         request.env.transaction.default_env = request.env
 
     @classmethod
+    def _auth_method_nodb(cls, routing: dict):
+        cls._auth_method_none(routing)
+
+    @classmethod
     def _auth_method_public(cls, routing: dict):
         if request.env.uid is None:
             public_user = request.env.ref('base.public_user')
