@@ -69,6 +69,15 @@ The @route arguments to propagate from the decorated method to the
 routing rule.
 """
 
+DEFAULT_METHODS: dict[str, list[HTTPMethods] | None] = {
+    'http': ['GET'],
+    'jsonrpc': ['POST'],
+    'json2': None,  # all methods
+}
+"""
+The default @route methods per routing type, when not set explicitly.
+"""
+
 
 class Controller:
     """
@@ -165,7 +174,10 @@ def route(
         Must be set for ``auth='bearer'`` and must not be set for other
         authentication methods.
     :param Iterable[str] methods: A list of http methods (verbs) this
-        route applies to. If not specified, all methods are allowed.
+        route applies to. Defaults to ``['GET']`` for ``'http'``-type
+        routes, to ``['POST']`` for ``'jsonrpc'``-type routes and to
+        ``None`` for ``'json2'``-type routes, it must be set for other
+        types. Use ``None`` to allow all methods.
     :param str cors: The Access-Control-Allow-Origin cors directive value.
     :param bool csrf: Whether CSRF protection should be enabled for the
         route. Enabled by default for ``'http'``-type requests, disabled
@@ -308,7 +320,6 @@ def _generate_routing_rules(modules: Collection[str], nodb_only: bool, converter
             merged_routing: RoutingOpts = {
                 # 'type': 'http',  # set below
                 'auth': 'user',
-                'methods': None,
                 'routes': [],
             }
 
@@ -328,6 +339,14 @@ def _generate_routing_rules(modules: Collection[str], nodb_only: bool, converter
             if not merged_routing['routes']:
                 _logger.warning("%s is a controller endpoint without any route, skipping.", f'{cls.__module__}.{cls.__name__}.{method_name}')
                 continue
+
+            if 'methods' not in merged_routing:
+                if merged_routing['type'] in DEFAULT_METHODS:
+                    default_methods = DEFAULT_METHODS[merged_routing['type']]
+                    merged_routing['methods'] = None if default_methods is None else list(default_methods)
+                else:
+                    _logger.error("%s is a %r controller endpoint without methods, skipping.", f'{cls.__module__}.{cls.__name__}.{method_name}', merged_routing['type'])
+                    continue
 
             if nodb_only and merged_routing['auth'] != "none":
                 continue
