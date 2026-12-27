@@ -45,7 +45,7 @@ class WebsiteEventController(http.Controller):
             f'/{base}/tags/<string:slug_tags>',
             f'/{base}/tags/<string:slug_tags>/page/<int:page>',
         ]
-    ], type='http', auth="public", website=True, sitemap=sitemap_event, list_as_website_content=_lt("Events"))
+    ], type='http', methods=None, auth="public", website=True, sitemap=sitemap_event, list_as_website_content=_lt("Events"))
     def events(self, page=1, slug_tags=None, **searches):
         if (slug_tags or searches.get('tags', '[]').count(',') > 0) and request.httprequest.method == 'GET' and not searches.get('prevent_redirect'):
             # Previously, the tags were searched using GET, which caused issues with crawlers (too many hits)

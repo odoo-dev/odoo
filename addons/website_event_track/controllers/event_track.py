@@ -54,7 +54,7 @@ class EventTrackController(http.Controller):
     @http.route([
         '''/event/<model("event.event"):event>/track''',
         '''/event/<model("event.event"):event>/track/tag/<model("event.track.tag"):tag>'''
-    ], type='http', auth="public", website=True, sitemap=False, replica=True)
+    ], type='http', methods=None, auth="public", website=True, sitemap=False, replica=True)
     def event_tracks(self, event, tag=None, **searches):
         """ Main route
 

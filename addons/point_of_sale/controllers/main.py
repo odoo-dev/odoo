@@ -124,7 +124,7 @@ class PosController(PortalAccount):
         pdfhttpheaders = [('Content-Type', 'application/pdf'), ('Content-Length', len(pdf))]
         return request.make_response(pdf, headers=pdfhttpheaders)
 
-    @http.route(['/pos/ticket'], type='http', auth="public", website=True, sitemap=False)
+    @http.route(['/pos/ticket'], type='http', methods=None, auth="public", website=True, sitemap=False)
     def invoice_request_screen(self, **kwargs):
         errors = {}
         form_values = {}
@@ -169,7 +169,7 @@ class PosController(PortalAccount):
             'form_values': form_values,
         })
 
-    @http.route(['/pos/ticket/validate'], type='http', auth="public", website=True, sitemap=False)
+    @http.route(['/pos/ticket/validate'], type='http', methods=None, auth="public", website=True, sitemap=False)
     def show_ticket_validation_screen(self, access_token='', **kwargs):
         def _parse_additional_values(fields, prefix, kwargs):
             """ Parse the values in the kwargs by extracting the ones matching the given fields name.

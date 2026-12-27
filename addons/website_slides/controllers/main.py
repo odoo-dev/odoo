@@ -404,7 +404,7 @@ class WebsiteSlides(WebsiteProfile):
 
     @http.route(['/slides', '/slides/page/<int:page>',
                  '/slides/tag/<string:slug_tags>', '/slides/tag/<string:slug_tags>/page/<int:page>'],
-                type='http', auth="public", website=True, sitemap=sitemap_slides_channel, replica=True,
+                type='http', methods=None, auth="public", website=True, sitemap=sitemap_slides_channel, replica=True,
                 list_as_website_content=_lt("eLearning"))
     def slides_channel(self, slide_category=None, slug_tags=None, my=0, page=1, **post):
         my = 1 if str(my) == '1' else 0  # if in the URL parameters, it will be a string instead of a number

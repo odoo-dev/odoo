@@ -107,7 +107,7 @@ class Home(Controller):
     def _login_redirect(self, uid, redirect=None):
         return _get_login_redirect_url(uid, redirect)
 
-    @route('/web/login', type='http', auth='none', replica=False, list_as_website_content=_lt("Login"))
+    @route('/web/login', type='http', methods=None, auth='none', replica=False, list_as_website_content=_lt("Login"))
     def web_login(self, redirect=None, **kw):
         ensure_db()
         request.params['login_success'] = False
