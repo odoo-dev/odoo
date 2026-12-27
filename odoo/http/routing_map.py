@@ -11,7 +11,7 @@ from odoo.tools import unique
 from odoo.tools.func import filter_kwargs
 
 from . import request
-from .dispatcher import _dispatchers
+from .dispatcher import SAFE_HTTP_METHODS, _dispatchers
 
 _logger = logging.getLogger('odoo.http')
 
@@ -172,10 +172,13 @@ def route(
         by default for ``'jsonrpc'``-type requests.
     :param Union[bool, Callable[[registry, request], bool]] replica:
         Whether this endpoint should try and open a cursor on a read-only
-        replica instead of (by default) the primary read/write database.
-        The primary read/write database is used in case no replica
-        exists, or the controller does an operation that is not possible
-        on a read-only replica (e.g. SQL UPDATE).
+        replica instead of the primary read/write database. The primary
+        read/write database is used in case no replica exists, or the
+        controller does an operation that is not possible on a read-only
+        replica (e.g. SQL UPDATE). When no route in the override chain
+        sets it, the replica is used if ``auth`` is ``'none'`` or if
+        ``methods`` is restricted to safe HTTP methods (``GET``,
+        ``HEAD``, ``OPTIONS``, ``TRACE``).
     :param Callable[[Exception], Response] handle_params_access_error:
         Implement a custom behavior if an error occurred when retrieving
         the record from the URL parameters (access error or missing error).
@@ -325,6 +328,14 @@ def _generate_routing_rules(modules: Collection[str], nodb_only: bool, converter
 
                 merged_routing.update(submethod.original_routing)
 
+            if merged_routing.get('replica') is None:
+                # use the replica for auth='none' routes and when the
+                # route only accepts safe methods
+                methods = merged_routing['methods']
+                merged_routing['replica'] = merged_routing['auth'] == 'none' or (
+                    bool(methods) and all(method in SAFE_HTTP_METHODS for method in methods)
+                )
+
             if not merged_routing['routes']:
                 _logger.warning("%s is a controller endpoint without any route, skipping.", f'{cls.__module__}.{cls.__name__}.{method_name}')
                 continue
@@ -363,11 +374,15 @@ def _check_and_complete_route_definition(controller_cls: type[Controller], subme
             routing_type)
     submethod.original_routing['type'] = routing_type
 
-    default_auth = submethod.original_routing.get('auth', merged_routing['auth'])
-    default_mode = submethod.original_routing.get('replica', default_auth == 'none')
-    parent_replica = merged_routing.setdefault('replica', default_mode)
+    # Only compare explicit values: the default (from auth and methods)
+    # is applied once the whole override chain is merged.
+    parent_replica = merged_routing.get('replica')
     child_replica = submethod.original_routing.get('replica')
-    if child_replica not in (None, parent_replica) and not callable(child_replica):
+    if (
+        parent_replica is not None
+        and child_replica not in (None, parent_replica)
+        and not callable(child_replica)
+    ):
         _logger.warning(
             "The endpoint %s made the route %s altough its parent was defined as %s. Setting the route read/write.",
             f'{controller_cls.__module__}.{controller_cls.__name__}.{submethod.__name__}',

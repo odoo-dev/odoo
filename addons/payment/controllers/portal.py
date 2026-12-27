@@ -34,7 +34,8 @@ class PaymentPortal(portal.CustomerPortal):
     """
 
     @http.route(
-        "/payment/pay", type="http", methods=["GET"], auth="public", website=True, sitemap=False
+        "/payment/pay", type="http", methods=["GET"], auth="public", website=True, sitemap=False,
+        replica=False,
     )
     def payment_pay(
         self,

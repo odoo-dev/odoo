@@ -58,9 +58,10 @@ def mail_route(*route_args, **route_kwargs):
 
     This decorator is equivalent to applying, in order::
 
-        @route(*route_args, **route_kwargs)
+        @route(*route_args, replica=False, **route_kwargs)
         @add_guest_to_context
     """
+    route_kwargs.setdefault('replica', False)
 
     def decorator(func):
         wrapped_func = add_guest_to_context(func)

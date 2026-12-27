@@ -177,6 +177,36 @@ class TestHttp(http.Controller):
         return
 
     # =====================================================
+    # Replica
+    # =====================================================
+    def _cursor_mode(self):
+        return 'ro' if request.env.cr.readonly else 'rw'
+
+    @http.route('/test_http/replica/get', type='http', auth='public', methods=['GET'])
+    def replica_get(self):
+        return self._cursor_mode()
+
+    @http.route('/test_http/replica/get-post', type='http', auth='public', methods=['GET', 'POST'], csrf=False)
+    def replica_get_post(self):
+        return self._cursor_mode()
+
+    @http.route('/test_http/replica/any', type='http', auth='public', csrf=False)
+    def replica_any(self):
+        return self._cursor_mode()
+
+    @http.route('/test_http/replica/none', type='http', auth='none', csrf=False)
+    def replica_none(self):
+        return self._cursor_mode()
+
+    @http.route('/test_http/replica/true', type='http', auth='public', methods=['GET', 'POST'], csrf=False, replica=True)
+    def replica_true(self):
+        return self._cursor_mode()
+
+    @http.route('/test_http/replica/false', type='http', auth='public', methods=['GET'], replica=False)
+    def replica_false(self):
+        return self._cursor_mode()
+
+    # =====================================================
     # Models
     # =====================================================
     @http.route('/test_http/<model("test_http.galaxy"):galaxy>', auth='public', replica=True)
