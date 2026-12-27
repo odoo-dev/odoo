@@ -200,7 +200,7 @@ class AdyenController(http.Controller):
 
         return response_content
 
-    @http.route("/payment/adyen/return", type="http", auth="public", csrf=False, save_session=False)
+    @http.route("/payment/adyen/return", type="http", methods=["GET", "POST"], auth="public", csrf=False, save_session=False)
     def adyen_return_from_3ds_auth(self, **data):
         """Process the authentication data sent by Adyen after redirection from the 3DS1 page.
 

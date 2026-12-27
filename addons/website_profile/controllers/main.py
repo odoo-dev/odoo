@@ -319,7 +319,7 @@ class WebsiteProfile(http.Controller):
         request.session['validation_email_sent'] = True
         return True
 
-    @http.route('/profile/validate_email', type='http', auth='public', website=True, sitemap=False)
+    @http.route('/profile/validate_email', type='http', methods=['GET', 'POST'], auth='public', website=True, sitemap=False)
     def validate_email(self, token, user_id, email, **kwargs):
         done = request.env['res.users'].sudo().browse(int(user_id))._process_profile_validation_token(token, email)
         if done:

@@ -157,7 +157,7 @@ class Survey(http.Controller):
     # TEST / RETRY SURVEY ROUTES
     # ------------------------------------------------------------
 
-    @http.route('/survey/test/<string:survey_token>', type='http', auth='user', website=True)
+    @http.route('/survey/test/<string:survey_token>', type='http', auth='user', website=True, replica=False)
     def survey_test(self, survey_token, **kwargs):
         """ Test mode for surveys: create a test answer, only for managers or officers
         testing their surveys """
@@ -168,7 +168,7 @@ class Survey(http.Controller):
             return request.redirect('/')
         return request.redirect('/survey/start/%s?%s' % (survey_sudo.access_token, keep_query('*', answer_token=answer_sudo.access_token)))
 
-    @http.route('/survey/retry/<string:survey_token>/<string:answer_token>', type='http', auth='public', website=True)
+    @http.route('/survey/retry/<string:survey_token>/<string:answer_token>', type='http', auth='public', website=True, replica=False)
     def survey_retry(self, survey_token, answer_token, **post):
         """ This route is called whenever the user has attempts left and hits the 'Retry' button
         after failing the survey."""
@@ -210,7 +210,7 @@ class Survey(http.Controller):
     # TAKING SURVEY ROUTES
     # ------------------------------------------------------------
 
-    @http.route('/survey/start/<string:survey_token>', type='http', auth='public', website=True)
+    @http.route('/survey/start/<string:survey_token>', type='http', auth='public', website=True, replica=False)
     def survey_start(self, survey_token, answer_token=None, email=False, **post):
         """ Start a survey by providing
          * a token linked to a survey;

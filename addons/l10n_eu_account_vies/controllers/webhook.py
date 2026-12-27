@@ -8,7 +8,7 @@ _logger = logging.getLogger(__name__)
 
 
 class L10nEUAccountViesWebhookController(http.Controller):
-    @http.route('/l10n_eu_account_vies/1/webhook_update_vies', type='http', csrf=False, save_session=False, auth='public')
+    @http.route('/l10n_eu_account_vies/1/webhook_update_vies', type='http', methods=['POST'], csrf=False, save_session=False, auth='public')
     def webhook_update_vies(self, webhook_token, status):
         """
         Webhook called by IAP when it updates a status from the pending state.

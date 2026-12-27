@@ -15,7 +15,7 @@ from odoo.addons.website_slides.controllers.main import WebsiteSlides
 
 class WebsiteSlidesSurvey(WebsiteSlides):
 
-    @http.route(['/slides_survey/slide/get_certification_url'], type='http', auth='user', website=True)
+    @http.route(['/slides_survey/slide/get_certification_url'], type='http', auth='user', website=True, replica=False)
     def slide_get_certification_url(self, slide_id, **kw):
         fetch_res = self._fetch_slide(slide_id)
         if fetch_res.get('error'):

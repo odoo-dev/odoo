@@ -266,7 +266,7 @@ class TestHttpCors(TestHttpBase):
         res_opt = self.url_open(f'{self.base_url()}/test_http/cors_http_default', timeout=10, method='OPTIONS')
         self.assertIn(res_opt.status_code, (200, 204))
         self.assertEqual(res_opt.headers.get('Access-Control-Allow-Origin'), '*')
-        self.assertEqual(res_opt.headers.get('Access-Control-Allow-Methods'), 'GET, POST')
+        self.assertEqual(res_opt.headers.get('Access-Control-Allow-Methods'), 'GET')
         self.assertEqual(res_opt.headers.get('Access-Control-Max-Age'), '86400')  # one day
         self.assertEqual(res_opt.headers.get('Access-Control-Allow-Headers'), 'Origin, X-Requested-With, Content-Type, Accept, Authorization, Range')
 

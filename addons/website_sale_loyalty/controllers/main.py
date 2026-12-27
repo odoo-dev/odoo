@@ -45,7 +45,7 @@ class WebsiteSale(main.WebsiteSale):
     def _promo_code_unavailable_warning(self):
         return self.env._("Invalid or expired promo code.")
 
-    @route(["/coupon/<string:code>"], type="http", auth="public", website=True, sitemap=False)
+    @route(["/coupon/<string:code>"], type="http", methods=["GET", "POST"], auth="public", website=True, sitemap=False)
     def activate_coupon(self, code, r="/shop", **_kwargs):
         # trust only Odoo error message
         url_query = {"coupon_error": None, "coupon_error_type": None}

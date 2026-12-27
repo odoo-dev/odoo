@@ -1090,7 +1090,7 @@ class WebsiteSlides(WebsiteProfile):
         }
 
     @http.route('/slides/slide/<model("slide.slide"):slide>/set_completed',
-                website=True, type="http", auth="user", handle_params_access_error=handle_wslide_error)
+                website=True, type="http", methods=["GET", "POST"], auth="user", handle_params_access_error=handle_wslide_error)
     def slide_set_completed_and_redirect(self, slide, next_slide_id=None):
         self._slide_mark_completed(slide)
         next_slide = None
@@ -1113,7 +1113,7 @@ class WebsiteSlides(WebsiteProfile):
         }
 
     @http.route('/slides/slide/<model("slide.slide"):slide>/set_uncompleted',
-                website=True, type='http', auth='user', handle_params_access_error=handle_wslide_error)
+                website=True, type='http', methods=['GET', 'POST'], auth='user', handle_params_access_error=handle_wslide_error)
     def slide_set_uncompleted_and_redirect(self, slide):
         self._slide_mark_uncompleted(slide)
         return request.redirect(f'/slides/slide/{request.env["ir.http"]._slug(slide)}')

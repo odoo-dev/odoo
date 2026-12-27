@@ -11,7 +11,7 @@ from odoo.tools.urls import query_update
 
 class GoogleAuth(http.Controller):
 
-    @http.route('/google_account/authentication', type='http', auth="public")
+    @http.route('/google_account/authentication', type='http', auth="public", replica=False)
     def oauth2callback(self, **kw):
         """ This route/function is called by Google when user Accept/Refuse the consent of Google """
         state = json.loads(kw.get('state', '{}'))

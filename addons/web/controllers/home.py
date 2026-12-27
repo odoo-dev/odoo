@@ -180,7 +180,7 @@ class Home(Controller):
         valid_values = {k: v for k, v in kwargs.items() if k in LOGIN_SUCCESSFUL_PARAMS}
         return request.render('web.login_successful', valid_values)
 
-    @route('/web/become', type='http', auth='user', sitemap=False, replica=True)
+    @route('/web/become', type='http', methods=['GET', 'POST'], auth='user', sitemap=False, replica=True)
     def switch_to_admin(self):
         uid = request.env.user.id
         if request.env.user._is_system():

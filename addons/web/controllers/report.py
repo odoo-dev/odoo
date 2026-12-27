@@ -96,7 +96,7 @@ class ReportController(Controller):
 
         return request.make_response(barcode, headers)
 
-    @route(['/report/download'], type='http', auth="user", replica=True)
+    @route(['/report/download'], type='http', methods=['POST'], auth="user", replica=True)
     # pylint: disable=unused-argument
     def report_download(self, data, context=None, token=None):
         """This function is used by 'action_manager_report.js' in order to trigger the download of

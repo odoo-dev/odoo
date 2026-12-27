@@ -9,7 +9,7 @@ from odoo.addons.mail.tools.discuss import Store
 
 class WebsiteLivechatChatbotScriptController(http.Controller):
     @http.route('/chatbot/<model("chatbot.script"):chatbot_script>/test',
-        type="http", auth="user", website=True)
+        type="http", auth="user", website=True, replica=False)
     def chatbot_test_script(self, chatbot_script):
         """ Custom route allowing to test a chatbot script.
         As we don't have a im_livechat.channel linked to it, we pre-emptively create a discuss.channel

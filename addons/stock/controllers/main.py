@@ -10,7 +10,7 @@ from odoo.tools.misc import html_escape
 
 class StockReportController(Controller):
 
-    @route('/stock/<string:output_format>/<string:report_name>', type='http', auth='user')
+    @route('/stock/<string:output_format>/<string:report_name>', type='http', methods=['POST'], auth='user')
     def report(self, output_format, report_name=False, **kw):
         uid = request.session.uid
         domain = [('create_uid', '=', uid)]

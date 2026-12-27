@@ -341,7 +341,7 @@ class PortalMailGroup(http.Controller):
 
         return group_sudo, is_member, partner_id
 
-    @http.route('/group/subscribe-confirm', type='http', auth='public', website=True)
+    @http.route('/group/subscribe-confirm', type='http', methods=['GET', 'POST'], auth='public', website=True)
     def group_subscribe_confirm(self, group_id, email, token, **kw):
         """Confirm the subscribe / unsubscribe action which was sent by email."""
         group = self._group_subscription_confirm_get_group(group_id, email, token, 'subscribe')
@@ -357,7 +357,7 @@ class PortalMailGroup(http.Controller):
             'subscribing': True,
         })
 
-    @http.route('/group/unsubscribe-confirm', type='http', auth='public', website=True)
+    @http.route('/group/unsubscribe-confirm', type='http', methods=['GET', 'POST'], auth='public', website=True)
     def group_unsubscribe_confirm(self, group_id, email, token, **kw):
         """Confirm the subscribe / unsubscribe action which was sent by email."""
         group = self._group_subscription_confirm_get_group(group_id, email, token, 'unsubscribe')

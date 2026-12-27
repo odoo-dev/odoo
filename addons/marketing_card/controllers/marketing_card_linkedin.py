@@ -41,7 +41,7 @@ class MarketingCardLinkedinController(Controller):
 
         return request.redirect(url, local=False)
 
-    @route([_LINKEDIN_SHARE_CALLBACK_PATH], type='http', auth='public', website=True, sitemap=False)
+    @route([_LINKEDIN_SHARE_CALLBACK_PATH], type='http', auth='public', website=True, sitemap=False, replica=False)
     def linkedin_share_callback(self, state, access_token=None, code=None, error=None, **kwargs):
         """Expect a response either from IAP or linkedin.
 

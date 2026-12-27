@@ -134,7 +134,7 @@ class CustomerPortal(portal.CustomerPortal):
             'orders'
         )
 
-    @http.route(['/my/purchase/<int:order_id>'], type='http', auth="public", website=True)
+    @http.route(['/my/purchase/<int:order_id>'], type='http', auth="public", website=True, replica=False)
     def portal_my_purchase_order(self, order_id=None, access_token=None, **kw):
         try:
             order_sudo = self._document_check_access('purchase.order', order_id, access_token=access_token)

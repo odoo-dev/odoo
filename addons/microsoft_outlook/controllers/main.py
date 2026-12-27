@@ -16,7 +16,7 @@ _logger = logging.getLogger(__name__)
 
 
 class MicrosoftOutlookController(http.Controller):
-    @http.route('/microsoft_outlook/confirm', type='http', auth='user')
+    @http.route('/microsoft_outlook/confirm', type='http', auth='user', replica=False)
     def microsoft_outlook_callback(self, code=None, state=None, error_description=None, **kwargs):
         """Callback URL during the OAuth process.
 
@@ -52,7 +52,7 @@ class MicrosoftOutlookController(http.Controller):
 
         return self._check_email_and_redirect_to_outlook_record(access_token, expiration, refresh_token, record_sudo)
 
-    @http.route('/microsoft_outlook/iap_confirm', type='http', auth='user')
+    @http.route('/microsoft_outlook/iap_confirm', type='http', auth='user', replica=False)
     def microsoft_outlook_iap_callback(self, model, rec_id, csrf_token, access_token, refresh_token, expiration):
         """Receive back the refresh token and access token from IAP.
 

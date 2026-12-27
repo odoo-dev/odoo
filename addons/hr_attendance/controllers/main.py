@@ -201,7 +201,7 @@ class HrAttendance(http.Controller):
 
         return request.env.company
 
-    @http.route('/hr_attendance/kiosk_mode_menu/<int:company_id>', auth='user', type='http')
+    @http.route('/hr_attendance/kiosk_mode_menu/<int:company_id>', auth='user', type='http', replica=False)
     def kiosk_menu_item_action(self, company_id):
         """Open the kiosk of the company from the backend menu, logging out users with a
         password so that the kiosk does not run in their session."""
@@ -295,7 +295,7 @@ class HrAttendance(http.Controller):
         touch(request.session)
         return {}
 
-    @http.route(["/hr_attendance/<token>"], type='http', auth='public', website=True, sitemap=True)
+    @http.route(["/hr_attendance/<token>"], type='http', auth='public', website=True, sitemap=True, replica=False)
     def open_kiosk_mode(self, token, from_trial_mode=False):
         """Render the public kiosk of the company with the kiosk key ``token``.
 

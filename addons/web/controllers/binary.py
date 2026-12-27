@@ -60,7 +60,7 @@ class Binary(Controller):
         '/web/content/<int:id>/<string:filename>',
         '/web/content/<string:model>/<int:id>/<string:field>',
         '/web/content/<string:model>/<int:id>/<string:field>/<string:filename>',
-    ], type='http', auth='public', replica=True)
+    ], type='http', methods=['GET', 'POST'], auth='public', replica=True)
     # pylint: disable=redefined-builtin,invalid-name
     def content_common(self, xmlid=None, model='ir.attachment', id=None, field='raw',
                        filename=None, filename_field='name', mimetype=None, unique=False,
@@ -217,7 +217,7 @@ class Binary(Controller):
 
         return stream.get_response(**send_file_kwargs)
 
-    @route('/web/binary/upload_attachment', type='http', auth="user")
+    @route('/web/binary/upload_attachment', type='http', methods=['POST'], auth="user")
     def upload_attachment(self, model, id, ufile):
         files = request.httprequest.files.getlist('ufile')
         Model = request.env['ir.attachment']

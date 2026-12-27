@@ -158,7 +158,7 @@ class MassMailController(http.Controller):
         })
 
     # todo: merge this route with /mail/mailing/confirm_unsubscribe on next minor version
-    @http.route(['/mailing/<int:mailing_id>/unsubscribe'], type='http', website=True, auth='public')
+    @http.route(['/mailing/<int:mailing_id>/unsubscribe'], type='http', methods=['GET', 'POST'], website=True, auth='public')
     def mailing_unsubscribe(self, mailing_id, document_id=None, email=None, hash_token=None):
         email_found, hash_token_found = self._fetch_user_information(email, hash_token)
         try:
@@ -393,7 +393,7 @@ class MassMailController(http.Controller):
     # TRACKING
     # ------------------------------------------------------------
 
-    @http.route('/mail/track/<int:mail_id>/<string:token>/blank.gif', type='http', auth='public')
+    @http.route('/mail/track/<int:mail_id>/<string:token>/blank.gif', type='http', auth='public', replica=False)
     def track_mail_open(self, mail_id, token, **post):
         """ Email tracking. """
         expected_token = request.env['mail.mail']._generate_mail_recipient_token(mail_id)
@@ -407,7 +407,7 @@ class MassMailController(http.Controller):
 
         return response
 
-    @http.route('/r/<string:code>/m/<int:mailing_trace_id>', type='http', auth="public")
+    @http.route('/r/<string:code>/m/<int:mailing_trace_id>', type='http', auth="public", replica=False)
     def full_url_redirect(self, code, mailing_trace_id, **post):
         request.env['link.tracker.click'].sudo().add_click(
             code,
@@ -424,7 +424,7 @@ class MassMailController(http.Controller):
     # MAILING MANAGEMENT
     # ------------------------------------------------------------
 
-    @http.route('/mailing/report/unsubscribe', type='http', website=True, auth='public')
+    @http.route('/mailing/report/unsubscribe', type='http', methods=['GET', 'POST'], website=True, auth='public')
     def mailing_report_deactivate(self, token, user_id):
         if not token or not user_id:
             raise BadRequest()

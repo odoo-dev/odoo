@@ -59,7 +59,7 @@ class DigestController(Controller):
             'digest': digest_sudo,
         })
 
-    @route('/digest/<int:digest_id>/set_periodicity', type='http', website=True, auth='user')
+    @route('/digest/<int:digest_id>/set_periodicity', type='http', methods=['GET', 'POST'], website=True, auth='user')
     def digest_set_periodicity(self, digest_id, periodicity='weekly'):
         if not request.env.user.has_group('base.group_erp_manager'):
             raise Forbidden()

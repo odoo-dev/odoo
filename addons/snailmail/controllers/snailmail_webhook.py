@@ -18,7 +18,7 @@ LETTER_STATUS_MAPPING = {
 
 
 class SnailmailWebhookController(http.Controller):
-    @http.route('/webhook/snailmail/1/<string:event_type>', type='http', auth='public', save_session=False, csrf=False)
+    @http.route('/webhook/snailmail/1/<string:event_type>', type='http', methods=['POST'], auth='public', save_session=False, csrf=False)
     def snailmail_webhook(self, event_type):
         """ Receive and process letter sent by IAP pingen webhook. """
         raw_body = request.httprequest.get_data(cache=True)

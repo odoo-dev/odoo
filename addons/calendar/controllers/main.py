@@ -19,7 +19,7 @@ class CalendarController(http.Controller):
         attendee.do_accept()
         return self.view_meeting(token, id)
 
-    @http.route('/calendar/recurrence/accept', type='http', auth="calendar")
+    @http.route('/calendar/recurrence/accept', type='http', methods=['GET', 'POST'], auth="calendar")
     def accept_recurrence(self, token, id, **kwargs):
         attendee = request.env['calendar.attendee'].sudo().search([
             ('access_token', '=', token),
@@ -41,7 +41,7 @@ class CalendarController(http.Controller):
         attendee.do_decline()
         return self.view_meeting(token, id)
 
-    @http.route('/calendar/recurrence/decline', type='http', auth="calendar")
+    @http.route('/calendar/recurrence/decline', type='http', methods=['GET', 'POST'], auth="calendar")
     def decline_recurrence(self, token, id, **kwargs):
         attendee = request.env['calendar.attendee'].sudo().search([
             ('access_token', '=', token),
@@ -100,7 +100,7 @@ class CalendarController(http.Controller):
             ('Content-Disposition', content_disposition(event._get_customer_summary() + '.ics')),
         ])
 
-    @http.route('/calendar/meeting/join', type='http', auth="user", website=True)
+    @http.route('/calendar/meeting/join', type='http', methods=['GET', 'POST'], auth="user", website=True)
     def calendar_join_meeting(self, token, **kwargs):
         event = request.env['calendar.event'].sudo().search([
             ('access_token', '=', token)])

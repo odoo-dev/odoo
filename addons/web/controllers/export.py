@@ -534,7 +534,7 @@ class ExportFormat:
 
 class CSVExport(ExportFormat, Controller):
 
-    @route('/web/export/csv', type='http', auth='user')
+    @route('/web/export/csv', type='http', methods=['POST'], auth='user')
     def web_export_csv(self, data):
         try:
             return self.base(data)
@@ -583,7 +583,7 @@ class CSVExport(ExportFormat, Controller):
 
 class ExcelExport(ExportFormat, Controller):
 
-    @route('/web/export/xlsx', type='http', auth='user')
+    @route('/web/export/xlsx', type='http', methods=['POST'], auth='user')
     def web_export_xlsx(self, data):
         try:
             return self.base(data)

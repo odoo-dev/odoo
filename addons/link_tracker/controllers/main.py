@@ -8,7 +8,7 @@ from odoo.http import request
 
 class LinkTracker(http.Controller):
 
-    @http.route('/r/<string:code>', type='http', auth='public', website=True)
+    @http.route('/r/<string:code>', type='http', auth='public', website=True, replica=False)
     def full_url_redirect(self, code, **post):
         # Link preview requests must not be counted as clicks.
         is_link_preview = request.httprequest.headers.get('Odoo-Link-Preview')

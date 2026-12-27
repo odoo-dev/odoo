@@ -1977,7 +1977,7 @@ class Website(Home):
                 continue
         raise first_error
 
-    @http.route(['/google<string(length=16):key>.html'], type='http', auth="public", website=True, sitemap=False, replica=True)
+    @http.route(['/google<string(length=16):key>.html'], type='http', auth="public", website=True, sitemap=False, replica=False)
     def google_console_search(self, key, **kwargs):
         if not self.env.website.google_search_console:
             logger.warning('Google Search Console not enable')
@@ -2197,7 +2197,7 @@ class Website(Home):
     @http.route([
         '/website/action/<path_or_xml_id_or_id>',
         '/website/action/<path_or_xml_id_or_id>/<path:path>',
-    ], type='http', auth="public", website=True)
+    ], type='http', methods=['GET', 'POST'], auth="public", website=True)
     def actions_server(self, path_or_xml_id_or_id, **post):
         ServerActions = request.env['ir.actions.server']
         action = action_id = None

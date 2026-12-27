@@ -31,7 +31,7 @@ class L10nRoEdiController(http.Controller):
         auth_url = f'{URL_ANAF_AUTHORIZE}?{auth_url_params}'
         return request.redirect(auth_url, code=302, local=False)
 
-    @http.route('/l10n_ro_edi/callback/<int:company_id>', type='http', auth="user")
+    @http.route('/l10n_ro_edi/callback/<int:company_id>', type='http', auth="user", replica=False)
     def callback(self, company_id, **kw):
         """ Use the acquired access_key to request access & refresh token from ANAF """
         company = http.request.env['res.company'].browse(company_id)

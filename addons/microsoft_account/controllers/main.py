@@ -12,7 +12,7 @@ from odoo.tools.urls import query_update
 
 class MicrosoftAuth(http.Controller):
 
-    @http.route('/microsoft_account/authentication', type='http', auth="public")
+    @http.route('/microsoft_account/authentication', type='http', auth="public", replica=False)
     def oauth2callback(self, **kw):
         """ This route/function is called by Microsoft when user Accept/Refuse the consent of Microsoft """
         state = json.loads(kw.get('state', '{}'))

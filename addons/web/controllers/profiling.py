@@ -11,7 +11,7 @@ SPEEDSCOPE_CDN = "https://cdn.jsdelivr.net/npm/speedscope@1.13.0/dist/release/"
 
 class Profiling(Controller):
 
-    @route('/web/set_profiling', type='http', auth='public', sitemap=False)
+    @route('/web/set_profiling', type='http', methods=['GET', 'POST'], auth='public', sitemap=False)
     def profile(self, profile=None, collectors=None, **params):
         if collectors is not None:
             collectors = collectors.split(',')

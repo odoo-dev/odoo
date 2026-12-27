@@ -30,7 +30,7 @@ def _is_crawler(request):
 
 class MarketingCardController(Controller):
 
-    @route(['/cards/<model("card.card"):card>/card.jpg'], type='http', auth='public', sitemap=False, website=True)
+    @route(['/cards/<model("card.card"):card>/card.jpg'], type='http', auth='public', sitemap=False, website=True, replica=False)
     def card_campaign_image(self, card):
         if _is_crawler(request) and card.share_status != 'shared':
             card.sudo().share_status = 'shared'
@@ -44,7 +44,7 @@ class MarketingCardController(Controller):
             ('Content-Disposition', content_disposition('card.jpg')),
         ])
 
-    @route(['/cards/<model("card.card"):card>/preview'], type='http', auth='public', sitemap=False, website=True)
+    @route(['/cards/<model("card.card"):card>/preview'], type='http', auth='public', sitemap=False, website=True, replica=False)
     def card_campaign_preview(self, card):
         """Route for users to preview their card and share it on their social platforms."""
         card = card.with_context(lang=card.lang)
@@ -62,7 +62,7 @@ class MarketingCardController(Controller):
             'quote': quote,
         })
 
-    @route(['/cards/<model("card.card"):card>/redirect'], type='http', auth='public', sitemap=False, website=True)
+    @route(['/cards/<model("card.card"):card>/redirect'], type='http', auth='public', sitemap=False, website=True, replica=False)
     def card_campaign_redirect(self, card):
         """Route to redirect users to the target url, or display the opengraph embed text for web crawlers.
 
