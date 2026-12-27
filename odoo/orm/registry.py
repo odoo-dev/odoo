@@ -18,6 +18,7 @@ from contextlib import closing, ExitStack
 from functools import partial
 from operator import attrgetter
 
+import psycopg2.extensions
 import psycopg2.sql
 
 from odoo import sql_db
@@ -353,6 +354,9 @@ class Registry(Mapping[str, type["BaseModel"]]):
         self.registry_sequence: int = -1
         self.registry_caches__: dict[str, tuple[int, MutableMapping]] = {}
         self.registry_cache_lock = threading.RLock()
+        # shared memory signaling (see odoo.orm.signaling)
+        from .signaling import RegistryHandle  # noqa: PLC0415 (circular import)
+        self._signaling = RegistryHandle()
         self._template_code__ = LRU(_REGISTRY_CACHES['templates'])  # memo for code templates
 
         from odoo.modules import db  # noqa: PLC0415
@@ -1244,7 +1248,14 @@ class Registry(Mapping[str, type["BaseModel"]]):
                     ))
                     cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(table_name)))
 
-            db_registry_sequence, db_cache_sequences = self.get_sequences(cr)
+            # request the slot before reading the sequences, so that the
+            # listener starts as early as possible
+            cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+            from .signaling import RegistryHandle  # noqa: PLC0415 (circular import)
+            self._signaling = RegistryHandle(cr.fetchone()[0])
+            self._signaling.slot()
+
+            db_registry_sequence, db_cache_sequences = self.get_sequences(cr, use_shm=False)
             self.registry_sequence = db_registry_sequence
             self.registry_caches__ = {
                 name: (db_cache_sequences.get(name) or 0, LRU(cache_size))
@@ -1254,7 +1265,22 @@ class Registry(Mapping[str, type["BaseModel"]]):
             _logger.debug("Multiprocess load registry signaling: [Registry: %s] %s",
                           db_registry_sequence, ' '.join('[Cache %s: %s]' % cs for cs in db_cache_sequences.items()))
 
-    def get_sequences(self, cr: Cursor) -> tuple[int, dict[str, int]]:
+    def get_sequences(self, cr: Cursor, use_shm: bool = True) -> tuple[int, dict[str, int]]:
+        """ Return the sequences of the registry and the caches.
+
+        With ``use_shm``, and when the transaction of ``cr`` has no snapshot
+        yet, read them in the shared memory if it can be trusted (see
+        :mod:`odoo.orm.signaling`); the caller must then check them again
+        once the snapshot is taken (the cursor's transaction is still idle).
+        Otherwise, read them in the database.
+        """
+        if (
+            use_shm
+            and cr._signaling_enabled
+            and (sequences := self._signaling.sequences()) is not None
+        ):
+            registry_sequence, *cache_sequences_values = sequences
+            return registry_sequence, dict(zip(_CACHES_BY_KEY, cache_sequences_values))
         signaling_tables = tuple(f'orm_signaling_{cache_name}' for cache_name in ['registry', *_CACHES_BY_KEY])
         signaling_selects = SQL(', ').join([SQL('( SELECT max(id) FROM %s)', SQL.identifier(signaling_table)) for signaling_table in signaling_tables])
         cr.execute(SQL("SELECT (now() AT TIME ZONE 'UTC'), %s", signaling_selects))
@@ -1262,6 +1288,8 @@ class Registry(Mapping[str, type["BaseModel"]]):
         assert row is not None, "No result when reading signaling sequences"
         now, registry_sequence, *cache_sequences_values = row
         cache_sequences = dict(zip(_CACHES_BY_KEY, cache_sequences_values))
+        # shared memory signaling, in the order of signaling.NAMES
+        self._signaling.update([registry_sequence, *cache_sequences_values])
         if cr._now is None:
             cr._now = now
         return registry_sequence, cache_sequences
@@ -1281,15 +1309,18 @@ class Registry(Mapping[str, type["BaseModel"]]):
             # If another process concurrently updates the registry, the sequence
             # will actually be out-of-date, and the next call to
             # _check_signaling() will detect that and trigger a registry reload.
-            return
+        else:
+            names = sorted(names)
+            _logger.info("Caches invalidated, signaling through the database: %s", names)
+            # If another process concurrently updates the cache, the sequences
+            # will actually be out-of-date, and the next call to
+            # _check_signaling() will detect use the new sequence.
+            for cache_name in names:
+                cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(f'orm_signaling_{cache_name}')))
 
-        names = sorted(names)
-        _logger.info("Caches invalidated, signaling through the database: %s", names)
-        # If another process concurrently updates the cache, the sequences
-        # will actually be out-of-date, and the next call to
-        # _check_signaling() will detect use the new sequence.
-        for cache_name in names:
-            cr.execute(SQL("INSERT INTO %s DEFAULT VALUES", SQL.identifier(f'orm_signaling_{cache_name}')))
+        # shared memory signaling: raise 'announced' before the commit, while
+        # holding the table lock (see odoo.orm.signaling)
+        self._signaling.announce(cr)
 
     def cursor(self, /, readonly: bool = False) -> Cursor:
         """ Return a new cursor for the database. The cursor itself may be used

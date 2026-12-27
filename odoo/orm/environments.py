@@ -15,7 +15,9 @@ from datetime import UTC
 from weakref import ref as weakref
 from zoneinfo import ZoneInfo
 
-from odoo.exceptions import AccessError, UserError
+import psycopg2.extensions
+
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
 from odoo.sql_db import Cursor
 from odoo.tools import clean_context, frozendict, reset_cached_properties, OrderedSet, SQL
 from odoo.tools.func import deprecated
@@ -731,8 +733,12 @@ class Transaction:
 
         When the registry changed, create a new registry and rebind to it.
         Otherwise, invalidate named caches and their dependencies.
+
+        With the shared memory signaling, the check may be deferred to the
+        first statement of the transaction (see :meth:`_check_signaling_deferred`).
         """
         assert not self._registry_caches__, "Cannot check in the middle of a transaction"
+        cr._signaling_pending = False
         registry = self.registry
         with registry.registry_cache_lock:
             self._registry_caches__ = registry.registry_caches__.copy()
@@ -742,11 +748,60 @@ class Transaction:
             _logger_signaling.debug("Skip signaling check, registry not ready")
             return
 
-        db_registry_sequence, db_cache_sequences = registry.get_sequences(cr)
+        # Concurrency: every change of this server committed before now
+        # raised 'announced'; 'checked >= announced' proves that the
+        # sequences of the shared memory were read since. Otherwise, the
+        # query reading the sequences takes the snapshot.
+        sequences = registry.get_sequences(cr)
+        # read in the shared memory: check again once the snapshot is taken
+        from_shm = cr._signaling_enabled and cr._cnx.get_transaction_status() == psycopg2.extensions.TRANSACTION_STATUS_IDLE
+        self._apply_sequences(cr, *sequences)
+        if from_shm:
+            cr._signaling_pending = True
+
+    def _check_signaling_deferred(self, cr: Cursor) -> None:
+        """ Deferred check, right before the first statement of the
+        transaction: check the shared memory again, otherwise read the
+        sequences in the database (the query takes the snapshot). """
+        if self._registry_caches__ is None:
+            return  # resources freed
+        # Concurrency: no snapshot yet, the one taken by the next statement
+        # sees at least the sequences read in the shared memory.
+        self._apply_sequences(cr, *self.registry.get_sequences(cr), deferred=True)
+
+    def _apply_sequences(
+        self,
+        cr: Cursor,
+        db_registry_sequence: int,
+        db_cache_sequences: dict[str, int],
+        *,
+        deferred: bool = False,
+        reload: bool = False,
+    ) -> None:
+        """ Invalidate the registry and caches given the sequences read in the
+        database.
+
+        :param deferred: whether the transaction already started; a registry
+            change then raises a :class:`ConcurrencyError`
+        :param reload: force reloading the registry
+        """
+        registry = self.registry
+        # Concurrency: never move a shared label backwards; a transaction
+        # with an older snapshot uses private caches.
         changes = ''
         # Check if the model registry must be reloaded
         registry_sequence = registry.registry_sequence
-        if registry_sequence != db_registry_sequence:
+        reload = reload or db_registry_sequence > registry_sequence or (
+            # a lower sequence comes from an older snapshot (another thread
+            # loaded a newer registry meanwhile), or from a database that was
+            # replaced; the latter can only be seen by a snapshot taken right
+            # now
+            db_registry_sequence < registry_sequence and not deferred
+        )
+        if reload:
+            if deferred:
+                msg = "The registry changed during the transaction"
+                raise ConcurrencyError(msg)
             _logger_signaling.info("Reloading the model registry after database signaling.")
             self.registry = registry = Registry.new(registry.db_name)
             self._registry_caches__ = registry.registry_caches__.copy()
@@ -758,19 +813,26 @@ class Transaction:
             self.clear()
         # Check if the model caches must be invalidated.
         else:
+            assert not (deferred and self._state_stack__), "Deferred signaling check with savepoints"
             invalidated = set()
             registry_caches = self._registry_caches__
             for cache_name, expected_sequence in db_cache_sequences.items():
                 cache_sequence = registry_caches[cache_name][0]
                 if cache_sequence == expected_sequence:
                     continue
+                # publish the new caches only if the label moves forward
+                publish = registry.registry_caches__[cache_name][0] < expected_sequence
                 data = LRU(_REGISTRY_CACHES[cache_name])
-                registry.registry_caches__[cache_name] = registry_caches[cache_name] = (expected_sequence, data)
+                registry_caches[cache_name] = (expected_sequence, data)
+                if publish:
+                    registry.registry_caches__[cache_name] = registry_caches[cache_name]
                 self.ormcaches__[cache_name] = CacheLayer(data)
                 for name in _CACHES_BY_KEY[cache_name]:
                     if '.' in name:
                         data = LRU(_REGISTRY_CACHES[name])
-                        registry.registry_caches__[name] = registry_caches[name] = (registry_caches[name][0] + 1, data)
+                        registry_caches[name] = (registry_caches[name][0] + 1, data)
+                        if publish:
+                            registry.registry_caches__[name] = registry_caches[name]
                         self.ormcaches__[name] = CacheLayer(data)
                     invalidated.add(name)
                 if _logger_signaling.isEnabledFor(logging.DEBUG):
@@ -806,7 +868,7 @@ class Transaction:
         # retrieve the latest registry sequence to avoid recreating the
         # registry while checking signaling
         registry = self.registry
-        new_sequence, _caches = registry.get_sequences(cr)
+        new_sequence, _caches = registry.get_sequences(cr, use_shm=False)
         # if we are executing post-rollback and the registry sequence changed,
         # skip resetup of the registry, a new one will be created
         if cr._closing and registry.registry_sequence != new_sequence:
@@ -961,12 +1023,24 @@ class Transaction:
             lock = nullcontext()
         with lock:
             # signal changes just before committing to consume the sequence as late as possible
+            # Concurrency: this raises 'announced' in the shared memory, which
+            # is not trusted anymore until the sequences are read again; the
+            # labels of the pushed caches are checked then.
             registry._signal_changes(cr, names)
             # commit
             yield
+            if names and cr._signaling_enabled:
+                # read the sequences again, and notify the other servers
+                registry._signaling.update_locked(cr)
+                registry._signaling.notify()
 
-            # Update caches
-            registry.registry_caches__.update(push_caches)
+            # Update caches, never move a shared label backwards
+            with registry.registry_cache_lock:
+                registry_caches = registry.registry_caches__
+                for name, value in push_caches.items():
+                    current = registry_caches.get(name)
+                    if current is None or current[0] <= value[0]:
+                        registry_caches[name] = value
             for layer in self.ormcaches__.values():
                 layer.update_parent()
 

@@ -58,6 +58,7 @@ except ImportError:
 from odoo import api, sql_db
 from odoo.http.server import HTTPSocket
 from odoo.modules.registry import Registry
+from odoo.orm import signaling
 from odoo.orm.cache import log_ormcache_stats
 from odoo.release import nt_service_name
 from odoo.tools import OrderedSet, config, gc, osutil, profiler
@@ -266,6 +267,13 @@ class CommonServer:
                 func()
             except Exception:  # noqa: BLE001
                 self.logger.warning("Exception in %s", func.__name__, exc_info=True)
+
+
+def _signaling_region_wanted(stop):
+    """ Whether a server allocates a signaling region: not when it stops
+    right after loading, nor when running tests (query counts would depend on
+    the listener). """
+    return not stop and not config['test_enable']
 
 
 class ThreadedServer(CommonServer):
@@ -597,6 +605,8 @@ class ThreadedServer(CommonServer):
         The first SIGINT or SIGTERM signal will initiate a graceful shutdown while
         a second one if any will force an immediate exit.
         """
+        if _signaling_region_wanted(stop):
+            signaling.init_region()
         with Registry._lock:
             self.start(stop=stop)
             rc = preload_registries(preload)
@@ -777,6 +787,8 @@ class GeventServer(CommonServer):
             super().stop()
 
     def run(self, preload, stop):
+        if _signaling_region_wanted(stop):
+            signaling.init_region()
         if rc := preload_registries(preload):
             return rc
         self.start()
@@ -805,6 +817,7 @@ class PreforkServer(CommonServer):
         self.socket = None
         self.workers_http = {}
         self.workers_cron = {}
+        self.workers_signaling = {}
         self.workers = {}
         self.generation = 0
         self.queue = collections.deque()
@@ -854,6 +867,7 @@ class PreforkServer(CommonServer):
             try:
                 self.workers_http.pop(pid, None)
                 self.workers_cron.pop(pid, None)
+                self.workers_signaling.pop(pid, None)
                 u = self.workers.pop(pid)
                 u.close()
             except OSError:
@@ -948,6 +962,8 @@ class PreforkServer(CommonServer):
         while len(self.workers_cron) < config['max_cron_threads']:
             check_registries()
             self.worker_spawn(WorkerCron, self.workers_cron)
+        if signaling.enabled() and not self.workers_signaling:
+            self.worker_spawn(WorkerSignaling, self.workers_signaling)
 
     def sleep(self):
         try:
@@ -1124,6 +1140,10 @@ class PreforkServer(CommonServer):
 
     def run(self, preload, stop):
         self.start()
+        # create the signaling region before preloading and forking; its
+        # listener runs in a worker
+        if _signaling_region_wanted(stop):
+            signaling.init_region(listener_thread=False)
 
         rc = preload_registries(preload)
 
@@ -1424,6 +1444,27 @@ class WorkerCron(Worker):
         super().stop()
         self.dbcursor._cnx.close()
         self.dbcursor.close()
+
+
+class WorkerSignaling(Worker):
+    """ Listener of the shared memory signaling (see odoo.orm.signaling) """
+
+    def start(self):
+        super().start()
+        if self.multi.socket:
+            self.multi.socket.close()
+        self.listener = signaling.Listener()
+
+    def sleep(self):
+        # the listener waits for notifications in process_work()
+        pass
+
+    def process_work(self):
+        self.listener.step()
+
+    def stop(self):
+        super().stop()
+        self.listener.close()
 
 
 # ----------------------------------------------------------

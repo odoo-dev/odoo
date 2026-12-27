@@ -38,6 +38,7 @@ class TestCursor(Cursor):
     """
     _cursors_stack: list[TestCursor] = []
     _cnx: MockedPsycoConnection
+    _signaling_enabled = False
 
     def __init__(self, cursor: Cursor, lock: threading.RLock, readonly: bool):
         assert isinstance(cursor, Cursor) and not isinstance(cursor, TestCursor)

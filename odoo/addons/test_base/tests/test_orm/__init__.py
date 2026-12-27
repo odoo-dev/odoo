@@ -39,6 +39,7 @@ from . import (
     test_schema,
     test_search,
     test_search_order,
+    test_signaling_shm,
     test_sort,
     test_timeit,
     test_transactions,

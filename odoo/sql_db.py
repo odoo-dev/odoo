@@ -147,6 +147,8 @@ class Savepoint:
 class _FlushingSavepoint(Savepoint):
     def __init__(self, cr: Cursor):
         cr.flush()
+        # complete the signaling check before saving the transaction state
+        cr._signaling_resolve()
         if cr.transaction is not None:
             cr.transaction.save_state()
         super().__init__(cr)
@@ -172,6 +174,10 @@ class _FlushingSavepoint(Savepoint):
             super()._close(rollback)
             if cr.transaction is not None:
                 cr.transaction.merge_state()
+
+
+# methods of the psycopg2 cursor that run statements outside of execute()
+_RAW_STATEMENT_METHODS = frozenset(['copy_from', 'copy_to', 'copy_expert', 'callproc'])
 
 
 # _CursorProtocol declares the available methods and type information,
@@ -241,6 +247,10 @@ class Cursor(_CursorProtocol):
 
     """
     IN_MAX = IN_MAX_CONST   # decent limit on size of IN queries - guideline = Oracle limit
+
+    # shared memory signaling (see odoo.orm.signaling)
+    _signaling_enabled: bool = True     # whether the cursor may use it
+    _signaling_pending: bool = False    # deferred check of cr.transaction
 
     def __init__(self, cnx: PsycoConnection, dbname: str):
         super().__init__()
@@ -395,6 +405,9 @@ class Cursor(_CursorProtocol):
             # psycopg2's TypeError is not clear if you mess up the params
             raise ValueError(f"SQL query parameters should be a tuple, list or dict; got {params!r}")
 
+        # check before the first statement of the transaction
+        self._signaling_resolve()
+
         start = real_time()
         update_query_endtime_functions = []
         current_thread = threading.current_thread()
@@ -439,6 +452,14 @@ class Cursor(_CursorProtocol):
             if log_target:
                 stat_count, stat_time = log_target.get(table or '', (0, 0))
                 log_target[table or ''] = (stat_count + 1, stat_time + delay * 1E6)
+
+    def _signaling_resolve(self) -> None:
+        """ Run the pending signaling check, if any, before the first
+        statement of the transaction. """
+        if self._signaling_pending:
+            self._signaling_pending = False
+            if self.transaction is not None:
+                self.transaction._check_signaling_deferred(self)
 
     def executemany(self, query: typing.LiteralString | psql.Composable, vars_list) -> None:
         """Execute the query for each row in the vars_list."""
@@ -526,6 +547,8 @@ class Cursor(_CursorProtocol):
         self._obj.close()
         del self._obj
 
+        self._signaling_pending = False
+
         # Put the connection back to the pool
         # Forget already closed connections and system-related databases
         keep_in_pool = not self._cnx.closed and self.dbname not in (
@@ -543,6 +566,8 @@ class Cursor(_CursorProtocol):
     def commit(self) -> None:
         """ Commit the current transaction. """
         self.flush()
+        # nothing was executed, the check is useless
+        self._signaling_pending = False
         committing = self.transaction.committing() if self.transaction is not None else nullcontext()
         with committing:
             self._cnx.commit()
@@ -559,6 +584,7 @@ class Cursor(_CursorProtocol):
 
     def rollback(self) -> None:
         """ Rollback the current transaction. """
+        self._signaling_pending = False
         self.precommit.clear()
         self.postcommit.clear()
         try:
@@ -592,6 +618,8 @@ class Cursor(_CursorProtocol):
     def __getattr__(self, name):
         if self._closed and name == '_obj':
             raise psycopg2.InterfaceError("Cursor already closed")
+        if name in _RAW_STATEMENT_METHODS:
+            self._signaling_resolve()
         return getattr(self._obj, name)
 
     @property
