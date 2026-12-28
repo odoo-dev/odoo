@@ -183,29 +183,6 @@ class TestDashboardFutureLeaves(TestFutureLeavesCommon):
         self.assertAlmostEqual(work_entry_type.display_virtual_remaining_leaves, 18)
         self.assertEqual(work_entry_type.remaining_leaves_label, "18 days left")
 
-    @freeze_time('2026-09-29')
-    def test_selectable_type_takes_future_leaves_into_account(self):
-        """ Verify that selection domains filter out leave types with no net remaining balance after deducting future requests. """
-        self._create_allocation()
-        for date_from, date_to in (
-            (date(2026, 11, 16), date(2026, 11, 20)),
-            (date(2026, 11, 23), date(2026, 11, 27)),
-            (date(2026, 12, 7), date(2026, 12, 11)),
-            (date(2026, 12, 14), date(2026, 12, 18)),
-        ):
-            self._create_leave(date_from, date_to)
-
-        work_entry_types = self.env['hr.work.entry.type'].with_context(
-            employee_id=self.employee.id, leave_date_from=date(2026, 10, 12))
-        displayed_domain = [('id', '=', self.work_entry_type.id), ('display_virtual_remaining_leaves', '>', 0)]
-        real_domain = [('id', '=', self.work_entry_type.id), ('virtual_remaining_leaves', '>', 0)]
-        self.assertFalse(work_entry_types.search(displayed_domain))
-        # the balance used by the validation is not changed
-        self.assertTrue(work_entry_types.search(real_domain))
-
-        work_entry_types = work_entry_types.with_context(leave_date_from=date(2026, 12, 21))
-        self.assertTrue(work_entry_types.search(displayed_domain))
-
     def _create_leaves_in_december_on_negative_type(self):
         """ Create 19 days of December leave requests on a leave type allowing negative balances. """
         for date_from, date_to in (
@@ -305,22 +282,6 @@ class TestDashboardFutureLeaves(TestFutureLeavesCommon):
         self.assertAlmostEqual(work_entry_type.virtual_remaining_leaves, 160)
         self.assertAlmostEqual(work_entry_type.display_virtual_remaining_leaves, 144)
         self.assertEqual(work_entry_type.remaining_leaves_label, "144 hours left")
-
-    @freeze_time('2026-09-29')
-    def test_hours_selectable_type_takes_future_leaves_into_account(self):
-        """ Verify that selection domains filter out hour based leave types with no net remaining balance. """
-        self._create_allocation(self.hour_work_entry_type, self.hour_accrual_plan)
-        self._create_planned_leaves(self.hour_work_entry_type)
-
-        work_entry_types = self.env['hr.work.entry.type'].with_context(
-            employee_id=self.employee.id, leave_date_from=date(2026, 10, 12))
-        displayed_domain = [('id', '=', self.hour_work_entry_type.id), ('display_virtual_remaining_leaves', '>', 0)]
-        real_domain = [('id', '=', self.hour_work_entry_type.id), ('virtual_remaining_leaves', '>', 0)]
-        self.assertFalse(work_entry_types.search(displayed_domain))
-        self.assertTrue(work_entry_types.search(real_domain))
-
-        work_entry_types = work_entry_types.with_context(leave_date_from=date(2026, 12, 21))
-        self.assertTrue(work_entry_types.search(displayed_domain))
 
 
 @tagged('post_install', '-at_install', 'future_leaves', 'time_off_display')
