@@ -637,9 +637,9 @@ class Contains {
         this._rejectContains = reject;
         this._resolveContains = resolve;
         this.scrollListeners = new Set();
-        this.onBlur = () => this.runOnce("after blur");
-        this.onChange = () => this.runOnce("after change");
-        this.onFocus = () => this.runOnce("after focus");
+        this.onBlur = () => this.runAfterEvent("after blur");
+        this.onChange = () => this.runAfterEvent("after change");
+        this.onFocus = () => this.runAfterEvent("after focus");
         this.onScroll = () => this.runOnce("after scroll");
         if (!this.runOnce("immediately")) {
             this.setTickTimeout();
@@ -665,6 +665,19 @@ class Contains {
             });
         }
         return containsPromise;
+    }
+
+    /**
+     * Runs this contains check once the code that fired the event is done: a component focusing an
+     * element as it mounts does so before the listeners of the other components are attached.
+     *
+     * @param {string} whenMessage
+     */
+    async runAfterEvent(whenMessage) {
+        await Promise.resolve();
+        if (!this.done) {
+            this.runOnce(whenMessage);
+        }
     }
 
     /**
