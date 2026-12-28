@@ -1,11 +1,15 @@
 # -----------------------------------------------------------
 # Threaded, Gevent and Prefork Servers
 # -----------------------------------------------------------
+import array
 import collections
 import contextlib
 import contextvars
 import errno
+import html
+import json
 import logging
+import mmap
 import os
 import os.path
 import platform
@@ -16,11 +20,13 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import textwrap
 import threading
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import unquote
 
 import psutil
 
@@ -56,7 +62,9 @@ except ImportError:
         return None
 
 from odoo import api, sql_db
+from odoo.http.router import db_filter
 from odoo.http.server import HTTPSocket
+from odoo.http.session import session_store
 from odoo.modules.registry import Registry
 from odoo.orm.cache import log_ormcache_stats
 from odoo.release import nt_service_name
@@ -68,6 +76,32 @@ _logger = logging.getLogger(__name__)
 
 SLEEP_INTERVAL = 60     # 1 min
 GEVENT_STOP_TIMEOUT = 60
+
+# Dispatching of the requests between the prefork HTTP workers and the
+# gevent process, see Dispatch and WorkerHTTP.
+DISPATCH = platform.system() == 'Linux' and os.environ.get('ODOO_DISPATCH', '1') != '0'
+DISPATCH_MAX_OWNERS = int(os.environ.get('ODOO_DISPATCH_MAX_OWNERS') or 2)  # soft limit
+DISPATCH_GEVENT_FD = 'ODOO_DISPATCH_GEVENT_FD'
+DISPATCH_EXTRA_SLOTS = 8            # room for SIGTTIN
+DISPATCH_SLOT_SIZE = 16384
+DISPATCH_MESSAGE_SIZE = 1024
+DISPATCH_LOCK_TIMEOUT = 0.5
+DISPATCH_ACCEPT_BATCH = 32
+DISPATCH_PEEK_SIZE = 32768          # headers (16kiB max in odoo.http.server) and some body
+DISPATCH_BODY_SIZE = 8192
+DISPATCH_BODY_TIMEOUT = 0.3
+DISPATCH_HEADERS_TIMEOUT = 60
+DISPATCH_STARVATION = 1             # own inbox before serverwide after that delay
+DISPATCH_IDLE_INBOX = 0.1           # not idle if the head of its inbox waited longer
+DISPATCH_ASSIGNED_TIMEOUT = 30
+DISPATCH_DB_LIST_CACHE = 10
+DISPATCH_REGISTRY_IDLE_TIMEOUT = 7200
+_dispatch_xmlrpc_path_re = re.compile(r'/xmlrpc/(?:2/)?(\w+)$')
+_dispatch_xmlrpc_db_re = re.compile(rb'<params>\s*<param>\s*<value>\s*(?:<string>)?([^<]{1,63})<')
+_dispatch_jsonrpc_nodb_re = re.compile(rb'"service"\s*:\s*"db"')
+_dispatch_jsonrpc_db_re = re.compile(rb'"args"\s*:\s*\[\s*("(?:[^"\\]|\\.){1,63}")')
+_dispatch_authenticate_db_re = re.compile(rb'"db"\s*:\s*("(?:[^"\\]|\\.){1,63}")')
+_dispatch_session_re = re.compile(r'(?:^|[;,])\s*session_id=([^;,\s]+)')
 
 
 def set_limit_memory_hard():
@@ -124,6 +158,196 @@ def cron_database_list():
         return [db for db in dbs if dbfilter_re.match(db)]
 
     return dbs
+
+
+def _dispatch_parse(data):
+    """ Parse the head of an HTTP request peeked from a socket. Return
+    ``None`` if the headers are incomplete, ``False`` if they are
+    malformed, else ``(method, path, headers, body)`` where ``body`` is
+    what was received of the body.
+    """
+    ends = [(index, len(sep)) for sep in (b'\r\n\r\n', b'\n\n') if (index := data.find(sep)) >= 0]
+    if not ends:
+        return None
+    end, sep = min(ends)
+    request_line, *lines = data[:end].split(b'\n')
+    try:
+        method, target, _version = request_line.split()
+    except ValueError:
+        return False
+    headers = {}
+    for line in lines:
+        name, colon, value = line.partition(b':')
+        if not colon:
+            return False
+        name = name.strip().lower().decode('latin-1')
+        value = value.strip().decode('latin-1')
+        headers[name] = f'{headers[name]},{value}' if name in headers else value
+    path = unquote(target.partition(b'?')[0].decode('latin-1'), 'latin-1')
+    return method.decode('latin-1'), path, headers, data[end + sep:]
+
+
+def _dispatch_info(message):
+    """ Decode the JSON of a dispatched connection, ignore what is invalid. """
+    try:
+        data = json.loads(message)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    info = {
+        key: value
+        for key in ('created', 'queued', 'active', 'size')
+        if isinstance(value := data.get(key), (int, float))
+    }
+    info.setdefault('created', time.time())
+    info.setdefault('queued', info['created'])
+    # longer names are client garbage
+    if isinstance(db := data.get('db'), str) and 0 < len(db.encode()) <= 63:
+        info['db'] = db
+    if data.get('body') is True:
+        info['body'] = True
+    return info
+
+
+def _dispatch_recv(sock):
+    """ Receive a connection from a dispatch queue: return ``(client,
+    info)``, or ``None`` if the queue is empty.
+    """
+    fds = array.array('i')
+    while True:
+        try:
+            message, ancdata, _flags, _addr = sock.recvmsg(
+                DISPATCH_MESSAGE_SIZE, socket.CMSG_SPACE(fds.itemsize), socket.MSG_CMSG_CLOEXEC)
+        except (BlockingIOError, InterruptedError):
+            return None
+        if not message and not ancdata:
+            return None
+        for level, kind, data in ancdata:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                fds.frombytes(data[:len(data) - len(data) % fds.itemsize])
+        if fds:
+            for fd in fds[1:]:
+                os.close(fd)
+            return socket.socket(fileno=fds[0]), _dispatch_info(message)
+
+
+class DispatchQueue:
+    """ Queue of client sockets shared by the processes of the prefork
+    server: a non-blocking socketpair whose both ends are held by every
+    process, so that the queue survives the death of any of them. A
+    message is a small JSON with the client's file descriptor.
+    """
+
+    def __init__(self):
+        self.sender, self.receiver = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.sender.setblocking(False)
+        self.receiver.setblocking(False)
+
+    def put(self, client, info, requeue=False):
+        """ Queue a client socket, return whether it succeeded. With
+        ``requeue``, keep the time it was queued first.
+        """
+        queued = info['queued'] if requeue else time.time()
+        message = json.dumps({**info, 'queued': queued}).encode()
+        try:
+            socket.send_fds(self.sender, [message], [client.fileno()])
+        except OSError:
+            # full queue (EAGAIN), too many file descriptors in flight...
+            return False
+        return True
+
+    def peek(self):
+        """ Return the information of the first connection, ``None`` if empty. """
+        try:
+            # no ancillary buffer: the file descriptor is not installed
+            message = self.receiver.recv(DISPATCH_MESSAGE_SIZE, socket.MSG_PEEK)
+        except OSError:
+            return None
+        return _dispatch_info(message) if message else None
+
+    def get(self):
+        return _dispatch_recv(self.receiver)
+
+
+class Dispatch:
+    """ Queues and state used by the HTTP workers to dispatch the requests
+    between themselves and the gevent process, see WorkerHTTP.
+
+    The state is an mmap on an unlinked file with one JSON slot per worker,
+    protected by ``lockf``, that the kernel releases if its holder dies. It
+    is only a hint: an unreadable slot counts as empty.
+    """
+
+    def __init__(self, size, gevent):
+        self.size = size
+        self.inboxes = [DispatchQueue() for _ in range(size)]
+        self.serverwide = DispatchQueue()   # requests needing no registry
+        self.unparsed = DispatchQueue()     # connections whose headers are incomplete
+        self.gevent = DispatchQueue() if gevent else None
+        self.file = tempfile.TemporaryFile()  # noqa: SIM115
+        self.file.truncate(size * DISPATCH_SLOT_SIZE)
+        self.mmap = mmap.mmap(self.file.fileno(), size * DISPATCH_SLOT_SIZE)
+
+    @contextlib.contextmanager
+    def lock(self, exclusive=False):
+        """ Lock the state, or give up after a timeout: a frozen process
+        must not block the others. Yield whether it is locked.
+        """
+        fd = self.file.fileno()
+        deadline = time.monotonic() + DISPATCH_LOCK_TIMEOUT
+        locked = False
+        while not locked:
+            try:
+                fcntl.lockf(fd, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+                locked = True
+            except OSError:
+                if time.monotonic() > deadline:
+                    _logger.debug("Dispatch: cannot lock the state, continue without it")
+                    break
+                time.sleep(0.001)
+        try:
+            yield locked
+        finally:
+            if locked:
+                fcntl.lockf(fd, fcntl.LOCK_UN)
+
+    def read(self, index):
+        """ Return the content of a slot, empty if it is unreadable. """
+        offset = index * DISPATCH_SLOT_SIZE
+        length = int.from_bytes(self.mmap[offset:offset + 4], 'little')
+        if not 0 < length <= DISPATCH_SLOT_SIZE - 4:
+            return {}
+        try:
+            slot = json.loads(self.mmap[offset + 4:offset + 4 + length])
+        except ValueError:
+            return {}
+        if not (
+            isinstance(slot, dict)
+            and isinstance(slot.get('loaded'), dict)
+            and isinstance(slot.get('assigned'), dict)
+            and all(isinstance(t, (int, float)) for t in slot['loaded'].values())
+            and all(isinstance(t, (int, float)) for t in slot['assigned'].values())
+        ):
+            return {}
+        return slot
+
+    def read_all(self):
+        with self.lock():
+            return [self.read(index) for index in range(self.size)]
+
+    def write(self, index, slot):
+        data = json.dumps(slot).encode() if slot else b''
+        if len(data) > DISPATCH_SLOT_SIZE - 4:
+            _logger.warning("Dispatch: state of worker %s too large, ignored", slot.get('pid'))
+            data = b''
+        offset = index * DISPATCH_SLOT_SIZE
+        self.mmap[offset + 4:offset + 4 + len(data)] = data
+        self.mmap[offset:offset + 4] = len(data).to_bytes(4, 'little')
+
+    def clear(self, index):
+        with self.lock(exclusive=True):
+            self.write(index, {})
 
 
 # ----------------------------------------------------------
@@ -712,10 +936,29 @@ class GeventServer(CommonServer):
         finally:
             client.close()
 
+    def dispatch_greenlet(self, queue):
+        """ Serve the connections that the prefork HTTP workers dispatch to gevent. """
+        queue.set_inheritable(False)
+        queue.setblocking(True)  # cooperative
+        while item := _dispatch_recv(queue):
+            client, _info = item
+            try:
+                address = client.getpeername()
+            except OSError:
+                client.close()
+                continue
+            self.httpd.do_handle(client, address)
+        self.logger.info("Dispatch queue closed")
+
     def start(self):
         import gevent  # noqa: PLC0415
         import gevent.pool  # noqa: PLC0415
         import gevent.server  # noqa: PLC0415
+
+        dispatch_fd = os.environ.pop(DISPATCH_GEVENT_FD, None)
+        if dispatch_fd:
+            # requests come through the HTTP workers, which pass the sockets
+            self.interface = '127.0.0.1'
 
         # Set process memory limit as an extra safeguard
         set_limit_memory_hard()
@@ -759,6 +1002,8 @@ class GeventServer(CommonServer):
             super_stop()
 
         self.httpd.close = httpd_close_override
+        if dispatch_fd:
+            gevent.spawn(self.dispatch_greenlet, socket.socket(fileno=int(dispatch_fd)))
 
         self.logger.info("Evented/WebSocket service running on %s:%s", host, port)
         try:
@@ -787,9 +1032,10 @@ class GeventServer(CommonServer):
 
 class PreforkServer(CommonServer):
     """ Multiprocessing inspired by (g)unicorn.
-    PreforkServer (aka Multicorn) currently uses accept(2) as dispatching
-    method between workers but we plan to replace it by a more intelligent
-    dispatcher to will parse the first HTTP request line.
+    PreforkServer (aka Multicorn) uses accept(2) as dispatching method
+    between workers. On Linux, unless ODOO_DISPATCH=0, the HTTP workers
+    also dispatch the requests between themselves and the gevent process,
+    see WorkerHTTP.
     """
     def __init__(self, app):
         super().__init__(app)
@@ -809,6 +1055,7 @@ class PreforkServer(CommonServer):
         self.generation = 0
         self.queue = collections.deque()
         self.servers_gevent = {}
+        self.dispatch = None
 
     def signal_handler(self, sig, frame):
         if len(self.queue) < 5 or sig == signal.SIGCHLD:
@@ -842,7 +1089,11 @@ class PreforkServer(CommonServer):
     def gevent_spawn(self):
         nargs = stripped_sys_argv()
         cmd = [sys.executable, sys.argv[0], 'gevent'] + nargs[1:]
-        popen = subprocess.Popen(cmd)
+        if self.dispatch and self.dispatch.gevent:
+            fd = self.dispatch.gevent.receiver.fileno()
+            popen = subprocess.Popen(cmd, pass_fds=[fd], env={**os.environ, DISPATCH_GEVENT_FD: str(fd)})
+        else:
+            popen = subprocess.Popen(cmd)
         self.servers_gevent[popen.pid] = popen
 
     def worker_pop(self, pid):
@@ -851,6 +1102,8 @@ class PreforkServer(CommonServer):
             self.servers_gevent.pop(pid)
         if pid in self.workers:
             self.logger.debug("worker (%s) unregistered", pid)
+            if self.dispatch and getattr(self.workers[pid], 'slot', None) is not None:
+                self.dispatch.clear(self.workers[pid].slot)
             try:
                 self.workers_http.pop(pid, None)
                 self.workers_cron.pop(pid, None)
@@ -886,7 +1139,10 @@ class PreforkServer(CommonServer):
                 log_ormcache_stats(sig)
             elif sig == signal.SIGTTIN:
                 # increase number of workers
-                self.population += 1
+                if self.dispatch and self.population >= self.dispatch.size:
+                    self.logger.warning("Cannot have more than %s HTTP workers", self.dispatch.size)
+                else:
+                    self.population += 1
             elif sig == signal.SIGTTOU:
                 # decrease number of workers
                 self.population -= 1
@@ -1011,6 +1267,21 @@ class PreforkServer(CommonServer):
                 elif ':' in host:
                     host = f'[{host}]'
                 _logger.info("HTTP service running on %s:%s", host, port)
+
+            if DISPATCH:
+                self.dispatch = Dispatch(
+                    self.population + DISPATCH_EXTRA_SLOTS,
+                    gevent=config['gevent_workers'] > 0,
+                )
+                if not os.environ.get('ODOO_REGISTRY_MAX_IDLE_TIMEOUT'):
+                    # drop the copies of registries that dispatching makes unused
+                    Registry.idle_timeout = DISPATCH_REGISTRY_IDLE_TIMEOUT
+                _logger.info("HTTP workers dispatch the requests")
+
+    def dispatch_slot(self):
+        """ Return a free slot in the dispatch state for a new HTTP worker. """
+        used = {worker.slot for worker in self.workers_http.values()}
+        return next((index for index in range(self.dispatch.size) if index not in used), None)
 
     def fork_and_reload(self):
         self.logger.info("Reloading server")
@@ -1292,7 +1563,15 @@ class Worker:
 
 
 class WorkerHTTP(Worker):
-    """ HTTP Request workers """
+    """ HTTP Request workers
+
+    With dispatching (see Dispatch), a free worker accepts the connections,
+    peeks at their headers, and queues them for the gevent process, for any
+    worker (no registry needed), or for the worker that should have the
+    registry of their database. Then it serves one connection, taken from
+    the serverwide queue, its own inbox, or the inbox of another worker once
+    the connection waited long enough there.
+    """
     def __init__(self, multi):
         super().__init__(multi)
 
@@ -1304,9 +1583,24 @@ class WorkerHTTP(Worker):
         sock_timeout = os.environ.get("ODOO_HTTP_SOCKET_TIMEOUT")
         self.sock_timeout = float(sock_timeout) if sock_timeout else 2
 
-    def process_request(self, client, addr):
+        self.dispatch = multi.dispatch
+        self.slot = multi.dispatch_slot() if self.dispatch else None
+        if self.slot is None:
+            self.dispatch = None
+        self.draining = False   # SIGINT: serve what is left in the queues before exiting
+        self.next = None        # the connection to serve
+        self.ready = deque()    # connections to serve that could not be queued
+        self.parked = {}        # fd: (client, info) waiting for more data
+        self.loaded = {}        # db: when this worker loaded the registry
+        self.published = None
+        self.steal_time = None
+        self.park_time = None
+        self.db_list = []
+        self.db_list_time = 0
+
+    def process_request(self, client, addr, timeout=None):
         client.setblocking(1)
-        client.settimeout(self.sock_timeout)
+        client.settimeout(timeout or self.sock_timeout)
         client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         # Prevent fd inherientence close_on_exec
         flags = fcntl.fcntl(client, fcntl.F_GETFD) | fcntl.FD_CLOEXEC
@@ -1317,6 +1611,9 @@ class WorkerHTTP(Worker):
         self.request_count += 1
 
     def process_work(self):
+        if self.dispatch:
+            self.process_next()
+            return
         try:
             client, addr = self.multi.socket.accept()
         except (BlockingIOError, ConnectionAbortedError):
@@ -1324,6 +1621,419 @@ class WorkerHTTP(Worker):
         else:
             with client:
                 contextvars.Context().run(self.process_request, client, addr)
+
+    def signal_handler(self, sig, frame):
+        self.draining = True
+        super().signal_handler(sig, frame)
+
+    def start(self):
+        super().start()
+        if self.dispatch:
+            self.start_time = time.time()
+            self.epoll = select.epoll()
+            exclusive = select.EPOLLIN | select.EPOLLEXCLUSIVE
+            self.epoll.register(self.multi.socket, exclusive)
+            self.epoll.register(self.dispatch.serverwide.receiver, exclusive)
+            self.epoll.register(self.dispatch.unparsed.receiver, exclusive)
+            self.epoll.register(self.wakeup_fd_r, select.EPOLLIN)
+            for index, inbox in enumerate(self.dispatch.inboxes):
+                # the inboxes of the others: wake up when a connection arrives
+                events = select.EPOLLIN if index == self.slot else select.EPOLLIN | select.EPOLLET
+                self.epoll.register(inbox.receiver, events)
+
+    def sleep(self):
+        if not self.dispatch:
+            super().sleep()
+            return
+        if not self.alive or self.next:
+            return
+        Registry._drop_idle()
+        self.publish(idle=True)
+        self.next = self.collect()
+        if self.next or not self.alive:
+            return
+        now = time.time()
+        timeout = min(filter(None, (now + self.multi.beat, self.steal_time, self.park_time))) - now
+        for fd, _event in self.epoll.poll(max(timeout, 0)):
+            if fd == self.wakeup_fd_r:
+                empty_pipe(fd)
+            elif fd in self.parked:
+                self.dispatch_client(*self.parked[fd])
+        if self.alive:
+            self.next = self.collect()
+
+    def collect(self):
+        """ Dispatch the new connections, then take one to serve. """
+        self.accept()
+        self.unpark()
+        self.check_parked()
+        return self.take()
+
+    def accept(self):
+        for _ in range(DISPATCH_ACCEPT_BATCH):
+            try:
+                client, _addr = self.multi.socket.accept()
+            except (BlockingIOError, ConnectionAbortedError):
+                return
+            info = {'created': time.time()}
+            if not self.dispatch_client(client, info):
+                self.park(client, info)
+
+    def unpark(self):
+        """ Take the connections that busy workers could not wait for. """
+        for _ in range(DISPATCH_ACCEPT_BATCH):
+            if not (item := self.dispatch.unparsed.get()):
+                return
+            if not self.dispatch_client(*item):
+                self.park(*item)
+
+    def park(self, client, info):
+        """ Wait for more data from a client, while this worker is free. """
+        fd = client.fileno()
+        # edge-triggered: peeked data stays in the socket
+        self.epoll.register(fd, select.EPOLLIN | select.EPOLLRDHUP | select.EPOLLET)
+        self.parked[fd] = (client, info)
+        self.park_time = min(filter(None, (self.park_time, self.park_deadline(info))))
+
+    def park_deadline(self, info):
+        if info.get('body'):
+            return info['created'] + DISPATCH_BODY_TIMEOUT
+        return min(
+            info.get('active', info['created']) + self.sock_timeout,
+            info['created'] + DISPATCH_HEADERS_TIMEOUT,
+        )
+
+    def check_parked(self):
+        """ Dispatch the parked connections that waited long enough. """
+        now = time.time()
+        self.park_time = None
+        for client, info in list(self.parked.values()):
+            deadline = self.park_deadline(info)
+            if deadline <= now:
+                self.dispatch_client(client, info, final=True)
+            else:
+                self.park_time = min(self.park_time or deadline, deadline)
+
+    def release_parked(self):
+        """ Hand the connections waiting for more data to the other workers. """
+        for fd, (client, info) in list(self.parked.items()):
+            self.epoll.unregister(fd)
+            if self.dispatch.unparsed.put(client, info):
+                del self.parked[fd]
+                client.close()
+            else:
+                self.epoll.register(fd, select.EPOLLIN | select.EPOLLRDHUP | select.EPOLLET)
+
+    def dispatch_client(self, client, info, final=False):
+        """ Put a client socket in the right queue, or in ``self.ready`` if
+        the queue is full. Return False if more data is needed to choose,
+        unless ``final``.
+        """
+        queue = self.route(client, info, final)
+        if queue is None:
+            return False
+        fd = client.fileno()
+        if fd in self.parked:
+            # close() does not remove it from epoll if another process has it
+            self.epoll.unregister(fd)
+            del self.parked[fd]
+        if queue == 'close' or (queue != 'serve' and queue.put(client, info)):
+            client.close()
+        else:
+            self.ready.append((client, info))
+        return True
+
+    def route(self, client, info, final):
+        """ Return the queue for a client socket, ``'serve'`` to serve it
+        directly, ``'close'`` to close it, or ``None`` to wait for more data.
+        Set the database guessed for the request in ``info``.
+        """
+        try:
+            data = client.recv(DISPATCH_PEEK_SIZE, socket.MSG_PEEK | socket.MSG_DONTWAIT)
+            if not data:
+                return 'close'  # closed by the client
+        except BlockingIOError:
+            data = b''
+        except OSError:
+            return 'close'
+        now = time.time()
+        if len(data) > info.get('size', 0):
+            info['size'] = len(data)
+            info['active'] = now
+
+        request = _dispatch_parse(data)
+        if request is None and len(data) < DISPATCH_PEEK_SIZE:
+            if not final:
+                return None
+            # incomplete headers: odoo.http.server answers 408 at once
+            info['timeout'] = 0.01
+            return 'serve'
+        if not request:
+            # malformed or too large: odoo.http.server answers 4xx
+            return self.dispatch.serverwide
+
+        method, path, headers, body = request
+        if self.dispatch.gevent and (
+            path.startswith('/websocket') or headers.get('upgrade', '').lower() == 'websocket'
+        ):
+            return self.dispatch.gevent
+        try:
+            if self.multi.app.get_static_file(path):
+                return self.dispatch.serverwide
+        except Exception:  # noqa: BLE001
+            _logger.debug("Dispatch: cannot check static file %r", path, exc_info=True)
+
+        rpc = method == 'POST' and self.is_rpc(path)
+        if (rpc and not final and now < info['created'] + DISPATCH_BODY_TIMEOUT
+                and self.wait_body(headers, body)):
+            info['body'] = True
+            return None
+        info.pop('body', None)
+        if not (db := self.guess_db(path, headers, body if rpc else b'')):
+            return self.dispatch.serverwide
+        info['db'] = db
+        return self.dispatch.inboxes[self.choose(db)]
+
+    def is_rpc(self, path):
+        if path in ('/jsonrpc', '/web/session/authenticate'):
+            return True
+        match = _dispatch_xmlrpc_path_re.match(path)
+        return bool(match) and match[1] != 'db'
+
+    def wait_body(self, headers, body):
+        if 'transfer-encoding' in headers:
+            return False
+        try:
+            length = int(headers.get('content-length') or 0)
+        except ValueError:
+            return False
+        return len(body) < min(length, DISPATCH_BODY_SIZE)
+
+    def guess_db(self, path, headers, body):
+        """ Guess the database of a request, only to choose a process: the
+        worker serving the request does all the checks.
+        """
+        host = headers.get('host', '')
+        if config['proxy_mode'] and headers.get('x-forwarded-host'):
+            host = headers['x-forwarded-host'].rpartition(',')[2].strip()
+        dbs = db_filter(self.get_db_list(), host=host)
+
+        def candidates():
+            if body:
+                yield self.body_db(path, body)
+            yield self.session_db(headers)
+            yield headers.get('x-odoo-database')
+
+        for db in candidates():
+            if isinstance(db, str) and len(db.encode()) <= 63 and db in dbs:
+                return db
+        return dbs[0] if len(dbs) == 1 else None
+
+    def body_db(self, path, body):
+        body = body[:DISPATCH_BODY_SIZE]
+        if path == '/jsonrpc':
+            match = not _dispatch_jsonrpc_nodb_re.search(body) and _dispatch_jsonrpc_db_re.search(body)
+        elif path == '/web/session/authenticate':
+            match = _dispatch_authenticate_db_re.search(body)
+        else:
+            match = _dispatch_xmlrpc_db_re.search(body)
+            return html.unescape(match[1].decode(errors='replace')).strip() if match else None
+        try:
+            return json.loads(match[1]) if match else None
+        except ValueError:
+            return None
+
+    def session_db(self, headers):
+        if not (match := _dispatch_session_re.search(headers.get('cookie', ''))):
+            return None
+        try:
+            store = session_store()
+            if store.is_valid_session_id(match[1]):
+                return store.get(match[1], keep_sid=True).db
+        except Exception:  # noqa: BLE001
+            _logger.debug("Dispatch: cannot read session", exc_info=True)
+        return None
+
+    def get_db_list(self):
+        if time.monotonic() > self.db_list_time:
+            from odoo.modules.db import list_dbs  # noqa: PLC0415
+            try:
+                self.db_list = list_dbs(force=True)
+            except Exception:  # noqa: BLE001
+                _logger.debug("Dispatch: cannot list databases", exc_info=True)
+                self.db_list = []
+            self.db_list_time = time.monotonic() + DISPATCH_DB_LIST_CACHE
+        return self.db_list
+
+    def choose(self, db):
+        """ Return the slot of the worker that should serve a request on
+        ``db``: an idle one having the registry (oldest load first, so that
+        extra copies become unused), else a busy one having it, else one
+        loading it, else the idle worker with the fewest registries.
+        """
+        now = time.time()
+        workers = []
+        for index, slot in enumerate(self.dispatch.read_all()):
+            if slot.get('pid'):
+                # a frozen worker looks idle, but does not empty its inbox
+                head = self.dispatch.inboxes[index].peek()
+                idle = slot.get('idle') is True and not (head and now - head['queued'] > DISPATCH_IDLE_INBOX)
+                workers.append((index, slot, idle))
+        having = [(not idle, slot['loaded'][db], index) for index, slot, idle in workers if db in slot['loaded']]
+        if having:
+            return min(having)[2]
+        for index, slot, _idle in workers:
+            if (now - slot['assigned'].get(db, 0) < DISPATCH_ASSIGNED_TIMEOUT
+                    or (slot.get('loading') and slot.get('db') == db)):
+                return index
+        if not workers:
+            return self.slot
+        index = min(
+            (not idle, len(slot['loaded']) + len(slot['assigned']), index)
+            for index, slot, idle in workers
+        )[2]
+        # so that the next requests on db go there too
+        with self.dispatch.lock(exclusive=True):
+            if slot := self.dispatch.read(index):
+                slot['assigned'][db] = now
+                self.dispatch.write(index, slot)
+        return index
+
+    def publish(self, idle, db=None, loading=False):
+        """ Publish the state of this worker in its slot. """
+        self.loaded = {name: self.loaded.get(name, self.start_time) for name in Registry.registries.snapshot}
+        state = {'pid': self.pid, 'idle': idle, 'db': db, 'loading': loading, 'loaded': dict(self.loaded)}
+        if state == self.published:
+            return
+        now = time.time()
+        with self.dispatch.lock(exclusive=True) as locked:
+            assigned = {
+                name: when
+                for name, when in self.dispatch.read(self.slot).get('assigned', {}).items()
+                if name not in self.loaded and name != db and now - when < DISPATCH_ASSIGNED_TIMEOUT
+            }
+            self.dispatch.write(self.slot, {**state, 'assigned': assigned})
+        self.published = state if locked else None
+
+    def take(self):
+        """ Take a connection to serve: from the serverwide queue, then from
+        its own inbox (first if its head waited too long), then from the
+        inbox of another worker.
+        """
+        if self.ready:
+            return self.ready.popleft()
+        inbox = self.dispatch.inboxes[self.slot]
+        head = inbox.peek()
+        if head and time.time() - head['queued'] > DISPATCH_STARVATION and (item := inbox.get()):
+            return item
+        return self.dispatch.serverwide.get() or inbox.get() or self.steal()
+
+    def steal(self):
+        """ Take a connection from the inbox of another worker, once it
+        waited long enough there.
+        """
+        self.steal_time = None
+        heads = [
+            (index, head)
+            for index, inbox in enumerate(self.dispatch.inboxes)
+            if index != self.slot and (head := inbox.peek())
+        ]
+        if not heads:
+            return None
+        slots = self.dispatch.read_all()
+        now = time.time()
+        late, index = max(
+            (now - head['queued'] - self.steal_delay(head.get('db'), slots), index)
+            for index, head in heads
+        )
+        if late < 0:
+            self.steal_time = now - late
+            return None
+        inbox = self.dispatch.inboxes[index]
+        if not (item := inbox.get()):
+            self.steal_time = now  # taken meanwhile, look again
+            return None
+        # another process may have taken the head between peek() and get()
+        client, info = item
+        late = now - info['queued'] - self.steal_delay(info.get('db'), slots)
+        if late < 0 and inbox.put(client, info, requeue=True):
+            client.close()
+            self.steal_time = now - late
+            return None
+        return item
+
+    def steal_delay(self, db, slots):
+        if not db:
+            return 0
+        if db in Registry.registries:
+            return 0.02
+        others = [slot for index, slot in enumerate(slots) if index != self.slot]
+        if any(slot.get('loading') and slot.get('db') == db for slot in others):
+            return 30
+        owners = sum(db in slot.get('loaded', ()) for slot in others)
+        if not owners:
+            return 0.05
+        # soft limit: a hard one could deadlock, e.g. when wkhtmltopdf calls
+        # odoo back while its worker waits for the PDF
+        return 0.25 if owners < DISPATCH_MAX_OWNERS else 2
+
+    def take_any(self):
+        """ Take any connection but those for gevent: the server stops. """
+        dispatch = self.dispatch
+        item = None
+        for queue in (dispatch.serverwide, dispatch.inboxes[self.slot], *dispatch.inboxes, dispatch.unparsed):
+            if item := queue.get():
+                break
+        if not item and self.parked:
+            fd, item = self.parked.popitem()
+            self.epoll.unregister(fd)
+        if item and 'db' not in item[1] and not item[1].get('body') \
+                and time.time() >= self.park_deadline(item[1]):
+            item[1]['timeout'] = 0.01  # a slow client must not delay the stop
+        return item
+
+    def process_next(self):
+        if not self.next:
+            return
+        (client, info), self.next = self.next, None
+        with client:
+            # don't keep them waiting while busy
+            self.release_parked()
+            db = info.get('db')
+            if db and db not in Registry.registries:
+                # publish it, so that the others wait for it instead of loading it too
+                self.publish(idle=False, db=db, loading=True)
+                try:
+                    Registry(db)
+                except Exception:  # noqa: BLE001
+                    _logger.debug("Dispatch: cannot load the registry of %s", db, exc_info=True)
+                else:
+                    self.loaded[db] = time.time()
+            self.publish(idle=False, db=db)
+            try:
+                addr = client.getpeername()
+            except OSError:
+                return
+            contextvars.Context().run(self.process_request, client, addr, info.get('timeout'))
+
+    def _runloop(self):
+        super()._runloop()
+        if not self.dispatch:
+            return
+        try:
+            # serve the connection already taken, and when the server stops
+            # (not when recycling) what is left in the queues
+            if self.draining:
+                self.accept()
+            while item := self.next or (self.ready and self.ready.popleft()) or (self.draining and self.take_any()):
+                self.next = item
+                self.check_limits()
+                pipe_ping(self.watchdog_pipe)
+                self.process_next()
+            self.release_parked()
+        except BaseException as exc:
+            self.logger.exception("Exception occurred, exiting...")
+            raise SystemExit(1) from exc
 
 
 class WorkerCron(Worker):
