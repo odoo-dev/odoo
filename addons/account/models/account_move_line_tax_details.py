@@ -170,6 +170,10 @@ class AccountMoveLine(models.Model):
                     )
                     OR base_line.account_id = tax_line.account_id
                 ) AND (
+                    /* The private use tax lines of bills are only linked to the private use base lines. */
+                    (base_line.display_type IS NOT DISTINCT FROM 'non_deductible_product_total')
+                    = (tax_line.display_type IS NOT DISTINCT FROM 'non_deductible_tax')
+                ) AND (
                     (tax.analytic IS NOT TRUE AND tax_line.use_in_tax_closing IS TRUE)
                     OR base_line.analytic_distribution IS NOT DISTINCT FROM tax_line.analytic_distribution
                 )

@@ -1787,6 +1787,7 @@ class AccountMove(models.Model):
         return self.env['account.tax']._prepare_tax_line_for_taxes_computation(
             tax_line,
             sign=self.direction_sign,
+            special_type='non_deductible' if tax_line.display_type == 'non_deductible_tax' else False,
         )
 
     def _prepare_non_deductible_base_line_for_taxes_computation(self, non_deductible_line):
@@ -1798,16 +1799,22 @@ class AccountMove(models.Model):
         self.ensure_one()
         sign = self.direction_sign
         rate = self.invoice_currency_rate
+        extra_values = {'special_type': 'non_deductible'}
+        if non_deductible_line.display_type == 'non_deductible_product_total':
+            extra_values = {
+                'special_type': 'non_deductible_total',
+                'manual_tax_line_name': _('private use (taxes)'),
+            }
         return self.env['account.tax']._prepare_base_line_for_taxes_computation(
             non_deductible_line,
             price_unit=sign * non_deductible_line.amount_currency,
             quantity=1.0,
             sign=sign,
             special_mode='total_excluded',
-            special_type='non_deductible',
 
             is_refund=self.is_refund(),
             rate=rate,
+            **extra_values,
         )
 
     def _prepare_non_deductible_base_lines_for_taxes_computation_from_base_lines(self, base_lines):
@@ -1826,12 +1833,13 @@ class AccountMove(models.Model):
         sign = self.direction_sign
         rate = self.invoice_currency_rate
 
-        non_deductible_lines_base_total_currency = 0.0
+        non_deductible_base_total_currency_per_taxes = defaultdict(float)
         non_deductible_lines = []
         for line in non_deductible_product_lines:
             percentage = 1 - line.deductible_percentage
             non_deductible_base_currency = line.currency_id.round(sign * line.price_subtotal * percentage)
-            non_deductible_lines_base_total_currency += non_deductible_base_currency
+            taxes = line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed')
+            non_deductible_base_total_currency_per_taxes[taxes] += non_deductible_base_currency
 
             non_deductible_lines += [
                 self.env['account.tax']._prepare_base_line_for_taxes_computation(
@@ -1841,23 +1849,25 @@ class AccountMove(models.Model):
                     sign=1,
                     special_mode='total_excluded',
                     special_type='non_deductible',
-                    tax_ids=line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed'),
+                    tax_ids=taxes,
                     currency_id=self.currency_id,
                     rate=rate,
                 )
             ]
-        non_deductible_lines += [
-            self.env['account.tax']._prepare_base_line_for_taxes_computation(
-                None,
-                price_unit=non_deductible_lines_base_total_currency,
-                quantity=1.0,
-                sign=1,
-                special_mode='total_excluded',
-                special_type=False,
-                currency_id=self.currency_id,
-                rate=rate,
-            )
-        ]
+        for taxes, non_deductible_base_total_currency in non_deductible_base_total_currency_per_taxes.items():
+            non_deductible_lines += [
+                self.env['account.tax']._prepare_base_line_for_taxes_computation(
+                    None,
+                    price_unit=non_deductible_base_total_currency,
+                    quantity=1.0,
+                    sign=1,
+                    special_mode='total_excluded',
+                    special_type='non_deductible_total',
+                    tax_ids=taxes,
+                    currency_id=self.currency_id,
+                    rate=rate,
+                )
+            ]
         return non_deductible_lines
 
     def _get_rounded_base_and_tax_lines(self, round_from_tax_lines=True):
@@ -2807,7 +2817,7 @@ class AccountMove(models.Model):
 
                 for subtotal in invoice_totals['subtotals']:
                     for tax_group in subtotal['tax_groups']:
-                        tax_lines = move.line_ids.filtered(lambda line: line.tax_group_id.id == tax_group['id'])
+                        tax_lines = move.line_ids.filtered(lambda line: line.tax_group_id.id == tax_group['id'] and line.display_type != 'non_deductible_tax')
 
                         if tax_lines:
                             first_tax_line = tax_lines[0]
@@ -3280,7 +3290,7 @@ class AccountMove(models.Model):
 
             if self.invoice_cash_rounding_id.strategy == 'biggest_tax':
                 biggest_tax_line = None
-                for tax_line in self.line_ids.filtered('tax_repartition_line_id'):
+                for tax_line in self.line_ids.filtered(lambda line: line.tax_repartition_line_id and line.display_type != 'non_deductible_tax'):
                     if not biggest_tax_line or abs(tax_line.balance) > abs(biggest_tax_line.balance):
                         biggest_tax_line = tax_line
 
@@ -3463,7 +3473,7 @@ class AccountMove(models.Model):
         fake_base_line = AccountTax._prepare_base_line_for_taxes_computation(None)
 
         def get_base_lines(move):
-            return move.line_ids.filtered(lambda line: line.display_type in ('product', 'epd', 'rounding', 'non_deductible_product'))
+            return move.line_ids.filtered(lambda line: line.display_type in ('product', 'epd', 'rounding', 'non_deductible_product', 'non_deductible_product_total'))
 
         def get_tax_lines(move):
             return move.line_ids.filtered('tax_repartition_line_id')
@@ -3591,52 +3601,6 @@ class AccountMove(models.Model):
             AccountTax._add_accounting_data_in_base_lines_tax_details(base_lines_values, move.company_id, include_caba_tags=move.always_tax_exigible)
             tax_results = AccountTax._prepare_tax_lines(base_lines_values, move.company_id, tax_lines=tax_lines_values)
 
-            non_deductible_tax_line = move.line_ids.filtered(lambda line: line.display_type == 'non_deductible_tax')
-            non_deductible_lines_values = [
-                line_values
-                for line_values in base_lines_values
-                if line_values['special_type'] == 'non_deductible'
-                and line_values['tax_ids']
-            ]
-
-            if not non_deductible_lines_values and non_deductible_tax_line:
-                to_delete.append(non_deductible_tax_line.id)
-
-            elif non_deductible_lines_values:
-                non_deductible_tax_values = {
-                    'tax_amount': 0.0,
-                    'tax_amount_currency': 0.0,
-                }
-                for line_values in non_deductible_lines_values:
-                    non_deductible_tax_values['tax_amount'] += -line_values['sign'] * (line_values['tax_details']['total_included'] - line_values['tax_details']['total_excluded'])
-                    non_deductible_tax_values['tax_amount_currency'] += -line_values['sign'] * (line_values['tax_details']['total_included_currency'] - line_values['tax_details']['total_excluded_currency'])
-
-                # Update the non-deductible tax lines values
-                non_deductable_tax_line_values = {
-                    'move_id': move.id,
-                    'account_id': (
-                        non_deductible_tax_line.account_id
-                        or move.journal_id.non_deductible_account_id
-                        or move.journal_id.default_account_id
-                    ).id,
-                    'display_type': 'non_deductible_tax',
-                    'name': _('private use (taxes)'),
-                    'balance': non_deductible_tax_values['tax_amount'],
-                    'amount_currency': non_deductible_tax_values['tax_amount_currency'],
-                    'sequence': max(move.line_ids.mapped('sequence')) + 1,
-                }
-                if non_deductible_tax_line:
-                    tax_results['tax_lines_to_update'].append((
-                        {'record': non_deductible_tax_line},
-                        'unused_grouping_key',
-                        {
-                            'amount_currency': non_deductable_tax_line_values['amount_currency'],
-                            'balance': non_deductable_tax_line_values['balance'],
-                        }
-                    ))
-                else:
-                    to_create.append(non_deductable_tax_line_values)
-
             for base_line, to_update in tax_results['base_lines_to_update']:
                 line = base_line['record']
                 if is_write_needed(line, to_update):
@@ -3646,11 +3610,14 @@ class AccountMove(models.Model):
                 to_delete.append(tax_line_vals['record'].id)
 
             for tax_line_vals in tax_results['tax_lines_to_add']:
-                to_create.append({
-                    **tax_line_vals,
+                tax_line_vals = {
                     'display_type': 'tax',
+                    **tax_line_vals,
                     'move_id': move.id,
-                })
+                }
+                if tax_line_vals['display_type'] == 'non_deductible_tax':
+                    tax_line_vals['sequence'] = max(move.line_ids.mapped('sequence')) + 1
+                to_create.append(tax_line_vals)
 
             for tax_line_vals, _grouping_key, to_update in tax_results['tax_lines_to_update']:
                 line = tax_line_vals['record']
@@ -3710,8 +3677,7 @@ class AccountMove(models.Model):
             if not has_non_deductible_lines(move):
                 continue
 
-            non_deductible_base_total = 0.0
-            non_deductible_base_currency_total = 0.0
+            non_deductible_totals_per_taxes = defaultdict(lambda: {'balance': 0.0, 'amount_currency': 0.0})
 
             sign = move.direction_sign
             rate = move.invoice_currency_rate
@@ -3723,8 +3689,9 @@ class AccountMove(models.Model):
                 percentage = (1 - line.deductible_percentage)
                 non_deductible_base_currency = line.currency_id.round(sign * line.price_subtotal * percentage)
                 non_deductible_base = line.company_currency_id.round(non_deductible_base_currency / rate) if rate else 0.0
-                non_deductible_base_total += non_deductible_base
-                non_deductible_base_currency_total += non_deductible_base_currency
+                taxes = line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed')
+                non_deductible_totals_per_taxes[taxes]['balance'] += non_deductible_base
+                non_deductible_totals_per_taxes[taxes]['amount_currency'] += non_deductible_base_currency
 
                 to_create.append({
                     'move_id': move.id,
@@ -3733,23 +3700,25 @@ class AccountMove(models.Model):
                     'name': line.name,
                     'balance': -1 * non_deductible_base,
                     'amount_currency': -1 * non_deductible_base_currency,
-                    'tax_ids': [Command.set(line.tax_ids.filtered(lambda tax: tax.amount_type != 'fixed').ids)],
+                    'tax_ids': [Command.set(taxes.ids)],
                     'sequence': line.sequence + 1,
                 })
 
-            to_create.append({
-                'move_id': move.id,
-                'account_id': (
-                    move.journal_id.non_deductible_account_id
-                    or move.journal_id.default_account_id
-                ).id,
-                'display_type': 'non_deductible_product_total',
-                'name': _('private use'),
-                'balance': non_deductible_base_total,
-                'amount_currency': non_deductible_base_currency_total,
-                'tax_ids': [Command.clear()],
-                'sequence': max(move.line_ids.mapped('sequence')) + 1,
-            })
+            # The private use counterpart carries the same taxes to report the full base/tax amounts in the tax report.
+            # One line is created per set of taxes.
+            private_use_account = move.journal_id.non_deductible_account_id or move.journal_id.default_account_id
+            private_use_sequence = max(move.line_ids.mapped('sequence')) + 1
+            for taxes, amounts in non_deductible_totals_per_taxes.items():
+                to_create.append({
+                    'move_id': move.id,
+                    'account_id': private_use_account.id,
+                    'display_type': 'non_deductible_product_total',
+                    'name': _('private use'),
+                    'balance': amounts['balance'],
+                    'amount_currency': amounts['amount_currency'],
+                    'tax_ids': [Command.set(taxes.ids)],
+                    'sequence': private_use_sequence,
+                })
 
         while to_create and to_delete:
             line_data = to_create.pop()
