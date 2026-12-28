@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="bounce_reason_insufficient_funds" model="l10n_pdc.bounce.reason">
+        <field name="name">Insufficient funds</field>
+    </record>
+    <record id="bounce_reason_closed_account" model="l10n_pdc.bounce.reason">
+        <field name="name">Closed bank account</field>
+    </record>
+    <record id="bounce_reason_frozen_account" model="l10n_pdc.bounce.reason">
+        <field name="name">Frozen or restricted account</field>
+    </record>
+    <record id="bounce_reason_stop_payment" model="l10n_pdc.bounce.reason">
+        <field name="name">Stop payment request</field>
+    </record>
+    <record id="bounce_reason_incorrect_account_number" model="l10n_pdc.bounce.reason">
+        <field name="name">Incorrect account number</field>
+    </record>
+    <record id="bounce_reason_incorrect_routing_number" model="l10n_pdc.bounce.reason">
+        <field name="name">Incorrect routing number</field>
+    </record>
+    <record id="bounce_reason_signature_mismatch" model="l10n_pdc.bounce.reason">
+        <field name="name">Signature mismatch</field>
+    </record>
+    <record id="bounce_reason_missing_signature" model="l10n_pdc.bounce.reason">
+        <field name="name">Missing signature</field>
+    </record>
+    <record id="bounce_reason_stale_check" model="l10n_pdc.bounce.reason">
+        <field name="name">Expired or stale-dated check</field>
+    </record>
+    <record id="bounce_reason_altered_check" model="l10n_pdc.bounce.reason">
+        <field name="name">Altered or fraudulent check</field>
+    </record>
+    <record id="bounce_reason_duplicate_deposit" model="l10n_pdc.bounce.reason">
+        <field name="name">Duplicate check deposit</field>
+    </record>
+    <record id="bounce_reason_stopped_by_issuer" model="l10n_pdc.bounce.reason">
+        <field name="name">Payment stopped by the issuer</field>
+    </record>
+    <record id="bounce_reason_holder_deceased" model="l10n_pdc.bounce.reason">
+        <field name="name">Account holder deceased</field>
+    </record>
+    <record id="bounce_reason_amount_incorrect" model="l10n_pdc.bounce.reason">
+        <field name="name">Check amount written incorrectly</field>
+    </record>
+    <record id="bounce_reason_amount_mismatch" model="l10n_pdc.bounce.reason">
+        <field name="name">Mismatch between written and numerical amounts</field>
+    </record>
+    <record id="bounce_reason_refer_to_drawer" model="l10n_pdc.bounce.reason">
+        <field name="name">Refer to drawer</field>
+    </record>
+    <record id="bounce_reason_processing_error" model="l10n_pdc.bounce.reason">
+        <field name="name">Technical or processing error</field>
+    </record>
+    <record id="bounce_reason_verification_failure" model="l10n_pdc.bounce.reason">
+        <field name="name">Bank verification failure</field>
+    </record>
+    <record id="bounce_reason_withdrawal_limit" model="l10n_pdc.bounce.reason">
+        <field name="name">Check exceeds account withdrawal limits</field>
+    </record>
+</odoo>

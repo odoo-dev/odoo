@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_journal_dashboard_kanban_view" model="ir.ui.view">
+        <field name="name">account.journal.dashboard.kanban.inherit.l10n_accountant_pdc</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.account_journal_dashboard_kanban_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@id='dashboard_bank_cash_right']" position="inside">
+                <div class="row" t-if="dashboard.l10n_pdc_received_checks_count">
+                    <div class="col overflow-hidden text-start">
+                        <a type="object" name="action_l10n_pdc_open_received_checks">
+                            Received checks (<t t-out="dashboard.l10n_pdc_received_checks_count"/>)
+                        </a>
+                    </div>
+                    <div class="col-auto text-end">
+                        <span dir="ltr"><t t-out="dashboard.l10n_pdc_received_checks_amount"/></span>
+                    </div>
+                </div>
+                <div class="row" t-if="dashboard.l10n_pdc_handed_checks_count">
+                    <div class="col overflow-hidden text-start">
+                        <a type="object" name="action_l10n_pdc_open_handed_checks">
+                            Own checks handed (<t t-out="dashboard.l10n_pdc_handed_checks_count"/>)
+                        </a>
+                    </div>
+                    <div class="col-auto text-end">
+                        <span dir="ltr"><t t-out="dashboard.l10n_pdc_handed_checks_amount"/></span>
+                    </div>
+                </div>
+                <div class="row" t-if="dashboard.l10n_pdc_checks_to_clear_count">
+                    <div class="col overflow-hidden text-start">
+                        <a type="object" name="action_l10n_pdc_open_checks_to_clear">
+                            Checks to clear (<t t-out="dashboard.l10n_pdc_checks_to_clear_count"/>)
+                        </a>
+                    </div>
+                    <div class="col-auto text-end">
+                        <span dir="ltr"><t t-out="dashboard.l10n_pdc_checks_to_clear_amount"/></span>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

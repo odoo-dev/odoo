@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_payment_search" model="ir.ui.view">
+        <field name="name">account.check.search.inherit.l10n_accountant_pdc</field>
+        <field name="model">l10n_latam.check</field>
+        <field name="inherit_id" ref="l10n_latam_check.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            <filter name="payment_date" position="after">
+                <filter string="Due Soon" name="due_soon"
+                    domain="[('reminder_date', '&lt;=', 'today'), '|', ('issue_state', '=', 'handed'), ('on_hand', '=', True)]"/>
+                <filter string="Expired" name="expired"
+                    domain="[('expiry_date', '&lt;', 'today'), '|', ('issue_state', '=', 'handed'), ('on_hand', '=', True)]"/>
+            </filter>
+            <filter name="checks_debited" position="after">
+                <filter string="Bounced" name="checks_bounced"
+                    domain="[('issue_state', '=', 'handed'), ('l10n_pdc_bounce_date', '!=', False)]"/>
+            </filter>
+        </field>
+    </record>
+
+    <record id="view_account_payment_third_party_checks_search" model="ir.ui.view">
+        <field name="name">account.check.search.third.party.inherit.l10n_accountant_pdc</field>
+        <field name="model">l10n_latam.check</field>
+        <field name="inherit_id" ref="l10n_latam_check.view_account_payment_third_party_checks_search"/>
+        <field name="arch" type="xml">
+            <filter name="checks_bounced" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </filter>
+            <filter name="checks_on_hand" position="after">
+                <separator/>
+                <filter string="Received" name="pdc_received" domain="[('l10n_pdc_state', '=', 'received')]"/>
+                <filter string="Deposited" name="pdc_deposited" domain="[('l10n_pdc_state', '=', 'deposited')]"/>
+                <filter string="Cleared" name="pdc_cleared" domain="[('l10n_pdc_state', '=', 'cleared')]"/>
+                <filter string="Bounced" name="pdc_bounced" domain="[('l10n_pdc_state', '=', 'bounced')]"/>
+            </filter>
+            <filter name="groupby_current_journal" position="after">
+                <filter string="Status" name="groupby_l10n_pdc_state" context="{'group_by': 'l10n_pdc_state'}"/>
+            </filter>
+        </field>
+    </record>
+
+    <record id="view_account_third_party_check_tree" model="ir.ui.view">
+        <field name="name">account.check.list.third.party.inherit.l10n_accountant_pdc</field>
+        <field name="model">l10n_latam.check</field>
+        <field name="inherit_id" ref="l10n_latam_check.view_account_third_party_check_tree"/>
+        <field name="arch" type="xml">
+            <field name="current_journal_id" position="after">
+                <field name="l10n_pdc_state" widget="badge"
+                    decoration-info="l10n_pdc_state == 'received'"
+                    decoration-warning="l10n_pdc_state == 'deposited'"
+                    decoration-success="l10n_pdc_state == 'cleared'"
+                    decoration-danger="l10n_pdc_state == 'bounced'"
+                    decoration-muted="l10n_pdc_state in ('endorsed', 'returned')"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="l10n_latam_check_view_form" model="ir.ui.view">
+        <field name="name">l10n_latam_check.view.form.inherit.l10n_accountant_pdc</field>
+        <field name="model">l10n_latam.check</field>
+        <field name="inherit_id" ref="l10n_latam_check.l10n_latam_check_view_form"/>
+        <field name="arch" type="xml">
+            <button name="action_void" position="after">
+                <button name="action_l10n_pdc_deposit" string="Deposit" type="object" class="oe_highlight"
+                    invisible="l10n_pdc_state != 'received'"/>
+                <button name="action_l10n_pdc_deposit" string="Redeposit" type="object" class="oe_highlight"
+                    invisible="l10n_pdc_state != 'bounced'"/>
+                <button name="action_l10n_pdc_bounce" string="Bounce" type="object"
+                    invisible="l10n_pdc_state not in ('deposited', 'endorsed')"/> <!--for third party checks-->
+                <button name="action_l10n_pdc_return_to_customer" string="Return to Customer" type="object"
+                    invisible="l10n_pdc_state not in ('received', 'bounced')"/>
+                <button name="action_l10n_pdc_mark_as_cleared" string="Mark as Cleared" type="object"
+                    invisible="issue_state != 'handed' or payment_date &gt; context_today().strftime('%Y-%m-%d')
+                        or l10n_pdc_bank_statements_source != 'undefined'"/>
+                <button name="action_l10n_pdc_bounce" string="Bounce" type="object"
+                    invisible="issue_state != 'handed' or payment_date &gt; context_today().strftime('%Y-%m-%d')"/> <!--for own checks-->
+            </button>
+            <div name="button_box" position="after">
+                <widget name="web_ribbon" title="Bounced" bg_color="text-bg-danger"
+                    invisible="issue_state != 'handed' or not l10n_pdc_bounce_date"/>
+            </div>
+            <field name="issue_state" position="after">
+                <field name="l10n_pdc_state" widget="statusbar" statusbar_visible="received,deposited,cleared" invisible="not l10n_pdc_state"/>
+            </field>
+            <field name="payment_date" position="after">
+                <field name="expiry_date" invisible="not expiry_date"/>
+            </field>
+            <field name="memo" position="after">
+                <field name="l10n_pdc_bounce_reason_id"
+                    invisible="l10n_pdc_state != 'bounced' and (issue_state != 'handed' or not l10n_pdc_bounce_date)"/>
+                <field name="l10n_pdc_bounce_date"
+                    invisible="l10n_pdc_state != 'bounced' and (issue_state != 'handed' or not l10n_pdc_bounce_date)"/>
+                <field name="l10n_pdc_bounce_note"
+                    invisible="l10n_pdc_state != 'bounced' and (issue_state != 'handed' or not l10n_pdc_bounce_date)"/>
+            </field>
+        </field>
+    </record>
+</odoo>

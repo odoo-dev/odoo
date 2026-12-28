@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_journal_form" model="ir.ui.view">
+        <field name="name">account.journal.form.inherit.l10n_accountant_pdc</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_form"/>
+        <field name="arch" type="xml">
+            <field name="type" position="after">
+                <field name="l10n_pdc_is_rejected_check_journal" invisible="type != 'cash'"/>
+            </field>
+            <xpath expr="//field[@name='inbound_payment_method_line_ids']/list/field[@name='payment_account_id']" position="after">
+                <field name="code" column_invisible="True"/> <!--for readonly conditions-->
+                <field name="l10n_latam_validity_period" optional="hide" readonly="code != 'new_third_party_checks'"/>
+                <field name="l10n_latam_validity_period_unit" optional="hide" readonly="code != 'new_third_party_checks'" required="l10n_latam_validity_period"/>
+                <field name="l10n_latam_reminder_days" optional="hide" readonly="code != 'new_third_party_checks'"/>
+            </xpath>
+            <xpath expr="//field[@name='outbound_payment_method_line_ids']/list/field[@name='payment_account_id']" position="after">
+                <field name="code" column_invisible="True"/> <!--for readonly conditions-->
+                <field name="l10n_latam_validity_period" optional="hide" readonly="code != 'own_checks'"/>
+                <field name="l10n_latam_validity_period_unit" optional="hide" readonly="code != 'own_checks'" required="l10n_latam_validity_period"/>
+                <field name="l10n_latam_reminder_days" optional="hide" readonly="code != 'own_checks'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
