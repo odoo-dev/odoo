@@ -15,8 +15,8 @@
                             <t t-elif="show_project">
                                 <t t-set="timesheet_record_label">Project</t>
                             </t>
-                            <th class="text-start align-middle fw-bold ps-1"><span>Date</span></th>
-                            <th class="text-start align-middle fw-bold"><span>Employee</span></th>
+                            <th t-if="timesheet_groupby != 'date'" class="text-start align-middle fw-bold ps-1"><span>Date</span></th>
+                            <th t-if="timesheet_groupby != 'employee_id'" class="text-start align-middle fw-bold"><span>Employee</span></th>
                             <th class="text-start align-middle fw-bold" t-if="timesheet_record_label"><span t-out="timesheet_record_label"/></th>
                             <th name="description" class="text-start align-middle fw-bold"><span>Description</span></th>
                             <th class="text-end align-middle fw-bold pe-3" style="white-space: nowrap;">
@@ -26,10 +26,10 @@
                    </thead>
                    <tbody>
                         <tr t-foreach="lines.sorted('date')" t-as="line" t-att-style="'background-color: #F1F1F1;' if line_index % 2 == 0 else ''">
-                            <td class="align-middle ps-1">
+                            <td t-if="timesheet_groupby != 'date'" class="align-middle ps-1">
                                <span t-field="line.date">2021-09-01</span>
                             </td>
-                            <td class="align-middle">
+                            <td t-if="timesheet_groupby != 'employee_id'" class="align-middle">
                                <span t-if="line.user_id.partner_id.name" t-field="line.user_id.partner_id.name">Audrey Peterson</span>
                                <span t-else="" t-field="line.employee_id">Audrey Peterson</span>
                             </td>
@@ -133,8 +133,8 @@
     <template id="report_timesheet">
         <t t-set="data_report_landscape" t-value="True"/>
         <t t-call="web.html_container" docs="docs">
-            <t t-set="show_task" t-value="bool(docs.task_id)"/>
-            <t t-set="show_project" t-value="len(docs.project_id) > 1"/>
+            <t t-set="show_task" t-value="bool(docs.task_id) and timesheet_groupby != 'task_id'"/>
+            <t t-set="show_project" t-value="len(docs.project_id) > 1 and timesheet_groupby != 'project_id'"/>
             <t t-call="web.external_layout"
                 company="docs.project_id.sudo().company_id if len(docs.project_id) == 1 else docs.env.company">
                 <div class="page">
@@ -150,7 +150,23 @@
                             </h2>
                         </div>
                     </div>
-                    <t t-call="hr_timesheet.timesheet_table" lines="docs" show_project="show_project" show_task="show_task"/>
+                    <t t-if="timesheet_groups">
+                        <div t-foreach="timesheet_groups" t-as="timesheet_group" class="mb-4">
+                            <h4 style="page-break-inside: avoid;"><t t-out="timesheet_groupby_label"/>: <t t-out="timesheet_group[0]"/></h4>
+                            <t t-call="hr_timesheet.timesheet_table" lines="timesheet_group[1]" show_project="show_project" show_task="show_task"/>
+                        </div>
+                        <div t-if="len(timesheet_groups) > 1" name="grand_total" class="text-end pe-3">
+                            <strong t-if="not docs._is_timesheet_encode_uom_day()">
+                                <span class="pe-1">Grand Total</span>
+                                <t t-out="sum(docs.mapped('unit_amount'))" t-options="{'widget': 'duration', 'digital': True, 'unit': 'hour', 'round': 'minute'}">2 hours</t>
+                            </strong>
+                            <strong t-else="">
+                                <span class="pe-1">Grand Total (Days)</span>
+                                <t t-out="docs._convert_hours_to_days(sum(docs.mapped('unit_amount')))" t-options="{'widget': 'timesheet_uom'}">1 day</t>
+                            </strong>
+                        </div>
+                    </t>
+                    <t t-else="" t-call="hr_timesheet.timesheet_table" lines="docs" show_project="show_project" show_task="show_task"/>
                     <div class="oe_structure"/>
                 </div>
             </t>

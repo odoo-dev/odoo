@@ -23,6 +23,12 @@
             </t>
         </xpath>
     </template>
+    <template id="report_timesheet_inherit" inherit_id="hr_timesheet.report_timesheet">
+        <xpath expr="//t[@t-set='show_project']" position="after">
+            <!-- already in the heading of each group -->
+            <t t-set="hide_sale_line" t-value="timesheet_groupby == 'so_line'"/>
+        </xpath>
+    </template>
     <template id="timesheet_sale_page">
         <t t-set="data_report_landscape" t-value="True"/>
         <t t-set="show_project" t-value="true"/>

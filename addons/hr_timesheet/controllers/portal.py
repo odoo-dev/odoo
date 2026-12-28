@@ -6,7 +6,7 @@ from operator import itemgetter
 from odoo import fields, http, _
 from odoo.fields import Domain
 from odoo.http import request
-from odoo.tools import date_utils, groupby as groupbyelem
+from odoo.tools import date_utils, format_date, groupby as groupbyelem
 
 from odoo.addons.portal.controllers.portal import CustomerPortal, pager as portal_pager
 from odoo.addons.project.controllers.portal import ProjectCustomerPortal
@@ -178,13 +178,34 @@ class TimesheetCustomerPortal(CustomerPortal):
             domain &= Domain('parent_task_id', '=', int(parent_task_id))
         return domain
 
+    def _get_portal_timesheets_groups(self, timesheets, groupby):
+        """ Return the list of (group name, timesheets) to print in the report, or an
+            empty list if groupby is not one of the 'Group By' options of the portal.
+        """
+        if groupby == 'none' or groupby not in self._get_searchbar_groupby():
+            return []
+        groups = timesheets.grouped(groupby).items()
+        if groupby == 'date':
+            return [(format_date(request.env, date), lines) for date, lines in sorted(groups, key=itemgetter(0))]
+        return [
+            (record.display_name if record else _('None'), lines)
+            for record, lines in sorted(groups, key=lambda group: (not group[0], group[0].display_name or '', group[0].id))
+        ]
+
     @http.route('/my/timesheets/download', type='http', auth='user', website=True, methods=['GET'])
-    def portal_my_timesheets_download(self, filterby=None, search=None, search_in='all', **kw):
+    def portal_my_timesheets_download(self, filterby=None, search=None, search_in='all', groupby='none', **kw):
         domain = self._get_portal_timesheets_domain(filterby or 'all', search, search_in, **kw)
         timesheets_sudo = request.env['account.analytic.line'].sudo().search(domain)
+        data = {'report_type': 'pdf'}
+        if timesheet_groups := self._get_portal_timesheets_groups(timesheets_sudo, groupby):
+            data.update({
+                'timesheet_groups': timesheet_groups,
+                'timesheet_groupby': groupby,
+                'timesheet_groupby_label': self._get_searchbar_groupby()[groupby]['label'],
+            })
         report = request.env['ir.actions.report'].sudo()._render_qweb_pdf(
-            'hr_timesheet.timesheet_report', timesheets_sudo.ids, data={'report_type': 'pdf'})[0]
-        headers = self._get_http_headers(timesheets_sudo, 'pdf', report, download=True)
+            'hr_timesheet.timesheet_report', timesheets_sudo.ids, data=data)[0]
+        headers = self._get_http_headers(timesheets_sudo, 'pdf', report, download=False)
         return request.make_response(report, headers=list(headers.items()))
 
 

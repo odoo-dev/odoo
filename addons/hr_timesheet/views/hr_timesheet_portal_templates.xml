@@ -22,7 +22,7 @@
         <t t-call="portal.portal_layout" breadcrumbs_searchbar="True">
 
             <t t-if="grouped_timesheets" t-set="timesheet_download_url"
-               t-value="'/my/timesheets/download?' + keep_query('filterby', 'search', 'search_in', 'parent_task_id')"/>
+               t-value="'/my/timesheets/download?' + keep_query('filterby', 'search', 'search_in', 'parent_task_id', groupby=groupby)"/>
             <t t-call="portal.portal_searchbar" breadcrumbs_searchbar="True" title.translate="Timesheets">
                 <a t-if="timesheet_download_url" class="btn btn-light d-none d-lg-inline-block order-first me-2" role="button"
                    t-att-href="timesheet_download_url" title="Download" aria-label="Download">

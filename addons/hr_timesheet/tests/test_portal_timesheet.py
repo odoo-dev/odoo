@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from dateutil.relativedelta import relativedelta
+from lxml import html
 
 from odoo import fields
 from odoo.addons.mail.tests.common import mail_new_test_user
@@ -269,10 +270,81 @@ class TestPortalTimesheet(HttpCase, TestProjectSharingCommon):
         _response, timesheets = self._timesheet_download(timesheet_b)
         self.assertEqual(timesheets, self.timesheet_foo | self.timesheet_bar | self.timesheet_old | timesheet_b)
 
+    def _timesheet_download_tree(self, **params):
+        response, _timesheets = self._timesheet_download(**params)
+        return html.fromstring(response.content)
+
+    def _get_group_headings(self, tree):
+        return [' '.join(heading.text_content().split()) for heading in tree.xpath('//h4')]
+
+    def _get_table_headers(self, tree):
+        return [[th.text_content().strip() for th in table.xpath('.//th')] for table in tree.xpath('//table[.//th]')]
+
+    def test_portal_timesheet_download_groupby_employee(self):
+        employee_a, same_name = self.env['hr.employee'].create([
+            {'name': 'Audrey'},
+            {'name': 'Portal Timesheet Employee'},
+        ])
+        self.timesheet_bar.employee_id = employee_a
+        self.timesheet_old.employee_id = same_name
+        self.authenticate(self.user_portal.login, self.user_portal.login)
+        tree = self._timesheet_download_tree(groupby='employee_id')
+        self.assertEqual(self._get_group_headings(tree), [
+            'Employee: Audrey',
+            'Employee: Portal Timesheet Employee',
+            'Employee: Portal Timesheet Employee',
+        ])
+        tables = tree.xpath('//table[.//th]')
+        for table, timesheet, total in zip(
+            tables, (self.timesheet_bar, self.timesheet_foo, self.timesheet_old), ('02:00', '01:00', '03:00'), strict=True,
+        ):
+            self.assertIn(timesheet.name, table.text_content())
+            self.assertIn(total, table.xpath('.//strong')[0].text_content())
+        for headers in self._get_table_headers(tree):
+            self.assertIn('Date', headers)
+            self.assertNotIn('Employee', headers)
+        self.assertIn('06:00', tree.xpath("//div[@name='grand_total']")[0].text_content())
+
+    def test_portal_timesheet_download_groupby_task(self):
+        self.timesheet_bar.task_id = False
+        self.authenticate(self.user_portal.login, self.user_portal.login)
+        tree = self._timesheet_download_tree(groupby='task_id')
+        self.assertEqual(self._get_group_headings(tree), [f'Task: {self.task_portal.name}', 'Task: None'])
+        for headers in self._get_table_headers(tree):
+            self.assertIn('Employee', headers)
+            self.assertNotIn('Task', headers)
+
+    def test_portal_timesheet_download_groupby_date(self):
+        self.authenticate(self.user_portal.login, self.user_portal.login)
+        tree = self._timesheet_download_tree(groupby='date')
+        tables = tree.xpath('//table[.//th]')
+        self.assertEqual(len(tables), 2)
+        self.assertIn(self.timesheet_old.name, tables[0].text_content(), "The oldest date comes first.")
+        for headers in self._get_table_headers(tree):
+            self.assertNotIn('Date', headers)
+
+    def test_portal_timesheet_download_groupby_single(self):
+        self.authenticate(self.user_portal.login, self.user_portal.login)
+        tree = self._timesheet_download_tree(groupby='project_id')
+        self.assertEqual(self._get_group_headings(tree), [f'Project: {self.project_portal.name}'])
+        self.assertFalse(tree.xpath("//div[@name='grand_total']"))
+
+    def test_portal_timesheet_download_groupby_invalid(self):
+        self.authenticate(self.user_portal.login, self.user_portal.login)
+        for groupby in ('none', 'create_uid', 'not_a_field'):
+            with self.subTest(groupby=groupby):
+                tree = self._timesheet_download_tree(groupby=groupby)
+                self.assertFalse(self._get_group_headings(tree))
+                self.assertEqual(len(tree.xpath('//table[.//th]')), 1)
+
     def test_portal_timesheet_download_button(self):
         self.authenticate(self.user_portal.login, self.user_portal.login)
         response = self.url_open('/my/timesheets')
         self.assertIn('/my/timesheets/download', response.text)
+
+        response = self.url_open('/my/timesheets', params={'groupby': 'employee_id'})
+        download_url = html.fromstring(response.content).xpath("//a[contains(@href, '/my/timesheets/download')]/@href")[0]
+        self.assertIn('groupby=employee_id', download_url)
 
         response = self.url_open('/my/timesheets', params={'search_in': 'name', 'search': 'nothing matches'})
         self.assertNotIn('/my/timesheets/download', response.text)
