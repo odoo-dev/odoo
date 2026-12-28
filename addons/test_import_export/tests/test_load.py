@@ -973,6 +973,18 @@ class test_m2m(ImporterCase):
         self.assertEqual(ids(b[2].value), [id1, id2, id3])
         self.assertEqual(values(b[2].value), [3, 44, 84])
 
+    def test_spaces_and_empty_names(self):
+        tags = self.env['res.partner.category'].create([{'name': "Known"}, {'name': "Other"}])
+        for create in (False, True):
+            Partner = self.env['res.partner'].with_context(
+                import_file=True, name_create_enabled_fields={'category_id': create},
+            )
+            for value, expected in [("Known, Other", tags), ("Known,", tags[0]), (" , ", tags[:0])]:
+                with self.subTest(value, create=create):
+                    result = Partner.load(['name', 'category_id'], [["Alice", value]])
+                    self.assertFalse(result['messages'])
+                    self.assertEqual(Partner.browse(result['ids']).category_id, expected)
+
     def test_noids(self):
         result = self.import_(['value/.id'], [['42']])
         self.assertEqual(

@@ -687,7 +687,8 @@ class IrFieldsConverter(models.AbstractModel):
         subfield, warnings = self._referencing_subfield(record)
 
         ids = []
-        for reference in record[subfield].split(','):
+        references = [name.strip() for name in record[subfield].split(',') if name.strip()]
+        for reference in references:
             id, ws = self.db_id_for(model, field, subfield, reference, savepoint)
             ids.append(id)
             warnings.extend(ws)
