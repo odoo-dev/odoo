@@ -146,7 +146,7 @@ def _db_kpi_summary(database, api_key):
 
 
 class KpiController(Controller):
-    @route('/kpi/summary', type='jsonrpc', auth='none', save_session=False)
+    @route('/kpi/summary', type='jsonrpc', auth='nodb', save_session=False)
     def kpi_summary(self, credentials):
         """
         Retrieve the KPI summaries from a batch of databases hosted on the same server.

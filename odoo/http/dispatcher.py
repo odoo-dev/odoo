@@ -248,7 +248,10 @@ class HttpDispatcher(Dispatcher):
         is_http_method_safe = self.request.httprequest.method in SAFE_HTTP_METHODS
         if not is_http_method_safe and endpoint.routing.get('csrf', True):
             if not self.request.db:
-                return self.request.redirect('/web/database/selector')
+                if not self.request.session.db:
+                    return self.request.redirect('/web/database/selector')
+                # auth='nodb' route, the registry is required to validate the token
+                self.request.load_registry()
 
             token = self.request.params.pop('csrf_token', None)
             if not self.request.validate_csrf(token):

@@ -14,7 +14,7 @@ from odoo.http import Controller, Response, request, route
 from odoo.http.router import dispatch_rpc
 from odoo.tools import lazy
 
-from . import RPC_DEPRECATION_NOTICE, _check_request
+from . import RPC_DEPRECATION_NOTICE
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +156,7 @@ class XMLRPC(Controller):
         result = dispatch_rpc(service, method, params)
         return dumps((result,))
 
-    @route("/xmlrpc/<service>", auth="none", methods=["POST"], csrf=False, save_session=False)
+    @route("/xmlrpc/<service>", auth="nodb", methods=["POST"], csrf=False, save_session=False)
     def xmlrpc_1(self, service):
         """XML-RPC service that returns faultCode as strings.
 
@@ -164,7 +164,6 @@ class XMLRPC(Controller):
         backwards-compatibility.
         """
         logger.warning(RPC_DEPRECATION_NOTICE, __name__)
-        _check_request()
         try:
             response = self._xmlrpc(service)
         except Exception as error:
@@ -175,11 +174,10 @@ class XMLRPC(Controller):
             raise
         return Response(response=response, mimetype='text/xml')
 
-    @route("/xmlrpc/2/<service>", auth="none", methods=["POST"], csrf=False, save_session=False)
+    @route("/xmlrpc/2/<service>", auth="nodb", methods=["POST"], csrf=False, save_session=False)
     def xmlrpc_2(self, service):
         """XML-RPC service that returns faultCode as int."""
         logger.warning(RPC_DEPRECATION_NOTICE, __name__)
-        _check_request()
         try:
             response = self._xmlrpc(service)
         except Exception as error:

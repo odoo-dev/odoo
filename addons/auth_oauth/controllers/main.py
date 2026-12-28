@@ -397,12 +397,12 @@ class OAuthController(Controller):
         redirect.autocorrect_location_header = False
         return redirect
 
-    @route('/auth_oauth/oea', type='http', auth='none', replica=False)
+    @route('/auth_oauth/oea', type='http', auth='nodb', replica=False)
     def oea(self, **kw):
         """login user via Odoo Account provider"""
         dbname = kw.pop('db', None)
         if not dbname:
-            dbname = request.db
+            dbname = request.session.db
         if not dbname:
             raise BadRequest()
         if not db_filter([dbname]):

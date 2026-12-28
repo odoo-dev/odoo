@@ -126,6 +126,33 @@ class Request:
     # =====================================================
     # Getters and setters
     # =====================================================
+    def load_registry(self) -> Environment:
+        """
+        Load the registry of the session's database and set an
+        environment on the request, as for ``auth='none'`` routes. Meant
+        for ``auth='nodb'`` routes that need a database. The transaction
+        is committed and the cursor is closed at the end of the request.
+
+        :raises ValueError: when no database is selected
+        """
+        if self.env is not None:
+            return self.env
+        if not self.session.db:
+            e = "No database selected"
+            raise ValueError(e)
+
+        from odoo.api import Environment  # noqa: PLC0415
+        from odoo.modules.registry import Registry  # noqa: PLC0415
+
+        registry = Registry(self.session.db)
+        cr = registry.cursor()
+        self.db = self.session.db
+        self.registry = registry
+        self.env = Environment(cr, self.session.uid, self.session.context)
+        self.update_context(host_id=self.env['ir.http']._get_host_id_from_domain(self.httprequest.host))
+        registry['ir.http']._authenticate_explicit({'auth': 'none'})
+        return self.env
+
     def update_env(self, user: int | BaseModel | None = None, context: dict | None = None, su: bool | None = None) -> None:
         """ Update the environment of the current request.
 

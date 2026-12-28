@@ -43,7 +43,7 @@ def clean(name):
 
 class Binary(Controller):
 
-    @route('/web/filestore/<path:_path>', type='http', auth='none')
+    @route('/web/filestore/<path:_path>', type='http', auth='nodb')
     def content_filestore(self, _path):
         if odoo.tools.config['x_sendfile']:
             # pylint: disable=logging-format-interpolation
@@ -294,7 +294,7 @@ class Binary(Controller):
     @route([
         '/web/sign/get_fonts',
         '/web/sign/get_fonts/<string:fontname>',
-    ], type='jsonrpc', auth='none')
+    ], type='jsonrpc', auth='nodb')
     def get_fonts(self, fontname=None):
         """This route will return a list of base64 encoded fonts.
 

@@ -160,7 +160,8 @@ def route(
           access the current user.
         * ``'nodb'``: Like ``'none'``, but the request is always served
           without a database, even if one is selected. Those routes are
-          matched before any database is loaded.
+          matched before any database is loaded. Routes that need the
+          database use :meth:`~odoo.http.Request.load_registry`.
     :param str bearer_scope: The scope of the bearer token which will be
         used to authenticate the user. If the bearer_scope is set to 'A'
         on a route, then only tokens generated with scope 'A' (but not

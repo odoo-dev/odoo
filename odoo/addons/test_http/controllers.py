@@ -40,11 +40,11 @@ class TestHttp(http.Controller):
     # Greeting
     # =====================================================
 
-    @http.route(('/test_http/greeting', '/test_http/greeting-none'), type='http', auth='none')
+    @http.route(('/test_http/greeting', '/test_http/greeting-none'), type='http', auth='nodb')
     def greeting_none(self):
         return "Tek'ma'te"
 
-    @http.route('/test_http/greeting-stream', type='http', auth='none')
+    @http.route('/test_http/greeting-stream', type='http', auth='nodb')
     def greeting_stream(self):
         def stream():
             yield b''
@@ -52,7 +52,7 @@ class TestHttp(http.Controller):
             yield b"ma'te"
         return http.Response(stream())
 
-    @http.route('/test_http/greeting-call-on-close', type='http', auth='none')
+    @http.route('/test_http/greeting-call-on-close', type='http', auth='nodb')
     def greeting_call_on_close(self):
         def stream():
             yield b"Tek'"
@@ -61,7 +61,7 @@ class TestHttp(http.Controller):
         response.call_on_close(lambda: _logger.info("call_on_close"))
         return response
 
-    @http.route('/test_http/greeting-iter-not-body', type='http', auth='none')
+    @http.route('/test_http/greeting-iter-not-body', type='http', auth='nodb')
     def greeting_iter_not_body(self):
         class Body:
             # iter(body) is a new generator object, not body itself
@@ -99,7 +99,7 @@ class TestHttp(http.Controller):
     def greeting_bearer_other_scope(self):
         return f"Tek'ma'te; user={self.env.user.login}"
 
-    @http.route('/test_http/wsgi_environ', type='http', auth='none')
+    @http.route('/test_http/wsgi_environ', type='http', auth='nodb')
     def wsgi_environ(self):
         _logger.debug("Full WSGI environ:\n%s", pprint.pformat(request.httprequest.environ))
         environ = {
@@ -139,15 +139,15 @@ class TestHttp(http.Controller):
     # =====================================================
     # Echo-Reply
     # =====================================================
-    @http.route('/test_http/echo-http-get', type='http', auth='none', methods=['GET'])
+    @http.route('/test_http/echo-http-get', type='http', auth='nodb', methods=['GET'])
     def echo_http_get(self, **kwargs):
         return str(kwargs)
 
-    @http.route('/test_http/echo-http-post', type='http', auth='none', methods=['POST'], csrf=False)
+    @http.route('/test_http/echo-http-post', type='http', auth='nodb', methods=['POST'], csrf=False)
     def echo_http_post(self, **kwargs):
         return str(kwargs)
 
-    @http.route('/test_http/echo-http-csrf', type='http', auth='none', methods=['POST'], csrf=True)
+    @http.route('/test_http/echo-http-csrf', type='http', auth='nodb', methods=['POST'], csrf=True)
     def echo_http_csrf(self, **kwargs):
         return str(kwargs)
 
@@ -155,7 +155,7 @@ class TestHttp(http.Controller):
     def echo_http_context_lang(self, **kwargs):
         return self.env.context.get('lang', '')
 
-    @http.route('/test_http/echo-json', type='jsonrpc', auth='none', methods=['POST'], csrf=False)
+    @http.route('/test_http/echo-json', type='jsonrpc', auth='nodb', methods=['POST'], csrf=False)
     def echo_json(self, **kwargs):
         return kwargs
 
@@ -163,7 +163,7 @@ class TestHttp(http.Controller):
     def echo_json_context(self, **kwargs):
         return self.env.context
 
-    @http.route('/test_http/echo-json-over-http', type='http', auth='none', methods=['POST'], csrf=False)
+    @http.route('/test_http/echo-json-over-http', type='http', auth='nodb', methods=['POST'], csrf=False)
     def echo_json_over_http(self):
         try:
             data = request.get_json_data()
@@ -172,7 +172,7 @@ class TestHttp(http.Controller):
             raise werkzeug.exceptions.BadRequest(e) from exc
         return request.make_json_response(data)
 
-    @http.route('/test_http/echo-json-null', type='jsonrpc', auth='none', replica=True)
+    @http.route('/test_http/echo-json-null', type='jsonrpc', auth='nodb', replica=True)
     def echo_json_null(self):
         return
 
@@ -212,11 +212,11 @@ class TestHttp(http.Controller):
     # =====================================================
     # Cors
     # =====================================================
-    @http.route('/test_http/cors_http_default', type='http', auth='none', cors='*')
+    @http.route('/test_http/cors_http_default', type='http', auth='nodb', cors='*')
     def cors_http(self):
         return "Hello"
 
-    @http.route('/test_http/cors_http_methods', type='http', auth='none', methods=('GET', 'PUT'), cors='*')
+    @http.route('/test_http/cors_http_methods', type='http', auth='nodb', methods=('GET', 'PUT'), cors='*')
     def cors_http_verbs(self, **kwargs):
         return "Hello"
 
@@ -224,7 +224,7 @@ class TestHttp(http.Controller):
     def cors_http_auth(self):
         raise "Hello"
 
-    @http.route('/test_http/cors_json', type='jsonrpc', auth='none', cors='*')
+    @http.route('/test_http/cors_json', type='jsonrpc', auth='nodb', cors='*')
     def cors_json(self, **kwargs):
         return {}
 
@@ -244,7 +244,7 @@ class TestHttp(http.Controller):
     # =====================================================
     # Session
     # =====================================================
-    @http.route('/test_http/geoip', type='http', auth='none')
+    @http.route('/test_http/geoip', type='http', auth='nodb')
     def geoip(self):
         return json.dumps({
             'city': request.geoip.city.name,
@@ -269,7 +269,7 @@ class TestHttp(http.Controller):
     # =====================================================
     # Errors
     # =====================================================
-    @http.route('/test_http/fail', type='http', auth='none')
+    @http.route('/test_http/fail', type='http', auth='nodb')
     def fail(self):
         _logger.error(
             "The /test_http/fail route should never be called, referrer: %s",
@@ -277,12 +277,12 @@ class TestHttp(http.Controller):
         )
         raise request.not_found()
 
-    @http.route('/test_http/json_value_error', type='jsonrpc', auth='none')
+    @http.route('/test_http/json_value_error', type='jsonrpc', auth='nodb')
     def json_value_error(self):
         e = "Unknown destination"
         raise ValueError(e)
 
-    @http.route('/test_http/hide_errors/decorator', type='http', auth='none')
+    @http.route('/test_http/hide_errors/decorator', type='http', auth='nodb')
     @replace_exceptions(AccessError, by=werkzeug.exceptions.NotFound())
     def hide_errors_decorator(self, error):
         if error == 'AccessError':
@@ -292,7 +292,7 @@ class TestHttp(http.Controller):
             e = "Walter is AFK"
             raise UserError(e)
 
-    @http.route('/test_http/hide_errors/context-manager', type='http', auth='none')
+    @http.route('/test_http/hide_errors/context-manager', type='http', auth='nodb')
     def hide_errors_context_manager(self, error):
         with replace_exceptions(AccessError, by=werkzeug.exceptions.NotFound()):
             if error == 'AccessError':
@@ -302,7 +302,7 @@ class TestHttp(http.Controller):
                 e = "Walter is AFK"
                 raise UserError(e)
 
-    @http.route("/test_http/upload_file", methods=["POST"], type="http", auth="none", csrf=False)
+    @http.route("/test_http/upload_file", methods=["POST"], type="http", auth="nodb", csrf=False)
     def upload_file_retry(self, ufile):
         global should_fail  # pylint: disable=W0603  # noqa: PLW0603
         if should_fail is None:
@@ -318,7 +318,7 @@ class TestHttp(http.Controller):
 
         return data.decode()
 
-    @http.route('/test_http/concurrency_error', type='http', auth='none')
+    @http.route('/test_http/concurrency_error', type='http', auth='nodb')
     def concurrency_error(self):
         global should_fail  # noqa: PLW0603
         if should_fail is None:
@@ -335,11 +335,11 @@ class TestHttp(http.Controller):
     # =====================================================
     # Security
     # =====================================================
-    @http.route('/test_http/httprequest_attrs', type='http', auth='none')
+    @http.route('/test_http/httprequest_attrs', type='http', auth='nodb')
     def request_attrs(self):
         return json.dumps(dir(request.httprequest))
 
-    @http.route('/test_http/httprequest_environ', type='http', auth='none')
+    @http.route('/test_http/httprequest_environ', type='http', auth='nodb')
     def request_environ(self):
         return json.dumps(list(request.httprequest.environ.keys()))
 
@@ -351,7 +351,7 @@ class TestHttp(http.Controller):
     def f2qs_testing_api(self, **kwargs):
         return request.make_json_response(kwargs)
 
-    @http.route('/test_http/f2qs/step1/no-operation-to-perform', type='http', auth='none')
+    @http.route('/test_http/f2qs/step1/no-operation-to-perform', type='http', auth='nodb')
     @fragment_to_query_string
     def f2qs_test(self, **kwargs):
         assert kwargs['race'] == 'Asgard', (
@@ -361,7 +361,7 @@ class TestHttp(http.Controller):
         step2 = '/test_http/f2qs/step2/1-var-in-fragment#race=Asgard'
         return request.redirect(step2)
 
-    @http.route('/test_http/f2qs/step2/1-var-in-fragment', type='http', auth='none')
+    @http.route('/test_http/f2qs/step2/1-var-in-fragment', type='http', auth='nodb')
     @fragment_to_query_string
     def f2qs_test_simple_fragment(self, **kwargs):
         assert kwargs['race'] == 'Asgard', (
@@ -372,7 +372,7 @@ class TestHttp(http.Controller):
         step3 = '/test_http/f2qs/step3/3-var-in-fragment#race=Asgard&name=Thor&place=Orilla'
         return request.redirect(step3)
 
-    @http.route('/test_http/f2qs/step3/3-var-in-fragment', type='http', auth='none')
+    @http.route('/test_http/f2qs/step3/3-var-in-fragment', type='http', auth='nodb')
     @fragment_to_query_string
     def f2qs_test_3_args_fragment(self, **kwargs):
         assert (
@@ -392,7 +392,7 @@ class TestHttp(http.Controller):
         )
         return request.redirect(step4)
 
-    @http.route('/test_http/f2qs/step4/empty-query-3-var-in-frag', type='http', auth='none')
+    @http.route('/test_http/f2qs/step4/empty-query-3-var-in-frag', type='http', auth='nodb')
     @fragment_to_query_string
     def f2qs_test_empty_query_with_fragment(self, **kwargs):
         assert (
@@ -408,7 +408,7 @@ class TestHttp(http.Controller):
         step5 = '/test_http/f2qs/step5/debug-in-query-1-var-in-frag?debug=1#race=Asgard'
         return request.redirect(step5)
 
-    @http.route('/test_http/f2qs/step5/debug-in-query-1-var-in-frag', type='http', auth='none')
+    @http.route('/test_http/f2qs/step5/debug-in-query-1-var-in-frag', type='http', auth='nodb')
     @fragment_to_query_string
     def f2qs_test_debug_in_query_with_fragment(self, **kwargs):
         assert (
@@ -422,7 +422,7 @@ class TestHttp(http.Controller):
         step6 = '/test_http/f2qs/step6/ignore-in-query-1-var-in-frag?media=GNN#race=Asgard'
         return request.redirect(step6)
 
-    @http.route('/test_http/f2qs/step6/ignore-in-query-1-var-in-frag', type='http', auth='none')
+    @http.route('/test_http/f2qs/step6/ignore-in-query-1-var-in-frag', type='http', auth='nodb')
     @fragment_to_query_string(ignore={'media'})
     def f2qs_test_parameter_to_ignore_in_query_with_fragment(self, **kwargs):
         assert (

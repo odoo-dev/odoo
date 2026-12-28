@@ -382,26 +382,44 @@ def _match_nodb_route(request: Request) -> tuple[werkzeug.routing.Rule, dict] | 
 
 
 def _serve_nodb_rule(request: Request, rule: werkzeug.routing.Rule, args: dict) -> Response:
-    """ Dispatch the request to the controller of a nodb route. """
-    if request.db:
-        # serve without database, the session cannot be saved as it may
-        # require an environment (e.g. to compute the session token)
-        request.session.can_save = False
-        request.db = None
+    """
+    Dispatch the request to the controller of a nodb route. The route
+    may load the database using :meth:`Request.load_registry`.
+    """
+    # the database is not loaded, even if one is selected
+    request.db = None
     try:
         _set_request_dispatcher(request, rule)
         request.dispatcher.pre_dispatch(rule, args)
         endpoint: Endpoint = rule.endpoint  # type: ignore
         response = request.dispatcher.dispatch(endpoint, args)
-        request.dispatcher.post_dispatch(response)
+        if request.env is not None and isinstance(response, Response) and response.is_qweb:
+            response.flatten()
+        _post_dispatch_nodb(request, request.dispatcher, response)
         return response
     except HTTPException as exc:
         if exc.code is not None:
             raise
         # Valid response returned via werkzeug.exceptions.abort
         response = exc.get_response()
-        HttpDispatcher(request).post_dispatch(response)
+        _post_dispatch_nodb(request, HttpDispatcher(request), response)
         return response
+    finally:
+        if request.env is not None:
+            request.env.cr.close()
+            request.env = None
+            request.registry = None
+            request.db = None
+
+
+def _post_dispatch_nodb(request: Request, dispatcher, response: Response) -> None:
+    if request.env is None and request.session.db:
+        # the session cannot be saved without an environment, e.g. to
+        # compute the session token
+        request.session.can_save = False
+    dispatcher.post_dispatch(response)
+    if request.env is not None:
+        request.env.cr.commit()
 
 
 def serve_db(request: Request) -> Response:

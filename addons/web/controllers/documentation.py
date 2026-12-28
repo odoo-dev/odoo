@@ -6,11 +6,11 @@ from odoo.release import documentation_url
 
 class Documentation(Controller):
 
-    @route('/web/documentation', type='http', auth='none', replica=True, methods=['GET'])
+    @route('/web/documentation', type='http', auth='nodb', replica=True, methods=['GET'])
     def open_root(self, **kwargs):
         return self._redirect_to_documentation('')
 
-    @route('/web/documentation/<path:target>', type='http', auth='none', replica=True, methods=['GET'])
+    @route('/web/documentation/<path:target>', type='http', auth='nodb', replica=True, methods=['GET'])
     def open(self, target, **kwargs):
         return self._redirect_to_documentation(target)
 

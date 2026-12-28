@@ -53,7 +53,7 @@ class TestTOTPMixin:
         totp_hook.routing_type = 'json'
         self.env.transaction.invalidate_ormcache('routing')
         # patch Home to add test endpoint
-        Home.totp_hook = http.route('/totphook', type='jsonrpc', auth='none')(totp_hook)
+        Home.totp_hook = http.route('/totphook', type='jsonrpc', auth='nodb')(totp_hook)
 
         def totp_match(self, code, t=None, **kwargs):
             # Allow going beyond the 30s window

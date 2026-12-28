@@ -299,7 +299,7 @@ class MailController(http.Controller):
         '/mail/font_to_img/<icon>/<color>/<bg>/<int:size>',
         '/mail/font_to_img/<icon>/<color>/<bg>/<int:width>x<int:height>',
         '/mail/font_to_img/<icon>/<color>/<bg>/<int:width>x<int:height>/<int:alpha>',
-        ], type='http', auth='none')
+        ], type='http', auth='nodb')
     def export_icon_to_png_legacy(self, icon, color='#000', bg=None, size=100, alpha=255, font='fa', width=None, height=None):
         """ This legacy method converts an unicode character to an image (using Font
             Awesome font by default) and is used only for mass mailing because
@@ -369,7 +369,7 @@ class MailController(http.Controller):
     # all routes need to be kept otherwise mail already sent won't be able to load icons anymore
     @http.route([
         '/mail/font_to_img/<icon>/<font>/<int:fill>/<color>/<bg>/<int:width>x<int:height>fs<int:font_size>',
-    ], type='http', auth='none')
+    ], type='http', auth='nodb')
     def export_icon_to_png(self, icon, font='oi', fill=0, color='000000ff', bg='00000000', width=16, height=16, font_size=16):
         """ Convert an icon to an image. Is used only for mass mailing because
             custom fonts are not supported in mail.

@@ -23,7 +23,7 @@ class WebsocketController(Controller):
         """
         return WebsocketConnectionHandler.open_connection(request, version)
 
-    @route('/websocket/health', type='http', auth='none', save_session=False)
+    @route('/websocket/health', type='http', auth='nodb', save_session=False)
     def health(self):
         data = json.dumps({
             'status': 'pass',

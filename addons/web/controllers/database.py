@@ -106,7 +106,7 @@ def _render_template(**d):
         d['databases'] = db_list()
         d['incompatible_databases'] = list_db_incompatible(d['databases'])
     except odoo.exceptions.AccessDenied:
-        d['databases'] = [request.db] if request.db else []
+        d['databases'] = [request.session.db] if request.session.db else []
 
     templates = {}
 
@@ -144,19 +144,15 @@ def verify_access(master_pwd):
 
 
 class Database(Controller):
-    @route('/web/database/selector', type='http', auth="none")
+    @route('/web/database/selector', type='http', auth="nodb")
     def selector(self, **kw):
-        if request.db:
-            request.env.cr.close()
         return _render_template(manage=False)
 
-    @route('/web/database/manager', type='http', auth="none")
+    @route('/web/database/manager', type='http', auth="nodb")
     def manager(self, **kw):
-        if request.db:
-            request.env.cr.close()
         return _render_template()
 
-    @route('/web/database/create', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/create', type='http', auth="nodb", methods=['POST'], csrf=False)
     def create(self, master_pwd, name, lang, password, **post):
         if not odoo.modules.db.DB_NAME_RE.fullmatch(name):
             e = _("Houston, we have a database naming issue! Make sure you only use letters, numbers, underscores, hyphens, or dots in the database name, and you'll be golden.")
@@ -185,7 +181,7 @@ class Database(Controller):
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/duplicate', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/duplicate', type='http', auth="nodb", methods=['POST'], csrf=False)
     def duplicate(self, master_pwd, name, new_name, neutralize_database=False):
         if not odoo.modules.db.DB_NAME_RE.fullmatch(name):
             e = _("Houston, we have a database naming issue! Make sure you only use letters, numbers, underscores, hyphens, or dots in the database name, and you'll be golden.")
@@ -198,14 +194,12 @@ class Database(Controller):
                 new_name,
                 neutralize_database=str2bool(neutralize_database),
             )
-            if request.db == name:
-                request.env.cr.close()  # duplicating a database leads to an unusable cursor
             return request.redirect('/web/database/manager')
         except Exception as e:
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/drop', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/drop', type='http', auth="nodb", methods=['POST'], csrf=False)
     def drop(self, master_pwd, name):
         try:
             verify_access(master_pwd)
@@ -217,7 +211,7 @@ class Database(Controller):
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/rename', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/rename', type='http', auth="nodb", methods=['POST'], csrf=False)
     def rename(self, master_pwd, name, new_name):
         if not odoo.modules.db.DB_NAME_RE.fullmatch(name):
             e = _("Houston, we have a database naming issue! Make sure you only use letters, numbers, underscores, hyphens, or dots in the database name, and you'll be golden.")
@@ -229,14 +223,12 @@ class Database(Controller):
                 name,
                 new_name,
             )
-            if request.db == name:
-                request.env.cr.close()  # Renaming a database leads to an unusable cursor
             return request.redirect('/web/database/manager')
         except Exception as e:
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/backup', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/backup', type='http', auth="nodb", methods=['POST'], csrf=False)
     def backup(self, master_pwd, name, backup_format='zip', filestore=True):
         dump_file = None
         try:
@@ -265,7 +257,7 @@ class Database(Controller):
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/restore', type='http', auth="none", methods=['POST'], csrf=False, max_content_length=None)
+    @route('/web/database/restore', type='http', auth="nodb", methods=['POST'], csrf=False, max_content_length=None)
     def restore(self, master_pwd, backup_file, name, copy=False, neutralize_database=False):
         data_file = None
         try:
@@ -286,7 +278,7 @@ class Database(Controller):
             if data_file:
                 os.unlink(data_file.name)
 
-    @route('/web/database/change_password', type='http', auth="none", methods=['POST'], csrf=False)
+    @route('/web/database/change_password', type='http', auth="nodb", methods=['POST'], csrf=False)
     def change_password(self, master_pwd, master_pwd_new):
         try:
             odoo.modules.db.verify_admin_password(master_pwd)
@@ -297,7 +289,7 @@ class Database(Controller):
             e.error_response = _render_exception(e)
             raise
 
-    @route('/web/database/list', type='jsonrpc', auth='none')
+    @route('/web/database/list', type='jsonrpc', auth='nodb')
     def list(self):
         """
         Used by Mobile application for listing database

@@ -199,7 +199,7 @@ class Home(Controller):
             return c.report_as_dict()
         return {}
 
-    @route('/web/health', type='http', auth='none', save_session=False)
+    @route('/web/health', type='http', auth='nodb', save_session=False)
     def health(self, db_server_status=False):
         health_info = {'status': 'pass'}
         status = 200

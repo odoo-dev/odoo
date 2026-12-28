@@ -64,7 +64,7 @@ class Authenticate(http.Controller):
         updated_redirect = query_update(redirect, params)
         return request.redirect(updated_redirect, local=False)
 
-    @http.route(['/mail_plugin/auth/check_version'], type='jsonrpc', auth="none", cors="*",
+    @http.route(['/mail_plugin/auth/check_version'], type='jsonrpc', auth="nodb", cors="*",
                 methods=['POST', 'OPTIONS'])
     def auth_check_version(self):
         """Allow to know if the module is installed and which addin version is supported."""
