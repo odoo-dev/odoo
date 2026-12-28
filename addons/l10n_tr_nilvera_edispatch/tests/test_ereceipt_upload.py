@@ -127,6 +127,7 @@ class TestTRNilveraEreceiptUpload(TestStockCommon):
         })
         picking.action_confirm()
         picking.button_validate()
+        picking.date_done = False
         picking.action_generate_l10n_tr_edispatch_xml()
         picking.l10n_tr_nilvera_send_status = 'pdf_not_fetched'
 

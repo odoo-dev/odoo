@@ -336,7 +336,7 @@ class StockPicking(models.Model):
         )
         date_done_local = fields.Datetime.context_timestamp(
             self.with_context(tz='Europe/Istanbul'),
-            self.date_done,
+            self.date_done or fields.Datetime.now(),
         )
         values = {
             'ubl_version_id': 2.1,
