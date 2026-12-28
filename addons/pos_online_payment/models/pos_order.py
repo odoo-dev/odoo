@@ -1,6 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models, tools
+from odoo import Command, api, fields, models, tools
 
 
 class PosOrder(models.Model):
@@ -78,3 +78,27 @@ class PosOrder(models.Model):
             # online payment lines should not be created in draft orders
             order['payment_ids'] = [payment for payment in order.get('payment_ids', []) if payment[0] not in [0, 1] or (payment[2].get('payment_method_id') not in online_payment_methods.ids)]
         return super()._process_order(order, existing_order)
+
+    def _prepare_account_move_line_data_for_payments(self, partner=None):
+        """ Pass the online payments being settled along with their payment method. """
+        payments_data = super()._prepare_account_move_line_data_for_payments(partner)
+        for data in payments_data:
+            payment_method = data['metadata']['payment_method_id']
+            if payment_method.type == 'online':
+                online_payments = self.payment_ids.filtered(lambda payment, pm=payment_method: payment.payment_method_id == pm)
+                data['metadata']['payment_method_id'] = payment_method.with_context(
+                    pos_online_payment_account_payment_ids=online_payments.sudo().online_account_payment_id.ids,
+                )
+        return payments_data
+
+    def _generate_pos_order_invoice(self):
+        """ Link the online payments without journal entry, as they cannot be reconciled with the invoice. """
+        orders = self.filtered(lambda order: not order.is_globally_invoiced)
+        invoice = super()._generate_pos_order_invoice()
+        # Linked last, as reconciling another payment of the same amount
+        # would mark the online payment as received by the bank.
+        payments = orders.payment_ids.sudo().online_account_payment_id.filtered(lambda payment: not payment.move_id)
+        payments = payments._filter_paying_directly(self.partner_id.property_account_receivable_id, self.partner_id)
+        if payments:
+            self.account_move.sudo().matched_payment_ids = [Command.link(payment.id) for payment in payments]
+        return invoice

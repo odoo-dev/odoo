@@ -9,6 +9,13 @@ class AccountPayment(models.Model):
 
     pos_order_id = fields.Many2one('pos.order', string='POS Order', help='The Point of Sale order linked to this payment', readonly=True)
 
+    def _filter_paying_directly(self, account, partner):
+        """ Keep the payments already on the receivable account of this customer. """
+        return self.filtered(
+            lambda payment: payment.destination_account_id == account
+            and payment.commercial_partner_id == partner.commercial_partner_id,
+        )
+
     def action_view_pos_order(self):
         """ Return the action for the view of the pos order linked to the payment.
         """

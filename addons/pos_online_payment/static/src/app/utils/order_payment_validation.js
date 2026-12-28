@@ -232,7 +232,7 @@ patch(OrderPaymentValidation.prototype, {
                     body: _t("The invoice could not be generated."),
                     showReloadButton: true,
                 });
-            } else {
+            } else if (this.pos.config.use_download_invoice && this.shouldDownloadInvoice()) {
                 await this.pos.env.services.account_move.downloadPdf(orderJSON[0].account_move);
             }
         }

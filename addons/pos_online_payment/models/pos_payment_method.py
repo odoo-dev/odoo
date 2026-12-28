@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import Command, _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class PosPaymentMethod(models.Model):
@@ -139,61 +139,73 @@ class PosPaymentMethod(models.Model):
     def _get_customer_required_providers_code(self):
         return ['aps', 'flutterwave']
 
-    def _create_online_payment_line_transfer(self, session):
+    def _create_online_payment_line(self, session, account, message, partner):
         """
-        Since online payments are created in another account receivable than
-        the PoS one, we need to create a transfer journal entry to link them.
-
-        The online payment creates:
-          - Debit: Payment provider receivable (destination_account_id)
-          - Credit: Outstanding account
-
-        We create a transfer entry:
-          - Debit: POS receivable
-          - Credit: Payment provider receivable
-
-        This allows reconciliation with the POS session invoice payment_term lines.
+        An online payment is already on the receivable of the customer who
+        paid. It settles the line directly when both share the same account
+        and customer. Otherwise a transfer entry moves exactly the amount of
+        the payment to the account and customer being settled.
         """
         self.ensure_one()
-        pos_receivable = session._get_receivable_account()
-        online_orders = session.order_ids.filtered_domain([
-            ('payment_ids.payment_method_id', '=', self.id),
-        ])
+        payment_ids = self.env.context.get('pos_online_payment_account_payment_ids')
+        if payment_ids is None:
+            raise UserError(self.env._("Cannot create a POS online payment without an accounting payment."))
 
-        total_amount = sum(pay.amount for pay in online_orders.payment_ids)
-        account_payment = online_orders.payment_ids.online_account_payment_id
-        ref = _(
-            "Transfer Online payment %(account_name)s => %(pos_receivable_name)s",
-            account_name=account_payment.destination_account_id.name,
-            pos_receivable_name=pos_receivable.name,
-        )
-        transfer_move = self.env["account.move"].sudo().create({
-            "move_type": "entry",
-            "journal_id": session.config_id.journal_id.id,
-            "ref": ref,
-            "line_ids": [
+        # Nothing is left to reconcile when the payment has no journal entry,
+        # was cancelled, deleted or already matched by an accountant.
+        payments = self.env['account.payment'].sudo().browse(payment_ids)
+        open_lines = {
+            payment: payment.move_id.line_ids.filtered(
+                lambda line, account=payment.destination_account_id:
+                    line.account_id == account and line.parent_state == 'posted' and not line.reconciled,
+            )
+            for payment in payments
+        }
+        direct_payments = payments._filter_paying_directly(account, partner)
+        payment_lines = self.env['account.move.line'].sudo().union(open_lines[payment] for payment in direct_payments)
+        payments -= direct_payments
+        if not payments:
+            return payment_lines
+
+        transfer_move = self.env['account.move'].sudo().with_context(skip_invoice_sync=True).create({
+            'move_type': 'entry',
+            'company_id': session.company_id.id,
+            'journal_id': session.config_id.closing_journal_id.id,
+            'date': fields.Date.context_today(self),
+            'ref': message or self.env._(
+                "Transfer Online payment %(account_name)s => %(pos_receivable_name)s",
+                account_name=payments.destination_account_id.mapped('name'),
+                pos_receivable_name=account.name,
+            ),
+            'line_ids': [
+                *(Command.create({
+                    'name': self.env._("Online Payment Transfer"),
+                    'account_id': payment.destination_account_id.id,
+                    'partner_id': payment.partner_id.id,
+                    'currency_id': payment.currency_id.id,
+                    'amount_currency': payment.amount_signed,
+                    'balance': payment.amount_company_currency_signed,
+                }) for payment in payments),
                 Command.create({
-                    "account_id": pos_receivable.id,
-                    "debit": 0,
-                    "credit": total_amount,
-                    "name": _("POS Receivable Transfer"),
-                    "partner_id": session.config_id._default_partner().id,
-                }),
-                Command.create({
-                    "account_id": account_payment.destination_account_id.id,
-                    "debit": total_amount,
-                    "credit": 0,
-                    "name": _("Online Payment Transfer"),
+                    'name': self.env._("Online Payment Transfer"),
+                    'account_id': account.id,
+                    'partner_id': partner.commercial_partner_id.id,
+                    'currency_id': payments.currency_id.id,
+                    'amount_currency': -sum(payments.mapped('amount_signed')),
+                    'balance': -sum(payments.mapped('amount_company_currency_signed')),
                 }),
             ],
         })
-
         transfer_move._post()
-        return transfer_move.line_ids.filtered(
-            lambda line: line.account_id == pos_receivable,
-        )
+
+        # Lines are created in the same order as the payments
+        *customer_lines, transfer_line = transfer_move.line_ids.sorted('id')
+        transfer_line._reconcile_plan([
+            line + open_lines[payment] for payment, line in zip(payments, customer_lines)
+        ])
+        return payment_lines + transfer_line
 
     def _create_payment_line(self, session, amount, account=None, message=None, partner=None, foreign_currency=None, amount_currency=None):
         if self.type == 'online':
-            return self._create_online_payment_line_transfer(session)
+            return self._create_online_payment_line(session, account, message, partner)
         return super()._create_payment_line(session, amount, account, message, partner, foreign_currency, amount_currency)

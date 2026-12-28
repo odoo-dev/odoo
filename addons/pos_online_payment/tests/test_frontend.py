@@ -267,6 +267,16 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
     def test_2_online_payments_with_cashier(self):
         self._test_fake_customer_online_payment(payments_amount=2, cashier_request_for_remaining=True)
 
+    def test_invoice_confirmation_page(self):
+        """ The confirmation page validates and invoices the order without error. """
+        order = self._open_session_fake_cashier_unpaid_order()
+        order.write({'partner_id': self.partner_full.id, 'to_invoice': True})
+        self._fake_online_payment(order.id, order.access_token, self.payment_provider.id)
+
+        invoice = order.account_move
+        self.assertEqual(order.state, 'paid')
+        self.assertEqual(invoice.payment_state, invoice._get_invoice_in_payment_state())
+
     def test_invalid_access_token(self):
         order = self._open_session_fake_cashier_unpaid_order()
 
