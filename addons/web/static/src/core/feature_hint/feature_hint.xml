@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="web.FeatureHint">
+        <div
+            t-if="this.stage() !== 'hidden'"
+            class="o_feature_hint position-fixed start-0 end-0 z-1 d-flex align-items-center gap-2 mx-auto border rounded-pill py-2 ps-3 pe-2 fw-medium text-nowrap d-print-none"
+            t-att-class="this.stage() === 'fading' ? 'o_feature_hint_fading' : ''"
+            t-on-mouseenter="this.onEnter"
+            t-on-mouseleave="this.onLeave"
+            t-on-focusin="this.onEnter"
+            t-on-focusout="this.onLeave"
+            role="status"
+        >
+            <span class="d-flex align-items-center gap-1">
+                <t t-call-slot="default"/>
+            </span>
+            <button
+                type="button"
+                class="o_feature_hint_close btn d-flex align-items-center justify-content-center border-0 rounded-circle p-0 text-reset"
+                title="Don't show again"
+                t-on-click="this.dismiss"
+                aria-label="Don't show again"
+            >
+                <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
+            </button>
+        </div>
+    </t>
+
+</templates>

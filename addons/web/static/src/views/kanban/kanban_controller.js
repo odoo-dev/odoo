@@ -1,5 +1,7 @@
 import { render, useLayoutEffect } from "@web/owl2/utils";
+import { isMacOS, isMobileOS } from "@web/core/browser/feature_detection";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { FeatureHint } from "@web/core/feature_hint/feature_hint";
 import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
@@ -49,6 +51,7 @@ export class KanbanController extends Component {
         OfflineActionHelper,
         ActionMenus,
         DropdownItem,
+        FeatureHint,
         Layout,
         KanbanRenderer,
         MultiRecordViewButton,
@@ -78,6 +81,8 @@ export class KanbanController extends Component {
     setup() {
         this.actionService = useService("action");
         this.dialog = useService("dialog");
+        this.isMobileOS = isMobileOS();
+        this.isMacOS = isMacOS();
         this.uiService = useService("ui");
         this.offlinePlugin = usePlugin(OfflinePlugin);
         const { Model, archInfo } = this.props;
@@ -288,6 +293,17 @@ export class KanbanController extends Component {
 
     get hasSelectedRecords() {
         return this.model.root.selection?.length || this.isDomainSelected;
+    }
+
+    /**
+     * The multi-select hint only makes sense on a main view with several records to select.
+     */
+    canShowMultiSelectHint() {
+        if (this.env.inDialog || !this.model.isReady() || this.model.useSampleModel) {
+            return false;
+        }
+        const { root } = this.model;
+        return (root.isGrouped ? root.recordCount : root.count) > 1;
     }
 
     get isDomainSelected() {

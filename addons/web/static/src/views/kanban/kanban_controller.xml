@@ -97,6 +97,19 @@
                     <OfflineActionHelper/>
                 </t>
             </Layout>
+            <FeatureHint
+                t-if="this.canShowMultiSelectHint()"
+                name="'kanban_multi_select'"
+                isLearned="!!this.hasSelectedRecords"
+            >
+                <t t-if="this.isMobileOS">Press and hold a card to multi-select</t>
+                <t t-else="">
+                    Hold
+                    <kbd t-if="this.isMacOS">⌥ Option</kbd>
+                    <kbd t-else="">ALT</kbd>
+                    to multi-select
+                </t>
+            </FeatureHint>
         </div>
     </t>
 

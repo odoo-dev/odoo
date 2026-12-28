@@ -1,0 +1,12 @@
+/* = Feature Hint */
+/* ============================================================================ */
+/* No CSS hacks, variables overrides only */
+
+.o_feature_hint {
+    --FeatureHint-edge-color: rgb(255 255 255 / .16);
+    --FeatureHint-tint-start: color-mix(in srgb, var(--o-gray-600) 38%, transparent);
+    --FeatureHint-tint-end: color-mix(in srgb, var(--o-gray-500) 30%, transparent);
+    --FeatureHint-ring-color: rgb(0 0 0 / .35);
+    --FeatureHint-key-border-color: rgb(255 255 255 / .22);
+    --FeatureHint-key-background-color: rgb(255 255 255 / .12);
+}
