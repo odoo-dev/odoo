@@ -3,6 +3,7 @@ import { Avatar } from "@mail/views/web/fields/avatar/avatar";
 import { Component, onWillStart, t, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
+import { formatMany2one } from "@web/views/fields/formatters";
 import { computeM2OProps, Many2One } from "@web/views/fields/many2one/many2one";
 import {
     buildM2OFieldDescription,
@@ -56,3 +57,4 @@ registry.category("fields").add("many2one_avatar_employee", {
         };
     },
 });
+registry.category("formatters").add("many2one_avatar_employee", formatMany2one);

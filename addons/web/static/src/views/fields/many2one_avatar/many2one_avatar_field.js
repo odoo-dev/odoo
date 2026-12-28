@@ -6,6 +6,7 @@ import {
     extractM2OFieldProps,
     many2OneFieldProps,
 } from "../many2one/many2one_field";
+import { formatMany2one } from "../formatters";
 
 export class Many2OneAvatarField extends Component {
     static template = "web.Many2OneAvatarField";
@@ -40,3 +41,4 @@ export const many2OneAvatarField = {
 };
 
 registry.category("fields").add("many2one_avatar", many2OneAvatarField);
+registry.category("formatters").add("many2one_avatar", formatMany2one);

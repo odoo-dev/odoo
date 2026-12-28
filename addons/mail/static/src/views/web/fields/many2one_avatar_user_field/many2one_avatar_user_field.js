@@ -11,6 +11,7 @@ import {
 import { Avatar } from "../avatar/avatar";
 import { Many2XAvatarUserAutocomplete } from "../avatar_autocomplete/avatar_many2x_autocomplete";
 import { user } from "@web/core/user";
+import { formatMany2one } from "@web/views/fields/formatters";
 
 export class Many2OneAvatarUser extends Many2One {
     static components = {
@@ -69,3 +70,4 @@ export const many2OneAvatarUserField = {
     listViewWidth: [110],
 };
 registry.category("fields").add("many2one_avatar_user", many2OneAvatarUserField);
+registry.category("formatters").add("many2one_avatar_user", formatMany2one);
