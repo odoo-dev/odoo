@@ -1,5 +1,4 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
-from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models, _
@@ -58,8 +57,8 @@ class HrLeave(models.Model):
                     ignored_resource_calendar_leaves.append(mapped_calendar_leaves[leave])
                 leave_from, leave_to = leave.date_from, leave.date_to
                 if leave.work_entry_type_request_unit == 'day':
-                    leave_from = datetime.combine(leave.request_date_from, time.min, tzinfo=employee_timezone)
-                    leave_to = datetime.combine(leave.request_date_to, time.max, tzinfo=employee_timezone)
+                    leave_from, leave_to = employee._get_shift_day_bounds(
+                        leave.request_date_from, leave.request_date_to, employee_timezone)
                 work_hours_data = employee._list_work_time_per_day(
                     leave_from,
                     leave_to,

@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from collections import defaultdict
-from datetime import UTC
+from datetime import UTC, timedelta
 from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models, _
@@ -96,24 +96,41 @@ class ResourceCalendarLeaves(models.Model):
         results = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: defaultdict(float))))
         for calendar_id, cal_attendance_intervals_params_entry in cal_attendance_intervals_dict.items():
             calendar = calendars_dict[calendar_id]
+            has_night_shifts = any(line._is_night_shift() for line in calendar.attendance_ids)
             calendar_timezone = ZoneInfo(calendar.company_id.tz) if calendar and calendar.company_id.tz else UTC
             resources_per_tz = cal_attendance_intervals_params_entry['resources']._get_resources_per_tz() or {calendar_timezone: self.env['resource.resource']}
+            timezone_by_resource = {
+                resource.id: tz
+                for tz, resources in resources_per_tz.items()
+                for resource in resources
+            }
             work_hours_intervals = calendar._attendance_intervals_batch(
-                cal_attendance_intervals_params_entry['date_from'],
-                cal_attendance_intervals_params_entry['date_to'],
+                cal_attendance_intervals_params_entry['date_from'] - timedelta(days=1 if has_night_shifts else 0),
+                cal_attendance_intervals_params_entry['date_to'] + timedelta(days=1 if has_night_shifts else 0),
                 resources_per_tz,
             )
             for leave in cal_attendance_intervals_params_entry['leaves']:
-                leave_date_from = leave.date_from.replace(tzinfo=UTC)
-                leave_date_to = leave.date_to.replace(tzinfo=UTC)
                 for resource_id in cal_attendance_intervals_params_entry['resources'].ids or [False]:
                     work_hours_data = work_hours_intervals[resource_id]
+                    tz = timezone_by_resource.get(resource_id, calendar_timezone)
+                    leave_date_from, leave_date_to = (
+                        leave._get_interval_bounds(calendar, tz) if has_night_shifts else
+                        (leave.date_from.replace(tzinfo=UTC), leave.date_to.replace(tzinfo=UTC))
+                    )
 
                     for date_from, date_to, _dummy in work_hours_data:
                         if date_to > leave_date_from and date_from < leave_date_to:
                             tmp_start = max(date_from, leave_date_from)
                             tmp_end = min(date_to, leave_date_to)
-                            results[calendar_id][leave.id][resource_id][tmp_start.astimezone(date_from.tzinfo).date()] += (tmp_end - tmp_start).total_seconds() / 3600
+                            if has_night_shifts:
+                                for day, part_start, part_stop in calendar._split_by_shift_days(
+                                    tmp_start.astimezone(tz), tmp_end.astimezone(tz),
+                                ):
+                                    results[calendar_id][leave.id][resource_id][day] += (
+                                        part_stop.astimezone(UTC) - part_start.astimezone(UTC)
+                                    ).total_seconds() / 3600
+                            else:
+                                results[calendar_id][leave.id][resource_id][tmp_start.astimezone(date_from.tzinfo).date()] += (tmp_end - tmp_start).total_seconds() / 3600
                     results[calendar_id][leave.id][resource_id] = sorted(results[calendar_id][leave.id][resource_id].items())
         return results
 

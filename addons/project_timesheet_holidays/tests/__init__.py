@@ -6,3 +6,4 @@ from . import test_employee
 from . import test_timesheet_holidays
 from . import test_timesheet_global_time_off
 from . import test_update
+from . import test_night_shift_timesheet
