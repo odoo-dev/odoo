@@ -1131,6 +1131,21 @@ class TestHrVersion(TestHrCommon):
         self.assertEqual(manager_2.child_count, 1)
         self.assertFalse(manager_1.child_ids)
 
+    def test_certificate_is_versioned(self):
+        employee = self.env['hr.employee'].create([
+            {
+                'name': 'John',
+                'date_version': '2020-01-01',
+                'certificate': 'bachelor',
+            },
+        ])
+        old_version = employee.version_id
+        new_version = old_version.copy({'employee_id': employee.id, 'date_version': '2022-02-02', 'certificate': 'master'})
+
+        self.assertEqual(old_version.certificate, 'bachelor')
+        self.assertEqual(new_version.certificate, 'master')
+        self.assertEqual(employee.certificate, 'master')
+
     @freeze_time('2026-06-01')
     def test_archive_manager_keeps_past_versions(self):
         manager = self.env['hr.employee'].create({'name': 'Manager'})
