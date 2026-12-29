@@ -59,6 +59,7 @@ class StockMove(models.Model):
         subcontract order to the new quantity.
         """
         self._check_access_if_subcontractor(vals)
+        self._check_receipt_write_if_subcontractor(vals)
         res = super().write(vals)
         if 'date' in vals:
             for move in self:
@@ -216,6 +217,13 @@ class StockMove(models.Model):
         if self.env.user._is_portal() and not self.env.su:
             if vals.get('state') == 'done' or self.env.context.get('default_state') == 'done':
                 raise AccessError(_("Portal users cannot create a stock move with a state 'Done' or change the current state to 'Done'."))
+
+    def _check_receipt_write_if_subcontractor(self, vals):
+        if not self.env.user._is_portal() or self.env.su:
+            return
+        unauthorized_fields = set(vals) - set(['quantity', 'move_line_ids', 'lot_ids'])
+        if unauthorized_fields and any(move.is_subcontract for move in self):
+            raise AccessError(_("You cannot write on fields %s of a subcontracting receipt.", ', '.join(sorted(unauthorized_fields))))
 
     def _is_subcontract_return(self):
         self.ensure_one()

@@ -1627,6 +1627,82 @@ class TestSubcontractingFlows(TestMrpSubcontractingCommon):
             {'product_id': self.comp2.id, 'quantity': 0.0, 'state': 'cancel'},
         ])
 
+    def test_portal_receipt_move_only_quantity_writeable(self):
+        portal_user = self.env['res.users'].create({
+            'name': 'portal user (subcontractor)',
+            'partner_id': self.subcontractor_partner1.id,
+            'login': 'subcontractor',
+            'group_ids': [Command.set([self.env.ref('base.group_portal').id])],
+        })
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': self.warehouse.in_type_id.id,
+            'partner_id': self.subcontractor_partner1.id,
+            'move_ids': [Command.create({'product_id': self.finished.id, 'product_uom_qty': 5.0})],
+        })
+        receipt.action_confirm()
+        move = receipt.move_ids
+        mo = receipt._get_subcontract_production()
+        portal_move = move.with_user(portal_user)
+
+        for vals in (
+            {'product_uom_qty': 10.0},
+            {'date': '2030-01-01 00:00:00'},
+            {'state': 'cancel'},
+            {'is_subcontract': False},
+            {'location_dest_id': self.warehouse.view_location_id.id},
+            {'quantity': 3.0, 'price_unit': 100.0},
+        ):
+            with self.subTest(vals=vals), self.assertRaises(AccessError):
+                portal_move.write(vals)
+
+        self.env.invalidate_all()
+        portal_move.quantity = 3.0
+        self.assertRecordValues(move, [{'product_uom_qty': 5.0, 'quantity': 3.0, 'state': 'partially_available'}])
+        self.assertEqual(mo.product_qty, 3.0)
+
+        self.env.invalidate_all()
+        mo.with_user(portal_user).with_context(mrp_subcontracting=True).product_qty = 5.0
+        self.assertRecordValues(move, [{'product_uom_qty': 5.0, 'quantity': 5.0}])
+
+    def test_portal_move_access_rights(self):
+        portal_user = self.env['res.users'].create({
+            'name': 'portal user (subcontractor)',
+            'partner_id': self.subcontractor_partner1.id,
+            'login': 'subcontractor',
+            'group_ids': [Command.set([self.env.ref('base.group_portal').id])],
+        })
+        receipt = self.env['stock.picking'].create({
+            'picking_type_id': self.warehouse.in_type_id.id,
+            'partner_id': self.subcontractor_partner1.id,
+            'move_ids': [Command.create({'product_id': self.finished.id, 'product_uom_qty': 5.0})],
+        })
+        receipt.action_confirm()
+        mo = receipt._get_subcontract_production()
+        component_move = mo.move_raw_ids[0]
+        self.env.invalidate_all()
+
+        for move, allowed_operations in (
+            (receipt.move_ids, {'read', 'write'}),
+            (mo.move_finished_ids, {'read', 'write'}),
+            (component_move, {'create', 'read', 'write', 'unlink'}),
+        ):
+            for operation in ('create', 'read', 'write', 'unlink'):
+                with self.subTest(move=move, operation=operation):
+                    self.assertEqual(move.with_user(portal_user).has_access(operation), operation in allowed_operations)
+
+        move_vals = {
+            'product_id': self.comp1.id,
+            'product_uom_qty': 1.0,
+            'location_id': component_move.location_id.id,
+            'location_dest_id': component_move.location_dest_id.id,
+        }
+        PortalMove = self.env['stock.move'].with_user(portal_user)
+        with self.assertRaises(AccessError):
+            PortalMove.create({**move_vals, 'move_orig_ids': [Command.link(mo.move_finished_ids.id)]})
+        new_move = PortalMove.create({**move_vals, 'raw_material_production_id': mo.id})
+        new_move.unlink()
+        self.assertFalse(new_move.exists())
+
 
 class TestSubcontractingSerialMassReceipt(TransactionCase):
 

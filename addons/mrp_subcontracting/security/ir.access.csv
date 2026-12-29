@@ -1,13 +1,12 @@
 id,name,model_id,group_id/id,operation,domain
 picking_subcontractor_rule,Stock Pickings Subcontractor,stock.picking,base.group_portal,r,"[('partner_id.commercial_partner_id', '=', user.partner_id.commercial_partner_id.id)]"
 picking_type_subcontractor_rule,Stock Picking Types Subcontractor,stock.picking.type,base.group_portal,r,"['|', ('id', 'in', user.partner_id.commercial_partner_id.picking_ids.picking_type_id.ids), ('id', 'in', user.partner_id.commercial_partner_id.production_ids.picking_type_id.ids)]"
-stock_move_subcontractor_rule,Stock Moves Subcontractor,stock.move,base.group_portal,cru,"[
-        '|', 
-            '|',
-                ('production_id.subcontractor_id', '=', user.partner_id.commercial_partner_id.id),
-                ('move_orig_ids.production_id.subcontractor_id', 'in', user.partner_id.commercial_partner_id.ids),
-            ('raw_material_production_id.subcontractor_id', 'in', user.partner_id.commercial_partner_id.ids)
+stock_move_subcontractor_rule,Stock Moves Subcontractor,stock.move,base.group_portal,ru,"[
+        '|',
+            ('production_id.subcontractor_id', '=', user.partner_id.commercial_partner_id.id),
+            ('move_orig_ids.production_id.subcontractor_id', 'in', user.partner_id.commercial_partner_id.ids),
         ]"
+stock_move_component_subcontractor_rule,Stock Component Moves Subcontractor,stock.move,base.group_portal,crud,"[('raw_material_production_id.subcontractor_id', '=', user.partner_id.commercial_partner_id.id)]"
 stock_move_line_subcontractor_rule,Stock Move Lines Subcontractor,stock.move.line,base.group_portal,crud,"[('move_id', 'access', 'read')]"
 stock_warehouse_subcontractor_rule,Warehouses Subcontractor,stock.warehouse,base.group_portal,r,"[('id', 'in', user.partner_id.commercial_partner_id.picking_ids.picking_type_id.warehouse_id.ids)]"
 stock_lot_subcontracting_rule,Stock Lot Subcontractor,stock.lot,base.group_portal,cr,"[
