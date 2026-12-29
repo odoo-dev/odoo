@@ -28,7 +28,6 @@ import {
     useState,
     useExternalListener,
 } from "@odoo/owl";
-import { getScrollingElement } from "@web/core/utils/scrolling";
 import { isBrowserMicrosoftEdge } from "@web/core/browser/feature_detection";
 
 class BlockPreview extends Component {
@@ -53,10 +52,7 @@ export class WebsitePreview extends Component {
         this.action = useService('action');
         this.orm = useService('orm');
 
-        this.iframeFallbackUrl = '/website/iframefallback';
-
         this.iframe = useRef('iframe');
-        this.iframefallback = useRef('iframefallback');
         this.container = useRef('container');
         this.websiteContext = useState(this.websiteService.context);
         this.blockedState = useState({
@@ -406,11 +402,6 @@ export class WebsitePreview extends Component {
         // This is needed for the registerThemeHomepageTour tours
         const { editable, viewXmlid } = this.websiteService.currentWebsite.metadata;
         this.container.el.dataset.viewXmlid = viewXmlid;
-        // The iframefallback is hidden in test mode
-        if (!editable && this.iframefallback.el) {
-            this.iframefallback.el.classList.add('d-none');
-        }
-
         this.iframe.el.contentWindow.addEventListener('PUBLIC-ROOT-READY', (event) => {
             this.iframe.el.setAttribute('is-ready', 'true');
             if (!this.websiteContext.edition && editable) {
@@ -492,22 +483,6 @@ export class WebsitePreview extends Component {
         this.iframe.el.contentDocument.addEventListener('keyup', ev => {
             this.iframe.el.dispatchEvent(new KeyboardEvent('keyup', ev));
         });
-        this.iframefallback.el?.contentDocument.documentElement.replaceChildren();
-    }
-
-    /**
-     * This method is called when the page is unloaded to clean
-     * the iframefallback content.
-     */
-    _cleanIframeFallback() {
-        // Remove autoplay in all iframes urls so videos are not
-        // playing in the background
-        const iframesEl = this.iframefallback.el.contentDocument.querySelectorAll('iframe[src]:not([src=""])');
-        for (const iframeEl of iframesEl) {
-            const url = new URL(iframeEl.src);
-            url.searchParams.delete('autoplay');
-            iframeEl.src = url.toString();
-        }
     }
 
     _onResourceEditorResize(width) {
@@ -516,20 +491,6 @@ export class WebsitePreview extends Component {
 
     _onPageUnload() {
         this.iframe.el.setAttribute('is-ready', 'false');
-        // Before leaving the iframe, its content is replicated on an
-        // underlying iframe, to avoid for white flashes (visible on
-        // Chrome Windows/Linux).
-        // If the iframe is currently displaying an XML file, the body does not
-        // exist, so we do not replace the iframefallback content.
-        // The iframefallback is hidden in test mode
-        const websiteDoc = this.iframe.el?.contentDocument;
-        const fallbackDoc = this.iframefallback.el?.contentDocument;
-        if (!this.websiteContext.edition && websiteDoc && fallbackDoc) {
-            fallbackDoc.documentElement.replaceWith(websiteDoc.documentElement.cloneNode(true));
-            this.iframefallback.el.classList.remove("d-none");
-            getScrollingElement(fallbackDoc).scrollTop = getScrollingElement(websiteDoc).scrollTop;
-            this._cleanIframeFallback();
-        }
     }
     _onPageHide() {
         this.lastHiddenPageURL = this.iframe.el && this.iframe.el.contentWindow.location.href;

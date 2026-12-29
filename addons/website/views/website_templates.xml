@@ -104,6 +104,18 @@
     </xpath>
     <xpath expr="//head/meta[last()]" position="after">
         <meta name="generator" content="Odoo"/>
+        <!--
+        Chrome shows a blank frame between two pages of the website preview's
+        iframe. With a view transition, it keeps the page being left on screen
+        until the next one is ready to be painted. No animation is wanted, only
+        that hold. Both pages need the rule, and before their first paint, hence
+        the inline style. It is not cached with the head, which is shared with
+        the visitors.
+        -->
+        <style id="o_preview_view_transition" t-nocache="Depends on the user, not on the page." t-if="request.env.user._is_internal()">
+            @view-transition { navigation: auto; }
+            ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s; }
+        </style>
         <t t-set="website_meta" t-value="seo_object and seo_object.get_website_meta() or {}"/>
         <meta name="default_title" t-att-content="default_title" groups="website.group_website_designer"/>
         <meta t-if="(main_object and 'website_indexed' in main_object
