@@ -153,6 +153,8 @@ class HrVersion(models.Model):
         ]""")
     tz = fields.Selection(_tz_get, string='Timezone', required=True, default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
 
+    certificate = fields.Selection(selection='_get_certificate_selection', string='Certificate Level', groups="hr.group_hr_user", tracking=True)
+
     # Contract Information
     contract_date_start = fields.Date('Contract Start Date', tracking=1, groups="hr.group_hr_user")
     contract_date_end = fields.Date(
@@ -434,6 +436,16 @@ class HrVersion(models.Model):
         versions = super().create(vals_list)
         versions._track_log_version_creation()
         return versions
+
+    @api.model
+    def _get_certificate_selection(self):
+        return [
+            ('graduate', self.env._('Graduate')),
+            ('bachelor', self.env._('Bachelor')),
+            ('master', self.env._('Master')),
+            ('doctor', self.env._('Doctor')),
+            ('other', self.env._('Other')),
+        ]
 
     @api.model
     def _get_version_creation_diff_excluded_fnames(self):
