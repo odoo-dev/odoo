@@ -441,8 +441,15 @@
 
 <template id="quote_document_layout_preview">
     <t t-call="web.html_preview_container">
-        <t t-call="sale.report_saleorder_document"/>
+        <t t-call="sale.report_saleorder_document_preview"/>
     </t>
+</template>
+
+<template id="report_saleorder_document_preview" inherit_id="sale.report_saleorder_document" primary="True">
+    <!-- The preview renders the layout of the wizard being edited, not the one saved on the company -->
+    <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+        <attribute name="company">company</attribute>
+    </xpath>
 </template>
 
 </odoo>

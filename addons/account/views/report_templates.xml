@@ -7,6 +7,10 @@
     </template>
 
     <template id="report_invoice_document_preview" inherit_id="account.report_invoice_document" primary="True">
+        <!-- The preview renders the layout of the wizard being edited, not the one saved on the company -->
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="company">company</attribute>
+        </xpath>
         <xpath expr="//div[@id='qrcode']" position="replace">
             <t t-if="qr_code" t-call="account.report_invoice_qr_code_preview"/>
         </xpath>
