@@ -553,3 +553,12 @@ class TestHrWorkEntryType(TestHrHolidaysCommon):
         })
         with self.assertRaises(ValidationError):
             leave_type.count_as = 'absence'
+
+    def test_search_display_virtual_remaining_leaves(self):
+        leave_type = self.env['hr.work.entry.type'].create({
+                    'name': 'Test1',
+                    'code': 'Test1',
+                })
+        domain = self.env['hr.work.entry.type']._search_display_virtual_remaining_leaves("=", 0.0)
+        self.assertEqual(len(domain), 1)
+        self.assertIn(leave_type.id, domain[0][2])
