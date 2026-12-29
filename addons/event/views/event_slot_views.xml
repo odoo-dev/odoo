@@ -61,7 +61,7 @@
         <field name="model">event.slot</field>
         <field name="arch" type="xml">
             <calendar js_class="event_slot_calendar" date_start="start_datetime" date_stop="end_datetime"
-                string="Slots" scales="month" color="color" quick_create_view_id="%(event.view_event_slot_form)d"
+                string="Slots" scales="day,week,month,year" mode="month" color="color" quick_create_view_id="%(event.view_event_slot_form)d"
                 multi_create_view="event.view_event_slot_multi_create_form">
                 <field name="start_datetime" invisible="1"/>
                 <field name="end_datetime" invisible="1"/>

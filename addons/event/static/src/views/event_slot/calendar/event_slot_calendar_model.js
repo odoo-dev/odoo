@@ -3,7 +3,8 @@ import { deserializeDateTime, serializeDate } from "@web/core/l10n/dates";
 
 /**
  * Slots are created differently depending on the screen size.
- * Desktop: "New" button or multi create feature.
+ * Desktop: "New" button, multi create feature (month and year scales)
+ * or quick create dialog (day and week scales).
  * Mobile: "New" button or quick create dialog.
  */
 export class EventSlotCalendarModel extends CalendarModel {
@@ -43,29 +44,53 @@ export class EventSlotCalendarModel extends CalendarModel {
 
     /**
      * @override
+     * Days can also be selected in the year scale to create multiple slots at once.
+     */
+    get hasMultiCreate() {
+        return (
+            !!this.meta.multiCreateView &&
+            !this.uiService.isSmall &&
+            ["month", "year"].includes(this.meta.scale)
+        );
+    }
+
+    /**
+     * @override
      * Set slot date and hours from selected datetimes.
      */
     buildRawRecord(partialRecord, options = {}) {
         const rawRecord = super.buildRawRecord(partialRecord, options);
         rawRecord["date"] = serializeDate(partialRecord.start);
-        rawRecord["start_hour"] = partialRecord.start.hour + partialRecord.start.minute / 60;
-        // There could be no 'end' when opening the mobile quick create dialog.
-        if (partialRecord.end) {
-            rawRecord["end_hour"] = partialRecord.end.hour + partialRecord.end.minute / 60;
+        // No hours to set when only a day was selected (e.g. in the mobile month scale).
+        if (partialRecord.isAllDay) {
+            return rawRecord;
         }
+        const start = partialRecord.start;
+        // There is no 'end' when clicking on a time instead of selecting a time range.
+        let end = partialRecord.end || start.plus({ hours: 1 });
+        if (!end.hasSame(start, "day")) {
+            // A slot has to end on the day it starts, at 23:59 at the latest.
+            end = start.endOf("day");
+        }
+        rawRecord["start_hour"] = start.hour + start.minute / 60;
+        rawRecord["end_hour"] = end.hour + end.minute / 60;
         return rawRecord;
     }
 
     /**
      * @override
-     * Save selected date in context defaults for mobile quick create form dialog.
+     * Save selected date and hours in context defaults for the quick create form dialog.
      *
-     * Only needed for mobile quick create as the desktop multi create feature
-     * is directly saving the raw records with the 'date' returned from 'buildRawRecord'.
+     * Not needed for the desktop multi create feature (month and year scales) as it
+     * is directly saving the raw records with the values returned from 'buildRawRecord'.
      */
     makeContextDefaults(rawRecord) {
         const context = super.makeContextDefaults(rawRecord);
         context["default_date"] = rawRecord["date"];
+        if (rawRecord["start_hour"] !== undefined) {
+            context["default_start_hour"] = rawRecord["start_hour"];
+            context["default_end_hour"] = rawRecord["end_hour"];
+        }
         return context;
     }
 

@@ -5,7 +5,7 @@ import { localization } from "@web/core/l10n/localization";
 import { parseTime } from "@web/core/l10n/time";
 import { serializeDateTime } from "@web/core/l10n/dates";
 import { _t } from "@web/core/l10n/translation";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
 
 import { EventSlotCalendarMultiSelectionButtons } from "./event_slot_multi_selection_buttons";
 
@@ -21,6 +21,19 @@ export class EventSlotCalendarController extends CalendarController {
     setup() {
         super.setup();
         this.dialogService = useService("dialog");
+        useBus(this.model.bus, "update", () => {
+            this.multiSelectionButtonsReactive.hasMultiCreate = this.model.hasMultiCreate;
+        });
+    }
+
+    /**
+     * @override
+     * The hint displayed to the user depends on what can be selected in the current scale.
+     */
+    prepareMultiSelectionButtonsReactive() {
+        const reactive = super.prepareMultiSelectionButtonsReactive();
+        reactive.hasMultiCreate = this.model.hasMultiCreate;
+        return reactive;
     }
 
     /**
@@ -89,7 +102,7 @@ export class EventSlotCalendarController extends CalendarController {
 
     /**
      * @override
-     * On mobile:
+     * On mobile, and on desktop in day and week scales:
      * - Rename quick create dialog.
      * - Ask for confirmation when user tries to create slots outside of the event time range.
      */
@@ -111,6 +124,20 @@ export class EventSlotCalendarController extends CalendarController {
             },
             title: _t("New Slot"),
         };
+    }
+
+    /**
+     * @override
+     * The year scale displays the slots as a background, not inside of the day cells.
+     */
+    getSelectedRecordIds(selectedCells) {
+        if (this.model.scale !== "year") {
+            return super.getSelectedRecordIds(selectedCells);
+        }
+        const dates = new Set(selectedCells.map((cell) => cell.dataset.date));
+        return Object.values(this.model.records)
+            .filter((record) => dates.has(record.start.toISODate()))
+            .map((record) => record.id);
     }
 
     onClickAddButton() {

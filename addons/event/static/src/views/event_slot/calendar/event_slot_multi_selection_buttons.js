@@ -2,7 +2,7 @@ import { MultiSelectionButtons } from "@web/views/view_components/multi_selectio
 import { useService } from "@web/core/utils/hooks";
 
 export class EventSlotCalendarMultiSelectionButtons extends MultiSelectionButtons {
-    // Add a hint to ensure users understand they need to click on a date to add slots.
+    // Add a hint to ensure users understand they need to select days or a time range to add slots.
     static template = "event.EventSlotCalendarMultiSelectionButtons";
 
     setup() {
