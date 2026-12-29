@@ -19,7 +19,7 @@
         opacity: 0;
 
         @media (prefers-reduced-motion: no-preference) {
-            transition-duration: 2s;
+            transition-duration: 1s;
         }
     }
 

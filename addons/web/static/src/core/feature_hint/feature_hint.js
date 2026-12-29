@@ -1,8 +1,8 @@
 import { Component, onWillDestroy, signal, t, useOnChange, useProps } from "@odoo/owl";
 
 const APPEAR_DELAY = 1000;
-const VISIBLE_DURATION = 8000;
-const FADE_DURATION = 2000; // same as the transition in feature_hint.css
+const VISIBLE_DURATION = 5000;
+const FADE_DURATION = 1000; // same as the transition in feature_hint.css
 const MAX_DISPLAYS = 3;
 
 const displayedHints = new Set(); // at most one display of each hint per page load
