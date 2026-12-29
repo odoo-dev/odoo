@@ -3432,6 +3432,28 @@ class BaseModel(metaclass=MetaModel):
         if not (regular_fields or property_fields):
             return
 
+        checked = {}
+
+        def compatible(corecords, companies):
+            # Relational domain predicates can depend on the records used to
+            # build them. Reuse results only for the same records and environment.
+            key = (corecords.env, corecords._name, corecords._ids, companies._ids)
+            if key in checked:
+                return checked[key]
+
+            records = corecords.with_context(active_test=False)
+            if type(records)._check_company_domain is BaseModel._check_company_domain:
+                # Shared records contribute no company to the union. Leave
+                # NewId origin handling to the domain evaluator.
+                linked = records.company_id
+                if all(linked._ids) and all(companies._ids):
+                    checked[key] = result = linked <= companies
+                    return result
+
+            domain = corecords._check_company_domain(companies)
+            checked[key] = result = not domain or records == records.filtered_domain(domain)
+            return result
+
         inconsistencies = []
         for record in self:
             # The first part of the check verifies that all records linked via relation fields are compatible
@@ -3452,10 +3474,8 @@ class BaseModel(metaclass=MetaModel):
                     continue
                 for name in regular_fields:
                     corecords = record.sudo()[name]
-                    if corecords:
-                        domain = corecords._check_company_domain(companies)
-                        if domain and corecords != corecords.with_context(active_test=False).filtered_domain(domain):
-                            inconsistencies.append((record, name, corecords))
+                    if corecords and not compatible(corecords, companies):
+                        inconsistencies.append((record, name, corecords))
             # The second part of the check (for property / company-dependent fields) verifies that the records
             # linked via those relation fields are compatible with the company that owns the property value, i.e.
             # the company for which the value is being assigned, i.e:
@@ -3463,10 +3483,8 @@ class BaseModel(metaclass=MetaModel):
             company = self.env.company
             for name in property_fields:
                 corecords = record.sudo()[name]
-                if corecords:
-                    domain = corecords._check_company_domain(company)
-                    if domain and corecords != corecords.with_context(active_test=False).filtered_domain(domain):
-                        inconsistencies.append((record, name, corecords))
+                if corecords and not compatible(corecords, company):
+                    inconsistencies.append((record, name, corecords))
 
         if inconsistencies:
             lines = [_("Uh-oh! You’ve got some company inconsistencies here:")]

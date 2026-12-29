@@ -43,6 +43,20 @@ class TestCompanyCheck(common.TransactionCase):
         m1 = self.env['test_orm.model_child'].create({'company_id': self.company_a.id})
         self.assertTrue(m1._check_company_auto)
 
+    def test_company_check_batch(self):
+        Child = self.env['test_orm.model_child']
+        values = {'company_id': self.company_a.id, 'parent_id': self.parent_a.id}
+        Parent = type(self.parent_a)
+        with patch.object(Parent, '_check_company_domain', autospec=True,
+                          side_effect=Parent._check_company_domain) as domain:
+            Child.create([values.copy(), values.copy()])
+            self.assertEqual(domain.call_count, 1)
+
+        with self.assertRaises(UserError):
+            Child.create([values.copy(), dict(values, company_id=self.company_b.id)])
+        with self.assertRaises(UserError):
+            Child.create([values.copy(), dict(values, parent_id=self.parent_b.id)])
+
     def test_company_and_same_company(self):
         """ Check you can create an object if the company are consistent"""
         self.env['test_orm.model_child'].create({
