@@ -57,6 +57,65 @@ class TestCompanyCheck(common.TransactionCase):
         with self.assertRaises(UserError):
             Child.create([values.copy(), dict(values, parent_id=self.parent_b.id)])
 
+    def test_company_check_batch_groups(self):
+        """Batch distinct parents across fields, keeping each company's domain separate."""
+        children = self.env['test_orm.model_child'].create([
+            {'company_id': company.id, 'parent_id': parent.id,
+             'parent_ids': [Command.link(self.parent_0.id)]}
+            for company, parent in [(self.company_a, self.parent_a), (self.company_b, self.parent_b)]
+        ])
+        Parent = type(self.parent_a)
+        with patch.object(Parent, '_check_company_domain', autospec=True,
+                          side_effect=Parent._check_company_domain) as domain:
+            children._check_company(['parent_id', 'parent_ids'])
+        self.assertCountEqual(
+            [(companies, parents) for (parents, companies), _ in domain.call_args_list],
+            [(self.company_a, self.parent_a | self.parent_0),
+             (self.company_b, self.parent_b | self.parent_0)],
+        )
+
+    def test_company_check_batch_context(self):
+        """Only disable active_test when filtering, after building the domain."""
+        child = self.env['test_orm.model_child'].create({
+            'company_id': self.company_a.id, 'parent_id': self.parent_a.id,
+        })
+        Parent = type(self.parent_a)
+        with (
+            patch.object(Parent, '_check_company_domain', autospec=True,
+                         side_effect=Parent._check_company_domain) as domain,
+            patch.object(Parent, 'filtered_domain', autospec=True,
+                         side_effect=Parent.filtered_domain) as filtered,
+        ):
+            child.with_context(active_test=True)._check_company(['parent_id'])
+        self.assertTrue(domain.call_args.args[0].env.context['active_test'])
+        self.assertFalse(filtered.call_args.args[0].env.context['active_test'])
+
+    def test_company_check_batch_property(self):
+        """Regular fields use the child's company, properties use the active company."""
+        Child = self.env['test_orm.model_child'].with_company(self.company_b)
+        children = Child.create([
+            {'name': name, 'company_id': self.company_a.id, 'parent_id': self.parent_a.id,
+             'property_parent_id': self.parent_b.id}
+            for name in ('First child', 'Second child')
+        ])
+        with self.assertRaises(UserError) as error:
+            children.write({'property_parent_id': self.parent_a.id})
+        self.assertIn('property_parent_id', str(error.exception))
+
+    def test_company_check_batch_error(self):
+        """Report only the offending relationship when a parent is valid in another group."""
+        with self.assertRaises(UserError) as error:
+            self.env['test_orm.model_child'].create([
+                {'name': 'Allowed child', 'company_id': self.company_b.id, 'parent_id': self.parent_b.id},
+                {'name': 'Rejected child', 'company_id': self.company_a.id, 'parent_id': self.parent_a.id,
+                 'parent_ids': [Command.link(self.parent_0.id), Command.link(self.parent_b.id)]},
+            ])
+        message = str(error.exception)
+        self.assertIn('Rejected child', message)
+        self.assertIn('(parent_ids:', message)
+        self.assertNotIn('Allowed child', message)
+        self.assertNotIn('(parent_id:', message)
+
     def test_company_and_same_company(self):
         """ Check you can create an object if the company are consistent"""
         self.env['test_orm.model_child'].create({

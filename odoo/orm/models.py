@@ -3432,29 +3432,18 @@ class BaseModel(metaclass=MetaModel):
         if not (regular_fields or property_fields):
             return
 
-        checked = {}
+        # The company domain only depends on the comodel and the companies, so
+        # collect the corecords by (comodel, companies) in order to build and
+        # evaluate each domain only once.
+        checks = []  # [(record, field name, corecords, company ids)]
+        to_check = defaultdict(lambda: defaultdict(set))  # {comodel name: {company ids: corecord ids}}
 
-        def compatible(corecords, companies):
-            # Relational domain predicates can depend on the records used to
-            # build them. Reuse results only for the same records and environment.
-            key = (corecords.env, corecords._name, corecords._ids, companies._ids)
-            if key in checked:
-                return checked[key]
+        def add_check(record, name, companies):
+            corecords = record.sudo()[name]
+            if corecords:
+                checks.append((record, name, corecords, companies._ids))
+                to_check[corecords._name][companies._ids].update(corecords._ids)
 
-            records = corecords.with_context(active_test=False)
-            if type(records)._check_company_domain is BaseModel._check_company_domain:
-                # Shared records contribute no company to the union. Leave
-                # NewId origin handling to the domain evaluator.
-                linked = records.company_id
-                if all(linked._ids) and all(companies._ids):
-                    checked[key] = result = linked <= companies
-                    return result
-
-            domain = corecords._check_company_domain(companies)
-            checked[key] = result = not domain or records == records.filtered_domain(domain)
-            return result
-
-        inconsistencies = []
         for record in self:
             # The first part of the check verifies that all records linked via relation fields are compatible
             # with the company of the origin document, i.e. `self.account_id.company_id == self.company_id`
@@ -3473,20 +3462,35 @@ class BaseModel(metaclass=MetaModel):
                     ))
                     continue
                 for name in regular_fields:
-                    corecords = record.sudo()[name]
-                    if corecords and not compatible(corecords, companies):
-                        inconsistencies.append((record, name, corecords))
+                    add_check(record, name, companies)
             # The second part of the check (for property / company-dependent fields) verifies that the records
             # linked via those relation fields are compatible with the company that owns the property value, i.e.
             # the company for which the value is being assigned, i.e:
             #      `self.property_account_payable_id.company_id == self.env.company
             company = self.env.company
             for name in property_fields:
-                corecords = record.sudo()[name]
-                if corecords and not compatible(corecords, company):
-                    inconsistencies.append((record, name, corecords))
+                add_check(record, name, company)
 
-        if inconsistencies:
+        invalid_ids = {}  # {(comodel name, company ids): invalid corecord ids}
+        for comodel_name, ids_by_companies in to_check.items():
+            comodel = self.env[comodel_name].sudo()
+            # share the prefetch between the companies
+            prefetch_ids = tuple(set().union(*ids_by_companies.values()))
+            for company_ids, ids in ids_by_companies.items():
+                corecords = comodel.browse(ids).with_prefetch(prefetch_ids)
+                domain = corecords._check_company_domain(self.env['res.company'].browse(company_ids))
+                valid = corecords.with_context(active_test=False).filtered_domain(domain)
+                invalid = ids.difference(valid._ids)
+                if invalid:
+                    invalid_ids[comodel_name, company_ids] = invalid
+
+        if invalid_ids:
+            inconsistencies = [
+                (record, name, corecords)
+                for record, name, corecords, company_ids in checks
+                if (invalid := invalid_ids.get((corecords._name, company_ids)))
+                and not invalid.isdisjoint(corecords._ids)
+            ]
             lines = [_("Uh-oh! You’ve got some company inconsistencies here:")]
             company_msg = _lt("- Record is company “%(company)s” while “%(field)s” (%(fname)s: %(values)s) belongs to another company.")
             record_msg = _lt("- “%(record)s” belongs to company “%(company)s” while “%(field)s” (%(fname)s: %(values)s) belongs to another company.")
