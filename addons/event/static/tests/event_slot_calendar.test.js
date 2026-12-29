@@ -1,5 +1,14 @@
 import { beforeEach, expect, test } from "@odoo/hoot";
-import { click, drag, queryAllTexts, queryRect, waitFor } from "@odoo/hoot-dom";
+import {
+    click,
+    drag,
+    keyDown,
+    keyUp,
+    queryAll,
+    queryAllTexts,
+    queryRect,
+    waitFor,
+} from "@odoo/hoot-dom";
 import { animationFrame, mockDate, mockTimeZone } from "@odoo/hoot-mock";
 import {
     contains,
@@ -15,6 +24,7 @@ import {
     changeScale,
     clickDate,
     findTimeGridColumn,
+    findTimeGridScroller,
     findTimeRow,
     selectDateRange,
     selectTimeRange,
@@ -246,7 +256,7 @@ test("year scale: create slots on a range of days over multiple months", async (
         ["2019-01-30", "2019-01-31", "2019-02-01", "2019-02-02"].map((date) => [date, 12, 13]),
     ]);
     expect(".o_multi_selection_buttons").toHaveCount(0);
-    expect(".o_calendar_highlight").toHaveCount(0);
+    expect(".o-highlight").toHaveCount(0);
 });
 
 test.tags("desktop");
@@ -261,7 +271,7 @@ test("year scale: click on a day, unselect, and delete slots of a range", async 
     expect(queryAllTexts(".o_selection_box b")).toEqual(["0"]);
     await contains(".o_unselect_all").click();
     expect(".o_multi_selection_buttons").toHaveCount(0);
-    expect(".o_calendar_highlight").toHaveCount(0);
+    expect(".o-highlight").toHaveCount(0);
 
     await clickDate("2019-03-14");
     expect(".o_multi_selection_buttons").toHaveCount(0);
@@ -278,12 +288,135 @@ test("year scale: click on a day, unselect, and delete slots of a range", async 
     expect.verifySteps([[1]]);
 });
 
+const selectedDates = () => queryAll(".o-highlight").map((el) => el.dataset.date);
+
+test.tags("desktop");
+test("year scale: select days with the control and shift keys", async () => {
+    onRpc("event.slot", "create", ({ args }) => {
+        expect.step(args[0].map(({ date }) => date));
+    });
+    await mountCalendar();
+    await changeScale("year");
+    await clickDate("2019-03-19");
+    await keyDown("Control");
+    await clickDate("2019-03-26");
+    // a day with slots is selected too, instead of displaying its slots
+    await clickDate("2019-03-14");
+    expect(".o_calendar_popover").toHaveCount(0);
+    expect(selectedDates()).toEqual(["2019-03-14", "2019-03-19", "2019-03-26"]);
+    expect(queryAllTexts(".o_selection_box b")).toEqual(["1"]);
+    await clickDate("2019-03-14");
+    await selectDateRange("2019-03-30", "2019-04-01");
+    await keyUp("Control");
+    const dates = ["2019-03-19", "2019-03-26", "2019-03-30", "2019-03-31", "2019-04-01"];
+    expect(selectedDates()).toEqual(dates);
+    await contains(".o_multi_selection_buttons .btn:contains(Add)").click();
+    await contains(".o_multi_create_popover .btn:contains(Add)").click();
+    await animationFrame();
+    expect.verifySteps([dates]);
+
+    await clickDate("2019-04-03");
+    await keyDown("Shift");
+    await clickDate("2019-04-05");
+    expect(selectedDates()).toEqual(["2019-04-03", "2019-04-04", "2019-04-05"]);
+    await clickDate("2019-04-02");
+    await keyUp("Shift");
+    expect(selectedDates()).toEqual(["2019-04-02", "2019-04-03"]);
+
+    // removing the last selected day hides the buttons
+    await clickDate("2019-04-03");
+    await keyDown("Control");
+    await clickDate("2019-04-03");
+    await keyUp("Control");
+    expect(selectedDates()).toEqual([]);
+    expect(".o_multi_selection_buttons").toHaveCount(0);
+});
+
+test.tags("desktop");
+test("year scale: displaying the slots of a day clears the selection", async () => {
+    await mountCalendar();
+    await changeScale("year");
+    await clickDate("2019-03-20");
+    await waitFor(".o_multi_selection_buttons");
+    await clickDate("2019-03-14");
+    expect(".o_calendar_popover").toHaveCount(1);
+    expect(".o_multi_selection_buttons").toHaveCount(0);
+    expect(".o-highlight").toHaveCount(0);
+});
+
+test.tags("desktop");
+test("year scale: dragging within a single day with slots selects it", async () => {
+    await mountCalendar();
+    await changeScale("year");
+    const cell = queryAll(".o_calendar_day[data-date='2019-03-14']")[0];
+    cell.scrollIntoView({ block: "center" });
+    const { x, y, width, height } = queryRect(cell);
+    const { moveTo, drop } = await drag(cell, { position: { x: x + 3, y: y + 3 } });
+    await moveTo(cell, { position: { x: x + width - 3, y: y + height - 3 } });
+    await animationFrame();
+    await drop();
+    // browsers trigger a click when the pointer is released on the element it was pressed on
+    cell.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await animationFrame();
+    expect(selectedDates()).toEqual(["2019-03-14"]);
+    expect(".o_calendar_popover").toHaveCount(0);
+});
+
+test.tags("desktop");
+test("default hours are set when only a day is selected", async () => {
+    await mountCalendar();
+    await changeScale("week");
+    await contains(".o_calendar_header_cell[data-date='2019-03-13']").click();
+    await waitFor(".modal");
+    expect(quickCreateValues()).toEqual(["12h", "13h"]);
+    await contains(".modal .o_form_button_cancel").click();
+
+    await changeScale("year");
+    await clickDate("2019-03-14");
+    await contains(".o_calendar_popover_create").click();
+    await waitFor(".modal");
+    expect(quickCreateValues()).toEqual(["12h", "13h"]);
+});
+
+test.tags("desktop");
+test("the current time is the one of the event timezone", async () => {
+    // 2019-03-13 01:00:00 in Tokyo
+    mockDate("2019-03-12 16:00:00");
+    EventEvent._records[0].date_tz = "Asia/Tokyo";
+    const slot = {
+        event_id: 1,
+        date: "2019-03-13",
+        date_tz: "Asia/Tokyo",
+        start_hour: 0,
+        start_datetime: "2019-03-12 15:00:00",
+    };
+    EventSlot._records = [
+        { ...slot, id: 1, end_hour: 0.5, end_datetime: "2019-03-12 15:30:00" },
+        { ...slot, id: 2, end_hour: 2, end_datetime: "2019-03-12 17:00:00" },
+    ];
+    await mountCalendar();
+    await changeScale("day");
+    expect(".o_calendar_lane[data-date='2019-03-12']").toHaveCount(1);
+    await contains(".o_calendar_button_today").click();
+    expect(".o_calendar_lane[data-date='2019-03-13'][aria-current=date]").toHaveCount(1);
+    expect(".o_event[data-event-id='1']").toHaveClass("o_past_event");
+    expect(".o_event[data-event-id='2']").not.toHaveClass("o_past_event");
+
+    // already on the current day: scroll to the current hour
+    const scroller = findTimeGridScroller();
+    scroller.scrollTop = scroller.scrollHeight;
+    await contains(".o_calendar_button_today").click();
+    await animationFrame();
+    expect(scroller.scrollTop).toBe(0);
+});
+
 test.tags("mobile");
 test("mobile: click on a day to create a slot in month scale, or to open it in year scale", async () => {
     await mountCalendar();
     await clickDate("2019-03-20");
     await waitFor(".modal");
     expect(".modal [name=date]").toHaveText(/Mar 20/);
+    expect(quickCreateValues()).toEqual(["12h", "13h"]);
     await contains(".modal .o_form_button_cancel, .modal .oi[data-icon=arrow_back]").click();
 
     await changeScale("year");

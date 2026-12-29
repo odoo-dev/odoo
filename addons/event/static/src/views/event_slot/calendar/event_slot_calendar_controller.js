@@ -140,6 +140,21 @@ export class EventSlotCalendarController extends CalendarController {
             .map((record) => record.id);
     }
 
+    /**
+     * @override
+     * Slots are displayed in the event timezone, so should be the current day.
+     */
+    setDate(move) {
+        if (move !== "today") {
+            return super.setDate(move);
+        }
+        const date = this.model.now.startOf("day");
+        if (date.hasSame(this.date, "day")) {
+            this.model.bus.trigger("SCROLL_TO_CURRENT_HOUR", false);
+        }
+        this.model.load({ date });
+    }
+
     onClickAddButton() {
         this.action.doAction(
             {

@@ -1,6 +1,8 @@
 import { CalendarModel } from "@web/views/calendar/calendar_model";
 import { deserializeDateTime, serializeDate } from "@web/core/l10n/dates";
 
+const { DateTime } = luxon;
+
 /**
  * Slots are created differently depending on the screen size.
  * Desktop: "New" button, multi create feature (month and year scales)
@@ -55,19 +57,43 @@ export class EventSlotCalendarModel extends CalendarModel {
     }
 
     /**
+     * Current time in the event timezone, expressed in the 'local' tz as the slots
+     * (cf 'normalizeRecord') to be comparable with them.
+     */
+    get now() {
+        const tz = this.data.event?.tz;
+        const now = DateTime.now();
+        return tz ? now.setZone(tz).setZone("local", { keepLocalTime: true }) : now;
+    }
+
+    /**
+     * @override
+     * Slots are displayed in the event timezone, in which their date is expressed: comparing their
+     * datetimes to the range, in the user timezone, would miss some slots close to midnight.
+     */
+    computeRangeDomain({ range }) {
+        return [
+            ["date", ">=", serializeDate(range.start)],
+            ["date", "<=", serializeDate(range.end)],
+        ];
+    }
+
+    /**
      * @override
      * Set slot date and hours from selected datetimes.
      */
     buildRawRecord(partialRecord, options = {}) {
         const rawRecord = super.buildRawRecord(partialRecord, options);
         rawRecord["date"] = serializeDate(partialRecord.start);
-        // No hours to set when only a day was selected (e.g. in the mobile month scale).
+        let { start, end } = partialRecord;
         if (partialRecord.isAllDay) {
-            return rawRecord;
+            // Only a day was selected (e.g. by clicking on a day header):
+            // use the same default hours as the multi create feature.
+            start = start.set({ hour: 12, minute: 0 });
+            end = null;
         }
-        const start = partialRecord.start;
         // There is no 'end' when clicking on a time instead of selecting a time range.
-        let end = partialRecord.end || start.plus({ hours: 1 });
+        end ||= start.plus({ hours: 1 });
         if (!end.hasSame(start, "day")) {
             // A slot has to end on the day it starts, at 23:59 at the latest.
             end = start.endOf("day");
@@ -87,10 +113,8 @@ export class EventSlotCalendarModel extends CalendarModel {
     makeContextDefaults(rawRecord) {
         const context = super.makeContextDefaults(rawRecord);
         context["default_date"] = rawRecord["date"];
-        if (rawRecord["start_hour"] !== undefined) {
-            context["default_start_hour"] = rawRecord["start_hour"];
-            context["default_end_hour"] = rawRecord["end_hour"];
-        }
+        context["default_start_hour"] = rawRecord["start_hour"];
+        context["default_end_hour"] = rawRecord["end_hour"];
         return context;
     }
 
