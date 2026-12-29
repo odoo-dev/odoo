@@ -1307,6 +1307,22 @@ class TestHrVersion(TestHrCommon):
         self.assertEqual(past_version.coach_id, coach, "Past versions keep their coach history")
         self.assertFalse((current_version | future_version).coach_id)
 
+    def test_certificate_is_versioned(self):
+        employee = self.env['hr.employee'].create({
+            'name': 'Employee', 'date_version': '2026-01-01',
+        })
+        old_version = employee.version_id
+        old_version.write({'certificate': 'bachelor'})
+
+        new_version = employee.create_version({'date_version': '2026-06-06'})
+        new_version.write({'certificate': 'master'})
+
+        self.assertEqual(old_version.certificate, 'bachelor')
+        self.assertEqual(new_version.certificate, 'master')
+
+        self.assertEqual(employee.with_context(version_id=old_version.id).certificate, 'bachelor')
+        self.assertEqual(employee.certificate, 'master')
+
 
 @tagged('post_install', '-at_install')
 class TestHrVersionTracking(TestHrCommon, MailCase):
