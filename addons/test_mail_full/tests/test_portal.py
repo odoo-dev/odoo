@@ -38,6 +38,8 @@ class TestPortalControllers(TestPortal):
     def test_portal_share_comment(self):
         """ Test posting through portal controller allowing to use a hash to
         post wihtout access rights. """
+        # avoid mobile rewriting links
+        self.env['ir.config_parameter'].sudo().set_bool('mail_mobile.disable_redirect_firebase_dynamic_link', True)
         self.authenticate(None, None)
         post_url = f"{self.record_portal.get_base_url()}/mail/message/post"
 

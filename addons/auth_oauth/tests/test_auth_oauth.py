@@ -212,7 +212,6 @@ class TestAuthOAuthSignup(HttpCase):
     def test_oauth_signup_does_not_clear_caches(self):
         from odoo.orm.environments import Transaction  # noqa: PLC0415
 
-        self.env['ir.config_parameter'].sudo().set_str('auth_signup.invitation_scope', 'b2c')
         validation = {
             'user_id': 'cache_oauth_uid',
             'email': 'cache_oauth@example.com',
@@ -227,6 +226,7 @@ class TestAuthOAuthSignup(HttpCase):
         }
 
         with (
+            patch.object(self.registry['res.users'], '_get_signup_invitation_scope', return_value='b2c'),
             patch.object(self.registry['res.users'], '_auth_oauth_rpc', return_value=validation),
             patch.object(Transaction, 'invalidate_ormcache') as invalidate_ormcache,
         ):
