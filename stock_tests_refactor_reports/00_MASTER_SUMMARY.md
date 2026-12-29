@@ -10,16 +10,17 @@ worked through), see `test_move.md`.
 
 **New structure built**: `common.py` (minimal shared base + helpers) and
 feature-area bucket files, scaffolded and registered in `tests/__init__.py`.
-Nine files have real content so far: `test_move.py` (renamed from
+Ten Python files have real content so far, plus the JS tests (`test_js.md`): `test_move.py` (renamed from
 `test_move_reservation.py` once its scope outgrew "reservation"
 specifically - see the note after the "triage COMPLETE" block below),
 `test_warehouse_routing.py`, `test_transfer_flow.py`, `test_scrap.py`
 (a new file within bucket 2 "Moves & reservation", not a 10th bucket - see
 §3's note that file names within a bucket aren't final), `test_packing.py`
 (renamed from `test_packaging.py` to avoid confusion with
-`product.packaging` - see Follow-up 16), `test_reporting.py` (one class
-only - `TestDeliverySlipReport`; `TestReporting` itself is still empty),
-`test_lot_serial.py`, `test_inventory_adjustment.py`, and `test_batch_wave.py`.
+`product.packaging` - see Follow-up 16), `test_reporting.py` (`TestReporting` and
+`TestDeliverySlipReport`), `test_lot_serial.py`,
+`test_inventory_adjustment.py`, `test_batch_wave.py`, and `test_web.py`
+(the one remaining browser tour).
 `test_multicompany.py` (bucket 9's own scaffold) has been **deleted** -
 see the note right after the "triage COMPLETE" block below; bucket 9's
 one test now lives in `test_warehouse_routing.py` instead.
@@ -28,13 +29,15 @@ one test now lives in `test_warehouse_routing.py` instead.
 |---|---|
 | `test_move.py` | **In progress** — 96 tests across 3 classes (`TestStockMove` 78 + `TestStockMoveMultiStep` 11 + `TestStockMoveMultiStepPull` 7), see §2 |
 | `test_warehouse_routing.py` | **In progress** — 22 tests across 3 classes (`TestWarehouseRouting` 8 + `TestWarehouseRoutingMultiCompany` 1 + `TestPutaway` 13), see §2 |
-| `test_transfer_flow.py` | **In progress** — 42 tests across 3 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4 + `TestTransferFlowTour` 1), see §2 |
+| `test_transfer_flow.py` | **In progress** — 41 tests across 2 classes (`TestTransferFlow` 37 + `TestTransferFlowMultiStep` 4), see §2 |
 | `test_scrap.py` | **In progress** — 10 tests (`TestScrap`), see §2 |
 | `test_packing.py` | **In progress** — 7 tests (`TestPacking`), see §2 |
-| `test_reporting.py` | **In progress** — 6 tests (`TestDeliverySlipReport`), see §2 |
-| `test_lot_serial.py` | **In progress** — 10 tests across 2 classes (`TestLotSerial` 8 + `TestLotSerialTour` 2), see §2 |
-| `test_batch_wave.py` | **In progress** - 30 tests across 2 classes (`TestBatchWave` 20 + `TestBatchWaveAuto` 10), see §2 |
-| `test_inventory_adjustment.py` | **In progress** — 59 tests across 2 classes (`TestInventoryAdjustment` 58 + `TestInventoryAdjustmentTour` 1), see §2 |
+| `test_reporting.py` | **In progress** — 8 tests across 2 classes (`TestReporting` 2 + `TestDeliverySlipReport` 6), see §2 |
+| `test_lot_serial.py` | **In progress** — 8 tests (`TestLotSerial`), see §2 |
+| `test_batch_wave.py` | **In progress** - 32 tests across 2 classes (`TestBatchWave` 21 + `TestBatchWaveAuto` 11), see §2 |
+| `test_inventory_adjustment.py` | **In progress** — 58 tests (`TestInventoryAdjustment`), see §2 |
+| `test_web.py` | **In progress** — 1 tour (`TestStockTours`) |
+| `static/tests/**/*.test.js` | **In progress** — 18 Hoot tests in 6 files, see `test_js.md` |
 | ~~`test_multicompany.py`~~ | **Deleted** - its one test moved to `test_warehouse_routing.py` |
 
 **Archived files fully triaged**: `archive/test_move.py` (171 test methods -
@@ -50,8 +53,9 @@ tests across both - see `test_inventory.md`), and, together as one batch,
 `test_batch_wave.md`), `archive/test_quant.py`
 (68 tests, now **deleted** - see `test_quant.md`), and, together as one
 batch, `archive/test_immediate.py` + `archive/test_picking_tours.py` (6
-tests, files deleted - see `test_immediate.md`). The other 20 archived
-files haven't been looked at yet since the initial coverage pass (see §4
+tests, files deleted - see `test_immediate.md`), and
+`archive/test_report_tours.py` (3 tests, file deleted - see
+`test_report_tours.md`). The other 18 archived files haven't been looked at yet since the initial coverage pass (see §4
 for what that pass found, kept for when their turn comes).
 
 **⚠ Pending review** (for anyone else picking up this PR): this is a
@@ -107,7 +111,13 @@ isn't:
   refactor's first (own `HttpCase` class per file, see decision
   `tour-tests-get-their-own-httpcase-class`; verified only as far as this
   sandbox's missing browser allows - see `test_immediate.md`). Full `/stock`
-  tag: **284/284, 0 errors**.
+  tag: **284/284, 0 errors**. Superseded on 2026-12-14 for the tours: 3 are
+  now Hoot tests, 1 is still a tour in `test_web.py`.
+- **JS tests** (`static/tests/`, `test_report_tours.py`, the 4 picking tours):
+  **not yet reviewed, not committed**. 6 Hoot files reorganized into 6, 8 of
+  the 9 tours replaced or dropped. Start from "To check in review" in
+  `test_js.md`; old and new code are in `test_comparison_review.html`, first
+  entry of the index. Run on 2026-12-29: `--test-tags /stock` 285/285, 0 errors, nothing skipped (283 Python tests, the tour included, plus the desktop and mobile Hoot runs). Hoot `@stock`: 18/18 on desktop, 10/10 on mobile (the other 8 are desktop only).
 
 **`test_move.py` triage: COMPLETE.** Every one of its 170 original test
 methods has now been examined and decided — kept/ported, dropped, merged,
@@ -1880,7 +1890,7 @@ during triage.
 
 ## 4. Original coverage-pass findings still worth keeping in mind
 
-For the 22 archived files not yet triaged — kept here since their own
+For the archived files not yet triaged — kept here since their own
 per-file detail reports were removed once this became a progress doc rather
 than a research dump (the analysis predates the new `common.py`/bucket
 structure anyway, so it's directional, not a checklist):
@@ -1904,6 +1914,9 @@ structure anyway, so it's directional, not a checklist):
 
 ## 5. Where to find triage detail
 
+- `test_js.md` — review log of every JS test (Hoot and tours), before and
+  after, with the points to check.
+- `test_report_tours.md` — same as below, for `archive/test_report_tours.py`.
 - `test_move.md` — test-by-test triage log for `archive/test_move.py`: every
   decided test, whether it was kept/renamed, merged, or dropped, and why.
 - `test_move2.md` — same, for `archive/test_move2.py` (triaged solo, not

@@ -71,6 +71,38 @@ progresses. If something here looks stale or wrong, fix it in the same change.
   - `test_reporting.py` — stock reports and the inventory overview dashboard.
   - `test_multicompany.py` — multi-company access, routing, quant visibility,
     resupply.
+  - `test_web.py` — browser tours (`TestStockTours`), see "Client tests" below.
+
+## Client tests (Hoot and tours)
+
+- **Hoot** (`static/tests/`, run by the web client's unit test suite): the
+  default for client code. One folder per kind, files named after what they
+  test:
+  - `widgets/<widget source file>.test.js`;
+  - `views/<model>_<view type>.test.js` (e.g. `stock_quant_list.test.js`);
+  - `reports/<report>.test.js`.
+
+  Mock models live in `mock_server/mock_models/`, one file per model, and are
+  registered by `defineStockModels()` (`helpers.js`): their fields
+  are fetched from the server, never written by hand.
+  Only records and server answers are mocked.
+
+  `common.js` is the counterpart of `common.py`, with the same names: call
+  `defineStockCommon()` to get the shared data (`product`, `productLot`,
+  `stockLocation`...) and build the rest in the test with `createProduct()`,
+  `createLocation()`, `createQuant()` and `createMove()`, before mounting. Add
+  data or a helper there only once a test needs it. Keep records and the view in the test
+  itself: a small `arch` with the fields it needs, or `defineRealView()`
+  (`helpers.js`) when the test is about a real view.
+
+  Assert what the client does with those answers (what
+  it sends, displays, keeps or saves), not the mocked answer itself.
+- **Tours** (`static/tests/tours/`, called from `test_web.py`): only for a
+  flow too complex to mock faithfully (many records and server calls
+  interacting), with Python creating the data and checking the database state
+  the flow leaves behind.
+- Server logic behind a client feature (report values, context parsing,
+  access rights) is tested in Python, not in the browser.
 
 ## Before writing a new test
 

@@ -14,15 +14,18 @@ it is read whole by every session of every contributor.
 
 Counts below are snapshots: re-check against the files and a `grep` before relying on them.
 
-## Snapshot (2026-12-04)
+## Snapshot (2026-12-29)
 
 - **Archived files fully triaged**: `test_move.py` (171/171 — file still to delete, task
   `delete-archive-test-move`), `test_move2.py`, `test_stock_return_picking.py`, `test_inventory.py` +
   `test_quant_inventory_mode.py`, `test_batch_picking.py` + `test_wave_picking.py` + `test_auto_waving.py`
   (deleted, history 37), `test_quant.py` (68/68, deleted — task `triage-quant` done), `test_immediate.py` +
-  `test_picking_tours.py` (6/6, deleted — task `triage-immediate-and-picking-tours` done, history 43).
-  The other 20 archived files are open tasks.
-- Last full run: `--test-tags /stock` **284/284, 0 errors**. History of how we got here (fuller
+  `test_picking_tours.py` (6/6, deleted — task `triage-immediate-and-picking-tours` done, history 43), `test_report_tours.py` (3/3,
+  deleted, history 44). The other 18 archived files are open tasks.
+- **JS tests**: 18 Hoot tests in 6 files, 1 tour left. Review log: `test_js.md` (history 44, 45). Uncommitted.
+- Last full run (2026-12-29): `--test-tags /stock` 285/285, 0 errors, nothing skipped (283 Python tests, the tour included, plus the desktop and mobile Hoot runs).
+  Hoot `@stock`: 18/18 on desktop, 10/10 on mobile (the other 8 are desktop only).
+- Run before that (2026-12-04): `--test-tags /stock` **284/284, 0 errors**. History of how we got here (fuller
   detail in each history entry, not repeated here): rebasing `arm`'s `triage-quant` work (history
   36-41, owner-reviewed down to 247/247 on its own) onto `amahm`'s batch & wave work (history 37,
   228/228 on its own) gave 277/277 - `test_comparison_review.html` needed a fix for a cluster-id
@@ -48,8 +51,10 @@ Counts below are snapshots: re-check against the files and a `grep` before relyi
 | `test_inventory_adjustment.py` | `TestInventoryAdjustment` | quant availability mechanics (first section - owner's call: `stock.quant` in general belongs here, not in `test_move.py`), quant counts, apply, conflicts |
 | `test_lot_serial.py` | `TestLotSerial` | lot/serial assignment mechanics |
 | `test_packing.py` | `TestPacking` | packages |
-| `test_reporting.py` | `TestReporting` (empty), `TestDeliverySlipReport` | reports, delivery slip |
+| `test_reporting.py` | `TestReporting`, `TestDeliverySlipReport` | reports, delivery slip |
 | `test_batch_wave.py` | `TestBatchWave`, `TestBatchWaveAuto` | manual batches and waves, auto batch and auto wave |
+| `test_web.py` | `TestStockTours` | the one remaining browser tour |
+| `static/tests/{widgets,views,reports}/` | — | Hoot tests of the client, on mock models (decision `tours-vs-hoot`) |
 | `archive/` | — | pre-refactor files, never imported, never run; deleted once triaged |
 
 Placement rules: decisions `move-vs-transfer-flow-dividing-line`, `multi-step-classes`,

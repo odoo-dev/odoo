@@ -1,6 +1,7 @@
-import { defineMailModels } from "@mail/../tests/mail_test_helpers";
-import { expect, test } from "@odoo/hoot";
-import { defineModels, fields, models, mountView } from "@web/../tests/web_test_helpers";
+import { beforeEach, expect, test } from "@odoo/hoot";
+import { mountView } from "@web/../tests/web_test_helpers";
+import { StockPickingType } from "../mock_server/mock_models/stock_picking_type";
+import { defineStockModels } from "../helpers";
 
 import "@stock/components/stock_overview/stock_overview";
 
@@ -17,19 +18,19 @@ const realGraph = JSON.stringify([
     },
 ]);
 
-class PickingType extends models.Model {
-    _name = "stock.picking.type";
+/**
+ * The operation types dashboard (`stock_dashboard_kanban` js_class) and its
+ * graphs (`picking_type_dashboard_graph`).
+ */
 
-    name = fields.Char();
-    kanban_dashboard_graph = fields.Text();
+defineStockModels();
 
-    _records = [
-        { id: 1, name: "Receipts", kanban_dashboard_graph: sampleGraph },
-        { id: 2, name: "Delivery Orders", kanban_dashboard_graph: sampleGraph },
+beforeEach(() => {
+    StockPickingType._records = [
+        { id: 1, name: "Receipts", code: "incoming", kanban_dashboard_graph: sampleGraph },
+        { id: 2, name: "Delivery Orders", code: "outgoing", kanban_dashboard_graph: sampleGraph },
     ];
-}
-defineModels([PickingType]);
-defineMailModels();
+});
 
 const cardTemplate = (fieldXml) => /* xml */ `
     <kanban js_class="stock_dashboard_kanban">
@@ -65,7 +66,7 @@ test("still renders when all kanban_dashboard_graph data is sample", async () =>
 });
 
 test("still renders when kanban_dashboard_graph data is a mix of sample and real records", async () => {
-    PickingType._records[1].kanban_dashboard_graph = realGraph;
+    StockPickingType._records[1].kanban_dashboard_graph = realGraph;
 
     await mountView({
         type: "kanban",

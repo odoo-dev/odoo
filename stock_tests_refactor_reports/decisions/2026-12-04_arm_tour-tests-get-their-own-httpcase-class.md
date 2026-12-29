@@ -2,8 +2,8 @@
 id: tour-tests-get-their-own-httpcase-class
 date: 2026-12-04
 by: arm
-status: active
-superseded-by:
+status: superseded
+superseded-by: tours-vs-hoot
 source: this session, task triage-immediate-and-picking-tours
 ---
 

@@ -14,4 +14,5 @@ from . import (
     test_scrap,
     test_transfer_flow,
     test_warehouse_routing,
+    test_web,
 )

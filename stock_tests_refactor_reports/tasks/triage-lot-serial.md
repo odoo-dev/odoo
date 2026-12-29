@@ -5,7 +5,7 @@ kind: triage
 status: open
 owner:
 since:
-updated: 2026-12-02
+updated: 2026-12-29
 bucket: 6 Serial/Lot
 size: 10 + 13 tests / 996 lines
 touches: tests/test_lot_serial.py
@@ -21,6 +21,10 @@ Triage every test of `archive/test_stock_lot.py` and `archive/test_generate_seri
   `test_returning_and_re_receiving_the_same_serial_does_not_raise` (from `archive/test_quant.py`,
   moved here since it's fundamentally about serial mechanics around returns). Not part of this
   file's own two archived files - don't re-triage it, it's already decided.
+
+- Keep the `action_generate_lot_line_vals` tests in mind first: the `test_generate_serial_1/2` tours are now
+  Hoot tests that mock this method, so naming and splitting lots has no active test in `stock` until this
+  task is done (`test_js.md`, point 1).
 
 ## Where I stopped
 (not started)

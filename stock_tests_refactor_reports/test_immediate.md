@@ -1,5 +1,10 @@
 # `archive/test_immediate.py` + `archive/test_picking_tours.py` — triage log
 
+> **Update 2026-12-14:** the 4 tours ported below have moved again (decision `tours-vs-hoot`). Three are now
+> Hoot tests and their Python wrappers are deleted; the fourth is still a tour, run from `test_web.py`. The
+> table of `test_picking_tours.py` below shows where they are now. The "Placement" and "Verification"
+> sections describe the 2026-12-04 state. Log: `test_js.md`.
+
 Test-by-test record of what was decided for these two archived files (63 + 143
 lines, 2 + 4 test methods). Triaged solo (owner asked to "start the full
 cluster" without per-cluster check-ins - same spirit as decision
@@ -25,10 +30,10 @@ porting as real tour-wrapper tests, not dropping.
 
 | Original name | Status | New name | Why |
 |---|---|---|---|
-| `test_generate_serial_1` | **kept (renamed)** | `test_generating_serial_numbers_in_the_detailed_operations_modal` (`test_lot_serial.py`, new `TestLotSerialTour`) | Lot/serial generation is `test_lot_serial.py`'s whole scope - placed there by model, not by the task's original file guess (SKILL.md point 23). |
-| `test_generate_serial_2` | **kept (renamed)** | `test_generating_lot_numbers_in_the_detailed_operations_modal` (`test_lot_serial.py`, same new class) | Same reasoning. |
-| `test_inventory_adjustment_apply_all` | **kept (renamed)** | `test_apply_all_works_right_after_typing_the_last_entrys_quantity` (`test_inventory_adjustment.py`, new `TestInventoryAdjustmentTour`) | The inventory-count view's "Apply All" button is squarely `test_inventory_adjustment.py`'s territory, not transfer flow. |
-| `test_add_new_line_in_detailled_op` | **kept (renamed)** | `test_new_detailed_operation_line_respects_unsaved_quantity_changes` (`test_transfer_flow.py`, new `TestTransferFlowTour`) | A delivery's detailed-operations popup is genuinely `stock.picking`/transfer-flow territory - this one stayed where the task file originally pointed. |
+| `test_generate_serial_1` | **kept (Hoot)** | `generating serial numbers` (`static/tests/widgets/generate_serial.test.js`) | Client side only: what the widget sends and the lines it saves. First ported on 2026-12-04 as `test_generating_serial_numbers_in_the_detailed_operations_modal` (`TestLotSerialTour`), now deleted. |
+| `test_generate_serial_2` | **kept (Hoot)** | `generating lot numbers, replacing then keeping lines` (same file) | Same. First ported as `test_generating_lot_numbers_in_the_detailed_operations_modal`, now deleted. |
+| `test_inventory_adjustment_apply_all` | **kept (Hoot)** | `applying all new entries at once, right after editing the last one` (`static/tests/views/stock_quant_list.test.js`) | The race is entirely client side. First ported as `test_apply_all_works_right_after_typing_the_last_entrys_quantity` (`TestInventoryAdjustmentTour`), now deleted. |
+| `test_add_new_line_in_detailled_op` | **kept (tour, renamed)** | `test_new_detailed_operation_line_respects_unsaved_quantity_changes` (`test_web.py`, `TestStockTours`) | Too many records and server calls to mock, and the database state matters. Moved from `test_transfer_flow.py` (`TestTransferFlowTour`) on 2026-12-14. |
 
 ## Placement (owner's own request: "start the full cluster")
 

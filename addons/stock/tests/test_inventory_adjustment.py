@@ -6,7 +6,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import Form, HttpCase, tagged
+from odoo.tests import Form
 
 from odoo.addons.stock.tests.common import TestStockCommon
 
@@ -1163,26 +1163,3 @@ class TestInventoryAdjustment(TestStockCommon):
         self.assertEqual(first_delivery.move_line_ids.quantity, 5)
         self.assertEqual(second_delivery.move_line_ids.location_id, child_loc)
         self.assertEqual(second_delivery.move_line_ids.quantity, 3)
-
-
-@tagged('-at_install', 'post_install')
-class TestInventoryAdjustmentTour(HttpCase):
-    """ Browser tours for the inventory-count view - needs a real page, not
-    just the ORM. """
-
-    def test_apply_all_works_right_after_typing_the_last_entrys_quantity(self):
-        """ The "Apply All" button on the inventory-count view works for
-        every new entry, even when it's pressed immediately after typing
-        the last entry's quantity, without clicking anywhere else first
-        (a focus-out that never had the chance to fire shouldn't lose that
-        last entry's count). """
-        self.env['product.product'].create([
-            {'name': 'Product 1', 'is_storable': True},
-            {'name': 'Product 2', 'is_storable': True},
-        ])
-        menu = self.env.ref('stock.menu_action_inventory_tree')
-        url = f'/odoo/stock.quant?menu_id={menu.id}'
-
-        # A bigger window so the "Apply All" button is visible without scrolling.
-        self.browser_size = '1920,1080'
-        self.start_tour(url, 'test_inventory_adjustment_apply_all', login='admin', timeout=60)

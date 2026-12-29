@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import Command
+from odoo.tests import Form
 
 from odoo.addons.stock.tests.common import TestStockCommon
 
@@ -9,6 +10,58 @@ class TestReporting(TestStockCommon):
     """ Stock reporting and dashboards: forecast/stock-quantity reports and the
     inventory overview.
     """
+
+    _test_user_groups = ('stock.group_stock_user',)
+
+    # ---- Route diagram ----
+
+    def test_route_diagram_report_shows_warehouse_locations(self):
+        """ The product's "View Diagram" wizard prints the route diagram
+        report for the company's warehouse (the only one, so the wizard
+        doesn't even show the field): the rendered report lists that
+        warehouse's locations. """
+        wizard = Form(self.env['stock.rules.report'].with_context(
+            default_product_id=self.product.id,
+        )).save()
+        self.assertEqual(wizard.warehouse_ids, self.warehouse)
+
+        action = wizard.print_report()
+        self.assertEqual(action['report_name'], 'stock.report_stock_rule')
+        self.assertEqual(action['data']['warehouse_ids'], self.warehouse.ids)
+
+        html, _report_type = self.env['ir.actions.report']._render_qweb_html(
+            'stock.action_report_stock_rule', None, data=action['data'],
+        )
+        html = html.decode()
+        self.assertIn('o_report_stock_rule', html)
+        self.assertIn(self.stock_location.display_name, html)
+        self.assertIn(self.customer_location.display_name, html)
+
+    # ---- Warehouse search filter ----
+
+    def test_warehouse_search_filter_mixing_names_and_ids(self):
+        """ The product search view's "Warehouse" filter puts whatever was
+        searched in the `search_warehouse` context key: names and ids
+        mixed. Quantities count only the matched warehouses, and the
+        forecast report still opens with that context. """
+        warehouse_a = self._create_warehouse('Warehouse A', 'WH-A')
+        warehouse_b = self._create_warehouse('Warehouse B', 'WH-B')
+        self.env['stock.quant']._update_available_quantity(self.product, warehouse_a.lot_stock_id, 3)
+        self.env['stock.quant']._update_available_quantity(self.product, warehouse_b.lot_stock_id, 5)
+        self.env['stock.quant']._update_available_quantity(self.product, self.stock_location, 7)
+        # "foo" matches no warehouse name.
+        search_context = {'search_warehouse': ['foo', warehouse_a.id, warehouse_b.id]}
+
+        product = self.product.with_context(search_context)
+        self.assertEqual(product.qty_available, 8)
+
+        template = product.product_tmpl_id
+        action = template.action_product_tmpl_forecast_report()
+        self.assertEqual(action['tag'], 'stock_forecasted')
+        report_values = self.env['stock.forecasted_product_template'].with_context(
+            search_context,
+        ).get_report_values(docids=template.ids)
+        self.assertEqual(report_values['docs']['product_templates_ids'], template.ids)
 
 
 class TestDeliverySlipReport(TestStockCommon):

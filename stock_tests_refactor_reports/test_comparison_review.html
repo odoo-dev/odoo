@@ -139,8 +139,7 @@ pre {
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .back-top { position: fixed; bottom: 18px; right: 18px; background: var(--accent); color: #fff; border: none;
   border-radius: 20px; padding: 8px 14px; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
-</style>
-</head>
+</style><!-- js:begin --><style>@media (min-width:761px){details.test-row > summary{grid-template-columns:12px 1fr auto 1fr 1.6fr}}.kind-tag{display:inline-block;font-family:system-ui,sans-serif;font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:0 6px;margin-left:4px}.review-note ul{margin:4px 0 0;padding-left:18px}#js-tests{scroll-margin-top:130px}</style><!-- js:end --></head>
 <body>
 
 <header class="page-head">
@@ -155,7 +154,7 @@ pre {
 <main>
 <div class="toc">
   <h2>Jump to a cluster</h2>
-  <div class="toc-cols">
+  <div class="toc-cols"><!-- js:begin --><div><strong style="font-size:12.5px">JS tests (Hoot and tours)</strong><ul><li><a href="#js-tests">Points to check</a></li><li><a href="#m12-c0">counted_quantity_widget (3)</a></li><li><a href="#m12-c1">generate_serial (2)</a></li><li><a href="#m12-c2">popover_widget (1)</a></li><li><a href="#m12-c3">stock_picking_type_kanban (3)</a></li><li><a href="#m12-c4">stock_quant_list (4)</a></li><li><a href="#m12-c5">stock_forecasted (4)</a></li><li><a href="#m12-c6">stock_traceability_report (1)</a></li><li><a href="#m12-c7">Tours removed without a Hoot test (2)</a></li><li><a href="#m12-c8">common.js, helpers.js</a></li><li><a href="#m10-c1">Picking tours (4)</a></li><li><a href="#m11-c0">Report tours (3)</a></li></ul></div><div><strong style="font-size:12.5px">test_report_tours.py</strong><ul><li><a href="#m11-c0">TestStockReportTour (3 tests)</a></li></ul></div><!-- js:end -->
     <div><strong style="font-size:12.5px">test_move.py</strong><ul><li><a href="#m1-c0">Cluster: basic in/out lifecycle</a></li><li><a href="#m1-c1">Cluster: availability / reservation</a></li><li><a href="#m1-c2">Cluster: unreserve</a></li><li><a href="#m1-c3">Cluster: use reserved/unreserved move line</a></li><li><a href="#m1-c4">Cluster: edit a reserved move line</a></li><li><a href="#m1-c5">Cluster: reservation across chained moves (link_assign)</a></li><li><a href="#m1-c6">Cluster: mixed lot/serial tracking reservation</a></li><li><a href="#m1-c7">Cluster: putaway</a></li><li><a href="#m1-c8">Cluster: edit a done move line</a></li><li><a href="#m1-c9">Cluster: immediate validate</a></li><li><a href="#m1-c10">Cluster: scrap</a></li><li><a href="#m1-c11">Cluster: initial demand / quantity editing</a></li><li><a href="#m1-c12">Cluster: in-date / removal strategy</a></li><li><a href="#m1-c13">Cluster: editing a done picking / put in pack</a></li><li><a href="#m1-c14">Cluster: move-line aggregation / delivery slip</a></li><li><a href="#m1-c15">Cluster: UoM conversion</a></li><li><a href="#m1-c16">Cluster: forecast availability</a></li><li><a href="#m1-c17">Cluster: user-set destination location surviving system overrides</a></li><li><a href="#m1-c18">Cluster: show_* computed fields</a></li><li><a href="#m1-c19">Cluster: lot/serial editing on stock.move.lot_ids</a></li><li><a href="#m1-c20">Cluster: picking-level misc</a></li><li><a href="#m1-c21">Cluster: likely duplicates vs. existing coverage</a></li><li><a href="#m1-c22">Cluster: free_reservation tie-break (re-derived)</a></li><li><a href="#m1-c23">Cluster: multicompany orderpoint</a></li></ul></div>
     <div><strong style="font-size:12.5px">test_move2.py</strong><ul><li><a href="#m2-c0">Cluster: TestPickShip (22 tests)</a></li><li><a href="#m2-c1">Cluster: TestSinglePicking (46 tests)</a></li><li><a href="#m2-c2">Cluster: TestStockUOM (2 tests)</a></li><li><a href="#m2-c3">Cluster: TestRoutes (8 tests)</a></li><li><a href="#m2-c4">Cluster: TestAutoAssign (6 tests)</a></li><li><a href="#m2-c5">Cluster: TestPickShipBackorder (3 tests)</a></li></ul></div>
     <div><strong style="font-size:12.5px">test_stock_return_picking.py</strong><ul><li><a href="#m3-c0">Cluster: TestReturnPicking (8 tests)</a></li></ul></div><div><strong style="font-size:12.5px">test_inventory.py</strong><ul><li><a href="#m4-c0">Cluster: TestInventory (14 tests)</a></li></ul></div><div><strong style="font-size:12.5px">test_quant_inventory_mode.py</strong><ul><li><a href="#m5-c0">Cluster: TestEditableQuant (15 tests)</a></li></ul></div>
@@ -21959,7 +21958,7 @@ pre {
         self.assertEqual(move.quantity, 1)
         self.assertEqual(move.state, &#x27;assigned&#x27;)
         self.assertFalse(move.picked)</pre></div></div></div></div></details></div></div></details>
-  <details class="cluster" id="m10-c1" open><summary><span class="cluster-title">Cluster: <code>TestStockPickingTour</code> (4 tests)</span><span class="badge badge-kept">4 kept</span><span class="badge badge-merged">0 merged</span><span class="badge badge-dropped">0 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_generate_serial_1"><summary><span class="row-old">test_generate_serial_1</span><span class="badge badge-kept">kept</span><span class="row-new">test_generating_serial_numbers_in_the_detailed_operations_modal</span><span class="row-why">Still backed by a live JS tour - ported, not dropped.</span></summary><div class="row-body"><div class="why-full">Genuine browser tour (self.start_tour), checked static/tests/tours/stock_picking_tour.js first: the tour is still registered, so this is worth porting as a real tour-wrapper test. Placed by model (lot/serial generation) rather than the task&#x27;s original file guess, in a new dedicated TestLotSerialTour(HttpCase) class - the first tour test ported in this refactor, see decision tour-tests-get-their-own-httpcase-class.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_generate_serial_1</code><span class="code-loc">archive/test_picking_tours.py &#183; TestStockPickingTour</span></div><pre>def test_generate_serial_1(self):
+  <details class="cluster" id="m10-c1" open><summary><span class="cluster-title">Cluster: <code>TestStockPickingTour</code> (4 tests)</span><span class="badge badge-kept">4 kept</span><span class="badge badge-merged">0 merged</span><span class="badge badge-dropped">0 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_generate_serial_1"><summary><span class="row-old">test_generate_serial_1 <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">generating serial numbers <span class="kind-tag">Hoot</span></span><span class="row-why">Now a Hoot test: what the widget sends, and the lines it saves. No receipt validation any more.</span></summary><div class="row-body"><div class="why-full">The tour created the receipt, generated 5 serials, validated, and Python then checked the 5 <code>stock.lot</code> records. The Hoot test opens the real <code>stock.view_stock_move_operations</code> dialog on mock models and checks the default count, the arguments sent to <code>action_generate_lot_line_vals</code>, and the move lines saved. How the server names the serials is mocked: only <code>archive/test_generate_serial_numbers.py</code> tests it in <code>stock</code>, and that file is not triaged yet (task <code>triage-lot-serial</code>). The Python wrapper <code>TestLotSerialTour</code>, ported on 2026-12-04, is deleted.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_generate_serial_1</code><span class="code-loc">archive/test_picking_tours.py · TestStockPickingTour</span></div><pre>def test_generate_serial_1(self):
         &quot;&quot;&quot;generate some serial numbers in the detailed operation modal&quot;&quot;&quot;
         product_serial = self.env[&#x27;product.product&#x27;].create({
             &#x27;name&#x27;: &#x27;Product Serial&#x27;,
@@ -21978,24 +21977,139 @@ pre {
             (&#x27;name&#x27;, &#x27;ilike&#x27;, &#x27;serial_n_%&#x27;),
             (&#x27;product_id&#x27;, &#x27;=&#x27;, product_serial.id),
         ])
-        self.assertEqual(len(serial), 5)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_generating_serial_numbers_in_the_detailed_operations_modal</code><span class="code-loc">addons/stock/tests/test_lot_serial.py &#183; TestLotSerialTour</span></div><pre>def test_generating_serial_numbers_in_the_detailed_operations_modal(self):
-        &quot;&quot;&quot; Generating a range of serial numbers for a receipt through the
-        detailed operations modal creates one move line per serial, and one
-        `stock.lot` per serial name. &quot;&quot;&quot;
-        product_serial = self.env[&#x27;product.product&#x27;].create({
-            &#x27;name&#x27;: &#x27;Product Serial&#x27;, &#x27;is_storable&#x27;: True, &#x27;tracking&#x27;: &#x27;serial&#x27;,
-        })
-        url = f&#x27;/odoo/action-stock.action_picking_tree_incoming/{self.receipt.id}&#x27;
-        self.start_tour(url, &#x27;test_generate_serial_1&#x27;, login=&#x27;admin&#x27;, timeout=60)
+        self.assertEqual(len(serial), 5)</pre></div><div class="code-block"><div class="code-head"><code>test_generate_serial_1 (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_tour.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&#x27;test_generate_serial_1&#x27;, {  steps: () =&gt; [
+    {
+        trigger: &#x27;.o_field_x2many_list_row_add &gt; button&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_field_widget[name=product_id] input&quot;,
+        run: &quot;edit Product Serial&quot;,
+    },
+    {
+        trigger: &quot;.ui-menu-item &gt; a:contains(&#x27;Product Serial&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.btn-primary[name=action_confirm]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;button:contains(&#x27;Details&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;h4:contains(&#x27;Detailed Operations&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.o_widget_generate_serials &gt; button&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal h4:contains(&#x27;Generate Serial numbers&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial] input&quot;,
+        run: &quot;edit serial_n_1&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial_count] input&quot;,
+        run: &quot;edit 5 &amp;&amp; click body&quot;,
+    },
+    {
+        trigger: &quot;.modal .btn-primary:contains(&#x27;Validate&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;span[data-tooltip=Quantity]:contains(&#x27;5&#x27;)&quot;,
+        run: () =&gt; {
+            const nbLines = document.querySelectorAll(&quot;.o_field_cell[name=lot_name]&quot;).length;
+            if (nbLines !== 5){
+                console.error(&quot;wrong number of move lines generated. &quot; + nbLines + &quot; instead of 5&quot;);
+            }
+        },
+    },
+    {
+        trigger: &quot;.modal button:contains(save)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;body:not(:has(.modal))&quot;,
+    },
+    {
+        trigger: &quot;.o_optional_columns_dropdown_toggle&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;input[name=&quot;picked&quot;]&#x27;,
+        content: &#x27;Check the picked field to display the column on the list view.&#x27;,
+        run: function (actions) {
+            if (!this.anchor.checked) {
+                actions.click();
+            }
+        },
+    },
+    {
+        trigger: &quot;.o_data_cell[name=picked]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_field_widget[name=picked] input&quot;,
+        run: function (actions) {
+            if (!this.anchor.checked) {
+                actions.click();
+            }
+        }
+    },
+    {
+        trigger: &quot;.btn-primary[name=button_validate]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_control_panel_actions button:contains(&#x27;Traceability&#x27;)&quot;,
+    },
+]});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>generating serial numbers</code><span class="code-loc">addons/stock/static/tests/widgets/generate_serial.test.js</span></div><pre>test(&quot;generating serial numbers&quot;, async () =&gt; {
+    const move = createMove(productSerial, supplierLocation, stockLocation, {
+        product_uom_qty: 5,
+        product_qty: 5,
+        quantity: 5,
+        state: &quot;assigned&quot;,
+        display_assign_serial: true,
+        show_lots_text: true,
+    });
+    await defineRealView(StockMove, &quot;stock.view_stock_move_operations&quot;, { groups: LOT_GROUPS });
+    await defineRealView(StockMoveLine, &quot;stock.view_stock_move_line_operation_tree&quot;, {
+        groups: LOT_GROUPS,
+    });
+    mockGenerateLotLineVals(productSerial, [
+        [&quot;sn_1&quot;, 1],
+        [&quot;sn_2&quot;, 1],
+        [&quot;sn_3&quot;, 1],
+    ]);
+    await mountViewInDialog({ type: &quot;form&quot;, resModel: &quot;stock.move&quot;, resId: move.id });
 
-        self.assertEqual(self.receipt.state, &#x27;done&#x27;)
-        self.assertEqual(self.receipt.move_ids.product_uom_qty, 0)
-        self.assertEqual(self.receipt.move_ids.quantity, 5)
-        self.assertEqual(len(self.receipt.move_ids.move_line_ids), 5)
-        serials = self.env[&#x27;stock.lot&#x27;].search([
-            (&#x27;name&#x27;, &#x27;ilike&#x27;, &#x27;serial_n_%&#x27;), (&#x27;product_id&#x27;, &#x27;=&#x27;, product_serial.id),
-        ])
-        self.assertEqual(len(serials), 5)</pre></div></div></div></div></details><details class="test-row" id="row-test_generate_serial_2"><summary><span class="row-old">test_generate_serial_2</span><span class="badge badge-kept">kept</span><span class="row-new">test_generating_lot_numbers_in_the_detailed_operations_modal</span><span class="row-why">Same reasoning as the serial-number tour above.</span></summary><div class="row-body"><div class="why-full">Companion tour to test_generate_serial_1 (lot numbers instead of serials) - same TestLotSerialTour class, same still-live tour.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_generate_serial_2</code><span class="code-loc">archive/test_picking_tours.py &#183; TestStockPickingTour</span></div><pre>def test_generate_serial_2(self):
+    await contains(&quot;.o_widget_generate_serials button&quot;).click();
+    await waitFor(&quot;.modal:contains(Generate Serial numbers)&quot;);
+    // Defaults to the move&#x27;s demand.
+    expect(&quot;.modal div[name=next_serial_count] input&quot;).toHaveValue(5);
+    await contains(&quot;.modal div[name=next_serial] input&quot;).edit(&quot;sn_1&quot;);
+    await contains(&quot;.modal div[name=next_serial_count] input&quot;).edit(&quot;3&quot;);
+    await contains(&quot;.modal .btn-primary:contains(Validate)&quot;).click();
+
+    await waitForNone(&quot;.modal:contains(Generate Serial numbers)&quot;);
+    // Serials: a count of serials, over the move&#x27;s whole quantity.
+    expect.verifySteps([&quot;generate generate sn_1 3 5&quot;]);
+    expect(&quot;.o_field_cell[name=lot_name]&quot;).toHaveCount(3);
+    await contains(&quot;.o_form_button_save&quot;).click();
+
+    expect(getMoveLines()).toEqual([
+        [&quot;sn_1&quot;, 1],
+        [&quot;sn_2&quot;, 1],
+        [&quot;sn_3&quot;, 1],
+    ]);
+});</pre></div></div></div></div></details><details class="test-row" id="row-test_generate_serial_2"><summary><span class="row-old">test_generate_serial_2 <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">generating lot numbers, replacing then keeping lines <span class="kind-tag">Hoot</span></span><span class="row-why">Now a Hoot test: replacing lines, then "keep lines", and a decimal quantity per lot sent unrounded.</span></summary><div class="row-body"><div class="why-full">The tour generated two batches of lots (7 + 4), validated, and Python checked the lots and their last quantity. The Hoot test covers the client side of both batches: the first replaces the existing line, the second is added with "keep lines", and a quantity per lot of 30.5 is sent as is. Splitting 50 units into lots (the remainder on the last lot) is server logic and is mocked here: same open point as the serial test above.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_generate_serial_2</code><span class="code-loc">archive/test_picking_tours.py · TestStockPickingTour</span></div><pre>def test_generate_serial_2(self):
         &quot;&quot;&quot; Generate lot numbers in the detailed operation modal &quot;&quot;&quot;
         product_lot_1 = self.env[&#x27;product.product&#x27;].create({
             &#x27;name&#x27;: &#x27;Product Lot 1&#x27;,
@@ -22020,30 +22134,230 @@ pre {
         self.assertEqual(len(lots_batch_1), 7)
         self.assertEqual(lots_batch_1[-1].product_qty, 5)
         self.assertEqual(len(lots_batch_2), 4)
-        self.assertEqual(lots_batch_2[-1].product_qty, 11)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_generating_lot_numbers_in_the_detailed_operations_modal</code><span class="code-loc">addons/stock/tests/test_lot_serial.py &#183; TestLotSerialTour</span></div><pre>def test_generating_lot_numbers_in_the_detailed_operations_modal(self):
-        &quot;&quot;&quot; Generating two separate batches of lot numbers for a receipt
-        through the detailed operations modal creates one `stock.lot` per
-        lot name, each carrying its own quantity. &quot;&quot;&quot;
-        product_lot = self.env[&#x27;product.product&#x27;].create({
-            &#x27;name&#x27;: &#x27;Product Lot 1&#x27;, &#x27;is_storable&#x27;: True, &#x27;tracking&#x27;: &#x27;lot&#x27;,
-        })
-        url = f&#x27;/odoo/action-stock.action_picking_tree_incoming/{self.receipt.id}&#x27;
-        self.start_tour(url, &#x27;test_generate_serial_2&#x27;, login=&#x27;admin&#x27;, timeout=60)
+        self.assertEqual(lots_batch_2[-1].product_qty, 11)</pre></div><div class="code-block"><div class="code-head"><code>test_generate_serial_2 (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_tour.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&#x27;test_generate_serial_2&#x27;, {  steps: () =&gt; [
+    {
+        trigger: &#x27;.o_field_x2many_list_row_add &gt; button&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_field_widget[name=product_id] input&quot;,
+        run: &quot;edit Lot&quot;,
+    },
+    {
+        trigger: &quot;.ui-menu-item &gt; a:contains(&#x27;Product Lot 1&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_field_widget[name=product_uom_qty] input&quot;,
+        run: &quot;edit 100&quot;,
+    },
+    {
+        trigger: &quot;.btn-primary[name=action_confirm]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;button:contains(&#x27;Details&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal h4:contains(&#x27;Detailed Operations&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    // We generate lots for a first batch of 50 products
+    {
+        trigger: &quot;.modal .o_widget_generate_serials &gt; button&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal h4:contains(&#x27;Generate Lot numbers&#x27;)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial] input&quot;,
+        run: &quot;edit lot_n_1_1&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial_count] input&quot;,
+        run() {
+            //input type number not supported by tour helpers.
+            this.anchor.value = &quot;7.5&quot;;
+        }
+    },
+    {
+        trigger: &quot;.modal div[name=total_received] input&quot;,
+        run: &quot;edit 50&quot;,
+    },
+    {
+        trigger: &quot;.modal .modal-footer button.btn-primary:contains(Validate)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal span[data-tooltip=Quantity]:contains(50)&quot;,
+        run: () =&gt; {
+            const nbLines = document.querySelectorAll(&quot;.o_field_cell[name=lot_name]&quot;).length;
+            if (nbLines !== 7){
+                console.error(&quot;wrong number of move lines generated. &quot; + nbLines + &quot; instead of 7&quot;);
+            }
+        },
+    },
+    // We generate lots for the last 50 products
+    {
+        trigger: &quot;.modal .o_widget_generate_serials &gt; button&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal h4:contains(&#x27;Generate Lot numbers&#x27;)&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial] input&quot;,
+        run: &quot;edit lot_n_2_1&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=next_serial_count] input&quot;,
+        run: &quot;edit 13&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=total_received] input&quot;,
+        run: &quot;edit 50&quot;,
+    },
+    {
+        trigger: &quot;.modal div[name=keep_lines] input&quot;,
+        run: &quot;check&quot;,
+    },
+    {
+        trigger: &quot;.modal .modal-footer button.btn-primary:contains(Validate)&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.modal span[data-tooltip=Quantity]:contains(100)&quot;,
+        run: () =&gt; {
+            const nbLines = document.querySelectorAll(&quot;.o_field_cell[name=lot_name]&quot;).length;
+            if (nbLines !== 11){
+                console.error(&quot;wrong number of move lines generated. &quot; + nbLines + &quot; instead of 11&quot;);
+            }
+        },
+    },
+    {
+        trigger: &quot;.modal .o_form_button_save&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;body:not(:has(.modal))&quot;,
+    },
+    {
+        trigger: &quot;.o_optional_columns_dropdown_toggle&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;input[name=&#x27;picked&#x27;]&quot;,
+        content: &quot;Check the picked field to display the column on the list view.&quot;,
+        run: function (actions) {
+            if (!this.anchor.checked) {
+                actions.click();
+            }
+        },
+    },
+    {
+        trigger: &quot;.o_data_cell[name=picked]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_field_widget[name=picked] input&quot;,
+        run: function (actions) {
+            if (!this.anchor.checked) {
+                actions.click();
+            }
+        }
+    },
+    {
+        trigger: &quot;.btn-primary[name=button_validate]&quot;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;.o_control_panel_actions button:contains(&#x27;Traceability&#x27;)&quot;,
+    },
+]});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>generating lot numbers, replacing then keeping lines</code><span class="code-loc">addons/stock/static/tests/widgets/generate_serial.test.js</span></div><pre>test(&quot;generating lot numbers, replacing then keeping lines&quot;, async () =&gt; {
+    const move = createMove(productLot, supplierLocation, stockLocation, {
+        product_uom_qty: 100,
+        product_qty: 100,
+        quantity: 100,
+        move_line_ids: [1],
+        state: &quot;assigned&quot;,
+        display_assign_serial: true,
+        show_lots_text: true,
+    });
+    StockMoveLine._records = [
+        {
+            id: 1,
+            move_id: move.id,
+            product_id: productLot.id,
+            location_id: supplierLocation.id,
+            location_dest_id: stockLocation.id,
+            lot_name: &quot;old_lot&quot;,
+            quantity: 100,
+        },
+    ];
+    await defineRealView(StockMove, &quot;stock.view_stock_move_operations&quot;, { groups: LOT_GROUPS });
+    await defineRealView(StockMoveLine, &quot;stock.view_stock_move_line_operation_tree&quot;, {
+        groups: LOT_GROUPS,
+    });
+    mockGenerateLotLineVals(
+        productLot,
+        [
+            [&quot;lot_1_1&quot;, 30],
+            [&quot;lot_1_2&quot;, 20],
+        ],
+        [
+            [&quot;lot_2_1&quot;, 40],
+            [&quot;lot_2_2&quot;, 10],
+        ]
+    );
+    await mountViewInDialog({ type: &quot;form&quot;, resModel: &quot;stock.move&quot;, resId: move.id });
+    expect(&quot;.o_field_cell[name=lot_name]&quot;).toHaveCount(1);
 
-        self.assertEqual(self.receipt.state, &#x27;done&#x27;)
-        self.assertEqual(self.receipt.move_ids.product_uom_qty, 100)
-        self.assertEqual(self.receipt.move_ids.quantity, 100)
-        self.assertEqual(len(self.receipt.move_ids.move_line_ids), 11)
-        lots_batch_1 = self.env[&#x27;stock.lot&#x27;].search([
-            (&#x27;name&#x27;, &#x27;ilike&#x27;, &#x27;lot_n_1_%&#x27;), (&#x27;product_id&#x27;, &#x27;=&#x27;, product_lot.id),
-        ], order=&#x27;name asc&#x27;)
-        lots_batch_2 = self.env[&#x27;stock.lot&#x27;].search([
-            (&#x27;name&#x27;, &#x27;ilike&#x27;, &#x27;lot_n_2_%&#x27;), (&#x27;product_id&#x27;, &#x27;=&#x27;, product_lot.id),
-        ], order=&#x27;name asc&#x27;)
-        self.assertEqual(len(lots_batch_1), 7)
-        self.assertEqual(lots_batch_1[-1].product_qty, 5)
-        self.assertEqual(len(lots_batch_2), 4)
-        self.assertEqual(lots_batch_2[-1].product_qty, 11)</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_adjustment_apply_all"><summary><span class="row-old">test_inventory_adjustment_apply_all</span><span class="badge badge-kept">kept</span><span class="row-new">test_apply_all_works_right_after_typing_the_last_entrys_quantity</span><span class="row-why">The inventory-count view is squarely test_inventory_adjustment.py territory.</span></summary><div class="row-body"><div class="why-full">Placed by model/feature (the inventory-count view&#x27;s Apply All button), not the task&#x27;s original file guess, in a new dedicated TestInventoryAdjustmentTour(HttpCase) class.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_apply_all</code><span class="code-loc">archive/test_picking_tours.py &#183; TestStockPickingTour</span></div><pre>def test_inventory_adjustment_apply_all(self):
+    // First batch, &quot;keep lines&quot; unchecked: replaces the existing line. The
+    // quantity per lot is a decimal: set with a direct `.value` write + events
+    // rather than typed keys, as a native &lt;input type=&quot;number&quot;&gt; doesn&#x27;t accept
+    // a typed &quot;.&quot; the same way across browsers.
+    await contains(&quot;.o_widget_generate_serials button&quot;).click();
+    await waitFor(&quot;.modal:contains(Generate Lot numbers)&quot;);
+    // Defaults to the move&#x27;s quantity.
+    expect(&quot;.modal div[name=total_received] input&quot;).toHaveValue(100);
+    await contains(&quot;.modal div[name=next_serial] input&quot;).edit(&quot;lot_1_1&quot;);
+    const countInput = await waitFor(&quot;.modal div[name=next_serial_count] input&quot;);
+    countInput.value = &quot;30.5&quot;;
+    countInput.dispatchEvent(new Event(&quot;input&quot;));
+    countInput.dispatchEvent(new Event(&quot;change&quot;));
+    await contains(&quot;.modal div[name=total_received] input&quot;).edit(&quot;50&quot;);
+    await contains(&quot;.modal .modal-footer button.btn-primary:contains(Validate)&quot;).click();
+
+    await waitForNone(&quot;.modal:contains(Generate Lot numbers)&quot;);
+    // Lots: a quantity per lot (not rounded), over the total received.
+    expect.verifySteps([&quot;generate generate lot_1_1 30.5 50&quot;]);
+    expect(&quot;.o_field_cell[name=lot_name]&quot;).toHaveCount(2);
+    expect(&quot;.o_field_cell[name=lot_name]:contains(old_lot)&quot;).toHaveCount(0);
+
+    // Second batch, &quot;keep lines&quot; checked: added to the first batch&#x27;s lines.
+    await contains(&quot;.o_widget_generate_serials button&quot;).click();
+    await waitFor(&quot;.modal:contains(Generate Lot numbers)&quot;);
+    await contains(&quot;.modal div[name=next_serial] input&quot;).edit(&quot;lot_2_1&quot;);
+    await contains(&quot;.modal div[name=next_serial_count] input&quot;).edit(&quot;40&quot;);
+    await contains(&quot;.modal div[name=total_received] input&quot;).edit(&quot;50&quot;);
+    await contains(&quot;.modal div[name=keep_lines] input&quot;).click();
+    await contains(&quot;.modal .modal-footer button.btn-primary:contains(Validate)&quot;).click();
+
+    await waitForNone(&quot;.modal:contains(Generate Lot numbers)&quot;);
+    expect.verifySteps([&quot;generate generate lot_2_1 40 50&quot;]);
+    expect(&quot;.o_field_cell[name=lot_name]&quot;).toHaveCount(4);
+    await contains(&quot;.o_form_button_save&quot;).click();
+
+    expect(getMoveLines()).toEqual([
+        [&quot;lot_1_1&quot;, 30],
+        [&quot;lot_1_2&quot;, 20],
+        [&quot;lot_2_1&quot;, 40],
+        [&quot;lot_2_2&quot;, 10],
+    ]);
+});</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_adjustment_apply_all"><summary><span class="row-old">test_inventory_adjustment_apply_all <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">applying all new entries at once, right after editing the last one <span class="kind-tag">Hoot</span></span><span class="row-why">Now a Hoot test: the last count typed is saved before <code>action_apply_all</code> runs.</span></summary><div class="row-body"><div class="why-full">The race the tour was written for (clicking "Apply All" with the last quantity still being edited) is entirely client side. The Hoot test reads the mock records at the moment <code>action_apply_all</code> is called and expects both counts, 123 and 456. The Python wrapper <code>TestInventoryAdjustmentTour</code> is deleted.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_apply_all</code><span class="code-loc">archive/test_picking_tours.py · TestStockPickingTour</span></div><pre>def test_inventory_adjustment_apply_all(self):
         &quot;&quot;&quot;
         Checks if the &quot;Apply All&quot; button works for all new entries, even if
         it was pressed immediately after entering the last entry&#x27;s quantity
@@ -22059,22 +22373,122 @@ pre {
 
         # We need a bigger window, so the &quot;Apply All&quot; button is immediately visible
         self.browser_size = &#x27;1920,1080&#x27;
-        self.start_tour(url, &#x27;test_inventory_adjustment_apply_all&#x27;, login=&#x27;admin&#x27;, timeout=60)</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_apply_all_works_right_after_typing_the_last_entrys_quantity</code><span class="code-loc">addons/stock/tests/test_inventory_adjustment.py &#183; TestInventoryAdjustmentTour</span></div><pre>def test_apply_all_works_right_after_typing_the_last_entrys_quantity(self):
-        &quot;&quot;&quot; The &quot;Apply All&quot; button on the inventory-count view works for
-        every new entry, even when it&#x27;s pressed immediately after typing
-        the last entry&#x27;s quantity, without clicking anywhere else first
-        (a focus-out that never had the chance to fire shouldn&#x27;t lose that
-        last entry&#x27;s count). &quot;&quot;&quot;
-        self.env[&#x27;product.product&#x27;].create([
-            {&#x27;name&#x27;: &#x27;Product 1&#x27;, &#x27;is_storable&#x27;: True},
-            {&#x27;name&#x27;: &#x27;Product 2&#x27;, &#x27;is_storable&#x27;: True},
-        ])
-        menu = self.env.ref(&#x27;stock.menu_action_inventory_tree&#x27;)
-        url = f&#x27;/odoo/stock.quant?menu_id={menu.id}&#x27;
+        self.start_tour(url, &#x27;test_inventory_adjustment_apply_all&#x27;, login=&#x27;admin&#x27;, timeout=60)</pre></div><div class="code-block"><div class="code-head"><code>test_inventory_adjustment_apply_all (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_tour.js (tour removed)</span></div><pre>registry.category(&#x27;web_tour.tours&#x27;).add(&#x27;test_inventory_adjustment_apply_all&#x27;, {  steps: () =&gt; [
+    {
+        trigger: &#x27;.o_list_button_add&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;div[name=product_id] input&#x27;,
+        run: &quot;edit Product 1&quot;,
+    },
+    {
+        trigger: &#x27;.ui-menu-item &gt; a:contains(&quot;Product 1&quot;)&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;div[name=inventory_quantity] input&#x27;,
+        run: &quot;edit 123&quot;,
+    },
+    // Unfocus to show the &quot;New&quot; button again
+    {
+        trigger: &#x27;.o_searchview_input_container&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.o_list_button_add&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;div[name=product_id] input&#x27;,
+        run: &quot;edit Product 2&quot;,
+    },
+    {
+        trigger: &#x27;.ui-menu-item &gt; a:contains(&quot;Product 2&quot;)&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;div[name=inventory_quantity] input&#x27;,
+        run: &quot;edit 456&quot;,
+    },
+    {
+        trigger: &#x27;button[name=action_apply_all]&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.modal-content button[name=action_apply]&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &quot;body:not(:has(.modal))&quot;,
+    },
+    {
+        content: &quot;Check that all quants were applied.&quot;,
+        trigger: &quot;body:not(:has(button[name=action_apply_inventory]))&quot;,
+    },
+    ],
+});
 
-        # A bigger window so the &quot;Apply All&quot; button is visible without scrolling.
-        self.browser_size = &#x27;1920,1080&#x27;
-        self.start_tour(url, &#x27;test_inventory_adjustment_apply_all&#x27;, login=&#x27;admin&#x27;, timeout=60)</pre></div></div></div></div></details><details class="test-row" id="row-test_add_new_line_in_detailled_op"><summary><span class="row-old">test_add_new_line_in_detailled_op</span><span class="badge badge-kept">kept</span><span class="row-new">test_new_detailed_operation_line_respects_unsaved_quantity_changes</span><span class="row-why">A delivery&#x27;s detailed-operations popup - genuinely transfer-flow territory, the one test that stayed where the task originally pointed.</span></summary><div class="row-body"><div class="why-full">A delivery&#x27;s detailed-operations popup is genuinely stock.picking/transfer-flow territory - the only one of the 4 tour tests that landed where the task&#x27;s own touches: originally guessed. New dedicated TestTransferFlowTour(HttpCase) class.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_add_new_line_in_detailled_op</code><span class="code-loc">archive/test_picking_tours.py &#183; TestStockPickingTour</span></div><pre>def test_add_new_line_in_detailled_op(self):
+const checkTableStructure = (lines = [], total, options = {}) =&gt; {
+    let trigger = &quot;.modal-content .o_list_table&quot;;
+    lines.forEach((line, i) =&gt; {
+        trigger += `:has(.o_data_row:eq(${i}):has([name=quant_id]:contains(${line.quant_id})):has([name=quantity]:contains(${line.quantity})))`
+    });
+    trigger += `:has(.o_list_number:contains(${total}))`;
+    return [
+        {
+            content: &quot;Click on list number to blur before to check table structure&quot;,
+            trigger: `.modal-content .o_list_footer .o_list_number:contains(${total})`,
+            async run({ click }) {
+                // Need to wait that the onchange rpc is done. If we click too fast elsewhere,
+                // that triggers a &quot;search_read&quot; which restores the previous values in table ...
+                await new Promise((r) =&gt; setTimeout(r, 500));
+                await click();
+            },
+        },
+        {
+            content: &quot;Check table structure&quot;,
+            trigger,
+            ...options,
+        },
+    ];
+};</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>applying all new entries at once, right after editing the last one</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;applying all new entries at once, right after editing the last one&quot;, async () =&gt; {
+    createProduct(&quot;Product 1&quot;);
+    createProduct(&quot;Product 2&quot;);
+    onRpc(&quot;stock.quant&quot;, &quot;action_apply_all&quot;, () =&gt; {
+        const quants = MockServer.env[&quot;stock.quant&quot;].search_read([], [&quot;inventory_quantity&quot;]);
+        expect.step(`apply all: ${quants.map((quant) =&gt; quant.inventory_quantity)}`);
+        return true;
+    });
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;header&gt;
+                    &lt;button name=&quot;action_apply_all&quot; type=&quot;object&quot;
+                        string=&quot;Apply All&quot; display=&quot;always&quot;/&gt;
+                &lt;/header&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity_set&quot; column_invisible=&quot;1&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    await contains(&quot;.o_list_button_add&quot;).click();
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 1&quot;);
+    await setCountedQuantity(&quot;123&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+    await waitForNone(&quot;.o_list_button_save&quot;);
+
+    await contains(&quot;.o_list_button_add&quot;).click();
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 2&quot;);
+    await setCountedQuantity(&quot;456&quot;);
+    // Right after typing, without leaving the field.
+    await contains(&quot;button[name=action_apply_all]&quot;).click();
+
+    await expect.waitForSteps([&quot;apply all: 123,456&quot;]);
+});</pre></div></div></div></div></details><details class="test-row" id="row-test_add_new_line_in_detailled_op"><summary><span class="row-old">test_add_new_line_in_detailled_op <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">test_new_detailed_operation_line_respects_unsaved_quantity_changes <span class="kind-tag">tour</span></span><span class="row-why">Still a tour, the only one left in <code>stock</code>. Its Python test moved to <code>test_web.py</code>.</span></summary><div class="row-body"><div class="why-full">A flow mixing many records and server calls, where the final database state matters: a mock would have to re-implement the server (decision <code>tours-vs-hoot</code>). The tour steps are unchanged. The Python side moved from <code>TestTransferFlowTour</code> (<code>test_transfer_flow.py</code>) to <code>TestStockTours</code> (<code>test_web.py</code>).</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_add_new_line_in_detailled_op</code><span class="code-loc">archive/test_picking_tours.py · TestStockPickingTour</span></div><pre>def test_add_new_line_in_detailled_op(self):
         &quot;&quot;&quot;
         Check that the unsaved quantity/location changes of the detailed operations impact dynamically
         the creation of new move lines (considering the real avaible quantity rather than DB data&#x27;s).
@@ -22126,7 +22540,254 @@ pre {
             {&#x27;quantity&#x27;: 2.0, &#x27;lot_id&#x27;: lot_1.id, &#x27;picked&#x27;: True},
             {&#x27;quantity&#x27;: 3.0, &#x27;lot_id&#x27;: lot_1.id, &#x27;picked&#x27;: True},
             {&#x27;quantity&#x27;: 15.0, &#x27;lot_id&#x27;: lot_2.id, &#x27;picked&#x27;: True},
-        ])</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_new_detailed_operation_line_respects_unsaved_quantity_changes</code><span class="code-loc">addons/stock/tests/test_transfer_flow.py &#183; TestTransferFlowTour</span></div><pre>def test_new_detailed_operation_line_respects_unsaved_quantity_changes(self):
+        ])</pre></div><div class="code-block"><div class="code-head"><code>test_add_new_line_in_detailled_op (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_tour.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_add_new_line_in_detailled_op&quot;, {
+    steps: () =&gt; [
+        {
+            trigger: &quot;.o_list_view.o_field_x2many .o_data_row button[name=&#x27;action_show_details&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create a move line with a quantity of 0.00&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that the move contains three lines&quot;,
+            trigger:
+                &quot;.modal-content:has(.modal-header .modal-title:contains(Detailed Operations)) .o_data_row:nth-child(3)&quot;,
+        },
+        {
+            content: &quot;Check that the first line is associated with LOT001 for a quantity of 0.00&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT001)):has(.o_field_float[name=quantity] input:value(0.00))&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;LOT001 should not appear as it is not available&quot;,
+            trigger: &quot;.modal-header .modal-title:contains(Add line: Product Lot)&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT001 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)))&quot;,
+        },
+        {
+            content: &quot;Cancel the move line creation&quot;,
+            trigger: &quot;.modal-header:has(.modal-title:contains(Add line: Product Lot)) .btn-close&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Remove the newly created line&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT001)):has(.o_field_float[name=quantity] input:value(0.00)) .o_list_record_remove&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that the move contains two lines&quot;,
+            trigger:
+                &quot;.modal-content:has(.modal-header .modal-title:contains(Detailed Operations)):not(:has(.o_data_row:nth-child(3)))&quot;,
+        },
+        {
+            content: &quot;Check that the first line is associated with LOT001&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:nth-child(1):has(.o_field_pick_from:contains(WH/Stock - LOT001))&quot;,
+        },
+        {
+            content: &quot;Check that the second line is associated with LOT002&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:nth-child(2):has(.o_field_pick_from:contains(WH/Stock - LOT002))&quot;,
+        },
+        {
+            content: &quot;Modify the quant associated to the second line to fully use LOT003&quot;,
+            trigger: &quot;.modal-content .o_data_row:nth-child(2) .o_field_pick_from&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row:nth-child(2) .o_field_pick_from input&quot;,
+            run: &quot;edit LOT003&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(LOT003)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Modify the quantity of the first line from 10 to 8&quot;,
+            trigger: &quot;.modal-content .o_data_row:nth-child(1) .o_data_cell[name=quantity]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row:nth-child(1) .o_field_widget[name=quantity] input&quot;,
+            run: &quot;edit 8 &amp;&amp; press Tab&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT003&quot;, quantity: &quot;10.00&quot; },
+            ],
+            18
+        ),
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button:contains(add a line)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check the &#x27;Add line&#x27; modal is opened&quot;,
+            trigger: &quot;.modal-header .modal-title:contains(Add line: Product Lot)&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT003 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT003)))&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create a move line with a quantity of 2.00&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Verify the modal is closed&quot;,
+            trigger: &quot;body:not(:has(.modal-title:contains(Add line: Product Lot)))&quot;,
+        },
+        {
+            content: &quot;Check the new line is in table&quot;,
+            trigger:
+                &quot;.modal .o_list_table:has([name=quant_id] input:value(WH/Stock - LOT001)):has([name=quantity] input:value(2.00))&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT003&quot;, quantity: &quot;10.00&quot; },
+            ],
+            20
+        ),
+        {
+            content: &quot;Modify the quant associated to the third line to use LOT002&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(WH/Stock - LOT003)) .o_field_pick_from&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row .o_field_pick_from input:value(WH/Stock - LOT003)&quot;,
+            run: &quot;edit LOT002&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(LOT002)&quot;,
+            run: &quot;click&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;10.00&quot; },
+            ],
+            20
+        ),
+        {
+            content: &quot;Modify the quantity of the LOT002 line to 15&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT002)) .o_data_cell[name=quantity]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT002)) .o_data_cell[name=quantity] input&quot;,
+            run: &quot;edit 15 &amp;&amp; click body&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            25
+        ),
+        {
+            content: &quot;Remove the LOT001 line with a quantity of 8.00&quot;,
+            trigger:
+                &quot;.o_data_row:has(.o_data_cell[name=quantity]:contains(8.00)) .o_list_record_remove&quot;,
+            run: &quot;click&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            17
+        ),
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button:contains(add a line)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT002 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT002)))&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create move line to fullfill the demand of 3&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal .o_list_table:has([name=quant_id] input:value(WH/Stock - LOT001)):has([name=quantity] input:value(3.00))&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_list_number:contains(20.00)&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;3.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            20
+        ),
+        {
+            trigger: &quot;.modal-content .o_form_button_save&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_list_view.o_field_x2many .o_data_row button[name=&#x27;action_show_details&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT001 2.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT001)) .o_data_cell[name=quantity]:contains(2.00)&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT001 3.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT001)) .o_data_cell[name=quantity]:contains(3.00)&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT002 15.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT002)) .o_data_cell[name=quantity]:contains(15.00)&quot;,
+        },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_new_detailed_operation_line_respects_unsaved_quantity_changes</code><span class="code-loc">addons/stock/tests/test_web.py · TestStockTours</span></div><pre>def test_new_detailed_operation_line_respects_unsaved_quantity_changes(self):
         &quot;&quot;&quot; A new move line added through the detailed-operations popup
         only offers as much of a lot as isn&#x27;t already claimed by the
         popup&#x27;s own unsaved edits - the real remaining quantity, not just
@@ -22174,9 +22835,2275 @@ pre {
             {&#x27;quantity&#x27;: 2.0, &#x27;lot_id&#x27;: lot_1.id, &#x27;picked&#x27;: True},
             {&#x27;quantity&#x27;: 3.0, &#x27;lot_id&#x27;: lot_1.id, &#x27;picked&#x27;: True},
             {&#x27;quantity&#x27;: 15.0, &#x27;lot_id&#x27;: lot_2.id, &#x27;picked&#x27;: True},
-        ])</pre></div></div></div></div></details></div></div></details>
+        ])</pre></div><div class="code-block"><div class="code-head"><code>test_add_new_line_in_detailled_op (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_tour.js (unchanged)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_add_new_line_in_detailled_op&quot;, {
+    steps: () =&gt; [
+        {
+            trigger: &quot;.o_list_view.o_field_x2many .o_data_row button[name=&#x27;action_show_details&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create a move line with a quantity of 0.00&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that the move contains three lines&quot;,
+            trigger:
+                &quot;.modal-content:has(.modal-header .modal-title:contains(Detailed Operations)) .o_data_row:nth-child(3)&quot;,
+        },
+        {
+            content: &quot;Check that the first line is associated with LOT001 for a quantity of 0.00&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT001)):has(.o_field_float[name=quantity] input:value(0.00))&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;LOT001 should not appear as it is not available&quot;,
+            trigger: &quot;.modal-header .modal-title:contains(Add line: Product Lot)&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT001 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)))&quot;,
+        },
+        {
+            content: &quot;Cancel the move line creation&quot;,
+            trigger: &quot;.modal-header:has(.modal-title:contains(Add line: Product Lot)) .btn-close&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Remove the newly created line&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT001)):has(.o_field_float[name=quantity] input:value(0.00)) .o_list_record_remove&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that the move contains two lines&quot;,
+            trigger:
+                &quot;.modal-content:has(.modal-header .modal-title:contains(Detailed Operations)):not(:has(.o_data_row:nth-child(3)))&quot;,
+        },
+        {
+            content: &quot;Check that the first line is associated with LOT001&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:nth-child(1):has(.o_field_pick_from:contains(WH/Stock - LOT001))&quot;,
+        },
+        {
+            content: &quot;Check that the second line is associated with LOT002&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:nth-child(2):has(.o_field_pick_from:contains(WH/Stock - LOT002))&quot;,
+        },
+        {
+            content: &quot;Modify the quant associated to the second line to fully use LOT003&quot;,
+            trigger: &quot;.modal-content .o_data_row:nth-child(2) .o_field_pick_from&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row:nth-child(2) .o_field_pick_from input&quot;,
+            run: &quot;edit LOT003&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(LOT003)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Modify the quantity of the first line from 10 to 8&quot;,
+            trigger: &quot;.modal-content .o_data_row:nth-child(1) .o_data_cell[name=quantity]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row:nth-child(1) .o_field_widget[name=quantity] input&quot;,
+            run: &quot;edit 8 &amp;&amp; press Tab&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT003&quot;, quantity: &quot;10.00&quot; },
+            ],
+            18
+        ),
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button:contains(add a line)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check the &#x27;Add line&#x27; modal is opened&quot;,
+            trigger: &quot;.modal-header .modal-title:contains(Add line: Product Lot)&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT003 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT003)))&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create a move line with a quantity of 2.00&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Verify the modal is closed&quot;,
+            trigger: &quot;body:not(:has(.modal-title:contains(Add line: Product Lot)))&quot;,
+        },
+        {
+            content: &quot;Check the new line is in table&quot;,
+            trigger:
+                &quot;.modal .o_list_table:has([name=quant_id] input:value(WH/Stock - LOT001)):has([name=quantity] input:value(2.00))&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT003&quot;, quantity: &quot;10.00&quot; },
+            ],
+            20
+        ),
+        {
+            content: &quot;Modify the quant associated to the third line to use LOT002&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(WH/Stock - LOT003)) .o_field_pick_from&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_data_row .o_field_pick_from input:value(WH/Stock - LOT003)&quot;,
+            run: &quot;edit LOT002&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(LOT002)&quot;,
+            run: &quot;click&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;10.00&quot; },
+            ],
+            20
+        ),
+        {
+            content: &quot;Modify the quantity of the LOT002 line to 15&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT002)) .o_data_cell[name=quantity]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from input:value(WH/Stock - LOT002)) .o_data_cell[name=quantity] input&quot;,
+            run: &quot;edit 15 &amp;&amp; click body&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;8.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            25
+        ),
+        {
+            content: &quot;Remove the LOT001 line with a quantity of 8.00&quot;,
+            trigger:
+                &quot;.o_data_row:has(.o_data_cell[name=quantity]:contains(8.00)) .o_list_record_remove&quot;,
+            run: &quot;click&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            17
+        ),
+        {
+            trigger: &quot;.modal-content .o_field_x2many_list_row_add &gt; button:contains(add a line)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check the count of available quants&quot;,
+            trigger: &quot;.modal:has(.o_data_row .o_data_cell[name=lot_id]:count(2))&quot;,
+        },
+        {
+            content: &quot;LOT002 shoudld not be displayed as unavailable.&quot;,
+            trigger: &quot;.modal:not(:has(.o_data_row .o_data_cell[name=lot_id]:contains(LOT002)))&quot;,
+        },
+        {
+            content: &quot;Pick LOT001 to create move line to fullfill the demand of 3&quot;,
+            trigger: &quot;.o_data_row .o_data_cell[name=lot_id]:contains(LOT001)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal .o_list_table:has([name=quant_id] input:value(WH/Stock - LOT001)):has([name=quantity] input:value(3.00))&quot;,
+        },
+        {
+            trigger: &quot;.modal-content .o_list_number:contains(20.00)&quot;,
+        },
+        ...checkTableStructure(
+            [
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;2.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT001&quot;, quantity: &quot;3.00&quot; },
+                { quant_id: &quot;WH/Stock - LOT002&quot;, quantity: &quot;15.00&quot; },
+            ],
+            20
+        ),
+        {
+            trigger: &quot;.modal-content .o_form_button_save&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_list_view.o_field_x2many .o_data_row button[name=&#x27;action_show_details&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT001 2.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT001)) .o_data_cell[name=quantity]:contains(2.00)&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT001 3.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT001)) .o_data_cell[name=quantity]:contains(3.00)&quot;,
+        },
+        {
+            content: &quot;Check final state: LOT002 15.00 is present&quot;,
+            trigger:
+                &quot;.modal-content .o_data_row:has(.o_field_pick_from:contains(LOT002)) .o_data_cell[name=quantity]:contains(15.00)&quot;,
+        },
+    ],
+});</pre></div></div></div></div></details></div></div></details>
 </section>
 
+<!-- js:begin --><section class="file-section">
+  <h2>archive/test_report_tours.py — 3/3 archived tests triaged, file deleted <span class="badge badge-owner">responsible: Arnold Moyaux</span></h2>
+  <p class="file-desc">3 tours on 3 unrelated features. Two were server logic and became Python tests, one is client logic and became Hoot tests. Log: <code>test_report_tours.md</code>.</p>
+<details class="cluster" id="m11-c0" open><summary><span class="cluster-title">Cluster: <code>TestStockReportTour</code> (3 tests)</span><span class="badge badge-kept">3 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_stock_route_diagram_report"><summary><span class="row-old">test_stock_route_diagram_report <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">test_route_diagram_report_shows_warehouse_locations <span class="kind-tag">Python</span></span><span class="row-why">Everything here is server side: wizard defaults, report values, QWeb.</span></summary><div class="row-body"><div class="why-full">The new test fills the wizard with <code>Form</code>, checks the action returned by <code>print_report()</code>, renders the report and looks for the warehouse locations in it. Dropped: the product variants (only there to force the wizard to show its variant selection) and the archiving of every product (demo data isolation).</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_stock_route_diagram_report</code><span class="code-loc">archive/test_report_tours.py · TestStockReportTour</span></div><pre>def test_stock_route_diagram_report(self):
+        &quot;&quot;&quot;
+        Open the route diagram report. Variant products are enabled so the tour flow is
+        the same regardless of added warehouses, companies when certain apps are installed.
+        &quot;&quot;&quot;
+        # Do not make the test rely on demo data
+        self.env.ref(&#x27;stock.route_warehouse0_mto&#x27;).active = True
+        self.env[&#x27;product.template&#x27;].search([(&#x27;type&#x27;, &#x27;!=&#x27;, &#x27;service&#x27;)]).write({&#x27;active&#x27;: False})
+        # Ensure Document Layout wizard doesn&#x27;t interrupt report generation
+        self.env.company.external_report_layout_id = self.env.ref(&#x27;web.external_layout_standard&#x27;)
+        # Create variant products to show variant/warehouse routes selection wizard
+        product_attribute = self.env[&#x27;product.attribute&#x27;].create({
+            &#x27;name&#x27;: &#x27;PA&#x27;,
+            &#x27;create_variant&#x27;: &#x27;always&#x27;
+        })
+        self.env[&#x27;product.attribute.value&#x27;].create([{
+            &#x27;name&#x27;: &#x27;PAV&#x27; + str(i),
+            &#x27;attribute_id&#x27;: product_attribute.id
+        } for i in range(2)])
+        self.env[&#x27;product.template&#x27;].create({
+            &#x27;name&#x27;: &#x27;Test Storable Product&#x27;,
+            &#x27;is_storable&#x27;: True,
+            &#x27;attribute_line_ids&#x27;: [Command.create({
+                &#x27;attribute_id&#x27;: product_attribute.id,
+                &#x27;value_ids&#x27;: [Command.set(product_attribute.value_ids.ids)],
+            })],
+        })
+        url = self._get_report_url()
+
+        self.start_tour(url, &#x27;test_stock_route_diagram_report&#x27;, login=&#x27;admin&#x27;, timeout=180)</pre></div><div class="code-block"><div class="code-head"><code>test_stock_route_diagram_report (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_report_tests.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_stock_route_diagram_report&quot;, {
+        steps: () =&gt; [
+        {
+            trigger: &quot;.o_breadcrumb&quot;,
+        },
+    {
+        trigger: &#x27;.o_kanban_record&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.nav-item &gt; button:contains(&quot;Inventory&quot;)&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.btn[id=&quot;stock.view_diagram_button&quot;]&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;.btn[name=&quot;print_report&quot;]&#x27;,
+        run: &quot;click&quot;,
+    },
+    {
+        trigger: &#x27;:iframe .o_report_stock_rule&#x27;,
+    },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_route_diagram_report_shows_warehouse_locations</code><span class="code-loc">addons/stock/tests/test_reporting.py · TestReporting</span></div><pre>def test_route_diagram_report_shows_warehouse_locations(self):
+        &quot;&quot;&quot; The product&#x27;s &quot;View Diagram&quot; wizard prints the route diagram
+        report for the company&#x27;s warehouse (the only one, so the wizard
+        doesn&#x27;t even show the field): the rendered report lists that
+        warehouse&#x27;s locations. &quot;&quot;&quot;
+        wizard = Form(self.env[&#x27;stock.rules.report&#x27;].with_context(
+            default_product_id=self.product.id,
+        )).save()
+        self.assertEqual(wizard.warehouse_ids, self.warehouse)
+
+        action = wizard.print_report()
+        self.assertEqual(action[&#x27;report_name&#x27;], &#x27;stock.report_stock_rule&#x27;)
+        self.assertEqual(action[&#x27;data&#x27;][&#x27;warehouse_ids&#x27;], self.warehouse.ids)
+
+        html, _report_type = self.env[&#x27;ir.actions.report&#x27;]._render_qweb_html(
+            &#x27;stock.action_report_stock_rule&#x27;, None, data=action[&#x27;data&#x27;],
+        )
+        html = html.decode()
+        self.assertIn(&#x27;o_report_stock_rule&#x27;, html)
+        self.assertIn(self.stock_location.display_name, html)
+        self.assertIn(self.customer_location.display_name, html)</pre></div></div></div></div></details><details class="test-row" id="row-test_context_from_warehouse_filter"><summary><span class="row-old">test_context_from_warehouse_filter <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">test_warehouse_search_filter_mixing_names_and_ids <span class="kind-tag">Python</span></span><span class="row-why">Guards 39838512887d: the server crashed on names and ids mixed in <code>search_warehouse</code>.</span></summary><div class="row-body"><div class="why-full">A server-side parsing bug. The new test passes <code>search_warehouse=["foo", A.id, B.id]</code> directly and checks that <code>qty_available</code> counts only A and B (3 + 5, not the 7 elsewhere), then that the forecast report values compute. No longer covered: the search view building that context from the user's clicks.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_context_from_warehouse_filter</code><span class="code-loc">archive/test_report_tours.py · TestStockReportTour</span></div><pre>def test_context_from_warehouse_filter(self):
+        &quot;&quot;&quot;
+        Check that the warehouse context key added from the product search warehouse filter
+        is correctly parsed when used.
+        &quot;&quot;&quot;
+        self.env[&#x27;product.product&#x27;].create({
+            &#x27;name&#x27;: &#x27;Lovely Product&#x27;,
+            &#x27;is_storable&#x27;: True,
+            &#x27;is_favorite&#x27;: True,
+        })
+        self.env[&#x27;stock.warehouse&#x27;].sudo().create({
+            &#x27;name&#x27;: &#x27;Warehouse A&#x27;,
+            &#x27;code&#x27;: &#x27;WH-A&#x27;,
+            &#x27;company_id&#x27;: self.env.user.company_id.id,
+        })
+        self.env[&#x27;stock.warehouse&#x27;].sudo().create({
+            &#x27;name&#x27;: &#x27;Warehouse B&#x27;,
+            &#x27;code&#x27;: &#x27;WH-B&#x27;,
+            &#x27;company_id&#x27;: self.env.user.company_id.id,
+        })
+
+        self.start_tour(self._get_report_url(), &#x27;test_context_from_warehouse_filter&#x27;, login=&#x27;admin&#x27;, timeout=180)</pre></div><div class="code-block"><div class="code-head"><code>test_context_from_warehouse_filter (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_report_tests.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_context_from_warehouse_filter&quot;, {
+    steps: () =&gt; [
+        // Add &quot;foo&quot; to the warehouse context key
+        {
+            trigger: &quot;.o_searchview_input&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_searchview_input&quot;,
+            run: &quot;edit foo&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item:contains(Warehouse):contains(foo)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;body:not(:has(.o_popover))&quot;,
+        },
+        // Add warehouse A&#x27;s id to the warehouse context key
+        {
+            trigger: &quot;.o_searchview_input&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;body:has(.o_popover)&quot;,
+        },
+        {
+            trigger: &quot;.o_searchview_input&quot;,
+            run: &quot;edit warehouse&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item:contains(Search Warehouse for:) a.o_expand &gt; i&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item.o_indent:contains(Warehouse A) a&quot;,
+            run: &quot;click&quot;,
+        },
+        // Add warehouse B&#x27;s id to the warehouse context key
+        {
+            trigger: &quot;.o_searchview_input&quot;,
+            run: &quot;edit warehouse&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item:contains(Search Warehouse for:) a.o_expand &gt; i&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item.o_indent:contains(Warehouse B) a&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Go to product page&quot;,
+            trigger: &quot;.o_kanban_record:has(span:contains(Lovely Product))&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_form_view&quot;,
+            run: () =&gt; {
+                if (!document.querySelector(&quot;button[name=action_product_tmpl_forecast_report]&quot;)) {
+                    const panelButtons = document.querySelectorAll(
+                        &quot;.o_control_panel_actions button&quot;
+                    );
+                    const moreButton = Array.from(panelButtons).find(
+                        (button) =&gt; button.textContent.trim() == &quot;More&quot;
+                    );
+                    moreButton.click();
+                }
+            },
+        },
+        {
+            trigger: &quot;button[name=action_product_tmpl_forecast_report]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_graph_view&quot;,
+        },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>test_warehouse_search_filter_mixing_names_and_ids</code><span class="code-loc">addons/stock/tests/test_reporting.py · TestReporting</span></div><pre>def test_warehouse_search_filter_mixing_names_and_ids(self):
+        &quot;&quot;&quot; The product search view&#x27;s &quot;Warehouse&quot; filter puts whatever was
+        searched in the `search_warehouse` context key: names and ids
+        mixed. Quantities count only the matched warehouses, and the
+        forecast report still opens with that context. &quot;&quot;&quot;
+        warehouse_a = self._create_warehouse(&#x27;Warehouse A&#x27;, &#x27;WH-A&#x27;)
+        warehouse_b = self._create_warehouse(&#x27;Warehouse B&#x27;, &#x27;WH-B&#x27;)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, warehouse_a.lot_stock_id, 3)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, warehouse_b.lot_stock_id, 5)
+        self.env[&#x27;stock.quant&#x27;]._update_available_quantity(self.product, self.stock_location, 7)
+        # &quot;foo&quot; matches no warehouse name.
+        search_context = {&#x27;search_warehouse&#x27;: [&#x27;foo&#x27;, warehouse_a.id, warehouse_b.id]}
+
+        product = self.product.with_context(search_context)
+        self.assertEqual(product.qty_available, 8)
+
+        template = product.product_tmpl_id
+        action = template.action_product_tmpl_forecast_report()
+        self.assertEqual(action[&#x27;tag&#x27;], &#x27;stock_forecasted&#x27;)
+        report_values = self.env[&#x27;stock.forecasted_product_template&#x27;].with_context(
+            search_context,
+        ).get_report_values(docids=template.ids)
+        self.assertEqual(report_values[&#x27;docs&#x27;][&#x27;product_templates_ids&#x27;], template.ids)</pre></div></div></div></div></details><details class="test-row" id="row-test_forecast_replenishment"><summary><span class="row-old">test_forecast_replenishment <span class="kind-tag">tour</span></span><span class="badge badge-kept">kept</span><span class="row-new">2 tests: discarding / processing the Replenish dialog <span class="kind-tag">Hoot</span></span><span class="row-why">Guards ebc4f6b6e5d4: an endless loop between closing the dialog and reloading the report.</span></summary><div class="row-body"><div class="why-full">Real client logic. The two Hoot tests count the report loads. Both fail with the <code>_onClose</code> from before the fix. They assert today's behaviour, where processing the wizard does not reload the report: this looks inverted in <code>ForecastedButtons._onClose</code> and is an open question, see the points to check.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_forecast_replenishment</code><span class="code-loc">archive/test_report_tours.py · TestStockReportTour</span></div><pre>def test_forecast_replenishment(self):
+        &quot;&quot;&quot;
+        Test repenish from the forecast page.
+        &quot;&quot;&quot;
+        warehouse = self.env[&#x27;stock.warehouse&#x27;].search([(&#x27;company_id&#x27;, &#x27;=&#x27;, self.env.company.id)], limit=1)
+        interdimensional_protal = self.env[&#x27;stock.location&#x27;].create({
+            &#x27;name&#x27;: &#x27;Interdimensional portal&#x27;,
+            &#x27;usage&#x27;: &#x27;internal&#x27;,
+            &#x27;location_id&#x27;: warehouse.lot_stock_id.id,
+        })
+        lovely_route = self.env[&#x27;stock.route&#x27;].create({
+            &#x27;name&#x27;: &#x27;Lovely Route&#x27;,
+            &#x27;product_selectable&#x27;: True,
+            &#x27;product_categ_selectable&#x27;: True,
+            &#x27;sequence&#x27;: 1,
+            &#x27;rule_ids&#x27;: [Command.create({
+                &#x27;name&#x27;: &#x27;Interdimensional portal -&gt; Stock&#x27;,
+                &#x27;action&#x27;: &#x27;pull&#x27;,
+                &#x27;picking_type_id&#x27;: self.ref(&#x27;stock.picking_type_internal&#x27;),
+                &#x27;location_src_id&#x27;: interdimensional_protal.id,
+                &#x27;location_dest_id&#x27;:  warehouse.lot_stock_id.id,
+            })],
+        })
+        self.env[&#x27;product.template&#x27;].create({
+            &#x27;name&#x27;: &#x27;Lovely Product&#x27;,
+            &#x27;is_storable&#x27;: True,
+            &#x27;is_favorite&#x27;: True,
+            &#x27;route_ids&#x27;: [Command.link(lovely_route.id)],
+        })
+        self.start_tour(self._get_report_url(), &#x27;test_forecast_replenishment&#x27;, login=&#x27;admin&#x27;, timeout=180)</pre></div><div class="code-block"><div class="code-head"><code>test_forecast_replenishment (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_report_tests.js (tour removed)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_forecast_replenishment&quot;, {
+    steps: () =&gt; [
+        {
+            trigger: &quot;.o_kanban_record:contains(Lovely product)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;button[name=action_product_tmpl_forecast_report]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;button.o_forecasted_replenish_btn&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal-dialog .btn-close&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_web_client:not(:has(.modal-dialog))&quot;,
+        },
+        {
+            trigger: &quot;button.o_forecasted_replenish_btn&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;button[name=launch_replenishment]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_web_client:not(:has(.modal-dialog))&quot;,
+        },
+        {
+            trigger:
+                &quot;.o_notification:contains(The following replenishment order have been generated)&quot;,
+        },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>discarding the Replenish dialog closes it without reloading the report</code><span class="code-loc">addons/stock/static/tests/reports/stock_forecasted.test.js</span></div><pre>test(&quot;discarding the Replenish dialog closes it without reloading the report&quot;, async () =&gt; {
+    await openForecast();
+
+    await contains(&quot;.o_forecasted_replenish_btn&quot;).click();
+    expect(&quot;.modal .o_form_view&quot;).toHaveCount(1);
+    await contains(&quot;.modal .btn-close&quot;).click();
+    await animationFrame();
+
+    expect(&quot;.modal&quot;).toHaveCount(0);
+    expect.verifySteps([]);
+});</pre></div><div class="code-block"><div class="code-head"><code>processing the Replenish dialog closes it without reloading the report</code><span class="code-loc">addons/stock/static/tests/reports/stock_forecasted.test.js</span></div><pre>test(&quot;processing the Replenish dialog closes it without reloading the report&quot;, async () =&gt; {
+    onRpc(&quot;product.replenish&quot;, &quot;launch_replenishment&quot;, () =&gt; {
+        expect.step(&quot;launch_replenishment&quot;);
+        // Same shape as the server&#x27;s answer when it created an order.
+        return {
+            type: &quot;ir.actions.client&quot;,
+            tag: &quot;display_notification&quot;,
+            params: {
+                title: &quot;The following replenishment order has been generated&quot;,
+                message: &quot;%s&quot;,
+                links: [{ label: &quot;WH/INT/00001&quot;, url: &quot;#&quot; }],
+                sticky: false,
+                next: { type: &quot;ir.actions.act_window_close&quot;, infos: { done: true } },
+            },
+        };
+    });
+    await openForecast();
+
+    await contains(&quot;.o_forecasted_replenish_btn&quot;).click();
+    await contains(&quot;.modal button[name=launch_replenishment]&quot;).click();
+    await animationFrame();
+
+    expect(&quot;.modal&quot;).toHaveCount(0);
+    expect.verifySteps([&quot;launch_replenishment&quot;]);
+});</pre></div></div></div></div></details></div></div></details>
+</section>
+
+<section class="file-section" id="js-tests">
+  <h2>JS tests — Hoot and tours <span class="badge badge-owner">responsible: Arnold Moyaux</span></h2>
+  <p class="file-desc">One cluster per new file in <code>addons/stock/static/tests/</code>. Old code is from before the refactor (<code>7309196777f2</code>), new code is the working tree, not committed yet. These Hoot tests were never archived, so they are not in the 709 archived tests. Log: <code>test_js.md</code>.</p>
+  <div class="review-note"><b>To check in review</b><ul><li>Lot and serial generation: no active <code>stock</code> Python test covers how <code>action_generate_lot_line_vals</code> names and splits lots. Those tests are in <code>archive/test_generate_serial_numbers.py</code> and <code>archive/test_stock_lot.py</code>, which never run. The deleted tours covered it end to end. Task <code>triage-lot-serial</code> closes this gap.</li><li>Access-rights tour: no Python test opens the transfer list view as a basic stock user. Decide if that needs one.</li><li>Forecast report: processing the Replenish wizard does not reload the report. The Hoot tests lock this in, although <code>_onClose</code> looks inverted.</li><li>Traceability: the message shown for an empty report is no longer tested.</li><li>Comments in <code>generate_serial.test.js</code>, <code>stock_quant_list.test.js</code> and <code>stock_forecasted.test.js</code>, and 3 test names, still refer to deleted tours or <code>archive/</code> files.</li></ul></div>
+<details class="cluster" id="m12-c0" open><summary><span class="cluster-title"><code>counted_quantity_widget.test.js</code>, now in <code>views/stock_quant_list.test.js</code> (3 tests)</span><span class="badge badge-kept">3 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-counted-1"><summary><span class="row-old">Test changing the inventory quantity with the widget <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">typing a counted quantity marks the quant as counted <span class="kind-tag">Hoot</span></span><span class="row-why">The old test checked a difference computed by its own mock onchange.</span></summary><div class="row-body"><div class="why-full">The old -27 / -9.5 came from an <code>onChange</code> written in the test, so it did not test Odoo. The new test checks what the user gets: the count is saved and the row shows its "Apply" and "Clear" buttons. Dropped: the second edit to 40.5.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Test changing the inventory quantity with the widget</code><span class="code-loc">addons/stock/static/tests/counted_quantity_widget.test.js</span></div><pre>test(&quot;Test changing the inventory quantity with the widget&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;quant&quot;,
+        arch: `&lt;list editable=&quot;bottom&quot;&gt;
+                        &lt;field name=&quot;quantity&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity_set&quot;/&gt;
+                        &lt;field name=&quot;inventory_diff_quantity&quot;/&gt;
+                   &lt;/list&gt;
+                `,
+    });
+
+    await contains(&quot;td.o_counted_quantity_widget_cell&quot;).click();
+    await contains(&quot;td.o_counted_quantity_widget_cell input&quot;).edit(&quot;23&quot;);
+    await contains(&quot;td[name=inventory_diff_quantity]&quot;).click();
+
+    expect(&quot;td[name=inventory_diff_quantity] div input&quot;).toHaveValue(-27);
+    expect(&quot;td[name=inventory_quantity_set] div input&quot;).toBeChecked();
+
+    await contains(&quot;td.o_counted_quantity_widget_cell&quot;).click();
+    await contains(&quot;td.o_counted_quantity_widget_cell input&quot;).edit(&quot;40.5&quot;);
+    await contains(&quot;td[name=inventory_diff_quantity]&quot;).click();
+
+    expect(&quot;td[name=inventory_diff_quantity] div input&quot;).toHaveValue(-9.5);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>typing a counted quantity marks the quant as counted</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;typing a counted quantity marks the quant as counted&quot;, async () =&gt; {
+    createQuant(product, stockLocation, 50);
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity_set&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;button name=&quot;action_apply_inventory&quot; type=&quot;object&quot;
+                    string=&quot;Apply&quot; invisible=&quot;not inventory_quantity_set&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+    expect(&quot;button[name=action_apply_inventory]&quot;).toHaveCount(0);
+
+    await contains(&quot;.o_data_row td[name=inventory_quantity]&quot;).click();
+    await setCountedQuantity(&quot;23&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+
+    expect(&quot;.o_data_row td[name=inventory_quantity]&quot;).toHaveText(&quot;23.00&quot;);
+    expect(&quot;button[name=action_apply_inventory]&quot;).toHaveCount(1);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-counted-2"><summary><span class="row-old">Test setting the inventory quantity to its default value of 0 <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">counting 0, the default value, still marks the quant as counted <span class="kind-tag">Hoot</span></span><span class="row-why">Now asserts the point of the test: 0 counts as counted.</span></summary><div class="row-body"><div class="why-full">The old test only checked the mock difference (-50), never the <code>inventory_quantity_set</code> flag. The new one checks "0.00" is shown and "Apply" appears.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Test setting the inventory quantity to its default value of 0</code><span class="code-loc">addons/stock/static/tests/counted_quantity_widget.test.js</span></div><pre>test(&quot;Test setting the inventory quantity to its default value of 0&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;quant&quot;,
+        arch: `&lt;list editable=&quot;bottom&quot;&gt;
+                        &lt;field name=&quot;quantity&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity_set&quot;/&gt;
+                        &lt;field name=&quot;inventory_diff_quantity&quot;/&gt;
+                   &lt;/list&gt;
+                `,
+    });
+
+    await contains(&quot;td.o_counted_quantity_widget_cell&quot;).click();
+    await contains(&quot;td.o_counted_quantity_widget_cell input&quot;).edit(&quot;0&quot;);
+    await contains(&quot;td[name=inventory_diff_quantity]&quot;).click();
+
+    expect(&quot;td[name=inventory_diff_quantity] div input&quot;).toHaveValue(-50);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>counting 0, the default value, still marks the quant as counted</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;counting 0, the default value, still marks the quant as counted&quot;, async () =&gt; {
+    createQuant(product, stockLocation, 50);
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity_set&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;button name=&quot;action_apply_inventory&quot; type=&quot;object&quot;
+                    string=&quot;Apply&quot; invisible=&quot;not inventory_quantity_set&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    await contains(&quot;.o_data_row td[name=inventory_quantity]&quot;).click();
+    await setCountedQuantity(&quot;0&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+
+    expect(&quot;.o_data_row td[name=inventory_quantity]&quot;).toHaveText(&quot;0.00&quot;);
+    expect(&quot;button[name=action_apply_inventory]&quot;).toHaveCount(1);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-counted-3"><summary><span class="row-old">Test clicking the inventory quantity without edit <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">clicking the counted quantity without typing doesn&#x27;t count it <span class="kind-tag">Hoot</span></span><span class="row-why">Same check, on the real list.</span></summary><div class="row-body"><div class="why-full">The cell stays empty and "Apply" does not appear.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Test clicking the inventory quantity without edit</code><span class="code-loc">addons/stock/static/tests/counted_quantity_widget.test.js</span></div><pre>test(&quot;Test clicking the inventory quantity without edit&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;quant&quot;,
+        arch: `&lt;list editable=&quot;bottom&quot;&gt;
+                        &lt;field name=&quot;quantity&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                        &lt;field name=&quot;inventory_quantity_set&quot;/&gt;
+                        &lt;field name=&quot;inventory_diff_quantity&quot;/&gt;
+                   &lt;/list&gt;
+                `,
+    });
+
+    await contains(&quot;td.o_counted_quantity_widget_cell&quot;).click();
+    await contains(&quot;thead&quot;).click();
+
+    expect(&quot;td[name=inventory_quantity] div span&quot;).not.toHaveText(&quot;0.00&quot;);
+    expect(&quot;td[name=inventory_quantity_set] div input&quot;).not.toBeChecked();
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>clicking the counted quantity without typing doesn&#x27;t count it</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;clicking the counted quantity without typing doesn&#x27;t count it&quot;, async () =&gt; {
+    createQuant(product, stockLocation, 50);
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot; widget=&quot;counted_quantity_widget&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity_set&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;button name=&quot;action_apply_inventory&quot; type=&quot;object&quot;
+                    string=&quot;Apply&quot; invisible=&quot;not inventory_quantity_set&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    await contains(&quot;.o_data_row td[name=inventory_quantity]&quot;).click();
+    await contains(&quot;thead&quot;).click();
+
+    // Not counted: the cell stays empty rather than showing the default 0.
+    expect(&quot;.o_data_row td[name=inventory_quantity]&quot;).toHaveText(&quot;&quot;);
+    expect(&quot;button[name=action_apply_inventory]&quot;).toHaveCount(0);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-counted-setup"><summary><span class="row-old">counted_quantity_widget.test.js</span><span class="badge badge-other">setup</span><span class="row-new">views/stock_quant_list.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">The hand-written <code>Quant</code> model is replaced by the server's field definitions. Each test writes its records and its list.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/counted_quantity_widget.test.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { expect, test } from &quot;@odoo/hoot&quot;;
+import { contains, defineModels, fields, models, mountView } from &quot;@web/../tests/web_test_helpers&quot;;
+
+class Quant extends models.Model {
+    quantity = fields.Float();
+    inventory_quantity = fields.Float({
+        string: &quot;Counted quantity&quot;,
+        onChange: (quant) =&gt; {
+            quant.inventory_diff_quantity = quant.inventory_quantity - quant.quantity;
+        },
+    });
+    inventory_quantity_set = fields.Boolean({
+        string: &quot;Inventory quantity set&quot;,
+    });
+    inventory_diff_quantity = fields.Float({ string: &quot;Difference&quot; });
+
+    _records = [{ id: 1, quantity: 50 }];
+}
+defineModels([Quant]);
+defineMailModels();
+
+// … test &quot;Test changing the inventory quantity with the widget&quot;
+
+// … test &quot;Test setting the inventory quantity to its default value of 0&quot;
+
+// … test &quot;Test clicking the inventory quantity without edit&quot;</pre></div></div><div class="col-new"><div class="code-empty">(see the stock_quant_list setup row)</div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c1" open><summary><span class="cluster-title"><code>widgets/generate_serial.test.js</code> (2 tests)</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_generate_serial_1-xref"><summary><span class="row-old">(was a tour)</span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-test_generate_serial_1">generating serial numbers</a> <span class="kind-tag">Hoot</span></span><span class="row-why">Was the tour <code>test_generate_serial_1</code>.</span></summary><div class="row-body"><div class="why-full">Old and new code are side by side in <a href="#row-test_generate_serial_1">the tour's own row</a>.</div></div></details><details class="test-row" id="row-test_generate_serial_2-xref"><summary><span class="row-old">(was a tour)</span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-test_generate_serial_2">generating lot numbers, replacing then keeping lines</a> <span class="kind-tag">Hoot</span></span><span class="row-why">Was the tour <code>test_generate_serial_2</code>.</span></summary><div class="row-body"><div class="why-full">Old and new code are side by side in <a href="#row-test_generate_serial_2">the tour's own row</a>.</div></div></details><details class="test-row" id="row-js-generate-setup"><summary><span class="row-old">(no Hoot file before)</span><span class="badge badge-other">setup</span><span class="row-new">widgets/generate_serial.test.js</span><span class="row-why">Imports and helpers: the file without its tests.</span></summary><div class="row-body"><div class="code-cols"><div class="col-old"><div class="code-empty">(no archived origin)</div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/widgets/generate_serial.test.js</span></div><pre>import { describe, expect, test, waitFor, waitForNone } from &quot;@odoo/hoot&quot;;
+import {
+    contains,
+    MockServer,
+    mountViewInDialog,
+    onRpc,
+} from &quot;@web/../tests/web_test_helpers&quot;;
+import { StockMove } from &quot;../mock_server/mock_models/stock_move&quot;;
+import { StockMoveLine } from &quot;../mock_server/mock_models/stock_move_line&quot;;
+import {
+    createMove,
+    defineStockCommon,
+    productLot,
+    productSerial,
+    stockLocation,
+    supplierLocation,
+} from &quot;../common&quot;;
+import { defineRealView } from &quot;../helpers&quot;;
+
+/**
+ * The &quot;Generate Serials&quot;/&quot;Generate Lot numbers&quot; widget
+ * (addons/stock/static/src/widgets/generate_serial.js), in the move&#x27;s real
+ * &quot;Details&quot; dialog (`stock.view_stock_move_operations`).
+ */
+
+// Desktop flows: on mobile, these views render differently (eg. kanban x2many).
+describe.current.tags(&quot;desktop&quot;);
+defineStockCommon();
+
+const LOT_GROUPS = [&quot;stock.group_production_lot&quot;];
+
+/**
+ * Mocks `action_generate_lot_line_vals`, which turns the dialog&#x27;s inputs into
+ * move line values: steps what the dialog sent, and answers the given lot
+ * names and quantities. How the server names and splits the lots isn&#x27;t this
+ * widget&#x27;s business (see the Python tests).
+ */
+function mockGenerateLotLineVals(product, ...answers) {
+    onRpc(&quot;stock.move&quot;, &quot;action_generate_lot_line_vals&quot;, ({ args }) =&gt; {
+        const [contextData, mode, firstLot, count] = args;
+        expect.step(`generate ${mode} ${firstLot} ${count} ${contextData.default_quantity}`);
+        const lots = answers.shift();
+        return lots.map(([lotName, quantity]) =&gt; ({
+            lot_name: lotName,
+            quantity,
+            product_id: { id: product.id, display_name: product.name },
+            location_dest_id: { id: stockLocation.id, display_name: stockLocation.name },
+        }));
+    });
+}
+
+function getMoveLines() {
+    return MockServer.env[&quot;stock.move.line&quot;]
+        .search_read([[&quot;move_id&quot;, &quot;=&quot;, 1]], [&quot;lot_name&quot;, &quot;quantity&quot;])
+        .map((line) =&gt; [line.lot_name, line.quantity])
+        .sort();
+}
+
+// … test &quot;generating serial numbers&quot;
+
+// … test &quot;generating lot numbers, replacing then keeping lines&quot;</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c2" open><summary><span class="cluster-title"><code>widgets/popover_widget.test.js</code> (1 test)</span><span class="badge badge-kept">1 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-popover-1"><summary><span class="row-old">Test creation/usage form popover widget <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">showing the popover described by the field&#x27;s JSON <span class="kind-tag">Hoot</span></span><span class="row-why">Same check, on <code>stock.package.json_popover</code>, plus the default icon and colour.</span></summary><div class="row-body"><div class="why-full">The JSON is the one the server computes for a package with several destinations. A second record without <code>icon</code> / <code>color</code> checks the widget's defaults. The widget is now shown in a list instead of a form.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Test creation/usage form popover widget</code><span class="code-loc">addons/stock/static/tests/popover_widget.test.js</span></div><pre>test(&quot;Test creation/usage form popover widget&quot;, async () =&gt; {
+    await mountView({
+        type: &quot;form&quot;,
+        resModel: &quot;partner&quot;,
+        arch: `
+            &lt;form&gt;
+                &lt;field name=&quot;json_data&quot; widget=&quot;popover_widget&quot;/&gt;
+            &lt;/form&gt;`,
+        resId: 1,
+    });
+    expect(&quot;.popover&quot;).toHaveCount(0);
+    expect(&quot;[data-icon=&#x27;info&#x27;].text-danger&quot;).toHaveCount(1);
+    await contains(&quot;[data-icon=&#x27;info&#x27;].text-danger&quot;).click();
+    expect(&quot;.popover&quot;).toHaveCount(1);
+    expect(&quot;.popover&quot;).toHaveText(&quot;JS Master\nvar that = self // why not?&quot;);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>showing the popover described by the field&#x27;s JSON</code><span class="code-loc">addons/stock/static/tests/widgets/popover_widget.test.js</span></div><pre>test(&quot;showing the popover described by the field&#x27;s JSON&quot;, async () =&gt; {
+    StockPackage._records = [
+        {
+            id: 1,
+            name: &quot;PACK001&quot;,
+            json_popover: JSON.stringify({
+                title: &quot;Multiple destinations&quot;,
+                msg: &quot;This package is currently set to be sent in WH/Stock/Shelf 1, WH/Stock/Shelf 2.&quot;,
+                color: &quot;text-warning&quot;,
+                icon: &quot;warning&quot;,
+            }),
+        },
+        // No `icon`/`color`: the widget&#x27;s defaults.
+        { id: 2, name: &quot;PACK002&quot;, json_popover: JSON.stringify({ msg: &quot;Just a note.&quot; }) },
+    ];
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.package&quot;,
+        arch: `
+            &lt;list&gt;
+                &lt;field name=&quot;name&quot;/&gt;
+                &lt;field name=&quot;json_popover&quot; widget=&quot;popover_widget&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    expect(&quot;.o_data_row:eq(0) button[data-icon=warning].text-warning&quot;).toHaveCount(1);
+    expect(&quot;.o_data_row:eq(1) button[data-icon=info].text-primary&quot;).toHaveCount(1);
+    expect(&quot;.popover&quot;).toHaveCount(0);
+
+    await contains(&quot;.o_data_row:eq(0) button[data-icon=warning]&quot;).click();
+    expect(&quot;.popover&quot;).toHaveText(
+        &quot;Multiple destinations\nThis package is currently set to be sent in WH/Stock/Shelf 1, WH/Stock/Shelf 2.&quot;
+    );
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-popover-setup"><summary><span class="row-old">popover_widget.test.js</span><span class="badge badge-other">setup</span><span class="row-new">widgets/popover_widget.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">The hand-written <code>Partner</code> model is gone.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/popover_widget.test.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { expect, test } from &quot;@odoo/hoot&quot;;
+import { contains, defineModels, fields, models, mountView } from &quot;@web/../tests/web_test_helpers&quot;;
+
+class Partner extends models.Model {
+    json_data = fields.Char();
+
+    _records = [
+        {
+            id: 1,
+            json_data:
+                &#x27;{&quot;color&quot;: &quot;text-danger&quot;, &quot;msg&quot;: &quot;var that = self // why not?&quot;, &quot;title&quot;: &quot;JS Master&quot;}&#x27;,
+        },
+    ];
+}
+
+defineModels([Partner]);
+defineMailModels();
+
+// … test &quot;Test creation/usage form popover widget&quot;</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/widgets/popover_widget.test.js</span></div><pre>import { expect, test } from &quot;@odoo/hoot&quot;;
+import { contains, mountView } from &quot;@web/../tests/web_test_helpers&quot;;
+import { StockPackage } from &quot;../mock_server/mock_models/stock_package&quot;;
+import { defineStockModels } from &quot;../helpers&quot;;
+
+/**
+ * The `popover_widget`: an icon showing a popover, both described by the
+ * field&#x27;s JSON. Used on `stock.package.json_popover`, whose JSON below is the
+ * one the server computes for a package with several destinations.
+ */
+
+defineStockModels();
+
+// … test &quot;showing the popover described by the field&#x27;s JSON&quot;</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c3" open><summary><span class="cluster-title"><code>views/stock_picking_type_kanban.test.js</code> (3 tests)</span><span class="badge badge-kept">3 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-kanban-1"><summary><span class="row-old">does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio) <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio) <span class="kind-tag">Hoot</span></span><span class="row-why">Same test, renamed file.</span></summary><div class="row-body"><div class="why-full">Only the model changed: the records are now set on the server-defined <code>StockPickingType</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)</code><span class="code-loc">addons/stock/static/tests/stock_kanban_dashboard.test.js</span></div><pre>test(&quot;does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)&quot;, async () =&gt; {
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(&quot;&quot;),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)</code><span class="code-loc">addons/stock/static/tests/views/stock_picking_type_kanban.test.js</span></div><pre>test(&quot;does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)&quot;, async () =&gt; {
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(&quot;&quot;),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-kanban-2"><summary><span class="row-old">still renders when all kanban_dashboard_graph data is sample <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">still renders when all kanban_dashboard_graph data is sample <span class="kind-tag">Hoot</span></span><span class="row-why">Same test, renamed file.</span></summary><div class="row-body"><div class="why-full">Only the model changed: the records are now set on the server-defined <code>StockPickingType</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>still renders when all kanban_dashboard_graph data is sample</code><span class="code-loc">addons/stock/static/tests/stock_kanban_dashboard.test.js</span></div><pre>test(&quot;still renders when all kanban_dashboard_graph data is sample&quot;, async () =&gt; {
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(
+            `&lt;field name=&quot;kanban_dashboard_graph&quot; graph_type=&quot;bar&quot; widget=&quot;picking_type_dashboard_graph&quot;/&gt;`
+        ),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+    expect(&quot;.o_dashboard_graph canvas&quot;).toHaveCount(2);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>still renders when all kanban_dashboard_graph data is sample</code><span class="code-loc">addons/stock/static/tests/views/stock_picking_type_kanban.test.js</span></div><pre>test(&quot;still renders when all kanban_dashboard_graph data is sample&quot;, async () =&gt; {
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(
+            `&lt;field name=&quot;kanban_dashboard_graph&quot; graph_type=&quot;bar&quot; widget=&quot;picking_type_dashboard_graph&quot;/&gt;`
+        ),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+    expect(&quot;.o_dashboard_graph canvas&quot;).toHaveCount(2);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-kanban-3"><summary><span class="row-old">still renders when kanban_dashboard_graph data is a mix of sample and real records <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">still renders when kanban_dashboard_graph data is a mix of sample and real records <span class="kind-tag">Hoot</span></span><span class="row-why">Same test, renamed file.</span></summary><div class="row-body"><div class="why-full">Only the model changed: the records are now set on the server-defined <code>StockPickingType</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>still renders when kanban_dashboard_graph data is a mix of sample and real records</code><span class="code-loc">addons/stock/static/tests/stock_kanban_dashboard.test.js</span></div><pre>test(&quot;still renders when kanban_dashboard_graph data is a mix of sample and real records&quot;, async () =&gt; {
+    PickingType._records[1].kanban_dashboard_graph = realGraph;
+
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(
+            `&lt;field name=&quot;kanban_dashboard_graph&quot; graph_type=&quot;bar&quot; widget=&quot;picking_type_dashboard_graph&quot;/&gt;`
+        ),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+    expect(&quot;.o_dashboard_graph canvas&quot;).toHaveCount(2);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>still renders when kanban_dashboard_graph data is a mix of sample and real records</code><span class="code-loc">addons/stock/static/tests/views/stock_picking_type_kanban.test.js</span></div><pre>test(&quot;still renders when kanban_dashboard_graph data is a mix of sample and real records&quot;, async () =&gt; {
+    StockPickingType._records[1].kanban_dashboard_graph = realGraph;
+
+    await mountView({
+        type: &quot;kanban&quot;,
+        resModel: &quot;stock.picking.type&quot;,
+        arch: cardTemplate(
+            `&lt;field name=&quot;kanban_dashboard_graph&quot; graph_type=&quot;bar&quot; widget=&quot;picking_type_dashboard_graph&quot;/&gt;`
+        ),
+    });
+
+    expect(&quot;.o_kanban_record:not(.o_kanban_ghost)&quot;).toHaveCount(2);
+    expect(&quot;.o_dashboard_graph canvas&quot;).toHaveCount(2);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-kanban-setup"><summary><span class="row-old">stock_kanban_dashboard.test.js</span><span class="badge badge-other">setup</span><span class="row-new">views/stock_picking_type_kanban.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">The hand-written <code>PickingType</code> model is replaced by <code>StockPickingType</code>, and records are set in a <code>beforeEach</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/stock_kanban_dashboard.test.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { expect, test } from &quot;@odoo/hoot&quot;;
+import { defineModels, fields, models, mountView } from &quot;@web/../tests/web_test_helpers&quot;;
+
+import &quot;@stock/components/stock_overview/stock_overview&quot;;
+
+const sampleGraph = JSON.stringify([
+    {
+        key: &quot;Sample&quot;,
+        values: [{ value: 0, type: &quot;sample&quot;, label: &quot;before&quot; }],
+    },
+]);
+const realGraph = JSON.stringify([
+    {
+        key: &quot;Real&quot;,
+        values: [{ value: 3, type: &quot;present&quot;, label: &quot;today&quot; }],
+    },
+]);
+
+class PickingType extends models.Model {
+    _name = &quot;stock.picking.type&quot;;
+
+    name = fields.Char();
+    kanban_dashboard_graph = fields.Text();
+
+    _records = [
+        { id: 1, name: &quot;Receipts&quot;, kanban_dashboard_graph: sampleGraph },
+        { id: 2, name: &quot;Delivery Orders&quot;, kanban_dashboard_graph: sampleGraph },
+    ];
+}
+defineModels([PickingType]);
+defineMailModels();
+
+const cardTemplate = (fieldXml) =&gt; /* xml */ `
+    &lt;kanban js_class=&quot;stock_dashboard_kanban&quot;&gt;
+        &lt;templates&gt;
+            &lt;t t-name=&quot;card&quot;&gt;
+                &lt;field name=&quot;name&quot;/&gt;
+                ${fieldXml}
+            &lt;/t&gt;
+        &lt;/templates&gt;
+    &lt;/kanban&gt;`;
+
+// … test &quot;does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)&quot;
+
+// … test &quot;still renders when all kanban_dashboard_graph data is sample&quot;
+
+// … test &quot;still renders when kanban_dashboard_graph data is a mix of sample and real records&quot;</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/views/stock_picking_type_kanban.test.js</span></div><pre>import { beforeEach, expect, test } from &quot;@odoo/hoot&quot;;
+import { mountView } from &quot;@web/../tests/web_test_helpers&quot;;
+import { StockPickingType } from &quot;../mock_server/mock_models/stock_picking_type&quot;;
+import { defineStockModels } from &quot;../helpers&quot;;
+
+import &quot;@stock/components/stock_overview/stock_overview&quot;;
+
+const sampleGraph = JSON.stringify([
+    {
+        key: &quot;Sample&quot;,
+        values: [{ value: 0, type: &quot;sample&quot;, label: &quot;before&quot; }],
+    },
+]);
+const realGraph = JSON.stringify([
+    {
+        key: &quot;Real&quot;,
+        values: [{ value: 3, type: &quot;present&quot;, label: &quot;today&quot; }],
+    },
+]);
+
+/**
+ * The operation types dashboard (`stock_dashboard_kanban` js_class) and its
+ * graphs (`picking_type_dashboard_graph`).
+ */
+
+defineStockModels();
+
+beforeEach(() =&gt; {
+    StockPickingType._records = [
+        { id: 1, name: &quot;Receipts&quot;, code: &quot;incoming&quot;, kanban_dashboard_graph: sampleGraph },
+        { id: 2, name: &quot;Delivery Orders&quot;, code: &quot;outgoing&quot;, kanban_dashboard_graph: sampleGraph },
+    ];
+});
+
+const cardTemplate = (fieldXml) =&gt; /* xml */ `
+    &lt;kanban js_class=&quot;stock_dashboard_kanban&quot;&gt;
+        &lt;templates&gt;
+            &lt;t t-name=&quot;card&quot;&gt;
+                &lt;field name=&quot;name&quot;/&gt;
+                ${fieldXml}
+            &lt;/t&gt;
+        &lt;/templates&gt;
+    &lt;/kanban&gt;`;
+
+// … test &quot;does not crash when kanban_dashboard_graph is not in the arch (e.g. removed via Studio)&quot;
+
+// … test &quot;still renders when all kanban_dashboard_graph data is sample&quot;
+
+// … test &quot;still renders when kanban_dashboard_graph data is a mix of sample and real records&quot;</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c4" open><summary><span class="cluster-title"><code>views/stock_quant_list.test.js</code> (4 tests)</span><span class="badge badge-kept">3 kept</span></summary><div class="cluster-body"><ul class="cluster-notes"><li>Now desktop only (<code>describe.current.tags("desktop")</code>), because many2one fields open another picker on mobile. The 3 old tests also ran on mobile.</li></ul><div class="rows"><details class="test-row" id="row-js-quant-1"><summary><span class="row-old">Create new record correctly <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">a new quant is added to the list <span class="kind-tag">Hoot</span></span><span class="row-why">Same check, plus no "already exists" notification.</span></summary><div class="row-body"><div class="why-full">Fills an inventory list of quants (location, product, count) instead of a <code>person</code> list.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Create new record correctly</code><span class="code-loc">addons/stock/static/tests/inventory_report_list.test.js</span></div><pre>test(&quot;Create new record correctly&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;person&quot;,
+        arch,
+        context: {
+            inventory_mode: true,
+        },
+    });
+
+    // Check we have initially 3 records
+    expect(&quot;.o_data_row&quot;).toHaveCount(3);
+
+    // Create a new line...
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_add&quot;).click();
+    await contains(&quot;[name=name] input&quot;).edit(&quot;Bilou&quot;, { confirm: false });
+    await contains(&quot;[name=age] input&quot;).edit(&quot;24&quot;, { confirm: false });
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_save&quot;).click();
+
+    // Check new record is in the list
+    expect(&quot;.o_data_row&quot;).toHaveCount(4);
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>a new quant is added to the list</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;a new quant is added to the list&quot;, async () =&gt; {
+    const shelf1 = createLocation(&quot;Shelf 1&quot;);
+    const product1 = createProduct(&quot;Product 1&quot;);
+    createProduct(&quot;Product 2&quot;);
+    createQuant(product1, shelf1, 10);
+    mockQuantCreate();
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;location_id&quot;/&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot;/&gt;
+                &lt;field name=&quot;create_date&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;field name=&quot;write_date&quot; column_invisible=&quot;1&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+    expect(&quot;.o_data_row&quot;).toHaveCount(1);
+
+    await contains(&quot;.o_list_button_add&quot;).click();
+    await selectMany2one(&quot;location_id&quot;, &quot;Shelf 1&quot;);
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 2&quot;);
+    await setCountedQuantity(&quot;5&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+
+    expect(&quot;.o_data_row&quot;).toHaveCount(2);
+    await animationFrame();
+    expect(&quot;.o_notification&quot;).toHaveCount(0);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-quant-2"><summary><span class="row-old">Don&#x27;t duplicate record <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">an existing quant isn&#x27;t listed twice <span class="kind-tag">Hoot</span></span><span class="row-why">Same check, on a real quant.</span></summary><div class="row-body"><div class="why-full">Also checks that the updated row can be applied. The notification text check is unchanged.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Don&#x27;t duplicate record</code><span class="code-loc">addons/stock/static/tests/inventory_report_list.test.js</span></div><pre>test(&quot;Don&#x27;t duplicate record&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;person&quot;,
+        arch,
+        context: {
+            inventory_mode: true,
+        },
+    });
+
+    // Check we have initially 3 records
+    expect(&quot;.o_data_row&quot;).toHaveCount(3);
+
+    // Create a new line for an existing record...
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_add&quot;).click();
+    await contains(&quot;[name=name] input&quot;).edit(&quot;Leto II Atreides&quot;, { confirm: false });
+    await contains(&quot;[name=age] input&quot;).edit(&quot;72&quot;, { confirm: false });
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_save&quot;).click();
+
+    expect(&quot;.o_data_row&quot;).toHaveCount(3, { message: &quot;should still have 3 records&quot; });
+    expect(&quot;.o_data_row:eq(2) .o_list_number&quot;).toHaveText(&quot;72&quot;, {
+        message: &quot;The age field must be updated&quot;,
+    });
+    await animationFrame();
+    expect(&quot;.o_notification&quot;).toHaveCount(1);
+    expect(&quot;.o_notification .o_notification_body&quot;).toHaveText(
+        &quot;This record already exists. You tried to create a record that already exists. The existing record was modified instead.&quot;
+    );
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>an existing quant isn&#x27;t listed twice</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;an existing quant isn&#x27;t listed twice&quot;, async () =&gt; {
+    const shelf1 = createLocation(&quot;Shelf 1&quot;);
+    const product1 = createProduct(&quot;Product 1&quot;);
+    createQuant(product1, shelf1, 10, { create_date: &quot;2022-01-03 08:00:00&quot; });
+    mockQuantCreate();
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;location_id&quot;/&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot;/&gt;
+                &lt;field name=&quot;create_date&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;field name=&quot;write_date&quot; column_invisible=&quot;1&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    await contains(&quot;.o_list_button_add&quot;).click();
+    await selectMany2one(&quot;location_id&quot;, &quot;Shelf 1&quot;);
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 1&quot;);
+    await setCountedQuantity(&quot;7&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+
+    expect(&quot;.o_data_row&quot;).toHaveCount(1);
+    expect(&quot;.o_data_row [name=inventory_quantity]&quot;).toHaveText(&quot;7.00&quot;);
+    await animationFrame();
+    expect(&quot;.o_notification .o_notification_body&quot;).toHaveText(
+        &quot;This record already exists. You tried to create a record that already exists. &quot; +
+            &quot;The existing record was modified instead.&quot;
+    );
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-quant-3"><summary><span class="row-old">Work in grouped list <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">an existing quant in another group stays in sync with its copy <span class="kind-tag">Hoot</span></span><span class="row-why">Same scenario, grouped by location instead of job.</span></summary><div class="row-body"><div class="why-full">New quant, existing quant in the open group, existing quant in a folded group, then editing the copy updates the original.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Work in grouped list</code><span class="code-loc">addons/stock/static/tests/inventory_report_list.test.js</span></div><pre>test(&quot;Work in grouped list&quot;, async function () {
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;person&quot;,
+        arch,
+        context: {
+            inventory_mode: true,
+        },
+        groupBy: [&quot;job&quot;], // Groups are Emperor, Professor, Soldier
+    });
+
+    // Open &#x27;Professor&#x27; group
+    await contains(&quot;.o_group_header:eq(1)&quot;).click();
+
+    // Check we have only 1 record...
+    expect(&quot;.o_data_row&quot;).toHaveCount(1);
+
+    // Create a new record...
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await contains(&quot;[name=name] input&quot;).edit(&quot;Del Tutorial&quot;, { confirm: false });
+    await contains(&quot;[name=age] input&quot;).edit(&quot;32&quot;, { confirm: false });
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_save&quot;).click();
+    // Check we have 2 records...
+    expect(&quot;.o_data_row&quot;).toHaveCount(2);
+
+    // Create an existing record...
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await contains(&quot;[name=name] input&quot;).edit(&quot;Samuel Oak&quot;, { confirm: false });
+    await contains(&quot;[name=age] input&quot;).edit(&quot;55&quot;, { confirm: false });
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_save&quot;).click();
+    // Check we still have 2 records...
+    expect(&quot;.o_data_row&quot;).toHaveCount(2);
+
+    // Create an existing but not displayed record...
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await contains(&quot;[name=name] input&quot;).edit(&quot;Daniel Fortesque&quot;, { confirm: false });
+    await contains(&quot;[name=age] input&quot;).edit(&quot;55&quot;, { confirm: false });
+    await contains(&quot;[name=job] input&quot;).edit(&quot;Soldier&quot;, { confirm: false }); // let it in its original group
+    await contains(&quot;.o_control_panel_main_buttons .o_list_button_save&quot;).click();
+    // Check we have 3 records...
+    expect(&quot;.o_data_row&quot;).toHaveCount(3);
+
+    // Opens &#x27;Soldier&#x27; group
+    await contains(&quot;.o_group_header:eq(2)&quot;).click();
+
+    // Check &#x27;original&#x27; record has been updated...
+    // : Daniel Fortesque is in record 0 for group Soldier and in record 3 for group Professor
+    expect(&#x27;.o_data_row:eq(0) [name=&quot;age&quot;]&#x27;).toHaveText(&quot;55&quot;);
+
+    // Edit the freshly created record...
+    await contains(&quot;.o_data_row:eq(3) .o_field_cell&quot;).click();
+    await contains(&quot;[name=age] input&quot;).edit(&quot;66&quot;);
+    await contains(&quot;.o_list_renderer&quot;).click();
+
+    // Check both records have been updated...
+    expect(queryOne(&#x27;.o_data_row:eq(0) [name=&quot;age&quot;]&#x27;).textContent).toBe(
+        queryOne(&#x27;.o_data_row:eq(3) [name=&quot;age&quot;]&#x27;).textContent
+    );
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>an existing quant in another group stays in sync with its copy</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>test(&quot;an existing quant in another group stays in sync with its copy&quot;, async () =&gt; {
+    const shelf1 = createLocation(&quot;Shelf 1&quot;);
+    const shelf2 = createLocation(&quot;Shelf 2&quot;);
+    const product1 = createProduct(&quot;Product 1&quot;);
+    const product2 = createProduct(&quot;Product 2&quot;);
+    createProduct(&quot;Product 3&quot;);
+    createQuant(product1, shelf1, 10, { create_date: &quot;2022-01-03 08:00:00&quot; });
+    createQuant(product2, shelf2, 10, { create_date: &quot;2022-01-03 08:00:00&quot; });
+    mockQuantCreate();
+    await mountView({
+        type: &quot;list&quot;,
+        resModel: &quot;stock.quant&quot;,
+        groupBy: [&quot;location_id&quot;],
+        arch: `
+            &lt;list editable=&quot;bottom&quot; js_class=&quot;inventory_report_list&quot;&gt;
+                &lt;field name=&quot;location_id&quot;/&gt;
+                &lt;field name=&quot;product_id&quot;/&gt;
+                &lt;field name=&quot;inventory_quantity&quot;/&gt;
+                &lt;field name=&quot;create_date&quot; column_invisible=&quot;1&quot;/&gt;
+                &lt;field name=&quot;write_date&quot; column_invisible=&quot;1&quot;/&gt;
+            &lt;/list&gt;`,
+    });
+
+    // Shelf 2&#x27;s group: Product 2 only.
+    await contains(&quot;.o_group_header:contains(Shelf 2)&quot;).click();
+    expect(&quot;.o_data_row&quot;).toHaveCount(1);
+
+    // A new quant: one more line.
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 3&quot;);
+    await setCountedQuantity(&quot;5&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+    expect(&quot;.o_data_row&quot;).toHaveCount(2);
+
+    // Shelf 2&#x27;s existing Product 2 quant: no new line.
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 2&quot;);
+    await setCountedQuantity(&quot;6&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+    expect(&quot;.o_data_row&quot;).toHaveCount(2);
+
+    // Shelf 1&#x27;s existing Product 1 quant, not loaded (its group is
+    // folded): it&#x27;s shown here, in the group it was added in.
+    await contains(&quot;.o_group_field_row_add a&quot;).click();
+    await selectMany2one(&quot;product_id&quot;, &quot;Product 1&quot;);
+    await selectMany2one(&quot;location_id&quot;, &quot;Shelf 1&quot;);
+    await setCountedQuantity(&quot;8&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+    expect(&quot;.o_data_row&quot;).toHaveCount(3);
+
+    // Now loaded in both groups, both show the count, and editing the
+    // copy updates the original.
+    await contains(&quot;.o_group_header:contains(Shelf 1)&quot;).click();
+    const product1Counts =
+        &quot;.o_data_row:has([name=product_id]:contains(Product 1)) td[name=inventory_quantity]&quot;;
+    expect(product1Counts).toHaveCount(2);
+    expect(product1Counts).toHaveText(&quot;8.00&quot;);
+    await contains(`${product1Counts}:eq(1)`).click();
+    await setCountedQuantity(&quot;9&quot;);
+    await contains(&quot;.o_list_button_save&quot;).click();
+    expect(product1Counts).toHaveText(&quot;9.00&quot;);
+});</pre></div></div></div></div></details><details class="test-row" id="row-test_inventory_adjustment_apply_all-xref"><summary><span class="row-old">(was a tour)</span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-test_inventory_adjustment_apply_all">applying all new entries at once, right after editing the last one</a> <span class="kind-tag">Hoot</span></span><span class="row-why">Was the tour <code>test_inventory_adjustment_apply_all</code>.</span></summary><div class="row-body"><div class="why-full">Old and new code are side by side in <a href="#row-test_inventory_adjustment_apply_all">the tour's own row</a>.</div></div></details><details class="test-row" id="row-js-quant-setup"><summary><span class="row-old">inventory_report_list.test.js</span><span class="badge badge-other">setup</span><span class="row-new">views/stock_quant_list.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">The <code>person</code> model is replaced by quants, with the list written in each test. <code>mockQuantCreate()</code> mimics the server's <code>stock.quant.create()</code>, which returns the existing quant.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/inventory_report_list.test.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { expect, test } from &quot;@odoo/hoot&quot;;
+import { animationFrame, queryOne } from &quot;@odoo/hoot-dom&quot;;
+import {
+    contains,
+    defineModels,
+    fields,
+    MockServer,
+    models,
+    mountView,
+    onRpc,
+} from &quot;@web/../tests/web_test_helpers&quot;;
+
+const { DateTime } = luxon;
+
+const arch = `
+    &lt;list editable=&quot;top&quot; js_class=&quot;inventory_report_list&quot;&gt;
+        &lt;field name=&quot;name&quot;/&gt;
+        &lt;field name=&quot;age&quot;/&gt;
+        &lt;field name=&quot;job&quot;/&gt;
+        &lt;field name=&quot;create_date&quot; invisible=&quot;1&quot;/&gt;
+        &lt;field name=&quot;write_date&quot; invisible=&quot;1&quot;/&gt;
+    &lt;/list&gt;
+`;
+
+const setup_date = &quot;2022-01-03 08:03:44&quot;;
+
+onRpc(&quot;person&quot;, &quot;web_save&quot;, ({ args }) =&gt; {
+    // simulate &#x27;stock.quant&#x27; create function which can return existing record
+    const values = args[1];
+    const existingRecord = MockServer.env.person.find((p) =&gt; p.name === values.name);
+    if (existingRecord) {
+        values.create_date = existingRecord.create_date;
+        values.write_date = DateTime.now().toSQL();
+        return [Object.assign(existingRecord, values)];
+    }
+});
+
+class Person extends models.Model {
+    name = fields.Char();
+    age = fields.Integer();
+    job = fields.Char({ string: &quot;Profession&quot; });
+    create_date = fields.Datetime({ string: &quot;Created on&quot; });
+    write_date = fields.Datetime({ string: &quot;Last Updated on&quot; });
+
+    _records = [
+        {
+            id: 1,
+            name: &quot;Daniel Fortesque&quot;,
+            age: 32,
+            job: &quot;Soldier&quot;,
+            create_date: setup_date,
+            write_date: setup_date,
+        },
+        {
+            id: 2,
+            name: &quot;Samuel Oak&quot;,
+            age: 64,
+            job: &quot;Professor&quot;,
+            create_date: setup_date,
+            write_date: setup_date,
+        },
+        {
+            id: 3,
+            name: &quot;Leto II Atreides&quot;,
+            age: 128,
+            job: &quot;Emperor&quot;,
+            create_date: setup_date,
+            write_date: setup_date,
+        },
+    ];
+}
+
+defineModels([Person]);
+defineMailModels();
+
+// … test &quot;Create new record correctly&quot;
+
+// … test &quot;Don&#x27;t duplicate record&quot;
+
+// … test &quot;Work in grouped list&quot;</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/views/stock_quant_list.test.js</span></div><pre>import { describe, expect, test, waitForNone } from &quot;@odoo/hoot&quot;;
+import { animationFrame } from &quot;@odoo/hoot-dom&quot;;
+import { contains, MockServer, mountView, onRpc } from &quot;@web/../tests/web_test_helpers&quot;;
+import {
+    createLocation,
+    createProduct,
+    createQuant,
+    defineStockCommon,
+    product,
+    stockLocation,
+} from &quot;../common&quot;;
+
+/**
+ * The inventory list: the `inventory_report_list` js_class and its &quot;Counted
+ * Quantity&quot; column (`counted_quantity_widget`).
+ */
+
+defineStockCommon();
+
+/** Fills a many2one of the row being edited, from its dropdown. */
+async function selectMany2one(fieldName, name) {
+    await contains(`.o_selected_row [name=${fieldName}] input`).edit(name, { confirm: false });
+    await contains(`.o-autocomplete--dropdown-item:contains(&quot;${name}&quot;)`).click();
+}
+
+/** Doesn&#x27;t press Enter: in an editable list, it saves the row and opens a new one. */
+async function setCountedQuantity(quantity) {
+    await contains(&quot;.o_selected_row [name=inventory_quantity] input&quot;).edit(quantity, {
+        confirm: false,
+    });
+}
+
+//-----------------------------------------------------------------------------
+// Counted quantity
+//-----------------------------------------------------------------------------
+
+/**
+ * The widget marks the quant as counted (`inventory_quantity_set`) as soon as
+ * the user types a value, even 0, which is also the field&#x27;s default value.
+ * Only that flag tells &quot;counted 0&quot; from &quot;not counted yet&quot;.
+ */
+describe(&quot;counted quantity&quot;, () =&gt; {
+    // … test &quot;typing a counted quantity marks the quant as counted&quot;
+
+    // … test &quot;counting 0, the default value, still marks the quant as counted&quot;
+
+    // … test &quot;clicking the counted quantity without typing doesn&#x27;t count it&quot;
+});
+
+//-----------------------------------------------------------------------------
+// Adding a line for an existing quant
+//-----------------------------------------------------------------------------
+
+describe(&quot;adding a line for an existing quant&quot;, () =&gt; {
+    // On mobile, many2one fields open a different picker.
+    describe.current.tags(&quot;desktop&quot;);
+
+    /**
+     * Server&#x27;s `stock.quant.create()` in inventory mode: a line for a product
+     * and location that already have a quant updates that quant instead, and
+     * returns it. The list tells it apart from a new one by its `write_date`,
+     * different from its `create_date`.
+     */
+    function mockQuantCreate() {
+        onRpc(&quot;stock.quant&quot;, &quot;web_save&quot;, ({ args, kwargs }) =&gt; {
+            const [ids, values] = args;
+            if (ids.length) {
+                return; // An edit, not a creation: the default behavior.
+            }
+            const quants = MockServer.env[&quot;stock.quant&quot;];
+            const [existingQuant] = quants.search_read(
+                [
+                    [&quot;product_id&quot;, &quot;=&quot;, values.product_id],
+                    [&quot;location_id&quot;, &quot;=&quot;, values.location_id],
+                ],
+                [&quot;id&quot;]
+            );
+            if (!existingQuant) {
+                return;
+            }
+            quants.write([existingQuant.id], {
+                inventory_quantity: values.inventory_quantity,
+                write_date: &quot;2022-01-04 08:00:00&quot;,
+            });
+            return quants.web_read([existingQuant.id], kwargs.specification);
+        });
+    }
+
+    // … test &quot;a new quant is added to the list&quot;
+
+    // … test &quot;an existing quant isn&#x27;t listed twice&quot;
+
+    // … test &quot;an existing quant in another group stays in sync with its copy&quot;
+});
+
+//-----------------------------------------------------------------------------
+// Apply All
+//-----------------------------------------------------------------------------
+
+/**
+ * Clicking &quot;Apply All&quot; while the last quantity is still being typed (no click
+ * elsewhere first) must save it before the button&#x27;s method runs.
+ */
+test.tags(&quot;desktop&quot;);
+// … test &quot;applying all new entries at once, right after editing the last one&quot;</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c5" open><summary><span class="cluster-title"><code>reports/stock_forecasted.test.js</code> (4 tests)</span><span class="badge badge-kept">1 kept</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-forecast-1"><summary><span class="row-old">forecast detail sameDocument receipt date <span class="kind-tag">Hoot</span></span><span class="badge badge-kept">kept</span><span class="row-new">2 tests: same date shares a cell / different dates keep their own <span class="kind-tag">Hoot</span></span><span class="row-why">Now opens the real report and checks the cells the user sees.</span></summary><div class="row-body"><div class="why-full">The old test replaced the template with an empty <code>&lt;div /&gt;</code> and read the internal <code>mergesLinesData</code>. The new ones open the report with complete lines, one receipt used by two deliveries, and check the merged cell, its total and its date. Each test fails when the matching logic is broken.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>forecast detail sameDocument receipt date</code><span class="code-loc">addons/stock/static/tests/forecasted_details.test.js</span></div><pre>test(&quot;forecast detail sameDocument receipt date&quot;, async () =&gt; {
+    patchWithCleanup(ForecastedDetails, {
+        // FIXME: even if cumbersome, testing should be done
+        // by actually mounting the real thing with some actual data
+        // Or lift the business code to a class
+        template: xml`&lt;div /&gt;`,
+    });
+
+    const document_in = { id: 10, _name: &quot;stock.picking&quot;, name: &quot;PICK/001&quot; };
+    const line1 = { receipt_date: &quot;2024-01-01&quot;, product: { id: 1 }, document_in };
+    const line2 = { receipt_date: &quot;2024-01-01&quot;, product: { id: 1 }, document_in };
+    const doc1 = { lines: [line1, line2], product: [1] };
+
+    const forecast1 = await mountWithCleanup(ForecastedDetails, {
+        props: {
+            docs: doc1,
+            openView: () =&gt; {},
+            reloadReport: () =&gt; {},
+        },
+    });
+    forecast1.OnHandLinesPerProduct = {};
+    forecast1.NotAvailableLinesPerProduct = {};
+    forecast1._mergeLines();
+    expect(forecast1.mergesLinesData[0][&quot;rowcount&quot;]).toBe(2);
+
+    const line3 = { receipt_date: &quot;2024-01-01&quot;, product: { id: 1 }, document_in };
+    const line4 = { receipt_date: &quot;2024-01-03&quot;, product: { id: 1 }, document_in };
+    const doc2 = { lines: [line3, line4], product: [1] };
+
+    const forecast2 = await mountWithCleanup(ForecastedDetails, {
+        props: {
+            docs: doc2,
+            openView: () =&gt; {},
+            reloadReport: () =&gt; {},
+        },
+    });
+    forecast2.OnHandLinesPerProduct = {};
+    forecast2.NotAvailableLinesPerProduct = {};
+    forecast2._mergeLines();
+    expect(forecast2.mergesLinesData).toEqual({});
+});</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>lines of a receipt expected on the same date share one cell with their total</code><span class="code-loc">addons/stock/static/tests/reports/stock_forecasted.test.js</span></div><pre>test(&quot;lines of a receipt expected on the same date share one cell with their total&quot;, async () =&gt; {
+    await openForecast([makeReceiptLine(1, 3, &quot;01/01/2024&quot;), makeReceiptLine(2, 5, &quot;01/01/2024&quot;)]);
+
+    expect(&quot;.o_forecasted_details_table td[name=usedby_cell]&quot;).toHaveCount(2);
+    expect(RECEIPT_CELL).toHaveCount(1);
+    expect(RECEIPT_CELL).toHaveAttribute(&quot;rowspan&quot;, &quot;2&quot;);
+    expect(RECEIPT_CELL).toHaveText(/8\.00 Units expected on 01\/01\/2024/);
+});</pre></div><div class="code-block"><div class="code-head"><code>lines of a receipt expected on different dates keep their own cell</code><span class="code-loc">addons/stock/static/tests/reports/stock_forecasted.test.js</span></div><pre>test(&quot;lines of a receipt expected on different dates keep their own cell&quot;, async () =&gt; {
+    await openForecast([makeReceiptLine(1, 3, &quot;01/01/2024&quot;), makeReceiptLine(2, 5, &quot;01/03/2024&quot;)]);
+
+    expect(RECEIPT_CELL).toHaveCount(2);
+    expect(`${RECEIPT_CELL}:eq(0)`).toHaveText(/3\.00 Units expected on 01\/01\/2024/);
+    expect(`${RECEIPT_CELL}:eq(1)`).toHaveText(/5\.00 Units expected on 01\/03\/2024/);
+});</pre></div></div></div></div></details><details class="test-row" id="row-test_forecast_replenishment-xref1"><summary><span class="row-old">(was a tour)</span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-test_forecast_replenishment">discarding the Replenish dialog closes it without reloading the report</a> <span class="kind-tag">Hoot</span></span><span class="row-why">Was the tour <code>test_forecast_replenishment</code>.</span></summary><div class="row-body"><div class="why-full">Old and new code are side by side in <a href="#row-test_forecast_replenishment">the tour's own row</a>.</div></div></details><details class="test-row" id="row-test_forecast_replenishment-xref2"><summary><span class="row-old">(was a tour)</span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-test_forecast_replenishment">processing the Replenish dialog closes it without reloading the report</a> <span class="kind-tag">Hoot</span></span><span class="row-why">Was the tour <code>test_forecast_replenishment</code>.</span></summary><div class="row-body"><div class="why-full">Old and new code are side by side in <a href="#row-test_forecast_replenishment">the tour's own row</a>.</div></div></details><details class="test-row" id="row-js-forecast-setup"><summary><span class="row-old">forecasted_details.test.js</span><span class="badge badge-other">setup</span><span class="row-new">reports/stock_forecasted.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">The <code>before()</code> hook that removed the mail services is gone: <code>defineStockModels()</code> defines the mail models instead.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/forecasted_details.test.js</span></div><pre>import { before, expect, test } from &quot;@odoo/hoot&quot;;
+import { xml } from &quot;@odoo/owl&quot;;
+import { ForecastedDetails } from &quot;@stock/stock_forecasted/forecasted_details&quot;;
+import { mountWithCleanup, patchWithCleanup } from &quot;@web/../tests/web_test_helpers&quot;;
+import { registry } from &quot;@web/core/registry&quot;;
+
+before(() =&gt; {
+    // Remove mail services and components
+    const services = registry.category(&quot;services&quot;);
+    for (const [name] of services.getEntries()) {
+        if (
+            name.startsWith(&quot;mail.&quot;) ||
+            name.startsWith(&quot;discuss.&quot;) ||
+            [&quot;bus.connection_alert&quot;, &quot;bus.monitoring_service&quot;].includes(name)
+        ) {
+            services.remove(name);
+        }
+    }
+    services.remove(&quot;im_status&quot;);
+
+    const main_components = registry.category(&quot;main_components&quot;);
+    for (const [name] of main_components.getEntries()) {
+        if (name.startsWith(&quot;mail.&quot;) || name.startsWith(&quot;discuss.&quot;) || name.startsWith(&quot;bus.&quot;)) {
+            main_components.remove(name);
+        }
+    }
+});
+
+// … test &quot;forecast detail sameDocument receipt date&quot;</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/reports/stock_forecasted.test.js</span></div><pre>import { describe, expect, test } from &quot;@odoo/hoot&quot;;
+import { animationFrame } from &quot;@odoo/hoot-dom&quot;;
+import { contains, getService, mountWebClient, onRpc } from &quot;@web/../tests/web_test_helpers&quot;;
+import { ProductReplenish } from &quot;../mock_server/mock_models/product_replenish&quot;;
+import { defineStockCommon, product } from &quot;../common&quot;;
+import { defineRealView } from &quot;../helpers&quot;;
+
+/**
+ * The forecasted report (`stock_forecasted` client action).
+ */
+
+defineStockCommon();
+
+/**
+ * Opens the forecast of `product`, with the given report lines, and
+ * steps each (re)load.
+ */
+async function openForecast(lines = []) {
+    await defineRealView(ProductReplenish, &quot;stock.view_product_replenish&quot;);
+
+    // The page reads the warehouses each time it (re)loads.
+    onRpc(&quot;stock.warehouse&quot;, &quot;search_read&quot;, () =&gt; {
+        expect.step(&quot;load report&quot;);
+    });
+    onRpc(&quot;stock.forecasted_product_template&quot;, &quot;get_report_values&quot;, () =&gt; ({
+        docs: {
+            product_templates: [{ id: product.product_tmpl_id, display_name: product.name }],
+            product_templates_ids: [product.product_tmpl_id],
+            product_variants: [{ id: product.id, combination_name: &quot;&quot; }],
+            product_variants_ids: [product.id],
+            multiple_product: false,
+            product: {
+                [product.id]: {
+                    quantity_on_hand: 0,
+                    incoming_qty: 0,
+                    outgoing_qty: 0,
+                    virtual_available: 0,
+                    free_qty: 0,
+                    qty: { in: 0, out: 0 },
+                    draft_picking_qty: { in: 0, out: 0 },
+                    uom: &quot;Units&quot;,
+                    leadtime: { total_delay: 0, details: {} },
+                },
+            },
+            lines,
+            user_can_edit_pickings: true,
+        },
+        precision: 2,
+    }));
+
+    await mountWebClient();
+    await getService(&quot;action&quot;).doAction({
+        type: &quot;ir.actions.client&quot;,
+        tag: &quot;stock_forecasted&quot;,
+        name: &quot;Forecasted Report&quot;,
+        context: { active_id: product.product_tmpl_id, active_model: &quot;product.template&quot; },
+    });
+    expect.verifySteps([&quot;load report&quot;]);
+}
+
+//-----------------------------------------------------------------------------
+// Details
+//-----------------------------------------------------------------------------
+
+/**
+ * A line as the server&#x27;s `_prepare_report_line` builds it: `quantity` units of
+ * the WH/IN/00001 receipt, expected on `receiptDate`, used by a delivery.
+ */
+function makeReceiptLine(id, quantity, receiptDate) {
+    return {
+        document_in: { _name: &quot;stock.picking&quot;, id: 10, name: &quot;WH/IN/00001&quot; },
+        document_out: { _name: &quot;stock.picking&quot;, id: 20 + id, name: `WH/OUT/0000${id}` },
+        receipt_date: receiptDate,
+        delivery_date: &quot;01/10/2024&quot;,
+        product: { id: product.id, display_name: product.name },
+        replenishment_filled: true,
+        is_late: false,
+        delivery_late: false,
+        receipt_late: false,
+        quantity,
+        move_in: { id: 100, move_orig_ids: [] },
+        move_out: { id: 200 + id, move_orig_ids: [], picking_id: { id: 20 + id, priority: &quot;0&quot; } },
+        reservation: false,
+        in_transit: false,
+        is_matched: false,
+        uom_id: { id: 1, display_name: &quot;Units&quot; },
+    };
+}
+
+const RECEIPT_CELL = &quot;.o_forecasted_details_table td:contains(WH/IN/00001)&quot;;
+
+// … test &quot;lines of a receipt expected on the same date share one cell with their total&quot;
+
+// … test &quot;lines of a receipt expected on different dates keep their own cell&quot;
+
+//-----------------------------------------------------------------------------
+// Replenish button
+//-----------------------------------------------------------------------------
+
+describe(&quot;Replenish button&quot;, () =&gt; {
+    // Opens a form dialog through the web client: desktop flow.
+    describe.current.tags(&quot;desktop&quot;);
+
+    /**
+     * The forecast report&#x27;s &quot;Replenish&quot; button opens the `product.replenish`
+     * wizard in a dialog.
+     *
+     * What this checks: closing that dialog, discarded or processed, doesn&#x27;t
+     * reload the report in a loop. Reloading the report closes every dialog with
+     * `noReload`, which calls the dialog&#x27;s `onClose` again: without
+     * ForecastedButtons._onClose&#x27;s `noReload` guard, it never ends.
+     */
+
+    // … test &quot;discarding the Replenish dialog closes it without reloading the report&quot;
+
+    // … test &quot;processing the Replenish dialog closes it without reloading the report&quot;
+});</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c6" open><summary><span class="cluster-title"><code>reports/stock_traceability_report.test.js</code> (1 test)</span><span class="badge badge-kept">1 kept</span><span class="badge badge-dropped">1 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-trace-old"><summary><span class="row-old">Rendering with no lines <span class="kind-tag">Hoot</span></span><span class="badge badge-dropped">dropped</span><span class="row-new">—</span><span class="row-why">It mocked an empty answer and read back the empty message.</span></summary><div class="row-body"><div class="why-full">Dropped under the "not just a mocked answer" rule. The "No operation made on this lot." message is no longer covered.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>Rendering with no lines</code><span class="code-loc">addons/stock/static/tests/stock_traceability_report_backend.test.js</span></div><pre>test(&quot;Rendering with no lines&quot;, async function () {
+    onRpc(&quot;get_main_lines&quot;, () =&gt; []);
+    await mountWithCleanup(WebClient);
+
+    await getService(&quot;action&quot;).doAction(42);
+    expect(&quot;.o_stock_reports_page&quot;).toHaveText(&quot;No operation made on this lot.&quot;);
+});</pre></div></div><div class="col-new"><div class="code-empty">(dropped, not ported)</div></div></div></div></details><details class="test-row" id="row-js-trace-new"><summary><span class="row-old">new, no archived origin</span><span class="badge badge-kept">kept</span><span class="row-new">unfolding a line fetches its children once <span class="kind-tag">Hoot</span> <span class="new-tag">new, no archived origin</span></span><span class="row-why">Tests the report's own logic: fold, unfold, fetch once.</span></summary><div class="row-body"><div class="why-full">Checks the arguments sent for the unfolded line, and that folding then unfolding again does not fetch again.</div><div class="code-cols"><div class="col-old"><div class="code-empty">(no archived origin)</div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>unfolding a line fetches its children once</code><span class="code-loc">addons/stock/static/tests/reports/stock_traceability_report.test.js</span></div><pre>test(&quot;unfolding a line fetches its children once&quot;, async () =&gt; {
+    onRpc(&quot;stock.traceability.report&quot;, &quot;get_main_lines&quot;, () =&gt; [
+        makeLine(1, &quot;WH/OUT/00001&quot;, { unfoldable: true }),
+    ]);
+    onRpc(&quot;stock.traceability.report&quot;, &quot;get_lines&quot;, ({ args, kwargs }) =&gt; {
+        expect.step(`get_lines ${args[0]} ${kwargs.model_name} ${kwargs.record_id} ${kwargs.level}`);
+        return [makeLine(2, &quot;WH/IN/00001&quot;, { level: 31 })];
+    });
+    await mountWebClient();
+    await getService(&quot;action&quot;).doAction({
+        type: &quot;ir.actions.client&quot;,
+        tag: &quot;stock_report_generic&quot;,
+        context: { active_id: 1, model: &quot;stock.lot&quot; },
+    });
+    expect(&quot;.o_stock_reports_table tbody tr&quot;).toHaveCount(1);
+    expect(&quot;button:contains(Unfold)&quot;).toHaveCount(1);
+
+    await contains(&quot;.o_stock_reports_caret_icon&quot;).click();
+    expect.verifySteps([&quot;get_lines parent stock.move.line 1 31&quot;]);
+    expect(&quot;.o_stock_reports_table tbody tr&quot;).toHaveCount(2);
+    expect(&quot;.o_stock_reports_table tbody tr:eq(1)&quot;).toHaveText(/WH\/IN\/00001/);
+    expect(&quot;button:contains(Fold)&quot;).toHaveCount(1);
+
+    // Folding and unfolding again reuses the children already fetched.
+    await contains(&quot;.o_stock_reports_caret_icon&quot;).click();
+    expect(&quot;.o_stock_reports_table tbody tr&quot;).toHaveCount(1);
+    await contains(&quot;.o_stock_reports_caret_icon&quot;).click();
+    expect(&quot;.o_stock_reports_table tbody tr&quot;).toHaveCount(2);
+    expect.verifySteps([]);
+});</pre></div></div></div></div></details><details class="test-row" id="row-js-trace-setup"><summary><span class="row-old">stock_traceability_report_backend.test.js</span><span class="badge badge-other">setup</span><span class="row-new">reports/stock_traceability_report.test.js</span><span class="row-why">Imports, mock models and helpers: the file without its tests.</span></summary><div class="row-body"><div class="why-full">Lines are built with the shape of the server's <code>_make_dict_move</code>.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/stock_traceability_report_backend.test.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { expect, test } from &quot;@odoo/hoot&quot;;
+import {
+    defineActions,
+    getService,
+    mountWithCleanup,
+    onRpc,
+} from &quot;@web/../tests/web_test_helpers&quot;;
+import { WebClient } from &quot;@web/webclient/webclient&quot;;
+
+defineActions([
+    {
+        id: 42,
+        name: &quot;Stock report&quot;,
+        tag: &quot;stock_report_generic&quot;,
+        type: &quot;ir.actions.client&quot;,
+        context: {},
+        params: {},
+    },
+]);
+defineMailModels();
+
+// … test &quot;Rendering with no lines&quot;</pre></div></div><div class="col-new"><div class="code-block"><div class="code-head"><code>file setup</code><span class="code-loc">addons/stock/static/tests/reports/stock_traceability_report.test.js</span></div><pre>import { expect, test } from &quot;@odoo/hoot&quot;;
+import { contains, getService, mountWebClient, onRpc } from &quot;@web/../tests/web_test_helpers&quot;;
+import { defineStockModels } from &quot;../helpers&quot;;
+
+/**
+ * The traceability report (`stock_report_generic` client action). The server
+ * gives the lines, level by level; the client folds and unfolds them, fetching
+ * a line&#x27;s children only the first time it&#x27;s unfolded.
+ */
+
+defineStockModels();
+
+/** A line as the server&#x27;s `_make_dict_move` builds it. */
+function makeLine(id, reference, values = {}) {
+    return {
+        id,
+        model_name: &quot;stock.move.line&quot;,
+        record_id: id,
+        line_type: &quot;parent&quot;,
+        level: 1,
+        unfoldable: false,
+        reference,
+        res_model: &quot;stock.picking&quot;,
+        res_id: id,
+        columns: [
+            { name: &quot;reference&quot;, value: reference },
+            { name: &quot;product&quot;, value: &quot;Product Lot&quot; },
+            { name: &quot;date&quot;, value: &quot;01/01/2026&quot; },
+            { name: &quot;lot_name&quot;, value: &quot;LOT001&quot; },
+            { name: &quot;source_name&quot;, value: &quot;WH/Stock&quot; },
+            { name: &quot;destination_name&quot;, value: &quot;Customers&quot; },
+            { name: &quot;quantity&quot;, value: &quot;5.00 Units&quot; },
+        ],
+        ...values,
+    };
+}
+
+// … test &quot;unfolding a line fetches its children once&quot;</pre></div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c7" open><summary><span class="cluster-title">Tours removed without a Hoot test</span><span class="badge badge-dropped">1 dropped</span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-test_basic_stock_flow_with_minimal_access_rights"><summary><span class="row-old">test_basic_stock_flow_with_minimal_access_rights <span class="kind-tag">tour</span></span><span class="badge badge-dropped">dropped</span><span class="row-new">—</span><span class="row-why">Access rights are tested in Python, not in the browser.</span></summary><div class="row-body"><div class="why-full">Added by a42c8a46e104 after basic stock users got access errors opening the delivery list and form. The new Python suite runs as a plain <code>stock.group_stock_user</code> and opens the transfer form that way (for example <code>test_picking_destination_from_operation_type_and_contact</code>). It does not open the transfer list view. The rest of <code>archive/test_stock_flow.py</code> is still to triage (task <code>triage-stock-flow</code>).</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_basic_stock_flow_with_minimal_access_rights</code><span class="code-loc">archive/test_stock_flow.py · TestStockFlowTourPostInstall</span></div><pre>def test_basic_stock_flow_with_minimal_access_rights(self):
+        &quot;&quot;&quot;
+        Test that a stock user with minimal access rights can open both the
+        list and form picking view, create and process a receipt and a delivery.
+        &quot;&quot;&quot;
+        receipt, delivery = self.env[&#x27;stock.picking&#x27;].create([
+            {
+                &#x27;picking_type_id&#x27;: self.picking_type_in.id,
+                &#x27;location_id&#x27;: self.supplier_location.id,
+                &#x27;location_dest_id&#x27;: self.stock_location.id,
+                &#x27;move_ids&#x27;: [Command.create({
+                    &#x27;product_id&#x27;: self.product.id,
+                    &#x27;uom_id&#x27;: self.product.uom_id.id,
+                    &#x27;product_uom_qty&#x27;: 1.0,
+                    &#x27;location_id&#x27;: self.supplier_location.id,
+                    &#x27;location_dest_id&#x27;: self.stock_location.id,
+                })],
+            },
+            {
+                &#x27;partner_id&#x27;: self.partner.id,
+                &#x27;picking_type_id&#x27;: self.picking_type_out.id,
+                &#x27;location_id&#x27;: self.stock_location.id,
+                &#x27;location_dest_id&#x27;: self.customer_location.id,
+                &#x27;move_ids&#x27;: [Command.create({
+                    &#x27;product_id&#x27;: self.product.id,
+                    &#x27;uom_id&#x27;: self.product.uom_id.id,
+                    &#x27;product_uom_qty&#x27;: 1.0,
+                    &#x27;location_id&#x27;: self.stock_location.id,
+                    &#x27;location_dest_id&#x27;: self.customer_location.id,
+                })],
+            },
+        ])
+        (receipt | delivery).action_confirm()
+        self.start_tour(&#x27;/odoo&#x27;, &#x27;test_basic_stock_flow_with_minimal_access_rights&#x27;, login=&#x27;pauline&#x27;)</pre></div><div class="code-block"><div class="code-head"><code>test_basic_stock_flow_with_minimal_access_rights (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_flow_tour.js (deleted)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_basic_stock_flow_with_minimal_access_rights&quot;, {
+    steps: () =&gt; [
+        ...stepUtils.goToAppSteps(&quot;stock.menu_stock_root&quot;, &quot;Open the inventory app&quot;),
+        {
+            trigger: &quot;button[data-menu-xmlid=&#x27;stock.menu_stock_warehouse_mgmt&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item[data-menu-xmlid=&#x27;stock.in_picking&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that at least one picking is present in the view&quot;,
+            trigger: &quot;.o_view_controller.o_list_view .o_data_row&quot;,
+        },
+        {
+            trigger: &quot;.o_list_button_add&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_input[id=partner_id_0]&quot;,
+            run: &quot;edit Test Partner&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(&#x27;Test Partner&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_row .o_input&quot;,
+            run: &quot;edit Test Product&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(&#x27;Test Product&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_cell[name=product_uom_qty]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_cell[name=product_uom_qty] .o_input&quot;,
+            run: &quot;edit 1&quot;,
+        },
+        {
+            trigger: &quot;button[name=action_confirm]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;button[name=button_validate]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_arrow_button_current:contains(Done)&quot;,
+        },
+        {
+            trigger: &quot;button[data-menu-xmlid=&#x27;stock.menu_stock_warehouse_mgmt&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o-dropdown-item[data-menu-xmlid=&#x27;stock.out_picking&#x27;]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;check that at least one picking is present in the view&quot;,
+            trigger: &quot;.o_view_controller.o_list_view .o_data_row&quot;,
+        },
+        {
+            trigger: &quot;button:contains(New)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_input[id=partner_id_0]&quot;,
+            run: &quot;edit Test Partner&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(&#x27;Test Partner&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_field_x2many_list_row_add &gt; button&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_row .o_input&quot;,
+            run: &quot;edit Test Product&quot;,
+        },
+        {
+            trigger: &quot;.dropdown-item:contains(&#x27;Test Product&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_cell[name=product_uom_qty]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_cell[name=product_uom_qty] .o_input&quot;,
+            run: &quot;edit 1&quot;,
+        },
+        {
+            trigger: &quot;button[name=action_confirm]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;button[name=button_validate]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_arrow_button_current:contains(Done)&quot;,
+        },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-empty">(dropped, not ported)</div></div></div></div></details><details class="test-row" id="row-js-batch-tour"><summary><span class="row-old">test_stock_picking_batch_sm_to_sml_synchronization <span class="kind-tag">tour</span></span><span class="badge badge-other">see row</span><span class="row-new"><a href="#row-batch-test_stock_picking_batch_sm_to_sml_synchronization">test_batch_transfer_quantity_and_details_stay_in_sync</a> <span class="kind-tag">Python</span></span><span class="row-why">Already ported to Python by amahm (batch &amp; wave task).</span></summary><div class="row-body"><div class="why-full">The Python code is compared in <a href="#row-batch-test_stock_picking_batch_sm_to_sml_synchronization">its own row</a>. The deleted tour steps are below.</div><div class="code-cols"><div class="col-old"><div class="code-block"><div class="code-head"><code>test_stock_picking_batch_sm_to_sml_synchronization (tour steps)</code><span class="code-loc">addons/stock/static/tests/tours/stock_picking_batch_tour.js (deleted)</span></div><pre>registry.category(&quot;web_tour.tours&quot;).add(&quot;test_stock_picking_batch_sm_to_sml_synchronization&quot;, {
+    steps: () =&gt; [
+        {
+            trigger: &quot;.btn-primary[name=action_confirm]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.o_data_cell[name=name]&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Check the modal &#x27;Open: Transfers&#x27; is open&quot;,
+            trigger: &quot;.modal h4:contains(open: transfers)&quot;,
+        },
+        {
+            content: &quot;Click in cell to start edition&quot;,
+            trigger: &quot;.modal:contains(open: transfers) .o_data_row &gt; td:contains(&#x27;Product A&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) .o_list_number &gt; div[name=quantity] input&quot;,
+            run: &quot;edit 7&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) button:contains(&#x27;Details&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(Open: Stock Move)&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal:contains(Open: Stock Move) .o_field_pick_from &gt; .o_many2one:contains(&#x27;WH/Stock/Shelf A&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_list_number[name=quantity] input&quot;,
+            run: &quot;edit 2&quot;,
+        },
+        {
+            trigger:
+                &quot;.modal:contains(Open: Stock Move) .o_list_footer .o_list_number&quot;,
+            run: &quot;click&quot;
+        },
+        {
+            trigger:
+                &quot;.modal:contains(Open: Stock Move) .o_list_footer .o_list_number &gt; span:contains(&#x27;2&#x27;)&quot;,
+        },
+        {
+            content: &quot;Click Save&quot;,
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_form_button_save&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Click in cell to start edition&quot;,
+            trigger: &quot;.modal:contains(open: transfers) .o_data_row &gt; td:contains(&#x27;Product A&#x27;)&quot;,
+        },
+        {
+            content: &quot;Click in cell to start edition&quot;,
+            trigger: &quot;.modal:contains(open: transfers) .o_data_row &gt; td:contains(&#x27;Product A&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) .o_list_number[name=quantity] input&quot;,
+            run: &quot;edit 21&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) button:contains(&#x27;Details&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;h4:contains(Open: Stock Move)&quot;,
+        },
+        {
+            content: &quot;Click in cell to start edition&quot;,
+            trigger:
+                &quot;.modal:contains(Open: Stock Move) .o_field_pick_from &gt; .o_many2one:contains(&#x27;WH/Stock/Shelf A&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_list_number[name=quantity] input&quot;,
+            run: &quot;edit 27&quot;,
+        },
+        {
+            content: &quot;Click Save&quot;,
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_form_button_save:contains(save)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            content: &quot;Click in cell to start edition&quot;,
+            trigger: &quot;.modal:contains(open: transfers) .o_data_row &gt; td:contains(27)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) .o_field_widget[name=quantity] input&quot;,
+            run: &quot;edit 7&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) button:contains(&#x27;Details&#x27;)&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_data_row &gt; td:contains(7)&quot;,
+        },
+        {
+            content: &quot;Click Save&quot;,
+            trigger: &quot;.modal:contains(Open: Stock Move) .o_form_button_save&quot;,
+            run: &quot;click&quot;,
+        },
+        {
+            trigger: &quot;.modal:contains(open: transfers) .o_form_button_save&quot;,
+            run: &quot;click&quot;,
+        },
+    ],
+});</pre></div></div><div class="col-new"><div class="code-empty">(see the linked row)</div></div></div></div></details></div></div></details>
+<details class="cluster" id="m12-c8" open><summary><span class="cluster-title">Shared data, mock models and views: <code>common.js</code>, <code>helpers.js</code></span></summary><div class="cluster-body"><div class="rows"><details class="test-row" id="row-js-common"><summary><span class="row-old">(new file)</span><span class="badge badge-other">setup</span><span class="row-new">common.js</span><span class="row-why">Shared data and helpers, as common.py.</span></summary><div class="row-body"><div class="why-full">The counterpart of <code>TestStockCommon</code>, with the same names: warehouse, locations, unit, products, and <code>createProduct()</code>, <code>createLocation()</code>, <code>createQuant()</code>, <code>createMove()</code>.</div><div class="code-block"><div class="code-head"><code>common.js</code><span class="code-loc">addons/stock/static/tests/common.js</span></div><pre>import { beforeEach } from &quot;@odoo/hoot&quot;;
+import { serverState } from &quot;@web/../tests/web_test_helpers&quot;;
+import { ProductProduct } from &quot;@product/../tests/mock_server/mock_models/product_product&quot;;
+import { ProductTemplate } from &quot;@product/../tests/mock_server/mock_models/product_template&quot;;
+import { defineStockModels } from &quot;./helpers&quot;;
+import { StockLocation } from &quot;./mock_server/mock_models/stock_location&quot;;
+import { StockMove } from &quot;./mock_server/mock_models/stock_move&quot;;
+import { StockQuant } from &quot;./mock_server/mock_models/stock_quant&quot;;
+import { StockWarehouse } from &quot;./mock_server/mock_models/stock_warehouse&quot;;
+import { UomUom } from &quot;./mock_server/mock_models/uom_uom&quot;;
+
+/**
+ * Shared data and helpers of stock&#x27;s Hoot tests: the counterpart of
+ * `TestStockCommon` (addons/stock/tests/common.py), with the same names. Add
+ * more only once a test needs it.
+ *
+ * The helpers only add records to the mock models: call them before mounting
+ * anything. No business logic runs, so a test gives the values the server would
+ * have computed (eg. a move&#x27;s `state`).
+ */
+
+//-----------------------------------------------------------------------------
+// Data
+//-----------------------------------------------------------------------------
+
+const uomUnit = { id: 1, name: &quot;Units&quot; };
+const warehouse = { id: 1, name: &quot;Test Warehouse&quot;, code: &quot;WH&quot; };
+
+export const stockLocation = { id: 1, name: &quot;WH/Stock&quot;, usage: &quot;internal&quot; };
+export const supplierLocation = { id: 2, name: &quot;Vendors&quot;, usage: &quot;supplier&quot; };
+
+export const product = {
+    id: 1,
+    product_tmpl_id: 1,
+    name: &quot;Test Product&quot;,
+    is_storable: true,
+    uom_id: uomUnit.id,
+};
+export const productLot = {
+    id: 2,
+    name: &quot;Test Product (Lot)&quot;,
+    is_storable: true,
+    tracking: &quot;lot&quot;,
+    uom_id: uomUnit.id,
+};
+export const productSerial = {
+    id: 3,
+    name: &quot;Test Product (Serial)&quot;,
+    is_storable: true,
+    tracking: &quot;serial&quot;,
+    uom_id: uomUnit.id,
+};
+
+/** Defines stock&#x27;s mock models, holding the data above in each test. */
+export function defineStockCommon() {
+    defineStockModels();
+    beforeEach(() =&gt; {
+        UomUom._records = [{ ...uomUnit }];
+        StockWarehouse._records = [{ ...warehouse }];
+        StockLocation._records = [{ ...stockLocation }, { ...supplierLocation }];
+        ProductTemplate._records = [{ id: product.product_tmpl_id, name: product.name }];
+        ProductProduct._records = [{ ...product }, { ...productLot }, { ...productSerial }];
+    });
+}
+
+//-----------------------------------------------------------------------------
+// Helpers
+//-----------------------------------------------------------------------------
+
+/** Adds a record to a mock model, with the next free id, and returns it. */
+function addRecord(ModelClass, values) {
+    const ids = ModelClass._records.map((record) =&gt; record.id);
+    const record = { id: Math.max(0, ...ids) + 1, ...values };
+    ModelClass._records = [...ModelClass._records, record];
+    return record;
+}
+
+export function createProduct(name) {
+    return addRecord(ProductProduct, { name, is_storable: true, uom_id: uomUnit.id });
+}
+
+export function createLocation(name) {
+    return addRecord(StockLocation, { name, usage: &quot;internal&quot; });
+}
+
+export function createQuant(product, location, quantity, values = {}) {
+    return addRecord(StockQuant, {
+        product_id: product.id,
+        location_id: location.id,
+        quantity,
+        ...values,
+    });
+}
+
+export function createMove(product, srcLocation, dstLocation, values = {}) {
+    return addRecord(StockMove, {
+        product_id: product.id,
+        uom_id: product.uom_id,
+        has_tracking: product.tracking,
+        location_id: srcLocation.id,
+        location_dest_id: dstLocation.id,
+        company_id: serverState.companies[0].id,
+        ...values,
+    });
+}</pre></div></div></details><details class="test-row" id="row-js-helpers"><summary><span class="row-old">(new file)</span><span class="badge badge-other">setup</span><span class="row-new">helpers.js</span><span class="row-why">Used by every Hoot file above.</span></summary><div class="row-body"><div class="why-full"><code>defineStockModels()</code> takes the fields from the server. <code>defineRealView()</code> loads the real view, removes what the user cannot see and the fields the mock models do not have.</div><div class="code-block"><div class="code-head"><code>helpers.js</code><span class="code-loc">addons/stock/static/tests/helpers.js</span></div><pre>import { defineMailModels } from &quot;@mail/../tests/mail_test_helpers&quot;;
+import { fetchModelDefinitions, unmockedOrm } from &quot;@web/../tests/_framework/module_set.hoot&quot;;
+import { defineModels, onRpc } from &quot;@web/../tests/web_test_helpers&quot;;
+import { productModels } from &quot;@product/../tests/product_test_helpers&quot;;
+import { ProductReplenish } from &quot;./mock_server/mock_models/product_replenish&quot;;
+import { ReportStockQuantity } from &quot;./mock_server/mock_models/report_stock_quantity&quot;;
+import { StockLocation } from &quot;./mock_server/mock_models/stock_location&quot;;
+import { StockLot } from &quot;./mock_server/mock_models/stock_lot&quot;;
+import { StockMove } from &quot;./mock_server/mock_models/stock_move&quot;;
+import { StockMoveLine } from &quot;./mock_server/mock_models/stock_move_line&quot;;
+import { StockPackage } from &quot;./mock_server/mock_models/stock_package&quot;;
+import { StockPicking } from &quot;./mock_server/mock_models/stock_picking&quot;;
+import { StockPickingType } from &quot;./mock_server/mock_models/stock_picking_type&quot;;
+import { StockQuant } from &quot;./mock_server/mock_models/stock_quant&quot;;
+import { StockRoute } from &quot;./mock_server/mock_models/stock_route&quot;;
+import { StockWarehouse } from &quot;./mock_server/mock_models/stock_warehouse&quot;;
+import { UomUom } from &quot;./mock_server/mock_models/uom_uom&quot;;
+
+/**
+ * Mock models for stock&#x27;s Hoot tests, one file per model in
+ * mock_server/mock_models/. They are `ServerModel`s: their fields are fetched
+ * from the real server&#x27;s model definitions (no field is written by hand), so a
+ * field renamed or removed server-side breaks the tests using it. Only the
+ * records, and the server methods a test relies on (with `onRpc`), are mocked:
+ * no test ever reaches the real server&#x27;s business logic.
+ *
+ * A fetched model keeps a relational field only if its comodel is a fetched
+ * model too: every comodel the tested views use needs a `ServerModel`.
+ */
+
+const stockModels = {
+    ProductReplenish,
+    ReportStockQuantity,
+    StockLocation,
+    StockLot,
+    StockMove,
+    StockMoveLine,
+    StockPackage,
+    StockPicking,
+    StockPickingType,
+    StockQuant,
+    StockRoute,
+    StockWarehouse,
+    UomUom,
+};
+
+export function defineStockModels() {
+    defineMailModels();
+    defineModels({ ...productModels, ...stockModels });
+}
+
+//-----------------------------------------------------------------------------
+// Real views
+//-----------------------------------------------------------------------------
+
+/**
+ * Registers the real `xmlid` view (eg. &quot;stock.view_stock_move_operations&quot;) on
+ * its mock model, so that a change to the view that breaks the client breaks
+ * the tests too. Call it before mounting anything.
+ *
+ * The mock server can&#x27;t process a view like the server does, so this:
+ * - removes the nodes restricted to a group that isn&#x27;t in `groups`;
+ * - removes the fields the mock model doesn&#x27;t have (relational fields whose
+ *   comodel isn&#x27;t mocked);
+ * - adds, invisible, the fields the view mentions without showing them: its
+ *   expressions (`invisible`, `context`...) read them.
+ *
+ * The user is in `groups` only, for the client code that checks them too.
+ *
+ * @param {typeof models.ServerModel} ModelClass
+ * @param {string} xmlid
+ * @param {{ groups?: string[] }} [options]
+ */
+export async function defineRealView(ModelClass, xmlid, { groups = [] } = {}) {
+    const [, viewId] = await unmockedOrm(
+        &quot;ir.model.data&quot;,
+        &quot;check_object_reference&quot;,
+        xmlid.split(&quot;.&quot;),
+        {}
+    );
+    const arch = await unmockedOrm(&quot;ir.ui.view&quot;, &quot;get_combined_arch&quot;, [[viewId]], {});
+    const root = new DOMParser().parseFromString(arch, &quot;text/xml&quot;).documentElement;
+    const modelName = new ModelClass()._name;
+    const { fields } = (await fetchModelDefinitions([modelName]))[modelName];
+
+    for (const node of root.querySelectorAll(&quot;[groups]&quot;)) {
+        if (!groups.includes(node.getAttribute(&quot;groups&quot;))) {
+            node.remove();
+        }
+    }
+
+    for (const node of root.querySelectorAll(&quot;field&quot;)) {
+        if (!(node.getAttribute(&quot;name&quot;) in fields)) {
+            node.remove();
+        }
+    }
+
+    const invisibleAttribute = root.tagName === &quot;list&quot; ? &quot;column_invisible&quot; : &quot;invisible&quot;;
+    const mentionedNames = new Set(root.outerHTML.match(/\w+/g));
+    for (const name of Object.keys(fields)) {
+        if (mentionedNames.has(name) &amp;&amp; !root.querySelector(`field[name=${name}]`)) {
+            const node = root.ownerDocument.createElement(&quot;field&quot;);
+            node.setAttribute(&quot;name&quot;, name);
+            node.setAttribute(invisibleAttribute, &quot;1&quot;);
+            node.setAttribute(&quot;readonly&quot;, &quot;1&quot;);
+            root.append(node);
+        }
+    }
+
+    onRpc(&quot;res.users&quot;, &quot;has_group&quot;, ({ args }) =&gt; groups.includes(args[1]));
+    ModelClass._views = {
+        ...ModelClass._views,
+        [`${root.tagName},${xmlid}`]: root.outerHTML,
+    };
+}</pre></div></div></details><details class="test-row" id="row-js-mock-models"><summary><span class="row-old">(new files)</span><span class="badge badge-other">setup</span><span class="row-new">mock_server/mock_models/ (15 files)</span><span class="row-why">One file per model, same layout as <code>product</code>.</span></summary><div class="row-body"><div class="why-full">All but <code>product_replenish.js</code> only name the server model.</div><div class="code-block"><div class="code-head"><code>product_replenish.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/product_replenish.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+import { serializeDateTime } from &quot;@web/core/l10n/dates&quot;;
+
+const { DateTime } = luxon;
+
+export class ProductReplenish extends models.ServerModel {
+    _name = &quot;product.replenish&quot;;
+
+    /**
+     * Server&#x27;s defaults for the required fields of the form: the
+     * template&#x27;s variant, one unit, now.
+     */
+    default_get(fields) {
+        const result = super.default_get(...arguments);
+        if (result.product_tmpl_id &amp;&amp; !result.product_id) {
+            [result.product_id] = this.env[&quot;product.product&quot;].search([
+                [&quot;product_tmpl_id&quot;, &quot;=&quot;, result.product_tmpl_id],
+            ]);
+        }
+        result.quantity = 1;
+        result.date_planned = serializeDateTime(DateTime.now());
+        return result;
+    }
+}</pre></div><div class="code-block"><div class="code-head"><code>report_stock_quantity.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/report_stock_quantity.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class ReportStockQuantity extends models.ServerModel {
+    _name = &quot;report.stock.quantity&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_location.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_location.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockLocation extends models.ServerModel {
+    _name = &quot;stock.location&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_lot.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_lot.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockLot extends models.ServerModel {
+    _name = &quot;stock.lot&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_move.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_move.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockMove extends models.ServerModel {
+    _name = &quot;stock.move&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_move_line.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_move_line.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockMoveLine extends models.ServerModel {
+    _name = &quot;stock.move.line&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_package.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_package.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockPackage extends models.ServerModel {
+    _name = &quot;stock.package&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_picking.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_picking.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockPicking extends models.ServerModel {
+    _name = &quot;stock.picking&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_picking_type.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_picking_type.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockPickingType extends models.ServerModel {
+    _name = &quot;stock.picking.type&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_quant.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_quant.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockQuant extends models.ServerModel {
+    _name = &quot;stock.quant&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_route.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_route.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockRoute extends models.ServerModel {
+    _name = &quot;stock.route&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>stock_warehouse.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/stock_warehouse.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class StockWarehouse extends models.ServerModel {
+    _name = &quot;stock.warehouse&quot;;
+}</pre></div><div class="code-block"><div class="code-head"><code>uom_uom.js</code><span class="code-loc">addons/stock/static/tests/mock_server/mock_models/uom_uom.js</span></div><pre>import { models } from &quot;@web/../tests/web_test_helpers&quot;;
+
+export class UomUom extends models.ServerModel {
+    _name = &quot;uom.uom&quot;;
+}</pre></div></div></details></div></div></details>
+</section>
+<!-- js:end -->
 </main>
 
 <button class="back-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑ top</button>

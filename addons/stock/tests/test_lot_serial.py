@@ -2,7 +2,6 @@
 
 from odoo import Command
 from odoo.exceptions import UserError
-from odoo.tests import HttpCase, tagged
 
 from odoo.addons.stock.tests.common import TestStockCommon
 
@@ -249,62 +248,3 @@ class TestLotSerial(TestStockCommon):
             {'lot_id': lots[2].id, 'quantity': 1.0},
             {'lot_id': lots[3].id, 'quantity': 1.0},
         ])
-
-
-@tagged('-at_install', 'post_install')
-class TestLotSerialTour(HttpCase):
-    """ Browser tours for generating lot/serial numbers from the detailed
-    operations modal - needs a real page, not just the ORM. """
-
-    def setUp(self):
-        super().setUp()
-        self.env['res.config.settings'].create({'group_stock_production_lot': True}).execute()
-        self.receipt = self.env['stock.picking'].create({
-            'picking_type_id': self.env.ref('stock.picking_type_in').id,
-            'location_id': self.env.ref('stock.stock_location_suppliers').id,
-            'location_dest_id': self.env.ref('stock.stock_location_stock').id,
-        })
-
-    def test_generating_serial_numbers_in_the_detailed_operations_modal(self):
-        """ Generating a range of serial numbers for a receipt through the
-        detailed operations modal creates one move line per serial, and one
-        `stock.lot` per serial name. """
-        product_serial = self.env['product.product'].create({
-            'name': 'Product Serial', 'is_storable': True, 'tracking': 'serial',
-        })
-        url = f'/odoo/action-stock.action_picking_tree_incoming/{self.receipt.id}'
-        self.start_tour(url, 'test_generate_serial_1', login='admin', timeout=60)
-
-        self.assertEqual(self.receipt.state, 'done')
-        self.assertEqual(self.receipt.move_ids.product_uom_qty, 0)
-        self.assertEqual(self.receipt.move_ids.quantity, 5)
-        self.assertEqual(len(self.receipt.move_ids.move_line_ids), 5)
-        serials = self.env['stock.lot'].search([
-            ('name', 'ilike', 'serial_n_%'), ('product_id', '=', product_serial.id),
-        ])
-        self.assertEqual(len(serials), 5)
-
-    def test_generating_lot_numbers_in_the_detailed_operations_modal(self):
-        """ Generating two separate batches of lot numbers for a receipt
-        through the detailed operations modal creates one `stock.lot` per
-        lot name, each carrying its own quantity. """
-        product_lot = self.env['product.product'].create({
-            'name': 'Product Lot 1', 'is_storable': True, 'tracking': 'lot',
-        })
-        url = f'/odoo/action-stock.action_picking_tree_incoming/{self.receipt.id}'
-        self.start_tour(url, 'test_generate_serial_2', login='admin', timeout=60)
-
-        self.assertEqual(self.receipt.state, 'done')
-        self.assertEqual(self.receipt.move_ids.product_uom_qty, 100)
-        self.assertEqual(self.receipt.move_ids.quantity, 100)
-        self.assertEqual(len(self.receipt.move_ids.move_line_ids), 11)
-        lots_batch_1 = self.env['stock.lot'].search([
-            ('name', 'ilike', 'lot_n_1_%'), ('product_id', '=', product_lot.id),
-        ], order='name asc')
-        lots_batch_2 = self.env['stock.lot'].search([
-            ('name', 'ilike', 'lot_n_2_%'), ('product_id', '=', product_lot.id),
-        ], order='name asc')
-        self.assertEqual(len(lots_batch_1), 7)
-        self.assertEqual(lots_batch_1[-1].product_qty, 5)
-        self.assertEqual(len(lots_batch_2), 4)
-        self.assertEqual(lots_batch_2[-1].product_qty, 11)

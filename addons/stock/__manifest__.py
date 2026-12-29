@@ -125,7 +125,8 @@
             'stock/static/tests/tours/*.js',
         ],
         'web.assets_unit_tests': [
-            'stock/static/tests/*.test.js',
+            'stock/static/tests/**/*',
+            ('remove', 'stock/static/tests/tours/**/*'),
         ],
     },
     'author': 'Odoo S.A.',
