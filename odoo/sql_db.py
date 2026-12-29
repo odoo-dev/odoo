@@ -40,6 +40,8 @@ from .tools.func import frame_codeinfo, locked
 from .tools.misc import Callbacks, real_time
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from odoo.orm.environments import Transaction
 
     # when type checking, the Cursor exposes methods of the psycopg cursor
@@ -252,7 +254,7 @@ class Cursor(_CursorProtocol):
     _signaling_enabled: bool = True     # whether the cursor may use it
     _signaling_pending: bool = False    # deferred check of cr.transaction
 
-    def __init__(self, cnx: PsycoConnection, dbname: str):
+    def __init__(self, cnx: PsycoConnection | None, dbname: str):
         super().__init__()
         self.precommit = Callbacks()
         self.postcommit = Callbacks()
@@ -279,12 +281,18 @@ class Cursor(_CursorProtocol):
         self._closing: bool = False
 
         self.dbname = dbname
-        self._cnx = cnx
-        self._obj: psycopg2.extensions.cursor = cnx.cursor()
         if _logger.isEnabledFor(logging.DEBUG):
             self.__caller: tuple[str, str | int] | None = frame_codeinfo(currentframe(), 2)
         else:
             self.__caller = None
+        if cnx is not None:
+            self._bind(cnx)
+
+    def _bind(self, cnx: PsycoConnection) -> None:
+        """ Bind the cursor to the given connection. """
+        obj = cnx.cursor()
+        self._cnx = cnx
+        self._obj: psycopg2.extensions.cursor = obj
         self._closed = False   # real initialization value
 
         if os.getenv('ODOO_FAKETIME_TEST_MODE') and self.dbname in tools.config['db_name']:
@@ -544,8 +552,8 @@ class Cursor(_CursorProtocol):
         # because of a cursor shortage (because cursors are not garbage
         # collected as fast as they should). The problem is probably due in
         # part because browse records keep a reference to the cursor.
-        self._obj.close()
-        del self._obj
+        if (obj := self.__dict__.pop('_obj', None)) is not None:
+            obj.close()
 
         self._signaling_pending = False
 
@@ -632,6 +640,86 @@ class Cursor(_CursorProtocol):
 
 
 BaseCursor = Cursor  # backward-compatibility
+
+
+class _UnboundConnection:
+    """ Placeholder for the connection of a :class:`LazyCursor` that did not
+    borrow a connection yet: there is no transaction to commit or rollback. """
+    closed = 0
+
+    def __init__(self, readonly: bool):
+        self.readonly = readonly
+
+    def get_transaction_status(self) -> int:
+        return psycopg2.extensions.TRANSACTION_STATUS_IDLE
+
+    def commit(self) -> None:
+        pass
+
+    def rollback(self) -> None:
+        pass
+
+    def give_back(self, keep_in_pool: bool = True) -> None:
+        pass
+
+
+class LazyCursor(Cursor):
+    """ A cursor that borrows a connection on first use, i.e., when the
+    underlying psycopg2 cursor is needed (to execute a query, for instance).
+
+    Until then, the cursor is read-only by default and its mode can still be
+    changed with :meth:`set_readonly`.
+
+    :param borrow: function that borrows a connection from a pool, called with
+        the mode (``readonly``) the connection is requested for
+    """
+    _cnx: PsycoConnection | _UnboundConnection
+
+    def __init__(self, borrow: Callable[[bool], PsycoConnection], dbname: str, readonly: bool = True):
+        super().__init__(None, dbname)
+        self._borrow = borrow
+        self._cnx = _UnboundConnection(readonly)
+        self._closed = False
+
+    @property
+    def connected(self) -> bool:
+        """ Whether the cursor has borrowed a connection. """
+        return not isinstance(self._cnx, _UnboundConnection)
+
+    def set_readonly(self, readonly: bool) -> None:
+        """ Set the mode of the connection to borrow.
+
+        :raise RuntimeError: When the cursor is already connected in another mode.
+        """
+        if self.connected:
+            if readonly != self.readonly:
+                e = "Cannot change the mode of a connected cursor"
+                raise RuntimeError(e)
+            return
+        self._cnx.readonly = readonly
+
+    def connect(self) -> None:
+        """ Borrow a connection, if not done yet. """
+        unbound = self._cnx
+        if not isinstance(unbound, _UnboundConnection):
+            return
+        if self._closed:
+            e = "Cursor already closed"
+            raise psycopg2.InterfaceError(e)
+        cnx = self._borrow(unbound.readonly)
+        try:
+            self._bind(cnx)
+        except BaseException:
+            self.__dict__.pop('_obj', None)
+            self._cnx = unbound
+            cnx.give_back(keep_in_pool=False)
+            raise
+
+    def __getattr__(self, name):
+        if name == '_obj' and not self._closed:
+            self.connect()
+            return self._obj
+        return super().__getattr__(name)
 
 
 class PsycoConnection(psycopg2.extensions.connection):
@@ -813,14 +901,15 @@ class Connection:
     def dbname(self) -> str:
         return self.__dbname
 
-    def cursor(self, *, readonly: bool | None = None) -> Cursor:
+    def borrow(self, *, readonly: bool | None = None) -> PsycoConnection:
         """
-        Open a cursor.
+        Borrow a connection from the pool, set up for a new transaction.
+        Give it back with ``cnx.give_back()``.
 
-        :param readonly: Whether to open a read/write cursor or a
-            read-only one. When not set, it uses a read/write cursor on
+        :param readonly: Whether to borrow a read/write connection or a
+            read-only one. When not set, it uses a read/write connection on
             the primary database, and a read-only one on the replica.
-        :raise ValueError: When trying to acquire a read/write cursor on
+        :raise ValueError: When trying to acquire a read/write connection on
             the read-only replica database.
         """
         if readonly is None:
@@ -836,6 +925,23 @@ class Connection:
                 readonly=readonly,
                 autocommit=False,
             )
+        except BaseException:
+            cnx.give_back(keep_in_pool=False)
+            raise
+        return cnx
+
+    def cursor(self, *, readonly: bool | None = None) -> Cursor:
+        """
+        Open a cursor.
+
+        :param readonly: Whether to open a read/write cursor or a
+            read-only one. When not set, it uses a read/write cursor on
+            the primary database, and a read-only one on the replica.
+        :raise ValueError: When trying to acquire a read/write cursor on
+            the read-only replica database.
+        """
+        cnx = self.borrow(readonly=readonly)
+        try:
             return Cursor(cnx, self.__dbname)
         except BaseException:
             cnx.give_back(keep_in_pool=False)

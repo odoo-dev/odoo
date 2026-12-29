@@ -1166,6 +1166,7 @@ class BaseCase(case.TestCase):
             stack.enter_context(patch.object(cls, '_registry_patched', True))
             # New cursor should point to the test's cursor
             stack.enter_context(patch.object(registry, 'cursor', _patched_cursor))
+            stack.enter_context(patch.object(registry, 'lazy_cursor', lambda readonly=True: _patched_cursor(readonly)))
             # Disable locking and signaling
             stack.enter_context(patch.object(Registry, '_lock', DummyRLock()))
             stack.enter_context(patch.object(registry, 'setup_signaling', return_value=None))  # noop

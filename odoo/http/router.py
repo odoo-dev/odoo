@@ -41,6 +41,7 @@ from odoo.modules.module import (
 )
 from odoo.modules.registry import Registry
 from odoo.orm.utils import RegistrySetupError
+from odoo.sql_db import LazyCursor
 from odoo.tools import config, file_open, file_path, profiler
 from odoo.tools.misc import submap
 
@@ -380,13 +381,15 @@ def serve_nodb(request: Request) -> Response:
 def serve_db(request: Request) -> Response:
     """ Load the ORM and use it to process the request. """
     # reuse the same cursor for building, checking the registry, for
-    # matching the controller endpoint and serving the data
+    # matching the controller endpoint and serving the data; the cursor
+    # connects (RO) only when a query is made, so that matching a route
+    # with warm caches does not borrow a connection
     cr = None
     try:
-        # get the registry and cursor (RO)
+        # get the registry and a lazy cursor (RO)
         try:
             registry = Registry(request.db)
-            cr = registry.cursor(readonly=True)
+            cr = registry.lazy_cursor(readonly=True)
             # check signaling
             request.env = Environment(cr, request.session.uid, request.session.context)
             request.update_context(host_id=request.env['ir.http']._get_host_id_from_domain(request.httprequest.host))

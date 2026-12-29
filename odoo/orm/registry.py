@@ -43,7 +43,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator, MutableMapping
     from odoo.fields import Field
     from odoo.models import BaseModel
-    from odoo.sql_db import Connection, Cursor
+    from odoo.sql_db import Connection, Cursor, LazyCursor, PsycoConnection
     from odoo.modules import module_graph
 
 
@@ -1331,19 +1331,39 @@ class Registry(Mapping[str, type["BaseModel"]]):
                 primary database in case no replica exists or the
                 connection failed.
         """
+        cnx = self._borrow_connection(readonly)
+        try:
+            return sql_db.Cursor(cnx, self._db.dbname)
+        except BaseException:
+            cnx.give_back(keep_in_pool=False)
+            raise
+
+    def lazy_cursor(self, /, readonly: bool = True) -> LazyCursor:
+        """ Return a new cursor for the database that borrows a connection on
+            first use only. Until then, its mode can be changed with
+            :meth:`~odoo.sql_db.LazyCursor.set_readonly`.
+
+            :param readonly: The mode of the cursor when it connects, see
+                :meth:`cursor`.
+        """
+        return sql_db.LazyCursor(self._borrow_connection, self._db.dbname, readonly=readonly)
+
+    def _borrow_connection(self, readonly: bool) -> PsycoConnection:
+        """ Borrow a connection for a new transaction, on the replica database
+            for a read-only one, if possible. """
         if readonly and self._db_readonly is not None:
             if (
                 self._db_readonly_failed_time is None
                 or time.monotonic() > self._db_readonly_failed_time + _REPLICA_RETRY_TIME
             ):
                 try:
-                    cr = self._db_readonly.cursor(readonly=True)
+                    cnx = self._db_readonly.borrow(readonly=True)
                     self._db_readonly_failed_time = None
-                    return cr
+                    return cnx
                 except psycopg2.OperationalError:
                     self._db_readonly_failed_time = time.monotonic()
                     _logger.warning("Failed to connect on the replica database, falling back on the primary database for %dmin %dsec", *divmod(_REPLICA_RETRY_TIME, 60))
-        return self._db.cursor(readonly=readonly)
+        return self._db.borrow(readonly=readonly)
 
 
 class TriggerTree(dict['Field', 'TriggerTree']):
