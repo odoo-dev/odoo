@@ -67,9 +67,9 @@ class HrEmployee(models.Model):
     # For example, departure_id is redefined here to add a group, so hr_payroll needs to redefine departure_id on both
     # hr.version and hr.employee when it wants to change the group again.
     #
-    # A redefined field also reads the version as superuser, an inherited one as the current user. Keep it redefined if
-    # it can be read by users who have access to employees but not to versions (e.g. system administrators), like
-    # parent_id, coach_id or the approver fields.
+    # A redefined field also reads the version as superuser, an inherited one as the current user. Users without access
+    # to the version read the inherited fields from hr.employee.public instead (see _compute_field_value), so this only
+    # matters for the fields that are not declared there.
 
     # versions
     version_id = fields.Many2one(
@@ -313,7 +313,6 @@ class HrEmployee(models.Model):
         help="Whether the user of this employee approves at least one employee",
     )
     # Direct subordinates
-    parent_id = fields.Many2one(readonly=False, related='version_id.parent_id', inherited=True, tracking=True)
     managed_version_ids = fields.One2many('hr.version', 'parent_id', groups="hr.group_hr_user")
     child_ids = fields.One2many('hr.employee', string='Direct subordinates', compute='_compute_child_ids',
         search='_search_child_ids')
@@ -328,7 +327,6 @@ class HrEmployee(models.Model):
         store=False, compute_sudo=True)
     department_color = fields.Integer("Department Color", related="department_id.color")
 
-    coach_id = fields.Many2one(readonly=False, related='version_id.coach_id', inherited=True)
     category_ids = fields.Many2many(
         'hr.employee.category', 'employee_category_rel',
         'employee_id', 'category_id', groups="hr.group_hr_user",
@@ -1847,6 +1845,10 @@ class HrEmployee(models.Model):
         if self.browse().has_access('read'):
             return super().fetch(field_names)
 
+        self._fetch_from_public(field_names)
+
+    def _fetch_from_public(self, field_names):
+        """Fill the cache of ``field_names`` with the values of ``hr.employee.public``."""
         # HACK: retrieve publicly available values from hr.employee.public and
         # copy them to the cache of self; non-public data will be missing from
         # cache, and interpreted as an access error
@@ -1868,18 +1870,32 @@ class HrEmployee(models.Model):
 
     def _compute_field_value(self, field):
         """Read the non-stored fields inherited from ``hr.version`` from ``hr.employee.public``
-        for users without read access.
+        for users without read access to the employee or to its version.
 
         Those fields (e.g. ``department_id``) are computed from
         ``version_id``, that such users cannot read: like in :meth:`fetch`, their
         public values are copied into the cache (an ``AccessError`` is raised for
         the fields not available on ``hr.employee.public``).
         """
-        if field.inherited and all(self._ids) and not self.browse().has_access('read'):
-            # HACK: fill the cache of the employee with the values of hr.employee.public
-            self.fetch([field.name])
-            return
-        super()._compute_field_value(field)
+        employees = self
+        if field.inherited and all(self._ids) and not self.env.su:
+            if not self.browse().has_access('read'):
+                public_employees = self
+            elif field.name in self.env['hr.employee.public']._fields:
+                # some users can read employees but not (all) their versions, e.g. system administrators
+                # do not prefetch: checking the access must not put the private fields of the version in cache
+                employees_no_prefetch = self.with_context(prefetch_fields=False)
+                public_employees = employees_no_prefetch.filtered(
+                    lambda employee: not employee.version_id.has_access('read'),
+                ).with_env(self.env)
+            else:
+                public_employees = self.browse()
+            if public_employees:
+                # HACK: fill the cache of the employee with the values of hr.employee.public
+                public_employees._fetch_from_public([field.name])
+                employees -= public_employees
+        if employees:
+            super(HrEmployee, employees)._compute_field_value(field)
 
     def _access_domain(self, operation):
         """Grant read access to all employees when the ``hr.mixin`` context marker is set.
