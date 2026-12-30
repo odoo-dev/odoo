@@ -1062,7 +1062,7 @@ test("Can remove a reaction", async () => {
     await hover(".o-mail-Message");
     await click("[title='Add a Reaction']");
     await click(".o-mail-QuickReactionMenu button:text('😅')");
-    await click(".o-mail-MessageReaction");
+    await click(".o-mail-MessageReaction.o-new");
     await waitForNone(".o-mail-MessageReaction");
 });
 
@@ -1093,7 +1093,7 @@ test("Two users reacting with the same emoji", async () => {
     ]);
     await start();
     await openDiscuss(channelId);
-    await contains(".o-mail-MessageReaction:text('😅 2'):count(1)").click();
+    await contains(".o-mail-MessageReaction:not(.o-new):text('😅 2'):count(1)").click();
     await contains(".o-mail-MessageReaction:text('😅 1'):count(1)").click();
     await waitFor(".o-mail-MessageReaction:text('😅 2'):count(1)");
 });

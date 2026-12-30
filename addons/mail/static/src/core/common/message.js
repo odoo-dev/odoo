@@ -24,9 +24,11 @@ import {
     proxy,
     shallowEqual,
     signal,
+    STATUS,
     t,
     useOnChange,
     usePlugin,
+    useScope,
 } from "@odoo/owl";
 import { MessageSearchPlugin, useSearchHighlight } from "@mail/core/common/message_search_plugin";
 
@@ -96,6 +98,7 @@ export class Message extends Component {
     static template = "mail.Message";
 
     rootComponents = useRootComponents();
+    scope = useScope();
 
     setup() {
         super.setup();
@@ -104,6 +107,7 @@ export class Message extends Component {
                 {},
                 {
                     isAlignedRight: () => this.isAlignedRight,
+                    isMounted: () => this.scope.status === STATUS.MOUNTED,
                     message: () => this.props.message,
                 }
             ),

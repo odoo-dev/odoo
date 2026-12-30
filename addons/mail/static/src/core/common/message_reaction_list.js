@@ -1,6 +1,6 @@
 import { propComputed, propStatic, useHover, usePropsPlus } from "@mail/utils/common/hooks";
 import { useAncestors } from "@mail/core/common/ancestor_plugin";
-import { Component, signal, t, usePlugin } from "@odoo/owl";
+import { Component, signal, t, useOnChange, usePlugin } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { emojiLoader, useLoadEmoji } from "@web/core/emoji_picker/emoji_loader";
@@ -22,6 +22,7 @@ export class MessageReactionList extends Component {
     setup() {
         super.setup(...arguments);
         this.ancestors = useAncestors();
+        this.isNewReaction = this.ancestors.inMessage?.isMounted;
         this.loadEmoji = useLoadEmoji();
         this.store = useService("mail.store");
         this.props = usePropsPlus({
@@ -30,6 +31,18 @@ export class MessageReactionList extends Component {
             reaction: propComputed(t.instanceOf(this.store.MessageReactions)),
         });
         this.ui = usePlugin(UIPlugin);
+        useOnChange(
+            () => [this.props.reaction().count],
+            () => {
+                if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    this.reactionButtonRef()?.animate(
+                        { scale: [1, 1.15, 1] },
+                        { duration: 250, easing: "ease-in-out" }
+                    );
+                }
+            },
+            { initialRun: false }
+        );
         this.preview = useDropdownState();
         this.hover = useHover([this.reactionButtonRef, this.reactionPreviewRef], {
             onHover: () => (this.preview.isOpen = true),

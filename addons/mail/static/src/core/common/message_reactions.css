@@ -1,6 +1,13 @@
 .o-mail-MessageReaction {
     line-height: 1.75;
 
+    @media (prefers-reduced-motion: no-preference) {
+        &.o-new {
+            /* A spring: past its size, slightly back, then at rest. */
+            animation: o-mail-MessageReaction-pop .4s linear(0, .32 10%, .82 22%, 1.06 32%, 1.1 40%, 1.06 52%, .99 68%, 1);
+        }
+    }
+
     &:not(.o-selfReacted):hover {
         /* eslint-disable-next-line css/no-invalid-properties -- false positive: unknown var() mixed with a resolved one */
         border-color: color-mix(in srgb, var(--o-action) calc(var(--mail-MessageReaction-selfReactedBorderOpacity, 1) * 100%), transparent) !important;
@@ -9,5 +16,11 @@
     &.o-selfReacted {
         --border-opacity: var(--mail-MessageReaction-selfReactedBorderOpacity, 1);
         background: var(--o-view-background-color);
+    }
+}
+
+@keyframes o-mail-MessageReaction-pop {
+    from {
+        transform: scale(.5);
     }
 }
