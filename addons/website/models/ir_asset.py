@@ -15,6 +15,13 @@ class IrAsset(models.Model):
         params['website_id'] = self.env.website.id
         return params
 
+    def _get_asset_params_from_route(self, website_id=None):
+        if website_id is None:
+            return super()._get_asset_params_from_route(website_id)
+        if website_id not in self.env['website'].get_all().ids:
+            return None
+        return {'website_id': website_id}
+
     def _get_asset_bundle_url(self, filename, unique, assets_params, ignore_params=False):
         route_prefix = '/web/assets'
         if ignore_params: # we dont care about website id, match both

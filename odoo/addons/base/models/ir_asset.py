@@ -85,6 +85,16 @@ class IrAsset(models.Model):
         """
         return {}
 
+    def _get_asset_params_from_route(self, website_id=None):
+        """
+        Get the params of the bundle requested on the ``/web/assets``
+        route, see :meth:`_get_asset_params`.
+
+        :param website_id: the website id given in the url, if any
+        :return: the params, ``None`` when they are invalid
+        """
+        return {} if website_id is None else None
+
     def _get_asset_bundle_url(self, filename, unique, assets_params, ignore_params=False):
         return f'/web/assets/{unique}/{filename}'
 

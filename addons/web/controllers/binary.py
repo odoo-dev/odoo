@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import os
+import re
 import unicodedata
 from contextlib import nullcontext
 
@@ -12,7 +13,8 @@ from odoo import _, api
 from odoo.exceptions import AccessError, UserError
 from odoo.http import Controller, request, route
 from odoo.http.stream import STATIC_CACHE_LONG, Stream
-from odoo.tools import SQL, file_open, file_path, replace_exceptions, str2bool
+from odoo.modules.registry import Registry
+from odoo.tools import SQL, config, file_open, file_path, replace_exceptions, str2bool
 from odoo.tools.image import image_guess_size_from_field_name
 
 from odoo.addons.base.models.assetsbundle import ANY_UNIQUE
@@ -35,6 +37,50 @@ in your configuration file and that it is similar to:
         alias {data_dir}/filestore;
     }}
 """
+
+
+def _get_asset_stream_from_db(cr, url: str, filename: str) -> Stream | None:
+    """
+    Find the attachment of a generated asset bundle querying the
+    database directly, without an environment. Mirrors the attachment
+    search done in :meth:`Binary.content_assets`.
+
+    :param url: the url of the bundle, see ``ir.asset._get_asset_bundle_url``
+    :return: the stream of the attachment, ``None`` when not found
+    """
+    if '%' in url:
+        return None
+    cr.execute(SQL("""
+        SELECT store_fname, db_datas, mimetype, checksum, write_date
+          FROM ir_attachment
+         WHERE public
+           AND url LIKE %s
+           AND res_model = 'ir.ui.view'
+           AND res_id = 0
+           AND res_field IS NULL
+           AND create_uid = %s
+      ORDER BY id DESC
+         LIMIT 1
+    """, url, api.SUPERUSER_ID))
+    row = cr.fetchone()
+    if not row:
+        return None
+
+    store_fname, db_datas, mimetype, checksum, write_date = row
+    kw = dict(mimetype=mimetype, download_name=filename, etag=checksum, public=True)
+    if store_fname:
+        # see ir.attachment._full_path and ir.attachment._to_http_stream
+        store_fname = re.sub(r'[.:]', '', store_fname).strip('/\\')
+        path = os.path.join(config.filestore(cr.dbname), store_fname)
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return None
+        return Stream(type='path', path=path, last_modified=stat.st_mtime, size=stat.st_size, **kw)
+    if db_datas is not None:
+        data = bytes(db_datas)
+        return Stream(type='data', data=data, last_modified=write_date, size=len(data), **kw)
+    return None
 
 
 def clean(name):
@@ -82,17 +128,49 @@ class Binary(Controller):
         return stream.get_response(**send_file_kwargs)
 
     @route([
-        '/web/assets/<string:unique>/<string:filename>'], type='http', auth="public", replica=True, save_session=False)
-    def content_assets(self, filename=None, unique=ANY_UNIQUE, nocache=False, assets_params=None):
-        env = request.env  # readonly
-        assets_params = assets_params or {}
-        assert isinstance(assets_params, dict)
+        '/web/assets/<string:unique>/<string:filename>',
+        '/web/assets/<int:website_id>/<string:unique>/<string:filename>',
+    ], type='http', auth="nodb", replica=True, save_session=False)
+    def content_assets(self, filename=None, unique=ANY_UNIQUE, nocache=False, website_id=None):
         debug_assets = unique == 'debug'
         stream = None
 
         if unique in ('any', '%'):
             unique = ANY_UNIQUE
-        if unique != 'debug':
+
+        searched = False
+        if request.env is None:
+            # auth='nodb', serve the generated bundle querying the database directly
+            if not request.session.db:
+                raise request.not_found()
+            registry = Registry(request.session.db)
+            cr = registry.cursor(readonly=True)
+            try:
+                if not debug_assets:
+                    # see ir.asset._get_asset_bundle_url
+                    prefix = f'/web/assets/{website_id}' if website_id else '/web/assets'
+                    stream = _get_asset_stream_from_db(cr, f'{prefix}/{unique}/{filename}', filename)
+                    searched = True
+                if stream is None and cr.readonly:
+                    # the bundle must be generated using a read/write cursor
+                    cr.close()
+                    cr = registry.cursor()
+            except Exception:
+                cr.close()
+                raise
+            if stream is not None:
+                cr.close()
+                return self._get_assets_response(stream, unique, nocache)
+            # load the environment on the cursor, it is closed at the end of the request
+            request.load_registry(cr, auth='public')
+
+        assets_params = request.env['ir.asset']._get_asset_params_from_route(website_id)
+        if assets_params is None:
+            raise request.not_found()
+        if website_id is not None:
+            request.update_context(website_id=website_id)
+        env = request.env  # readonly
+        if unique != 'debug' and not searched:
             url = env['ir.asset']._get_asset_bundle_url(filename, unique, assets_params)
             assert not '%' in url
             domain = [
@@ -154,6 +232,9 @@ class Binary(Controller):
                     raise request.not_found() from e
         if stream is None:
             raise request.not_found()
+        return self._get_assets_response(stream, unique, nocache)
+
+    def _get_assets_response(self, stream, unique, nocache):
         send_file_kwargs = {'as_attachment': False, 'content_security_policy': None}
         if unique and unique != 'debug':
             send_file_kwargs['immutable'] = True

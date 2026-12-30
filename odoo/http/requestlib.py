@@ -42,6 +42,7 @@ if typing.TYPE_CHECKING:
     from odoo.api import Environment
     from odoo.models import BaseModel
     from odoo.modules.registry import Registry
+    from odoo.sql_db import Cursor
 
     from .routing_map import Endpoint
 
@@ -126,13 +127,16 @@ class Request:
     # =====================================================
     # Getters and setters
     # =====================================================
-    def load_registry(self) -> Environment:
+    def load_registry(self, cr: Cursor | None = None, auth: str = 'none') -> Environment:
         """
         Load the registry of the session's database and set an
         environment on the request, as for ``auth='none'`` routes. Meant
         for ``auth='nodb'`` routes that need a database. The transaction
         is committed and the cursor is closed at the end of the request.
 
+        :param cr: the cursor to use, a new read/write cursor by default
+        :param auth: the authentication method used to set the user on
+            the environment, see :func:`~odoo.http.route`
         :raises ValueError: when no database is selected
         """
         if self.env is not None:
@@ -145,12 +149,13 @@ class Request:
         from odoo.modules.registry import Registry  # noqa: PLC0415
 
         registry = Registry(self.session.db)
-        cr = registry.cursor()
+        if cr is None:
+            cr = registry.cursor()
         self.db = self.session.db
         self.registry = registry
         self.env = Environment(cr, self.session.uid, self.session.context)
         self.update_context(host_id=self.env['ir.http']._get_host_id_from_domain(self.httprequest.host))
-        registry['ir.http']._authenticate_explicit({'auth': 'none'})
+        registry['ir.http']._authenticate_explicit({'auth': auth})
         return self.env
 
     def update_env(self, user: int | BaseModel | None = None, context: dict | None = None, su: bool | None = None) -> None:
