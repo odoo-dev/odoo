@@ -11,7 +11,7 @@ import pytz
 import uuid
 
 from odoo import api, fields, models, Command
-from odoo.osv.expression import AND
+from odoo.osv.expression import AND, is_leaf
 from odoo.addons.base.models.res_partner import _tz_get
 from odoo.addons.calendar.models.calendar_attendee import Attendee
 from odoo.addons.calendar.models.calendar_recurrence import (
@@ -825,6 +825,25 @@ class Meeting(models.Model):
             domain = AND([domain, ['|', ('privacy', '!=', 'private'), ('user_id', '=', self.env.user.id)]])
             return super(Meeting, self).read_group(domain, fields, groupby, offset=offset, limit=limit, orderby=orderby, lazy=lazy)
         return super(Meeting, self).read_group(domain, fields, groupby, offset=offset, limit=limit, orderby=orderby, lazy=lazy)
+
+    @api.model
+    def _search(self, domain, offset=0, limit=None, order=None, access_rights_uid=None):
+        """ Conditions on the messages use the same rule as '_get_mail_message_access' """
+        if not self.env.su:
+            readable = [
+                '|', '|', ('privacy', '!=', 'private'),
+                ('user_id', '=', self.env.uid),
+                ('partner_ids', 'in', self.env.user.partner_id.ids),
+            ]
+            new_domain = []
+            for term in domain:
+                if is_leaf(term):
+                    fname, *path = str(term[0]).split('.')
+                    if fname in ('message_ids', 'website_message_ids') and (path or term[1] in ('any', 'not any')):
+                        new_domain += ['&', *readable] if path or term[1] == 'any' else ['|', '!', *readable]
+                new_domain.append(term)
+            domain = new_domain
+        return super()._search(domain, offset, limit, order, access_rights_uid)
 
     def unlink(self):
         if not self:

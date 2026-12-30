@@ -180,6 +180,33 @@ class TestAccessRights(TransactionCase):
             field_information = self.read_event(self.admin_user, john_public_evt, field)
             self.assertEqual(str(field_information), value, "The field '%s' information must be readable by the admin." % field)
 
+    def test_search_message_ids(self):
+        """ A condition on 'message_ids' uses the rule of a search on 'mail.message' """
+        events = self.create_event(self.john) + self.create_event(self.john, privacy='private')
+        subtype = self.env['mail.message.subtype'].create({'name': 'Okapi'})
+        for event in events:
+            event.message_post(body='Okapi', subtype_id=subtype.id)
+        subdomain = [('subtype_id', '=', subtype.id)]
+        for user, exp_events in [
+            (self.john, events),
+            (self.george, events),
+            (self.raoul, events[0]),
+        ]:
+            for domain, expected in [
+                ([('message_ids.subtype_id', '=', subtype.id)], exp_events),
+                (['!', ('message_ids.subtype_id', '=', subtype.id)], events - exp_events),
+                ([('message_ids', 'any', subdomain)], exp_events),
+                ([('message_ids', 'not any', subdomain)], events - exp_events),
+                (['!', ('message_ids', 'not any', subdomain)], exp_events),
+                ([('message_ids', '=', False)], events - exp_events),
+                (['!', ('message_ids', '=', False)], exp_events),
+            ]:
+                with self.subTest(user=user.name, domain=domain):
+                    self.assertEqual(
+                        self.env['calendar.event'].with_user(user).search([('id', 'in', events.ids)] + domain),
+                        expected,
+                    )
+
     def test_admin_cant_edit_uninvited_private_events(self):
         """
         Administrators must not be able to edit private events that they are not attending.
