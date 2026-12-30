@@ -22,7 +22,6 @@ from werkzeug.exceptions import (
     UnsupportedMediaType,
     abort,
 )
-from werkzeug.security import safe_join
 from werkzeug.urls import url_encode  # TODO: use urllib
 
 # TODO: drop the fallback
@@ -59,7 +58,7 @@ from .response import Response
 from .retrying import retrying
 from .routing_map import ROUTING_KEYS, _generate_routing_rules
 from .session import SessionExpiredException, get_default_session, logout, session_store
-from .stream import STATIC_CACHE, Stream
+from .stream import Stream
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -217,7 +216,7 @@ class Application:
 
     @functools.cached_property
     def nodb_routing_map(self):
-        nodb_routing_map = werkzeug.routing.Map(strict_slashes=False, converters=None)
+        nodb_routing_map = werkzeug.routing.Map(strict_slashes=False, converters={'static_file': StaticFileConverter})
         for url, endpoint in _generate_routing_rules([''] + config['server_wide_modules'], nodb_only=True):
             routing = submap(endpoint.routing, ROUTING_KEYS)
             if routing['methods'] is not None and 'OPTIONS' not in routing['methods']:
@@ -274,9 +273,7 @@ class Application:
                 _set_session_and_dbname(request)
                 threading.current_thread().url = httprequest.url
 
-                if self.get_static_file(httprequest.path):
-                    response = serve_static(request)
-                elif nodb_match := _match_nodb_route(request):
+                if nodb_match := _match_nodb_route(request):
                     response = _serve_nodb_rule(request, *nodb_match)
                 elif request.db:
                     try:
@@ -329,26 +326,19 @@ class Application:
 root = Application()
 
 
-def serve_static(request: Request) -> Response:
-    """ Serve a static file from the file system. """
-    module, _, path = request.httprequest.path[1:].partition('/static/')
-    try:
-        directory = root.static_path(module)
-        if not directory:
-            raise NotFound(f'Module "{module}" not found.\n')
-        filepath = safe_join(directory, path)
-        debug = (
-            'assets' in request.session.debug and
-            ' wkhtmltopdf ' not in request.httprequest.user_agent.string
-        )
-        res = Stream.from_path(filepath, public=True).get_response(
-            max_age=0 if debug else STATIC_CACHE,
-            content_security_policy=None,
-        )
-        root.set_csp(res)
-        return res
-    except OSError:  # cover both missing file and invalid permissions
-        raise NotFound(f'File "{path}" not found in module {module}.\n')
+class StaticFileConverter(werkzeug.routing.PathConverter):
+    """
+    Match ``<module>/static/<resource>`` paths that resolve to a local
+    static file, see :meth:`Application.get_static_file`. Other paths
+    do not match, so they fall through to the other routes.
+    """
+    regex = r'[^/]+/static/.+'
+
+    def to_python(self, value: str) -> str:
+        filepath = root.get_static_file(f'/{value}')
+        if filepath is None:
+            raise werkzeug.routing.ValidationError
+        return filepath
 
 
 def serve_nodb(request: Request) -> Response:

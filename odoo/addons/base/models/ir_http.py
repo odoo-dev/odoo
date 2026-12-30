@@ -36,6 +36,7 @@ from odoo.exceptions import AccessDenied
 from odoo.http import Response, request
 from odoo.http.dispatcher import SAFE_HTTP_METHODS
 from odoo.http.requestlib import is_cors_preflight
+from odoo.http.router import StaticFileConverter
 from odoo.http.routing_map import ROUTING_KEYS
 from odoo.http.session import (
     check,
@@ -246,7 +247,12 @@ class IrHttp(models.AbstractModel):
 
     @classmethod
     def _get_converters(cls) -> dict[str, type]:
-        return {'model': ModelConverter, 'models': ModelsConverter, 'int': SignedIntConverter}
+        return {
+            'model': ModelConverter,
+            'models': ModelsConverter,
+            'int': SignedIntConverter,
+            'static_file': StaticFileConverter,
+        }
 
     @classmethod
     def _match(cls, path_info):
