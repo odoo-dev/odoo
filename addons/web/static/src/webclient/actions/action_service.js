@@ -140,6 +140,8 @@ export function makeActionManager(env, router = _router) {
     const keepLast = new KeepLast();
     let id = 0;
     let controllerStack = [];
+    // stack of the state being loaded, until its controller is mounted
+    let loadingStack = null;
     let dialog = null;
     let nextDialog = null;
 
@@ -321,12 +323,13 @@ export function makeActionManager(env, router = _router) {
     }
 
     /**
-     * Returns the last controller of the current controller stack.
+     * Returns the last controller of the current controller stack, or of the stack being loaded
+     * if any, as the controller being loaded may need to know where it comes from.
      *
      * @returns {Controller|null}
      */
     function _getCurrentController() {
-        const stack = controllerStack;
+        const stack = loadingStack || controllerStack;
         return stack.length ? stack[stack.length - 1] : null;
     }
 
@@ -808,21 +811,20 @@ export function makeActionManager(env, router = _router) {
     /**
      * Computes the position of the controller in the nextStack according to options
      * @param {ActionOptions} options
+     * @param {ControllerStack} stack
      */
-    function _computeStackIndex(options) {
+    function _computeStackIndex(options, stack) {
         if (options.clearBreadcrumbs) {
             return 0;
         } else if (options.stackPosition === "replaceCurrentAction") {
-            const currentController = controllerStack[controllerStack.length - 1];
+            const currentController = stack[stack.length - 1];
             if (currentController) {
-                return controllerStack.findIndex(
-                    (ct) => ct.action.jsId === currentController.action.jsId
-                );
+                return stack.findIndex((ct) => ct.action.jsId === currentController.action.jsId);
             }
         } else if (options.stackPosition === "replacePreviousAction") {
             let last;
-            for (let i = controllerStack.length - 1; i >= 0; i--) {
-                const action = controllerStack[i].action.jsId;
+            for (let i = stack.length - 1; i >= 0; i--) {
+                const action = stack[i].action.jsId;
                 if (!last) {
                     last = action;
                 }
@@ -832,13 +834,13 @@ export function makeActionManager(env, router = _router) {
                 }
             }
             if (last) {
-                return controllerStack.findIndex((ct) => ct.action.jsId === last);
+                return stack.findIndex((ct) => ct.action.jsId === last);
             }
             // TODO: throw if there is no previous action?
         } else if (options.index !== undefined) {
             return options.index;
         }
-        return controllerStack.length;
+        return stack.length;
     }
 
     /**
@@ -884,11 +886,13 @@ export function makeActionManager(env, router = _router) {
             reject = _rej;
         });
         const action = controller.action;
-        if (action.target !== "new" && "newStack" in options) {
-            controllerStack = options.newStack;
-        }
-        const index = _computeStackIndex(options);
-        const nextStack = [...controllerStack.slice(0, index), controller];
+        // The new stack is only committed when the controller is mounted, such that the user can
+        // keep interacting with the displayed controller in the meantime.
+        const hasNewStack = action.target !== "new" && "newStack" in options;
+        const baseStack = hasNewStack ? options.newStack : controllerStack;
+        const isLoadingNewStack = () => hasNewStack && loadingStack === options.newStack;
+        const index = _computeStackIndex(options, baseStack);
+        const nextStack = [...baseStack.slice(0, index), controller];
         if (action.target !== "new" && options.newWindow) {
             return _openActionInNewWindow(action, makeState(nextStack));
         }
@@ -916,7 +920,8 @@ export function makeActionManager(env, router = _router) {
             controller.embeddedActions = embeddedActions;
         };
         controller.config.historyBack = () => {
-            const previousController = controllerStack[controllerStack.length - 2];
+            const stack = isLoadingNewStack() ? loadingStack : controllerStack;
+            const previousController = stack[stack.length - 2];
             if (previousController) {
                 restore(previousController.jsId);
             } else {
@@ -993,6 +998,9 @@ export function makeActionManager(env, router = _router) {
                     removeDialogFn?.();
                     return;
                 }
+                if (isLoadingNewStack()) {
+                    controllerStack = loadingStack;
+                }
                 const index = controllerStack.findIndex((ct) => ct.jsId === controller.jsId);
                 if (index > 0) {
                     // The error occurred while rendering an existing controller,
@@ -1036,6 +1044,7 @@ export function makeActionManager(env, router = _router) {
                     };
 
                     controllerStack = nextStack; // the controller is mounted, commit the new stack
+                    loadingStack = null;
                     pushState();
                     this.titleService.setParts({ action: controller.displayName });
                     browser.sessionStorage.setItem(
@@ -1094,6 +1103,7 @@ export function makeActionManager(env, router = _router) {
             return currentActionProm;
         }
 
+        loadingStack = hasNewStack ? options.newStack : null;
         const currentController = _getCurrentController();
         if (currentController && currentController.getLocalState) {
             currentController.exportedState = currentController.getLocalState();
@@ -1753,6 +1763,9 @@ export function makeActionManager(env, router = _router) {
      */
     async function restore(jsId) {
         await keepLast.add(Promise.resolve());
+        if (loadingStack?.some((controller) => controller.jsId === jsId)) {
+            controllerStack = loadingStack;
+        }
         let index;
         if (!jsId) {
             index = controllerStack.length - 2;

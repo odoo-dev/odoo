@@ -1,5 +1,5 @@
 import { expect, test } from "@odoo/hoot";
-import { queryAll, queryAllTexts, runAllTimers } from "@odoo/hoot-dom";
+import { press, queryAll, queryAllTexts, runAllTimers } from "@odoo/hoot-dom";
 import { animationFrame, Deferred } from "@odoo/hoot-mock";
 import { Component, onWillStart, xml } from "@odoo/owl";
 import {
@@ -649,6 +649,99 @@ test("switching when doing an action -- search_read slow", async () => {
 });
 
 test.tags("desktop");
+test("switching view while loading a state with a slow client action", async () => {
+    class SlowClientAction extends Component {
+        static template = xml`<div/>`;
+        static props = ["*"];
+        setup() {
+            onWillStart(() => new Deferred());
+        }
+    }
+    actionRegistry.add("slow_client_action", SlowClientAction);
+
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(3);
+    await runAllTimers(); // wait for the update of the router
+    expect(".o_list_view").toHaveCount(1);
+
+    router.pushState(
+        {
+            action: "slow_client_action",
+            actionStack: [...router.current.actionStack, { action: "slow_client_action" }],
+        },
+        { sync: true, replace: true }
+    );
+    getService("action").loadState();
+
+    await switchView("kanban");
+    expect(".o_kanban_view").toHaveCount(1);
+    expect(queryAllTexts(".breadcrumb-item, .o_breadcrumb .active")).toEqual(["Partners"]);
+});
+
+test.tags("desktop");
+test("opening a record while loading a state with a slow client action", async () => {
+    class SlowClientAction extends Component {
+        static template = xml`<div/>`;
+        static props = ["*"];
+        setup() {
+            onWillStart(() => new Deferred());
+        }
+    }
+    actionRegistry.add("slow_client_action", SlowClientAction);
+
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(3);
+    await runAllTimers(); // wait for the update of the router
+    expect(".o_list_view").toHaveCount(1);
+
+    router.pushState(
+        {
+            action: "slow_client_action",
+            actionStack: [...router.current.actionStack, { action: "slow_client_action" }],
+        },
+        { sync: true, replace: true }
+    );
+    getService("action").loadState();
+
+    await contains(".o_list_view .o_data_cell").click();
+    expect(".o_form_view").toHaveCount(1);
+    expect(queryAllTexts(".breadcrumb-item, .o_breadcrumb .active")).toEqual([
+        "Partners",
+        "First record",
+    ]);
+});
+
+test.tags("desktop");
+test("clicking on a breadcrumb while loading a state with a slow client action", async () => {
+    class SlowClientAction extends Component {
+        static template = xml`<div/>`;
+        static props = ["*"];
+        setup() {
+            onWillStart(() => new Deferred());
+        }
+    }
+    actionRegistry.add("slow_client_action", SlowClientAction);
+
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(3);
+    await contains(".o_list_view .o_data_cell").click();
+    expect(".o_form_view").toHaveCount(1);
+
+    router.pushState(
+        {
+            action: "slow_client_action",
+            actionStack: [...router.current.actionStack, { action: "slow_client_action" }],
+        },
+        { sync: true, replace: true }
+    );
+    getService("action").loadState();
+
+    await contains(".o_control_panel .breadcrumb-item a").click();
+    expect(".o_list_view").toHaveCount(1);
+    expect(queryAllTexts(".breadcrumb-item, .o_breadcrumb .active")).toEqual(["Partners"]);
+});
+
+test.tags("desktop");
 test("click multiple times to open a record", async () => {
     const def = new Deferred();
     onRpc("web_read", () => def);
@@ -795,5 +888,22 @@ test("doing browser back temporarily disables the UI", async () => {
 
     await animationFrame();
     expect(queryAllTexts(".breadcrumb-item, .o_breadcrumb .active")).toEqual(["Partners Action 4"]);
+    expect(document.body.style.pointerEvents).toBe("auto");
+});
+
+test.tags("desktop");
+test("going back with the breadcrumb hotkey during a browser back re-enables the UI", async () => {
+    await mountWithCleanup(WebClient);
+    await getService("action").doAction(3);
+    await contains(".o_list_view .o_data_cell").click();
+    await runAllTimers(); // wait for the update of the router
+
+    browser.history.back();
+    expect(document.body.style.pointerEvents).toBe("none");
+
+    await press(["alt", "b"]);
+    await animationFrame(); // the hotkey clicks in a setTimeout
+    await animationFrame();
+    expect(".o_list_view").toHaveCount(1);
     expect(document.body.style.pointerEvents).toBe("auto");
 });
