@@ -163,6 +163,16 @@
     --o-mail-ActionList-Button-opacity--hover: 1;
     --o-mail-ActionList-Button-color--hover: var(--mail-Message-actionIconHoveredColor, black);
 
+    @media (prefers-reduced-motion: no-preference) {
+        /* A short wait on hover: nothing flickers when the mouse crosses the messages. */
+        transition: opacity .12s ease-out .05s, visibility .12s .05s;
+
+        &.invisible {
+            opacity: 0;
+            transition-delay: 0s;
+        }
+    }
+
     .btn-danger, .btn-success {
         --o-mail-ActionList-Button-opacity: .5;
     }
