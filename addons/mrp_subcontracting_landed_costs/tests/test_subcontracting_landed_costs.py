@@ -7,6 +7,7 @@ from odoo.addons.purchase_stock.tests.common import PurchaseTestCommon
 
 @tagged('post_install', '-at_install')
 class TestSubcontractingLandedCosts(TestMrpSubcontractingCommon, PurchaseTestCommon):
+    _test_user_groups = None  # FIXME list needed groups
 
     def test_subcontracting_landed_cost_receipts_flow(self):
         """

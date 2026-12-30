@@ -98,6 +98,10 @@ class TestValuationReconciliationCommon(TestStockValuationCommon, TestSaleStockC
         """ Test Automatic Inventory Valuation with FIFO costs method, 3 products,
             2,3,4 out svls and 2 in moves by product. This tests a more complex use case with anglo-saxon accounting.
         """
+        wh = self.warehouse
+        stock_loc = wh.lot_stock_id
+        in_type = wh.in_type_id
+
         product_1 = self.product_fifo_auto
         product_1.list_price = 10
 
@@ -147,8 +151,24 @@ class TestValuationReconciliationCommon(TestStockValuationCommon, TestSaleStockC
         inv.action_post()
 
         # Create in_moves for P1/P2
-        for product in (product_1, product_2):
-            self._make_in_move(product, 2, product.standard_price + 1)
+        in_moves = self.env['stock.move'].create([{
+            'description_picking': '%s-%s' % (str(quantity), str(product)),
+            'product_id': product.id,
+            'location_id': self.env.ref('stock.stock_location_suppliers').id,
+            'location_dest_id': stock_loc.id,
+            'uom_id': self.env.ref('uom.product_uom_unit').id,
+            'product_uom_qty': quantity,
+            'price_unit': product.standard_price + 1,
+            'picking_type_id': in_type.id,
+        } for product, quantity in zip(
+            [product_1, product_2],
+            [2.0, 2.0]
+        )])
+        in_moves._action_confirm()
+        for move in in_moves:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        in_moves._action_done()
 
         amls = self.env['account.move.line'].search([('product_id', 'in', [product_1.id, product_2.id])])
         self.assertRecordValues(amls, [
