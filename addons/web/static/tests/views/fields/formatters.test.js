@@ -184,6 +184,11 @@ test("formatMonetary", () => {
         currency_id: [11],
     };
     expect(formatMonetary(200, { field: floatField, data })).toBe("$\u00a0200.00");
+
+    const digitsField = { type: "float", digits: [16, 4] };
+    expect(formatMonetary(1.2345, { field: digitsField, data })).toBe("$\u00a01.23");
+    const options = formatMonetary.extractOptions({ options: { field_digits: true } });
+    expect(formatMonetary(1.2345, { ...options, field: digitsField, data })).toBe("$\u00a01.2345");
 });
 
 test("formatPercentage", () => {

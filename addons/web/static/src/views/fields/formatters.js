@@ -462,6 +462,8 @@ export function formatX2many(value) {
  * @param {[number, number]} [options.digits] the number of digits that should
  *   be used, instead of the default digits precision in the field.  The first
  *   number is always ignored (legacy constraint)
+ * @param {boolean} [options.useFieldDigits] if true, use the digits of
+ *   options.field instead of those of the currency
  * @returns {string}
  */
 export function formatMonetary(value, options = {}) {
@@ -480,12 +482,20 @@ export function formatMonetary(value, options = {}) {
         const dataValue = options.data[currencyField];
         currencyId = dataValue?.id ?? dataValue;
     }
+    if (options.useFieldDigits && options.field) {
+        options = {
+            ...options,
+            digits: options.field.digits,
+            minDigits: options.field.min_display_digits,
+        };
+    }
     return formatCurrency(value, currencyId, options);
 }
 formatMonetary.extractOptions = ({ options }) => ({
     noSymbol: options.no_symbol,
     currencyField: options.currency_field,
     trailingZeros: !options.hide_trailing_zeros,
+    useFieldDigits: options.field_digits,
 });
 
 /**
