@@ -1507,6 +1507,14 @@ Please change the quantity done or the rounding precision in your settings.""",
         if product.tracking == 'none':
             return
 
+        if self.is_scrap and product.tracking == 'lot' and not self.move_line_ids:
+            # A scrap has no demand: keep the quantity set by the user as long as it covers each lot
+            nb_of_lots = len(self.lot_ids)
+            minimal_quantity = product.uom_id._compute_quantity(1, self.uom_id)
+            if self.uom_id.compare(self.quantity, (nb_of_lots - 1) * minimal_quantity) <= 0:
+                self.quantity = nb_of_lots * minimal_quantity
+            return
+
         assigned_quantity = 0
         assignable_quantity = 0
         nb_of_assignable_sml = 0

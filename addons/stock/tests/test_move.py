@@ -6990,6 +6990,30 @@ class TestStockMove(TestStockCommon):
         Form.from_action(self.env, scrap.action_scrap()).save().action_cancel()
         self.assertFalse(scrap.exists(), "The scrap move should have been deleted after discarding the warning.")
 
+    def test_scrap_quantity_set_before_lot(self):
+        """ Check that selecting the lots of a new scrap keeps the quantity already
+            set by the user, and sets at least 1 unit per lot otherwise.
+        """
+        lots = self.env['stock.lot'].create([
+            {'name': f'lot{i}', 'product_id': self.product_lot.id} for i in range(2)
+        ])
+        for lot in lots:
+            self.env['stock.quant']._update_available_quantity(self.product_lot, self.stock_location, 10, lot_id=lot)
+        scrap_form = Form(self.env['stock.move'].with_context(default_is_scrap=True), view='stock.view_scrap_move_form')
+        scrap_form.product_id = self.product_lot
+        scrap_form.location_id = self.stock_location
+        scrap_form.quantity = 4
+        scrap_form.lot_ids.add(lots[0])
+        self.assertEqual(scrap_form.quantity, 4)
+        scrap = scrap_form.save()
+        scrap.action_scrap()
+        self.assertRecordValues(scrap.move_line_ids, [{'lot_id': lots[0].id, 'quantity': 4, 'state': 'done'}])
+
+        scrap_form = Form(self.env['stock.move'].with_context(default_is_scrap=True), view='stock.view_scrap_move_form')
+        scrap_form.product_id = self.product_lot
+        scrap_form.lot_ids = lots
+        self.assertEqual(scrap_form.quantity, 2)
+
     def test_delivery_slip_quantity_aggregation_across_move_lines(self):
         """ A receipt for a fractional quantity that is over-received in two operations should
         report the expected and received quantities on a single line, both in the product's unit
