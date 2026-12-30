@@ -29,7 +29,7 @@ import { Thread as ThreadModel } from "@mail/core/common/thread_model";
 import { ScrollManager } from "@mail/utils/common/scroll";
 import { UseForwardRefsToParent } from "@mail/utils/common/hooks";
 
-import { describe, expect, test } from "@odoo/hoot";
+import { describe, expect, mockMatchMedia, test } from "@odoo/hoot";
 import {
     advanceFrame,
     advanceTime,
@@ -38,6 +38,7 @@ import {
     press,
     queryFirst,
     queryOne,
+    queryRect,
     waitFor,
     waitForNone,
     waitUntil,
@@ -50,6 +51,7 @@ import {
     getService,
     MockServer,
     onRpc,
+    patchWithCleanup,
     serverState,
     withUser,
 } from "@web/../tests/web_test_helpers";
@@ -571,6 +573,66 @@ test("should scroll to bottom on receiving new message if the list is initially 
     const scrollHeight = queryFirst(".o-mail-Thread").scrollHeight; // around 20000px with chat window sizing
     const clientHeight = queryFirst(".o-mail-Thread").clientHeight; // around 540px with chat window sizing
     expect(scrollHeight / 4).toBeGreaterThan(scrollTop + clientHeight); // viewport is still at least in the 1st quarter, meaning no scroll to bottom
+});
+
+test("new messages settle at the end of the thread, in place at once", async () => {
+    mockMatchMedia({ "prefers-reduced-motion": "no-preference" });
+    patchWithCleanup(Element.prototype, {
+        animate() {
+            if (this.matches(".o-mail-Thread-content, .o-mail-Message")) {
+                expect.step(this.classList[0]);
+            }
+            const animation = super.animate(...arguments);
+            animation.pause();
+            return animation;
+        },
+    });
+    const pyEnv = await startServer();
+    const partnerId = pyEnv["res.partner"].create({ name: "Demo" });
+    const userId = pyEnv["res.users"].create({ partner_id: partnerId });
+    const channelId = pyEnv["discuss.channel"].create({
+        name: "general",
+        channel_member_ids: [
+            Command.create({ partner_id: serverState.partnerId }),
+            Command.create({ partner_id: partnerId }),
+        ],
+    });
+    pyEnv["mail.message"].create(
+        range(20).map(() => ({
+            body: "not empty",
+            message_type: "comment",
+            model: "discuss.channel",
+            res_id: channelId,
+        }))
+    );
+    const { promise: postPromise, resolve: resolvePost } = Promise.withResolvers();
+    onRpc("/mail/message/post", () => postPromise);
+    await start();
+    await openDiscuss(channelId);
+    await waitFor(".o-mail-Message:count(20)");
+    await tick(); // wait for the scroll to first unread to complete
+    await scroll(".o-mail-Thread", "bottom");
+    await insertTextInComposer(".o-mail-Composer", "First\nmessage");
+    expect.verifySteps([]);
+    await press("Enter");
+    await waitFor(".o-mail-Message:contains('First'):count(1)");
+    await expect.waitForSteps(["o-mail-Thread-content"]);
+    expect(queryRect(".o-mail-Message:contains('First')").bottom).toBeLessThan(
+        queryRect(".o-mail-Thread").bottom
+    );
+    resolvePost();
+    await waitFor(".o-mail-Message[data-persistent]:contains('First'):count(1)");
+    expect.verifySteps([]); // the posted message replaces the pending one
+    withUser(userId, () =>
+        rpc("/mail/message/post", {
+            post_data: { body: "Second", message_type: "comment" },
+            thread_id: channelId,
+            thread_model: "discuss.channel",
+        })
+    );
+    await waitFor(".o-mail-Message:contains('Second'):count(1)");
+    await expect.waitForSteps(["o-mail-Thread-content", "o-mail-Message"]); // also fades in
+    await mailContains(".o-mail-Thread", { scroll: "bottom" });
 });
 
 test("should scroll to top of new very long message rendered after the scroll is applied (asc order)", async () => {

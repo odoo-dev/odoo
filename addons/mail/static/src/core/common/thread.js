@@ -106,6 +106,7 @@ export class Thread extends Component {
         this.jumpPresentRef = signal.ref();
         this.loadOlderRef = signal.ref();
         this.presentThresholdRef = signal.ref();
+        this.contentRef = signal.ref(HTMLDivElement);
         this.rootRef = signal.ref(HTMLDivElement);
         this.visibleState = useVisible(this.rootRef, () => {
             this.updateShowJumpPresent();
@@ -191,6 +192,7 @@ export class Thread extends Component {
                 }
             },
         });
+        this.useNewMessageMotion(); // once `useScrollManager` applied the scroll
         useListener(this.scrollableRef, "wheel", this.onWheel);
         useOnChange(
             () => [this.props.autofocus + this.props.thread.autofocus, this.state.mountedAndLoaded],
@@ -385,6 +387,40 @@ export class Thread extends Component {
     get PRESENT_THRESHOLD() {
         const threshold = (this.viewportEl?.clientHeight ?? 0) * PRESENT_VIEWPORT_THRESHOLD;
         return this.state.showJumpPresent ? threshold - 200 : threshold;
+    }
+
+    /**
+     * Smooths the end of the move made by a new message at the end of the thread.
+     *
+     * The message is in its place at once, fully visible: the move is only a few
+     * pixels long, so that it fits in the padding below the messages.
+     */
+    useNewMessageMotion() {
+        let lastMessage;
+        onPatched(() => {
+            const { messages } = this.props.thread;
+            const previousMessage = lastMessage;
+            lastMessage = messages.at(-1);
+            if (
+                !previousMessage ||
+                previousMessage.eq(lastMessage) ||
+                !previousMessage.in(messages) || // e.g. the posted message replaces the pending one
+                this.props.order !== "asc" ||
+                !this.scroll.isAtEnd() ||
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ) {
+                return;
+            }
+            this.contentRef().animate(
+                { transform: ["translateY(12px)", "none"] },
+                { duration: 180, easing: "cubic-bezier(.2, .8, .2, 1)" }
+            );
+            if (!lastMessage.isSelfAuthored) {
+                this.messageRefs
+                    .get(lastMessage.id)?.()
+                    ?.animate({ opacity: [0, 1] }, { duration: 180, easing: "ease-out" });
+            }
+        });
     }
 
     updateShowJumpPresent() {
