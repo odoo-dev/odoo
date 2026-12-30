@@ -205,6 +205,20 @@
     }
 }
 
+.o-mail-Message-pendingDim {
+    animation: o-mail-Message-pendingDim-animation 0s ease-in-out .5s forwards;
+
+    @media (prefers-reduced-motion: no-preference) {
+        animation-duration: .4s;
+    }
+}
+
+@keyframes o-mail-Message-pendingDim-animation {
+    to {
+        opacity: .5;
+    }
+}
+
 .o-mail-Message-searchHighlight {
     background: color-mix(in srgb, var(--warning) 75%, transparent);
 }

@@ -45,7 +45,7 @@ import {
     waitFor,
     waitForNone,
 } from "@odoo/hoot-dom";
-import { mockDate } from "@odoo/hoot-mock";
+import { enableTransitions, mockDate } from "@odoo/hoot-mock";
 
 import { rpc } from "@web/core/network/rpc";
 import {
@@ -1055,6 +1055,7 @@ test("post a simple message", async () => {
         expect(args.post_data.subtype_xmlid).toBe("mail.mt_comment");
         await messagePostPromise;
     });
+    enableTransitions();
     await start();
     await openDiscuss(channelId);
     await waitFor(".o-mail-Thread:has(:text('Welcome to #general!')):count(1)");
@@ -1066,6 +1067,8 @@ test("post a simple message", async () => {
     await containsTextInComposer(".o-mail-Composer", "");
     await waitFor(".o-mail-Message-author:text('Mitchell Admin'):count(1)");
     await waitFor(".o-mail-Message-content:text('Test'):count(1)");
+    expect(".o-mail-Message-content").toHaveStyle({ opacity: "1" });
+    queryOne(".o-mail-Message-content").getAnimations()[0].finish(); // a slow post
     expect(".o-mail-Message-content").toHaveStyle({ opacity: "0.5" });
     await waitFor(".o-mail-Message-pendingProgress:count(1)"); // visible after 0.5 sec. elapsed
     // simulate message genuinely posted
@@ -1111,18 +1114,18 @@ test("post several messages with failures", async () => {
         ],
     });
     // all are pending
-    expect(".o-mail-Message-content:eq(0)").toHaveStyle({ opacity: "0.5" });
-    expect(".o-mail-Message-content:eq(1)").toHaveStyle({ opacity: "0.5" });
-    expect(".o-mail-Message-content:eq(2)").toHaveStyle({ opacity: "0.5" });
+    expect(".o-mail-Message-content:eq(0)").toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(1)").toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(2)").toHaveClass("o-mail-Message-pendingDim");
     await waitFor(".o-mail-Message-pendingProgress:count(3)"); // visible after 0.5 sec. elapsed
     // simulate OK for 1, NOT-OK for 0, 2
     messagePostPromWithResolvers[0].reject();
     messagePostPromWithResolvers[1].resolve();
     messagePostPromWithResolvers[2].reject();
     await waitForNone(".o-mail-Message-pendingProgress");
-    expect(".o-mail-Message-content:eq(0)").toHaveStyle({ opacity: "0.5" });
-    expect(".o-mail-Message-content:eq(1)").toHaveStyle({ opacity: "1" });
-    expect(".o-mail-Message-content:eq(2)").toHaveStyle({ opacity: "0.5" });
+    expect(".o-mail-Message-content:eq(0)").toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(1)").not.toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(2)").toHaveClass("o-mail-Message-pendingDim");
     // re-try failed posted messages
     messagePostPromWithResolvers[0] = true;
     messagePostPromWithResolvers[2] = true;
@@ -1135,14 +1138,14 @@ test("post several messages with failures", async () => {
     // check all genuinely posted
     await mailContains(".o-mail-Thread", {
         contains: [
-            [".o-mail-Message-content:not(.opacity-50):text('1')"], // was ok before
-            [".o-mail-Message-content:not(.opacity-50):text('0')"],
-            [".o-mail-Message-content:not(.opacity-50):text('2')"],
+            [".o-mail-Message-content:not(.o-mail-Message-pendingDim):text('1')"], // was ok before
+            [".o-mail-Message-content:not(.o-mail-Message-pendingDim):text('0')"],
+            [".o-mail-Message-content:not(.o-mail-Message-pendingDim):text('2')"],
         ],
     });
-    expect(".o-mail-Message-content:eq(0)").toHaveStyle({ opacity: "1" });
-    expect(".o-mail-Message-content:eq(1)").toHaveStyle({ opacity: "1" });
-    expect(".o-mail-Message-content:eq(2)").toHaveStyle({ opacity: "1" });
+    expect(".o-mail-Message-content:eq(0)").not.toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(1)").not.toHaveClass("o-mail-Message-pendingDim");
+    expect(".o-mail-Message-content:eq(2)").not.toHaveClass("o-mail-Message-pendingDim");
 });
 
 test("failed message tooltip includes the server error", async () => {
