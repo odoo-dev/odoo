@@ -541,7 +541,7 @@ describe("social media options", () => {
     test("reorder social medias with keyboard", async () => {
         onRpc("res.company", "has_access", () => true);
         const getSidebarPlatforms = () =>
-            queryAllAttributes("[data-reorder-id]", "data-reorder-id");
+            queryAllAttributes("[data-sortable-platform]", "data-sortable-platform");
         const getSnippetPlatforms = () =>
             queryAllAttributes(":iframe .s_social_media_links a", "data-platform");
         await mountView({
@@ -556,15 +556,15 @@ describe("social media options", () => {
         expect(getSidebarPlatforms()).toEqual(["social_facebook", "social_twitter"]);
         expect(getSnippetPlatforms()).toEqual(["social_facebook", "social_twitter"]);
 
-        await contains("[data-reorder-id='social_facebook']").press("ArrowDown");
+        await contains("[data-sortable-platform='social_facebook']").press("ArrowDown");
         expect(getSidebarPlatforms()).toEqual(["social_twitter", "social_facebook"]);
         expect(getSnippetPlatforms()).toEqual(["social_twitter", "social_facebook"]);
-        expect("[data-reorder-id='social_facebook']").toBeFocused();
+        expect("[data-sortable-platform='social_facebook']").toBeFocused();
 
         // ArrowUp moves it back to the top.
-        await contains("[data-reorder-id='social_facebook']").press("ArrowUp");
+        await contains("[data-sortable-platform='social_facebook']").press("ArrowUp");
         expect(getSidebarPlatforms()).toEqual(["social_facebook", "social_twitter"]);
         expect(getSnippetPlatforms()).toEqual(["social_facebook", "social_twitter"]);
-        expect("[data-reorder-id='social_facebook']").toBeFocused();
+        expect("[data-sortable-platform='social_facebook']").toBeFocused();
     });
 });

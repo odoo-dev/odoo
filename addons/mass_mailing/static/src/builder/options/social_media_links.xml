@@ -12,7 +12,7 @@
     </BuilderRow>
     <div t-ref="this.rootRef">
         <BuilderRow t-foreach="this.medias" t-as="media" t-key="media">
-            <button type="button" class="btn o_drag_handle" t-att-data-reorder-id="media"
+            <button type="button" class="btn o_drag_handle" t-att-data-sortable-platform="media"
                     title="Drag or use the arrow keys to reorder"
                     aria-label="Drag or use the arrow keys to reorder">
                 <i class="oi" data-icon="drag_indicator" aria-hidden="true"/>

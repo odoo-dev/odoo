@@ -47,7 +47,6 @@
     <li class="mb-1" t-att-data-menu-id="menu.fields['id']" t-att-data-is-mega-menu="menu.fields['is_mega_menu'] ? 'true' : undefined">
         <div class="input-group mb-1">
             <button type="button" class="btn o_drag_handle input-group-text p-0 border border-end-0 text-muted transition-none"
-                t-att-data-reorder-id="menu.fields['id']"
                 title="Drag or use the arrow keys to reorder"
                 aria-label="Drag or use the arrow keys to reorder">
                 <i class="oi d-flex align-items-center p-2" data-icon="drag_indicator" aria-hidden="true"/>
@@ -81,7 +80,7 @@
 </t>
 
 <t t-name="website.MenuEditor">
-    <ul t-ref="this.menuEditorRef" class="oe_menu_editor list-unstyled">
+    <ul t-ref="this.props.listRef" class="oe_menu_editor list-unstyled">
         <t t-foreach="this.props.rootMenu.children" t-as="menu" t-key="menu.fields['id']">
             <t t-call="website.MenuRow" menu="menu"/>
         </t>
@@ -90,7 +89,8 @@
 
 <t t-name="website.EditMenuDialog">
     <WebsiteDialog close="this.props.close" title.translate="Edit Menu" primaryTitle.translate="Save" primaryClick="() => this.onClickSave()">
-        <MenuEditor rootMenu="this.state.rootMenu" menus="this.map" moveMenu.bind="this.moveMenu"
+        <MenuEditor rootMenu="this.state.rootMenu" listRef="this.menuEditor"
+            onDrop.bind="this._moveMenu" changeNesting.bind="this._changeNesting"
             edit.bind="this.editMenu" delete.bind="this.deleteMenu" createPage.bind="this.createPage"/>
         <div class="d-flex mt-4 justify-content-between align-items-end">
             <div class="d-flex flex-column">

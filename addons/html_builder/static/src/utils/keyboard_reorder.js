@@ -3,66 +3,74 @@ import { getActiveHotkey } from "@web/core/hotkeys/hotkey_utils";
 import { localization } from "@web/core/l10n/localization";
 
 /**
- * Reorders a list with the arrow keys, from its drag handles: the elements with
- * a `data-reorder-id` attribute. Up and down move the item among its siblings,
- * left and right (mirrored in RTL) un-nest and nest it. The handle is focused
- * back once the move is rendered, so the list must be rendered by the component
- * using this hook.
+ * Keyboard counterpart of `useSortable` and `useNestedSortable`: the arrow keys,
+ * pressed on the handle of an item, call the same `onDrop` as a drag and drop.
+ * Up and down move the item among its siblings, left and right (mirrored in
+ * RTL) un-nest and nest it. The handle is focused back once the move is
+ * rendered, so the list must be rendered by the component using this hook.
  *
  * @param {Object} params
  * @param {import("@odoo/owl").Signal<HTMLElement | null>} params.ref root
  *      element of the list
- * @param {(id: string) => any[]} params.getItemsInList ids of the item and of
- *      its siblings, in order
- * @param {(id: any, previousId: any) => void} params.moveItemAfter moves the
- *      item after `previousId` (null = first position)
- * @param {(id: string, direction: -1|1) => boolean} [params.changeNesting]
- *      nests (1) or un-nests (-1) the item, and returns whether it moved
+ * @param {string} params.elements selector of the items
+ * @param {string} params.handle selector of the handle, inside an item
+ * @param {(params: Object) => void} params.onDrop receives the `element`,
+ *      `previous`, `next` and `parent` elements
+ * @param {(element: HTMLElement, direction: -1|1) => string|undefined} [params.changeNesting]
+ *      nests (1) or un-nests (-1) the item, and returns its selector if it moved
  */
-export function useKeyboardReorder({ ref, getItemsInList, moveItemAfter, changeNesting }) {
-    let getIdToFocus = null;
+export function useKeyboardReorder({ ref, elements, handle, onDrop, changeNesting }) {
+    let getMovedEl = null;
 
     onPatched(() => {
-        if (getIdToFocus) {
-            ref().querySelector(`[data-reorder-id="${CSS.escape(getIdToFocus())}"]`).focus();
-            getIdToFocus = null;
-        }
+        getMovedEl?.()?.querySelector(handle).focus();
+        getMovedEl = null;
     });
 
-    function move(id, direction) {
-        const items = getItemsInList(id);
-        const index = items.findIndex((itemId) => String(itemId) === id);
-        const newIndex = index + direction;
-        if (newIndex < 0 || newIndex >= items.length) {
-            return null;
+    function move(element, direction) {
+        const listEl = element.parentElement;
+        const getItemEls = () => [...listEl.children].filter((el) => el.matches(elements));
+        const itemEls = getItemEls();
+        const newIndex = itemEls.indexOf(element) + direction;
+        if (!itemEls[newIndex]) {
+            return;
         }
-        const previousId = direction < 0 ? items[newIndex - 1] : items[newIndex];
-        moveItemAfter(items[index], previousId ?? null);
-        return () => getItemsInList(id)[newIndex];
+        const siblingEls = itemEls.filter((el) => el !== element);
+        getMovedEl = () => getItemEls()[newIndex];
+        onDrop({
+            element,
+            previous: siblingEls[newIndex - 1] || null,
+            next: siblingEls[newIndex] || null,
+            parent: listEl.closest(elements),
+        });
     }
 
-    function nest(id, direction) {
-        return changeNesting(id, direction) ? () => id : null;
+    function nest(element, direction) {
+        const selector = changeNesting(element, direction);
+        if (selector) {
+            getMovedEl = () => ref().querySelector(selector);
+        }
     }
 
     useListener(ref, "keydown", (ev) => {
-        const id = ev.target.dataset.reorderId;
-        if (id === undefined) {
+        const element = ev.target.closest(handle)?.closest(elements);
+        if (!element) {
             return;
         }
-        const isRTL = localization.direction === "rtl";
+        const nestDirection = localization.direction === "rtl" ? -1 : 1;
         const handler = {
-            arrowup: () => move(id, -1),
-            arrowdown: () => move(id, 1),
+            arrowup: () => move(element, -1),
+            arrowdown: () => move(element, 1),
             ...(changeNesting && {
-                arrowleft: () => nest(id, isRTL ? 1 : -1),
-                arrowright: () => nest(id, isRTL ? -1 : 1),
+                arrowleft: () => nest(element, -nestDirection),
+                arrowright: () => nest(element, nestDirection),
             }),
         }[getActiveHotkey(ev)];
         if (handler) {
             ev.preventDefault();
-            if (!getIdToFocus) {
-                getIdToFocus = handler();
+            // Ignore the key while the previous move is not rendered yet.
+            if (!getMovedEl) {
+                handler();
             }
         }
     });

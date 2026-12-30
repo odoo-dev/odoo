@@ -83,54 +83,45 @@ export class SocialMediaLinks extends BaseOptionComponent {
                 companyId: editingElement.dataset.companyId,
             };
         });
-        useKeyboardReorder({
-            ref: this.rootRef,
-            getItemsInList: () => this.domState.medias.map(([platform]) => platform),
-            moveItemAfter: (platform, previousPlatform) =>
-                this.moveMedia(platform, previousPlatform),
-        });
-
-        useSortable({
+        const params = {
             ref: this.rootRef,
             elements: ".o_hb_row",
             handle: ".o_drag_handle",
+            onDrop: ({ next, element }) => {
+                let nextPlatform = next?.querySelector("[data-sortable-platform]")?.dataset
+                    .sortablePlatform;
+                const elementPlatform = element.querySelector("[data-sortable-platform]").dataset
+                    .sortablePlatform;
+                const index = this.getIndex(elementPlatform, false);
+                const [media] = this.domState.medias.splice(index, 1);
+                let nextIndex = this.getIndex(nextPlatform, false);
+                this.domState.medias.splice(nextIndex, 0, media);
+                if (!media[1].active && !media[1].custom) {
+                    return;
+                }
+
+                if (!this.domState.medias.at(++nextIndex)?.[1].active) {
+                    do {
+                        ++nextIndex;
+                    } while (
+                        this.domState.medias[nextIndex] &&
+                        !this.domState.medias[nextIndex]?.[1].active
+                    );
+                    nextPlatform = this.domState.medias.at(nextIndex)?.[0];
+                }
+
+                this.dependencies.massMailingSocialMediaOptionPlugin.reorderSocialMediaLinks({
+                    editingElement: this.env.getEditingElement(),
+                    platform: elementPlatform,
+                    platformAfter: nextPlatform,
+                });
+            },
+        };
+        useKeyboardReorder(params);
+        useSortable({
+            ...params,
             cursor: "grabbing",
             placeholderClasses: ["d-table-row"],
-            onDrop: ({ previous, element }) => {
-                const previousPlatform =
-                    previous?.querySelector("[data-reorder-id]")?.dataset.reorderId;
-                const elementPlatform =
-                    element.querySelector("[data-reorder-id]").dataset.reorderId;
-                this.moveMedia(elementPlatform, previousPlatform);
-            },
-        });
-    }
-
-    /**
-     * Moves a media after another one, in the panel and in the DOM.
-     *
-     * @param {string} elementPlatform
-     * @param {string} [previousPlatform] none to move the media first
-     */
-    moveMedia(elementPlatform, previousPlatform) {
-        const index = this.getIndex(elementPlatform, false);
-        const [media] = this.domState.medias.splice(index, 1);
-        const insertIndex = previousPlatform ? this.getIndex(previousPlatform, false) + 1 : 0;
-        this.domState.medias.splice(insertIndex, 0, media);
-        const [, mediaInfo] = media;
-        if (!mediaInfo.active && !mediaInfo.custom) {
-            return;
-        }
-
-        let nextIndex = insertIndex + 1;
-        while (this.domState.medias[nextIndex] && !this.domState.medias[nextIndex][1].active) {
-            nextIndex++;
-        }
-
-        this.dependencies.massMailingSocialMediaOptionPlugin.reorderSocialMediaLinks({
-            editingElement: this.env.getEditingElement(),
-            platform: elementPlatform,
-            platformAfter: this.domState.medias.at(nextIndex)?.[0],
         });
     }
 

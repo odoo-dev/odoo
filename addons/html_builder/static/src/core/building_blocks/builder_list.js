@@ -145,22 +145,20 @@ export class BuilderList extends Component {
 
     setupSortable() {
         if (this.props.sortable) {
-            useKeyboardReorder({
-                ref: this.tableRef,
-                getItemsInList: () => this.cappedItems().map((item) => item._id),
-                moveItemAfter: (itemId, previousId) => this.reorderItem(itemId, previousId),
-            });
-            useSortable({
-                enable: () => this.props.sortable,
+            const params = {
                 ref: this.tableRef,
                 elements: ".o_row_draggable",
+                handle: ".o_handle_cell button",
+                onDrop: ({ element, previous }) =>
+                    this.reorderItem(element.dataset.id, previous?.dataset.id),
+            };
+            useKeyboardReorder(params);
+            useSortable({
+                ...params,
+                enable: () => this.props.sortable,
                 handle: ".o_handle_cell",
                 cursor: "grabbing",
                 placeholderClasses: ["d-table-row"],
-                onDrop: (params) => {
-                    const { element, previous } = params;
-                    this.reorderItem(element.dataset.id, previous?.dataset.id);
-                },
             });
         }
     }
