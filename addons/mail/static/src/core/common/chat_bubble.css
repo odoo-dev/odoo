@@ -31,6 +31,29 @@
 
 }
 
+/* On the button, as the bubble itself bounces. */
+.o-mail-ChatBubble .o-mail-ChatHub-bubbleBtn {
+    @media (prefers-reduced-motion: no-preference) {
+        animation: o-mail-ChatBubble-appear .4s linear(0, .3 10%, .84 24%, 1.1 36%, 1.13 44%, 1.04 60%, .99 74%, 1);
+        transition: scale .25s cubic-bezier(.34, 1.6, .64, 1);
+    }
+
+    &:hover {
+        scale: 1.06;
+    }
+
+    &:active {
+        scale: .95;
+    }
+}
+
+@keyframes o-mail-ChatBubble-appear {
+    from {
+        opacity: 0;
+        transform: scale(.4);
+    }
+}
+
 .o-mail-ChatBubble-close {
     right: -3px;
     top: -5px;
