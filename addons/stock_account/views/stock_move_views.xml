@@ -29,6 +29,7 @@
                 <field name="value" string="Value" readonly="1" sum="Total" optional="hide"/>
                 <field name="remaining_qty" sum="Total" readonly="1" optional="hide"/>
                 <field name="remaining_value" sum="Total" readonly="1" optional="hide"/>
+                <field name="remaining_value_precise" string="Remaining Value New" widget="monetary" options="{'currency_field': 'company_currency_id'}" sum="Total new" readonly="1" optional="hide"/>
             </field>
         </field>
     </record>
@@ -73,6 +74,7 @@
                 <field name="standard_price" widget="monetary" options="{'currency_field': 'company_currency_id'}" string="Unit Cost" column_invisible="context.get('cost_method') == 'fifo'"/>
                 <field name="remaining_qty" sum="Total Remaining Qty" width="200px"/>
                 <field name="remaining_value" widget="monetary" options="{'currency_field': 'company_currency_id'}" sum="Total Remaining Value" width="200px"/>
+                <field name="remaining_value_precise" string="Remaining Value new" widget="monetary" options="{'currency_field': 'company_currency_id'}" sum="Total Remaining Value new" width="200px"/>
                 <field name="value_justification" column_invisible="context.get('cost_method') != 'fifo'" optional="hide"/>
             </list>
         </field>

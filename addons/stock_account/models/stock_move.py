@@ -53,6 +53,8 @@ class StockMove(models.Model):
     remaining_value = fields.Monetary(
         currency_field='company_currency_id',
         string='Remaining Value', compute='_compute_remaining_value')
+    remaining_value_precise = fields.Float(
+        string='Remaining Value (Precise)', digits=(16, 6), compute='_compute_remaining_value')
 
     origin_company_id = fields.Many2one('res.company', string='Origin Company', compute='_compute_origin_company_id', search='_search_origin_company_id', compute_sudo=True,
                                         help='Only set if the move is generated from a document belonging to another company')
@@ -164,13 +166,14 @@ class StockMove(models.Model):
     def _compute_remaining_value(self):
         for move in self:
             if not move.is_in:
-                move.remaining_value = 0
-                continue
-            if move.product_id.cost_method == 'fifo':
+                value = 0
+            elif move.product_id.cost_method == 'fifo':
                 ratio = move.remaining_qty / move.quantity if move.quantity else 0
-                move.remaining_value = ratio * move.value if ratio else 0
+                value = ratio * move.value if ratio else 0
             else:
-                move.remaining_value = move.remaining_qty * move.standard_price
+                value = move.remaining_qty * move.standard_price
+            move.remaining_value_precise = value
+            move.remaining_value = value
 
     @api.depends_context('for_product_value')
     def _compute_display_name(self):
@@ -199,22 +202,33 @@ class StockMove(models.Model):
             "remaining_qty:sum",
             "remaining_value:sum",
             "remaining_value:sum_currency",
+            "remaining_value_precise:sum",
         ):
             return super()._read_group_select(table, 'id:recordset')
         return super()._read_group_select(table, aggregate_spec)
 
     def _read_group_postprocess_aggregate(self, aggregate_spec, raw_values):
-        if aggregate_spec in ('remaining_qty:sum', 'remaining_value:sum', 'remaining_value:sum_currency'):
+        if aggregate_spec in ('remaining_qty:sum', 'remaining_value:sum', 'remaining_value:sum_currency', 'remaining_value_precise:sum'):
             column = super()._read_group_postprocess_aggregate('id:recordset', raw_values)
-            field = 'remaining_qty' if aggregate_spec == 'remaining_qty:sum' else 'remaining_value'
-            field_name, op = aggregate_spec.split(':')
-            if op == 'sum':
-                return (sum(records.mapped(field)) for records in column)
-            if op == 'sum_currency':
-                return (sum(record.company_currency_id._convert(
-                    from_amount=record[field_name],
-                    to_currency=self.env.company.currency_id,
-                ) for record in records) for records in column)
+            if aggregate_spec == 'remaining_qty:sum':
+                return (sum(records.mapped('remaining_qty')) for records in column)
+            if aggregate_spec == 'remaining_value_precise:sum':
+                return (sum(records.mapped('remaining_value_precise')) for records in column)
+            if aggregate_spec == 'remaining_value:sum':
+                return (
+                    records.company_currency_id.round(sum(records.mapped('remaining_value_precise')))
+                    if len(records.company_currency_id) == 1
+                    else sum(records.mapped('remaining_value_precise'))
+                    for records in column
+                )
+            company_currency = self.env.company.currency_id
+            return (company_currency.round(sum(
+                record.company_currency_id._convert(
+                    from_amount=record.remaining_value_precise,
+                    to_currency=company_currency,
+                    round=False,
+                ) for record in records
+            )) for records in column)
         return super()._read_group_postprocess_aggregate(aggregate_spec, raw_values)
 
     def _inverse_picked(self):
