@@ -98,6 +98,8 @@ class HrVersion(models.Model):
     spouse_birthdate = fields.Date(string="Spouse Birthdate", groups="hr.group_hr_user", tracking=1)
     children = fields.Integer(string='Dependent Children', groups="hr.group_hr_user", tracking=1)
 
+    certificate = fields.Selection(selection='_get_certificate_selection', string='Certificate Level', groups="hr.group_hr_user", tracking=True)
+
     # Work Information
     department_id = fields.Many2one(
         'hr.department', check_company=True, tracking=1, index=True,
@@ -953,6 +955,16 @@ class HrVersion(models.Model):
             ('cohabitant', self.env._('Legal Cohabitant')),
             ('widower', self.env._('Widower')),
             ('divorced', self.env._('Divorced')),
+        ]
+
+    @api.model
+    def _get_certificate_selection(self):
+        return [
+            ('graduate', self.env._('Graduate')),
+            ('bachelor', self.env._('Bachelor')),
+            ('master', self.env._('Master')),
+            ('doctor', self.env._('Doctor')),
+            ('other', self.env._('Other')),
         ]
 
     @api.model
