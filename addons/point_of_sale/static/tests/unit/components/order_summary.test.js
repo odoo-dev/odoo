@@ -2,7 +2,7 @@ import { test, expect, animationFrame } from "@odoo/hoot";
 import { mountWithCleanup } from "@web/../tests/web_test_helpers";
 import { OrderSummary } from "@point_of_sale/app/screens/product_screen/order_summary/order_summary";
 import { setupPosEnv, getFilledOrder } from "../utils";
-import { getFilledOrderForPriceCheck } from "../accounting/utils";
+import { getFilledOrderForPriceCheck, getSingleProductOrder } from "../accounting/utils";
 import { definePosModels } from "../data/generate_model_definitions";
 import { queryAll, queryOne } from "@odoo/hoot-dom";
 
@@ -86,4 +86,41 @@ test("Negate the weighed quantity from the numpad in price mode", async () => {
     store.numpadMode = "price";
     await orderSummary.updateSelectedOrderline({ buffer: "-0", key: "-" });
     expect(line.qty).toBe(-2);
+});
+
+test("setLinePrice: price-included taxes in a group of taxes", async () => {
+    const store = await setupPosEnv();
+    store.config.iface_tax_included = "total";
+    const taxModel = store.models["account.tax"];
+    const childTaxes = [4.5, 8.1].map((amount) =>
+        taxModel.create({
+            name: `${amount}% incl`,
+            amount_type: "percent",
+            amount,
+            price_include: true,
+            include_base_amount: false,
+            is_base_affected: true,
+            has_negative_factor: false,
+            tax_group_id: 1,
+            children_tax_ids: [],
+        })
+    );
+    const groupTax = taxModel.create({
+        name: "Group of price-included taxes",
+        amount_type: "group",
+        amount: 0,
+        price_include: false,
+        include_base_amount: false,
+        is_base_affected: true,
+        has_negative_factor: false,
+        children_tax_ids: childTaxes,
+        tax_group_id: 1,
+    });
+    const order = await getSingleProductOrder(store, "Product with group tax", 20, [groupTax]);
+    const orderSummary = await mountWithCleanup(OrderSummary, {});
+
+    const line = order.lines[0];
+    await orderSummary.setLinePrice(line, 16);
+    expect(line.price_unit).toBe(16);
+    expect(line.displayPrice).toBe(16);
 });

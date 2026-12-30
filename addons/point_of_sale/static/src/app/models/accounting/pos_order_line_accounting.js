@@ -207,7 +207,9 @@ export class PosOrderlineAccounting extends Base {
         if (baseLine.tax_ids.length === 0) {
             return taxesComputation.total_excluded; // No tax, return the price as is.
         }
-        return baseLine.tax_ids[0].price_include
+        // A group of taxes doesn't carry the price_include of its children taxes.
+        const { sorted_taxes } = accountTaxHelpers.flatten_taxes_and_sort_them(baseLine.tax_ids);
+        return sorted_taxes[0]?.price_include
             ? taxesComputation.total_included
             : taxesComputation.total_excluded;
     }
