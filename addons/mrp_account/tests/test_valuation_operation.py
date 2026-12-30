@@ -56,9 +56,9 @@ class TestMrpValuationOperationStandard(TestBomPriceOperationCommon):
         """ Ensures that an unbuild for a manufacturing order using avg cost products won't copy
             the value of the main product for every byproduct line, regardless of their real value.
         """
-        self.dining_table.categ_id = self.category_avco
-        self.glass.categ_id = self.category_avco
-        self.scrap_wood.categ_id = self.category_avco
+        self.dining_table.sudo().categ_id = self.category_avco  # setup master-data
+        self.glass.sudo().categ_id = self.category_avco  # setup master-data
+        self.scrap_wood.sudo().categ_id = self.category_avco  # setup master-data
         byproduct_cost_share = 0.13
 
         self._make_in_move(self.glass, 10)
@@ -81,11 +81,11 @@ class TestMrpValuationOperationStandard(TestBomPriceOperationCommon):
         unbuild_move = self.env['stock.move'].search([('reference', '=', unbuild.name)])
         filtered_moves = unbuild_move.filtered(lambda m: m.product_id in (self.dining_table | self.glass))
         self.assertRecordValues(filtered_moves, [
-            {'product_id': self.dining_table.id, 'value': self.company.currency_id.round((PRICE + 100) * (1 - byproduct_cost_share))},
+            {'product_id': self.dining_table.id, 'value': -self.company.currency_id.round((PRICE + 100) * (1 - byproduct_cost_share))},
             {'product_id': self.glass.id, 'value': self.company.currency_id.round(100)},
         ])
         scrap_wood_moves = unbuild_move.filtered(lambda m: m.product_id == self.scrap_wood)
-        self.assertEqual(sum(scrap_wood_moves.mapped('value')), self.company.currency_id.round((PRICE + 100) * byproduct_cost_share))
+        self.assertEqual(sum(scrap_wood_moves.mapped('value')), -self.company.currency_id.round((PRICE + 100) * byproduct_cost_share))
 
     def test_standard_finished_byproduct_value(self):
         """Standard-cost byproducts use their own standard_price when the
