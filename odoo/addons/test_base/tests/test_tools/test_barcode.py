@@ -1,5 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+from reportlab.graphics.barcode.ecc200datamatrix import ECC200DataMatrix
+
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools.barcode import check_barcode_encoding, get_barcode_check_digit
 
@@ -25,3 +27,10 @@ class TestBarcode(TransactionCase):
         self.assertFalse(check_barcode_encoding('9745213796148', 'ean13'), 'incorrect check digit')
         self.assertFalse(check_barcode_encoding('2022!71416014', 'ean13'), 'should contains digits only')
         self.assertFalse(check_barcode_encoding('0022071416014', 'ean13'), 'when starting with one zero, it indicates that a 12-digit UPC-A code follows')
+
+    def test_datamatrix_c40_shift_2(self):
+        """ In C40, these characters are encoded as a shift (1) then their index in the shift 2 set. """
+        datamatrix = ECC200DataMatrix()
+        for index, char in enumerate('!"#$%&\'()*+,-./:;<=>?@[\\]^_'):
+            with self.subTest(char=char):
+                self.assertEqual(datamatrix._encode_c40_char(char), [1, index])
