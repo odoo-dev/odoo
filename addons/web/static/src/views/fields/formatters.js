@@ -561,6 +561,10 @@ export function formatMany2oneReference(value) {
  * @returns {string}
  */
 export function formatSelection(value, options = {}) {
+    if (options.field?.type === "many2one") {
+        // the selection widget can also be used on many2one fields
+        return formatMany2one(value);
+    }
     const selection = options.selection || (options.field && options.field.selection) || [];
     const option = selection.find((option) => option[0] === value);
     return option ? option[1] : value || "";

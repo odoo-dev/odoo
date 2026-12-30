@@ -15,6 +15,7 @@ import {
     formatMonetary,
     formatPercentage,
     formatReference,
+    formatSelection,
     formatText,
     formatX2many,
     formatDate,
@@ -117,6 +118,12 @@ test("formatMany2one", () => {
     expect(formatMany2one({ id: 1, display_name: "M2O value" }, { escape: true })).toBe(
         "M2O%20value"
     );
+});
+
+test("formatSelection on a many2one", () => {
+    const field = { type: "many2one" };
+    expect(formatSelection(false, { field })).toBe("");
+    expect(formatSelection({ id: 1, display_name: "M2O value" }, { field })).toBe("M2O value");
 });
 
 test("formatText", () => {
@@ -264,7 +271,7 @@ test("formatFloatTime special cases", () => {
 });
 
 test("formatBinary", () => {
-    expect(formatBinary({filename: "", size: 6})).toBe("6 Bytes");
-    expect(formatBinary({filename: "toto", size: 6})).toBe("toto");
-    expect(formatBinary({content: "aGVsbG8="})).toBe("(file)");
+    expect(formatBinary({ filename: "", size: 6 })).toBe("6 Bytes");
+    expect(formatBinary({ filename: "toto", size: 6 })).toBe("toto");
+    expect(formatBinary({ content: "aGVsbG8=" })).toBe("(file)");
 });
