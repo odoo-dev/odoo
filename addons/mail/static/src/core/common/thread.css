@@ -11,6 +11,21 @@
 .o-mail-Thread-jumpPresent {
     z-index: calc(var(--o-mail-NavigableList-zIndex) - 1);
     --border-opacity: var(--mail-Thread-jumpPresentBorderOpacity, .2);
+
+    @media (prefers-reduced-motion: no-preference) {
+        animation: o-mail-Thread-jumpPresent-animation .2s ease-out;
+    }
+
+    .o-mail-Thread-jumpPresentCounter {
+        top: -8px;
+        right: -8px;
+    }
+}
+
+@keyframes o-mail-Thread-jumpPresent-animation {
+    from {
+        opacity: 0;
+    }
 }
 
 .o-mail-Thread-newMessage {

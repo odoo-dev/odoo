@@ -54,7 +54,7 @@ test("Basic jump to present when scrolling to outdated messages", async () => {
         PRESENT_VIEWPORT_THRESHOLD * document.querySelector(".o-mail-Thread").clientHeight,
         { message: "should have enough scroll height to trigger jump to present" }
     );
-    await contains("[title='Jump to Present']:count(1)").click();
+    await contains("[title='Jump to Present']:has(:text('20')):count(1)").click();
     await waitForNone("[title='Jump to Present']");
     await mailContains(".o-mail-Thread", { scroll: "bottom" });
 });
