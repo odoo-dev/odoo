@@ -100,6 +100,18 @@
         i[data-icon="send"] {
             transform: translate(1px);
         }
+        &[name="send-message"] {
+            /* A spring when there is something to send. */
+            @media (prefers-reduced-motion: no-preference) {
+                transition: color .15s ease-in-out, background-color .15s ease-in-out, scale .4s linear(0, .3 10%, .82 24%, 1.08 36%, 1.12 44%, 1.04 60%, .99 74%, 1);
+            }
+            &:disabled {
+                scale: .8;
+            }
+            &:active {
+                scale: .9;
+            }
+        }
         &:hover, &:focus, &.active {
             opacity: 100% !important;
             color: var(--mail-Composer-actionHoverColor, black);
