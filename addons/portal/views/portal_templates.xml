@@ -113,7 +113,7 @@
         </div>
     </template>
 
-    <template id="user_dropdown" name="Portal User Dropdown">
+    <template id="user_dropdown" name="Portal User Dropdown" t-render-cache="0">
         <t t-set="is_connected" t-value="not user_id._is_public()"/>
         <li t-if="is_connected" t-attf-class="#{_item_class} o_no_autohide_item">
             <a href="#" role="button" data-bs-toggle="dropdown" t-attf-class="#{'' if _no_caret else 'dropdown-toggle'} #{_link_class}">

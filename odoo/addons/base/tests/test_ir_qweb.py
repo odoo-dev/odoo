@@ -2483,7 +2483,7 @@ class TestQWebRenderCache(TransactionCase):
             'name': 'cached',
             'type': 'qweb',
             'key': 'base.test_render_cached',
-            'arch': """<t t-name="base.test_render_cached"><div>
+            'arch': """<t t-name="base.test_render_cached" t-render-cache="1"><div>
                 <t t-out="label"/>
                 <t t-set="local" t-value="'local'"/>
                 <t t-call="base.test_render_dynamic" color="color" partner="partner"/>
@@ -2493,7 +2493,7 @@ class TestQWebRenderCache(TransactionCase):
             'name': 'dynamic',
             'type': 'qweb',
             'key': 'base.test_render_dynamic',
-            'arch': """<t t-name="base.test_render_dynamic"><span t-out="label"/>|<t t-out="color"/>|<t t-out="partner.name"/>|<t t-out="local"/></t>""",
+            'arch': """<t t-name="base.test_render_dynamic" t-render-cache="0"><span t-out="label"/>|<t t-out="color"/>|<t t-out="partner.name"/>|<t t-out="local"/></t>""",
         }, {
             'name': 'static',
             'type': 'qweb',
@@ -2504,11 +2504,7 @@ class TestQWebRenderCache(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        policies = {'base.test_render_cached': True, 'base.test_render_dynamic': False}
         self.startPatcher(patch('odoo.addons.base.models.ir_qweb.RENDER_CACHE_IN_TESTS', True))
-        self.startPatcher(patch.object(
-            IrQweb, '_get_template_render_cache', lambda self, name: policies.get(name),
-        ))
 
     def render(self, label, color, partner, **values):
         html = self.env['ir.qweb']._render('base.test_render_cached', {
@@ -2558,6 +2554,36 @@ class TestQWebRenderCache(TransactionCase):
         self.assertEqual(''.join(str(html).split()), '<p>A</p>x')
         html = self.env['ir.qweb']._render('base.test_render_static', {'label': 'B', 'local': 'y'})
         self.assertEqual(''.join(str(html).split()), '<p>B</p>y')
+
+    def test_render_cache_policy_inherited(self):
+        # an extension of the template changes its policy: not cached anymore
+        self.env['ir.ui.view'].create({
+            'name': 'not cached',
+            'type': 'qweb',
+            'inherit_id': self.env['ir.ui.view']._get_template_view('base.test_render_cached').id,
+            'arch': """<xpath expr="." position="attributes"><attribute name="t-render-cache">0</attribute></xpath>""",
+        })
+        self.assertEqual(self.render('A', 'red', self.partner_a), '<div>A<span>A</span>|red|PA|local<p>A</p>local</div>')
+        self.assertEqual(self.render('B', 'blue', self.partner_b), '<div>B<span>B</span>|blue|PB|local<p>B</p>local</div>')
+
+    def test_render_cache_policy_method(self):
+        # without attribute, the policy of _get_template_render_cache
+        self.startPatcher(patch.object(
+            IrQweb, '_get_template_render_cache', lambda self, name: name == 'base.test_render_static' or None,
+        ))
+        html = self.env['ir.qweb']._render('base.test_render_static', {'label': 'A', 'local': 'x'})
+        self.assertEqual(''.join(str(html).split()), '<p>A</p>x')
+        html = self.env['ir.qweb']._render('base.test_render_static', {'label': 'B', 'local': 'y'})
+        self.assertEqual(''.join(str(html).split()), '<p>A</p>x')
+
+    def test_render_cache_policy_invalid(self):
+        template = self.env['ir.ui.view'].create({
+            'name': 'invalid',
+            'type': 'qweb',
+            'arch': """<t t-name="base.test_render_invalid" t-render-cache="yes"><p/></t>""",
+        })
+        with self.assertRaisesRegex(Exception, "t-render-cache must be '0' or '1'"):
+            self.env['ir.qweb']._render(template.id)
 
 
 class TestQwebPerformance(TransactionCaseWithUserDemo):

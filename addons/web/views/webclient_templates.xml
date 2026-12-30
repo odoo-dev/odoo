@@ -44,10 +44,10 @@ For more information, please visit: https://developer.mozilla.org/en-US/docs/Web
 </html>
     </template>
 
-    <!-- dynamic: never in the cache of the rendered templates (see ir.qweb) -->
-    <template id="web.layout_csrf_token" name="CSRF Token"><t t-out="request.csrf_token(None)"/></template>
-    <template id="web.csrf_token_input" name="CSRF Token Input"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/></template>
-    <template id="web.frontend_session_info" name="Frontend Session Info"><t t-out="json.dumps({**env['ir.http'].get_frontend_session_info(), **(extra_session_info or {})})"/></template>
+    <!-- the session's: never in the cache of the rendered templates -->
+    <template id="web.layout_csrf_token" name="CSRF Token" t-render-cache="0"><t t-out="request.csrf_token(None)"/></template>
+    <template id="web.csrf_token_input" name="CSRF Token Input" t-render-cache="0"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/></template>
+    <template id="web.frontend_session_info" name="Frontend Session Info" t-render-cache="0"><t t-out="json.dumps({**env['ir.http'].get_frontend_session_info(), **(extra_session_info or {})})"/></template>
 
     <template id="web.frontend_layout" name="Frontend Layout" inherit_id="web.layout" primary="True">
       <xpath expr="//head/meta[last()]" position="after">

@@ -169,6 +169,11 @@
             <rng:optional><rng:attribute name="website_id"/></rng:optional>
             <rng:optional><rng:attribute name="technical_usage"/></rng:optional>
             <rng:optional><rng:attribute name="track"/></rng:optional>
+            <rng:optional>
+                <rng:attribute name="t-render-cache">
+                    <rng:choice><rng:value>0</rng:value><rng:value>1</rng:value></rng:choice>
+                </rng:attribute>
+            </rng:optional>
             <rng:group>
                 <rng:optional>
                     <rng:attribute name="inherit_id"/>

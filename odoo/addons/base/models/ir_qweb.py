@@ -846,41 +846,9 @@ class IrQweb(models.AbstractModel):
                     values = frame.values
                     irQweb = frame.irQweb
 
-                    # the cache policy of the called template, see _get_template_render_cache
-                    name, policy = None, None
-                    if params.method is None:
-                        name, policy = irQweb._get_render_cache_policy(params.view_ref, process)
-                        if _capture and policy is False:
-                            # dynamic: rendered when the cached template is
-                            yield irQweb._get_render_cache_hole(params)
-                            continue
-
                     # Use the current directive context
                     if params.context:
                         irQweb = irQweb.with_context(**params.context)
-
-                    # Apply a new scope if needed
-                    if params.scope:
-                        if params.scope == 'root':
-                            values = root_values
-                        values = values.copy()
-
-                    # Update values with default values
-                    if params.values:
-                        values.update(params.values)
-
-                    if (
-                        policy and not _capture
-                        and (cache_key := irQweb._get_render_cache_key(name, values)) is not None
-                        and (items := irQweb._get_rendered_cache(
-                            params.view_ref, cache_key,
-                            _values=values, _root_values=root_values, _process=process, _directive=params.directive,
-                        )) is not None
-                    ):
-                        # the rendered template, whose dynamic templates are rendered now
-                        iterator = irQweb._render_cache_iterator(items, root_values)
-                        stack.append(QwebStackFrame(params, irQweb, iterator, values, None))
-                        break
 
                     render_template = loaded_functions.get(params.method)
 
@@ -901,6 +869,38 @@ class IrQweb(models.AbstractModel):
                         render_template = template_functions[params.method or def_name]
                     else:
                         options = loaded_options[params.view_ref]
+
+                    # the cache policy of the called template, see _get_render_cache_policy
+                    policy = None
+                    if params.method is None:
+                        policy = irQweb._get_render_cache_policy(params.view_ref, options, process)
+                        if _capture and policy is False:
+                            # dynamic: rendered when the cached template is
+                            yield irQweb._get_render_cache_hole(params)
+                            continue
+
+                    # Apply a new scope if needed
+                    if params.scope:
+                        if params.scope == 'root':
+                            values = root_values
+                        values = values.copy()
+
+                    # Update values with default values
+                    if params.values:
+                        values.update(params.values)
+
+                    if (
+                        policy and not _capture
+                        and (cache_key := irQweb._get_render_cache_key(options['ref_name'], values)) is not None
+                        and (items := irQweb._get_rendered_cache(
+                            params.view_ref, cache_key,
+                            _values=values, _root_values=root_values, _process=process, _directive=params.directive,
+                        )) is not None
+                    ):
+                        # the rendered template, whose dynamic templates are rendered now
+                        iterator = irQweb._render_cache_iterator(items, root_values)
+                        stack.append(QwebStackFrame(params, irQweb, iterator, values, None))
+                        break
 
                     iterator = iter([])
                     try:
@@ -1067,42 +1067,44 @@ class IrQweb(models.AbstractModel):
     # ------------------------------------------------------
 
     def _get_template_render_cache(self, name: str) -> bool | None:
-        """ The cache policy of the template ``name`` (its xmlid or key):
+        """ The cache policy of the template ``name`` (its xmlid or key) when
+        its root has no ``t-render-cache`` attribute (see
+        :meth:`_get_render_cache_policy`): for the policies that depend on
+        data, like the pages of a website, or that go with a specific
+        :meth:`_get_render_cache_key`. """
+        return None
 
-        * ``True``: the rendering is kept in the cache, the calls of the dynamic
-          templates excepted (they are rendered with the cached content);
-        * ``False``: dynamic, never kept in the cache: when a cached template
-          calls it, it gets the root values of the rendering and the values of
-          its ``t-call`` only (like ``t-nocache`` did), not the local ones;
-        * ``None``: like its caller.
+    def _get_render_cache_policy(self, view_ref, options: dict, process) -> bool | None:
+        """ The cache policy of the compiled template ``view_ref`` (with its
+        ``options``), by rendering. It is given by the ``t-render-cache``
+        attribute of the root of the template, otherwise by
+        :meth:`_get_template_render_cache`:
+
+        * ``t-render-cache="1"``: the rendering is kept in the cache, the calls
+          of the dynamic templates excepted (they are rendered with the cached
+          content), with the key :meth:`_get_render_cache_key`;
+        * ``t-render-cache="0"``: dynamic, never kept in the cache: when a
+          cached template calls it, it gets the root values of the rendering
+          and the values of its ``t-call`` only (like ``t-nocache`` did), not
+          the local ones;
+        * no attribute (``None``): like its caller.
 
         The cached content may not be up to date (see :meth:`_get_render_cache_key`).
         """
-        return None
-
-    def _get_render_cache_policy(self, view_ref, process) -> tuple[str | None, bool | None]:
-        """ The name and the cache policy of the template ``view_ref``, by rendering. """
         policies = process.get('qweb_render_cache_policy')
         if policies is None or not isinstance(view_ref, (int, str)):
-            return None, None
+            return None
         if modules.module.current_test and not RENDER_CACHE_IN_TESTS:
-            return None, None
+            return None
         try:
             return policies[view_ref]
         except KeyError:
             pass
-        if isinstance(view_ref, str):
-            name = view_ref
-        else:
-            # without query: a template whose info is not cached yet is rendered
-            View = self.env['ir.ui.view']
-            info = View._get_cached_template_info.__cache__.get_value(View, view_ref)
-            if info is None:
-                return None, None
-            name = info['key']
-        policy = self._get_template_render_cache(name) if name else None
-        policies[view_ref] = name, policy
-        return name, policy
+        policy = options.get('render_cache')
+        if policy is None and (name := options.get('ref_name')):
+            policy = self._get_template_render_cache(name)
+        policies[view_ref] = policy
+        return policy
 
     def _get_render_cache_key(self, name: str, values: dict) -> tuple | None:
         """ The key of the rendering of the cached template ``name`` (its xmlid
@@ -1366,6 +1368,11 @@ class IrQweb(models.AbstractModel):
 
         compile_context.pop('raise_if_not_found', None)
 
+        # the cache policy of the rendering, see _get_render_cache_policy
+        render_cache = element.attrib.pop('t-render-cache', None)
+        if render_cache not in (None, '0', '1'):
+            raise ValueError(f"t-render-cache must be '0' or '1', not {render_cache!r}")
+
         ref_name = element.attrib.get('t-name')
         if isinstance(ref, int) or (isinstance(template, str) and '<' not in template):
             ref_name = self._get_template_info(ref)['key'] or ref_name
@@ -1397,6 +1404,7 @@ class IrQweb(models.AbstractModel):
             key: compile_context.get(key, False)
             for key in self._get_template_cache_keys() + ['ref', 'ref_name']
         }
+        options['render_cache'] = None if render_cache is None else render_cache == '1'
 
         # generate code
         ref_name = compile_context['ref_name'] or ''

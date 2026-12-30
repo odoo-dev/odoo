@@ -170,7 +170,7 @@
     </template>
 
     <!-- Wishlist button -->
-    <template id="website_sale.wishlist_button">
+    <template id="website_sale.wishlist_button" t-render-cache="0">
         <t t-if="product_variant">
             <!-- If the variant is known, check whether that specific variant is in wishlist -->
             <t

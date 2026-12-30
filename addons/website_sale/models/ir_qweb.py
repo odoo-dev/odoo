@@ -11,9 +11,6 @@ class IrQweb(models.AbstractModel):
         # the shop, by category and language (see _get_render_cache_key)
         if name == 'website_sale.products':
             return True
-        # the visitor's cart and wishlist
-        if name in ('website_sale.header_cart_link', 'website_sale.header_wishlist_link', 'website_sale.wishlist_button'):
-            return False
         return super()._get_template_render_cache(name)
 
     def _get_render_cache_key(self, name, values):

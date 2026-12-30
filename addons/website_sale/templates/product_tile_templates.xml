@@ -284,7 +284,7 @@
         <t name="buttons_container" position="inside">
             <t t-call="website_sale.product_tile_element_visibility">
                 <t t-set="visible_element_class" t-value="'o_wsale_products_opt_has_wishlist'"/>
-                <!-- explicit values: the button is dynamic, see ir.qweb -->
+                <!-- explicit values: the button is dynamic (t-render-cache="0") -->
                 <t t-call="website_sale.wishlist_button" product="product" product_variant="product_variant"/>
             </t>
         </t>
