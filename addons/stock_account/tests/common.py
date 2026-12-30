@@ -38,9 +38,9 @@ class TestStockValuationCommon(BaseCommon):
         }
         if kwargs.get('reversed_entry_id'):
             invoice_vals["reversed_entry_id"] = kwargs['reversed_entry_id']
-        invoice = self.env["account.move"].create(invoice_vals)
+        invoice = self.env["account.move"].with_company(invoice_vals['company_id']).create(invoice_vals)
         product_uom = kwargs.get('product_uom') or product.uom_id
-        self.env["account.move.line"].create({
+        invoice.env["account.move.line"].create({
             'move_id': invoice.id,
             'display_type': kwargs.get('display_type', 'product'),
             'name': kwargs.get('name', 'test line'),
@@ -88,7 +88,7 @@ class TestStockValuationCommon(BaseCommon):
         return credit_note
 
     def _close(self, auto_post=True, at_date=None, company=None):
-        company = company or self.company
+        company = (company or self.company).with_env(self.env)
         action = company.action_close_stock_valuation(at_date=at_date, auto_post=auto_post)
         return action['res_id'] and self.env['account.move'].browse(action['res_id'])
 
