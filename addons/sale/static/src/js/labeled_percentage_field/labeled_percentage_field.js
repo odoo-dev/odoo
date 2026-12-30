@@ -1,15 +1,16 @@
 import { registry } from "@web/core/registry";
 import { getShortLabel } from "../labeled_field_short_labels";
-import { PercentageField, percentageField } from "@web/views/fields/percentage/percentage_field";
-import { standardFieldProps } from "@web/views/fields/standard_field_props";
+import {
+    PercentageField,
+    percentageField,
+    percentageFieldProps,
+} from "@web/views/fields/percentage/percentage_field";
 import { t, useProps } from "@odoo/owl";
 
 export class LabeledPercentageField extends PercentageField {
     static template = "sale.LabeledPercentageField";
     props = useProps({
-        ...standardFieldProps,
-        digits: t.array().optional(),
-        noSymbol: t.boolean().optional(),
+        ...percentageFieldProps,
         label: t.string(),
     });
 }

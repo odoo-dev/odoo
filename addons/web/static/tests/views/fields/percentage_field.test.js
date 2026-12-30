@@ -7,7 +7,7 @@ import {
     onRpc,
 } from "@web/../tests/web_test_helpers";
 import { expect, test } from "@odoo/hoot";
-import { click, edit } from "@odoo/hoot-dom";
+import { click, edit, queryAllTexts } from "@odoo/hoot-dom";
 
 class Partner extends models.Model {
     float_field = fields.Float({
@@ -85,4 +85,21 @@ test("PercentageField without no_symbol option shows percentage symbol", async (
     expect(".o_field_widget[name=float_field] input").toHaveValue("44.4");
     expect(".o_field_widget[name=float_field] span").toHaveCount(1);
     expect(".o_field_widget[name=float_field] span").toHaveText("%");
+});
+
+test("readonly PercentageField with formatting options", async () => {
+    Partner._records = [{ id: 1, float_field: 50 }];
+    await mountView({
+        type: "form",
+        resModel: "partner",
+        arch: /* xml */ `
+            <form>
+                <field name="float_field" widget="percentage" readonly="1"/>
+                <field name="float_field" widget="percentage" readonly="1" options="{'hide_trailing_zeros': false}"/>
+                <field name="float_field" widget="percentage" readonly="1" options="{'human_readable': true}"/>
+            </form>`,
+        resId: 1,
+    });
+
+    expect(queryAllTexts(".o_field_widget[name=float_field]")).toEqual(["5000%", "5000.0%", "5k%"]);
 });
