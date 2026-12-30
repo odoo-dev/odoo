@@ -31,10 +31,10 @@ class IrQweb(models.AbstractModel):
         'link': 'imagesrcset',
     }
 
-    def _compile_root(self, element, compile_context):
+    def _compile_root(self, element, compiler):
         # Removes the attributes used by the "/website/snippet/filter_templates"
         # controller and used only to be filtered without using irQweb rendering
-        if not self._is_static_node(element, compile_context):
+        if not self._is_static_node(element, compiler):
             for data_filter in [
                     'data-number-of-elements', 'data-number-of-elements-sm',
                     'data-number-of-elements-fetch', 'data-row-per-slide',
@@ -43,7 +43,7 @@ class IrQweb(models.AbstractModel):
                     'data-content-classes', 'data-column-classes', 'data-thumb',
                 ]:
                 element.attrib.pop(data_filter, None)
-        return super()._compile_root(element, compile_context)
+        return super()._compile_root(element, compiler)
 
     def _get_template(self, template):
         element, document, ref = super()._get_template(template)
@@ -204,7 +204,7 @@ class IrQweb(models.AbstractModel):
         values['check_datetime_visibility'] = self._check_datetime_visibility
         return irQweb
 
-    def _compile_node(self, el, compile_context, level):
+    def _compile_node(self, el, compiler, level):
         """ Add a `t-if` that calls `check_datetime_visibility` to
         conditionally-visible nodes that have `data-visibility-from` and/or
         `data-visibility-until`. Thus, the node is not in the HTML document
@@ -242,10 +242,10 @@ class IrQweb(models.AbstractModel):
             if {'t-if', 't-elif', 't-else'} & set(el.attrib.keys()):
                 raise SyntaxError("A node with a visibility datetime range cannot have t-if, t-elif or t-else directives")
             skip_datetime_check = (
-                compile_context.get("inherit_branding") or
-                compile_context.get("edit_translations")
+                compiler.options.get("inherit_branding") or
+                compiler.options.get("edit_translations")
             )
             if not skip_datetime_check:
                 visible_from, visible_until = self._get_visibility_datetime_range(el)
                 el.set('t-if', f"check_datetime_visibility({visible_from!r}, {visible_until!r})")
-        return super()._compile_node(el, compile_context, level)
+        return super()._compile_node(el, compiler, level)

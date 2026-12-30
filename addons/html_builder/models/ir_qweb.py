@@ -18,9 +18,9 @@ class IrQweb(models.AbstractModel):
 
     # compile directives
 
-    def _compile_directive_snippet(self, el, compile_context, indent):
+    def _compile_directive_snippet(self, el, compiler, indent):
         key = el.attrib.pop('t-snippet')
-        snippet_lang = self.env.context.get('snippet_lang')
+        snippet_lang = compiler.options.get('snippet_lang')
         if snippet_lang:
             el.set('t-lang', repr(snippet_lang))
 
@@ -55,15 +55,15 @@ class IrQweb(models.AbstractModel):
             Markup('data-o-label="%s"') % label if label else '',
             Markup('data-o-drag-image-preview="%s"') % drag_image_preview if drag_image_preview else '',
         )
-        self._append_text(div, compile_context)
+        compiler.append_text(div)
 
         el.set('t-snippet-call', key)
-        code = self._compile_directive_snippet_call(el, compile_context, indent)
+        code = self._compile_directive_snippet_call(el, compiler, indent)
 
-        self._append_text('</div>', compile_context)
+        compiler.append_text('</div>')
         return code
 
-    def _compile_directive_snippet_call(self, el, compile_context, indent):
+    def _compile_directive_snippet_call(self, el, compiler, indent):
         snippet_key = el.attrib.pop('t-snippet-call')
         snippet_name = el.attrib.pop('string', None)
 
@@ -80,7 +80,7 @@ class IrQweb(models.AbstractModel):
         tset.insert(0, el)
         el = tset
 
-        code = self._compile_node(el, compile_context, indent)
+        code = self._compile_node(el, compiler, indent)
         code.append(indent_code(f"yield self._insert_snippet_key_at_running_time(values['SNIPPET_CALL_KEY'], {snippet_key!r}, {snippet_name!r})", indent))
 
         return code
@@ -107,7 +107,7 @@ class IrQweb(models.AbstractModel):
 
         return content
 
-    def _compile_directive_install(self, el, compile_context, indent):
+    def _compile_directive_install(self, el, compiler, indent):
         key = el.attrib.pop('t-install')
         thumbnail = el.attrib.pop('t-thumbnail', 'oe-thumbnail')
         image_preview = el.attrib.pop('t-image-preview', None)
@@ -129,7 +129,7 @@ class IrQweb(models.AbstractModel):
                 Markup('data-o-group="%s"') % group if group else '',
                 Markup('data-o-label="%s"') % label if label else '',
             )
-            self._append_text(div, compile_context)
+            compiler.append_text(div)
         return []
 
     # order and ignore

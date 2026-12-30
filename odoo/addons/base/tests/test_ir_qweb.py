@@ -3,6 +3,7 @@
 import itertools
 import markupsafe
 
+from copy import deepcopy
 from lxml import etree
 from unittest.mock import patch
 
@@ -619,6 +620,42 @@ class TestQWebNS(TransactionCase):
 
         # check that the t-call dit not output again the xmlns declaration
         self.assertEqual(result.count('xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"'), 1)
+
+    def test_render_static_xml_with_t_call_nsmap_cache(self):
+        """ The namespaces of the caller are a compilation option of the
+        called template: they are part of the cache key of the compiled
+        template.
+        """
+        callee = self.env['ir.ui.view'].create({
+            'key': 'base.dummy',
+            'name': "dummy",
+            'type': 'qweb',
+            'arch': """
+                <t t-name="base.dummy">
+                    <cbc:td xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">Appel</cbc:td>
+                </t>
+            """
+        })
+        caller = self.env['ir.ui.view'].create({
+            'name': "dummy2",
+            'type': 'qweb',
+            'arch': """
+                <t t-name="base.dummy2">
+                    <root xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+                        <cbc:line><t t-call="base.dummy"/></cbc:line>
+                    </root>
+                </t>
+            """
+        })
+        xmlns = 'xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"'
+
+        for views in [(callee, caller), (caller, callee)]:
+            self.env.transaction.invalidate_ormcache('templates')
+            for view in views:
+                result = self.env['ir.qweb']._render(view.id)
+                # the namespace is declared once, by the root element
+                self.assertEqual(result.count(xmlns), 1, f"{views[0].name} then {view.name}:\n{result}")
+                etree.fromstring(result)
 
     def test_render_static_xml_with_extension(self):
         """ Test the extension of a view by an xpath expression on a ns prefixed element.
@@ -2503,6 +2540,112 @@ class TestQWebBasic(TransactionCase):
 
         rendered = self.env['ir.qweb']._render(view.id)
         self.assertEqual(str(rendered), result)
+
+
+class TestQWebCompileContext(TransactionCase):
+    """ The compilation only depends on the compilation options (the context
+    keys given by `_get_template_cache_keys`), the compilation variables never
+    come from the context.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.env.transaction.invalidate_ormcache('templates')
+        self.env['ir.ui.view'].create({
+            'key': 'base.callee',
+            'name': "callee",
+            'type': 'qweb',
+            'arch': """
+                <t t-name="base.callee">
+                    <span t-att-title="title" t-attf-class="o_{{ title }}">callee</span>
+                    <t t-out="0"/>
+                </t>
+            """
+        })
+        self.template = etree.fromstring("""
+            <t t-name="base.caller">
+                <div t-att-data-id="1" t-attf-class="o_{{ title }}">
+                    <t t-debug=""/>
+                    <span t-if="title" t-out="title"/>
+                    <t t-set="content"><b t-att-title="title">set</b></t>
+                    <t t-out="content"/>
+                    <t t-call="base.callee" t-options="options"><i t-att-title="title">0</i></t>
+                </div>
+            </t>
+        """)
+
+    def _render(self, context, options):
+        values = {'title': 'x', 'options': options}
+        IrQweb = self.env.registry['ir.qweb']
+        # t-debug is only compiled in dev mode (from the configuration)
+        with patch.object(IrQweb, '_debug_trace', side_effect=AssertionError('t-debug compiled')):
+            return self.env['ir.qweb'].with_context(context)._render(deepcopy(self.template), values)
+
+    def test_compile_context_injection(self):
+        """ Context keys named like compilation variables can not change the
+        generated code. """
+        class Payload(dict):
+            def pop(self, key, default=None):
+                # code output in the generated code by the direct attributes
+                code = "len(values) * 0 + 4242"
+                return {'data-id': (None, code), 'class': (None, code)}
+
+        payload = Payload()
+        expected = self._render({}, {})
+        self.assertNotIn('4242', expected)
+
+        keys = [
+            'qweb_direct_attributes', 'qweb_attrs_created', 'direct_attributes',
+            'attrs_created', 'make_name', 'template_functions', '_text_concat',
+            'text_concat', 'iter_directives', 'root', 'ref', 'ref_name',
+            'ref_xml', 'template', 'def_name', 'error_path',
+            '_qweb_error_path_xml', 'dev_mode',
+        ]
+        context = dict.fromkeys(keys, payload)
+        context['dev_mode'] = True
+        # from the context of the rendering
+        self.env.transaction.invalidate_ormcache('templates')
+        self.assertEqual(self._render(context, {}), expected)
+        # from the t-options of a t-call (context of the called template)
+        self.env.transaction.invalidate_ormcache('templates')
+        self.assertEqual(self._render({}, context), expected)
+
+    def test_compile_context_is_options(self):
+        """ The compilation methods only see the compilation options in the
+        context. """
+        IrQweb = self.env.registry['ir.qweb']
+        compile_node = IrQweb._compile_node
+        contexts = []
+
+        def _compile_node(irqweb, el, compiler, level):
+            contexts.append(dict(irqweb.env.context))
+            self.assertEqual(dict(compiler.options), {
+                key: value
+                for key, value in irqweb.env.context.items()
+                if key != 'allowed_company_ids'
+            })
+            return compile_node(irqweb, el, compiler, level)
+
+        context = {'lang': 'en_US', 'unknown_key': 1, 'raise_if_not_found': False}
+        with patch.object(IrQweb, '_compile_node', _compile_node):
+            self._render(context, {'other_key': 1})
+
+        self.assertTrue(contexts)
+        keys = set(self.env['ir.qweb']._get_template_cache_keys()) | {'allowed_company_ids'}
+        for context in contexts:
+            self.assertLessEqual(set(context), keys)
+            self.assertEqual(context['lang'], 'en_US')
+
+    def test_compile_nsmap_option(self):
+        """ The namespaces given to the called template are checked. """
+        template = etree.fromstring("""<t t-name="base.dummy"><span>x</span></t>""")
+        IrQweb = self.env['ir.qweb']
+        self.assertEqual(
+            str(IrQweb.with_context(nsmap=(('cac', 'urn:cac'),))._render(deepcopy(template))),
+            '<span>x</span>')
+        for nsmap in [(('"injected', 'urn:a'),), ((1, 'urn:a'),), (('a b', 'urn:a'),)]:
+            with self.assertRaises((QWebError, ValueError)):
+                IrQweb.with_context(nsmap=nsmap)._render(deepcopy(template))
 
 
 class TestQwebPerformance(TransactionCaseWithUserDemo):

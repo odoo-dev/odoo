@@ -115,6 +115,14 @@ method is called during each rendering.
 Each expression is compiled by the method ``_compile_expr`` into a python
 expression whose values are namespaced.
 
+The ``_compile_*`` methods (the inheritable part of the compilation) receive a
+``QWebCompiler`` object holding the state of the compilation: the read-only
+compilation ``options`` and the variables used to generate the code. The
+options are the values of the context keys given by
+``_get_template_cache_keys``, the other context keys are not available during
+the compilation. The generated code must never depend on another value of the
+context: it would not be part of the cache key, and it could inject code.
+
 Directives
 ----------
 
@@ -248,9 +256,9 @@ Here are the different steps performed by the generated python code:
    separate method called with the previous copied values. This values can be
    updated via t-set. The visible content of the rendering of the sub-content
    is added as a magical value ``0`` (can be rendered with ``t-out="0"``);
-#. copy the ``compile_context`` dictionary;
-#. compile the directive ``t-options`` and update the ``compile_context``
-    are, in added to the calling template and the ``nsmap`` values;
+#. compile the directive ``t-options``, the options are used as context to
+   render the called template, in addition to the ``nsmap`` values of the
+   calling template (a compilation option of the called template);
 #. get the compiled function from the ``_compile`` method;
 #. use the compiled function to serves the called template.
 
@@ -372,6 +380,7 @@ import werkzeug
 from markupsafe import Markup, escape
 from collections import defaultdict
 from collections.abc import Buffer, Callable, Sized, Mapping, Sequence, Iterator
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from itertools import count, chain
 from lxml import etree
@@ -478,6 +487,7 @@ LSTRIP_REGEXP = re.compile(r'^[ \t]*\n')
 FIRST_RSTRIP_REGEXP = re.compile(r'^(\n[ \t]*)+(\n[ \t])')
 VARNAME_REGEXP = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 TO_VARNAME_REGEXP = re.compile(r'[^A-Za-z0-9_]+')
+NS_PREFIX_REGEXP = re.compile(r'^[A-Za-z_][\w.-]*$')
 # Attribute name used outside the context of the QWeb.
 # When importing data, the <template> generate a root <t> with the `t-name` of
 # the template (equal to the xmlid). This is deprecated. It was used when
@@ -506,6 +516,21 @@ def _id_or_xmlid(ref):
 def indent_code(code, level):
     """Indent the code to respect the python syntax."""
     return textwrap.indent(textwrap.dedent(code).strip(), ' ' * 4 * level)
+
+
+def _compile_to_str(expr):
+    """ Generates a text value (an instance of text_type) from an arbitrary
+        source.
+    """
+    if expr is None or expr is False:
+        return ''
+
+    if isinstance(expr, str):
+        return expr
+    elif isinstance(expr, Buffer):
+        return bytes(expr).decode()
+    else:
+        return str(expr)
 
 
 def keep_query(*keep_params, **additional_params):
@@ -696,6 +721,137 @@ class QwebJSON(json.JSON):
 qwebJSON = QwebJSON()
 
 
+def _check_nsmap(nsmap):
+    """ Return the namespaces ``{prefix: definition}`` from the ``nsmap``
+    compilation option (pairs ``(prefix, definition)`` given by the ``t-call``
+    of the caller template).
+    """
+    namespaces = {}
+    for prefix, definition in (nsmap.items() if isinstance(nsmap, Mapping) else nsmap or ()):
+        if prefix is not None and not (isinstance(prefix, str) and NS_PREFIX_REGEXP.match(prefix)):
+            raise ValueError(f"Invalid namespace prefix: {prefix!r}")
+        namespaces[prefix] = str(definition)
+    return namespaces
+
+
+class QWebCompiler:
+    """ State of the compilation of one template into python code.
+
+    A compiler is created by ``IrQweb._generate_code`` for each compilation
+    and given to the ``IrQweb._compile_*`` methods. It separates:
+
+    * ``options``: the read-only compilation options. They only contain the
+      items of the context whose keys are given by
+      ``IrQweb._get_template_cache_keys``, the only values coming from the
+      context that may change the generated code (they are part of the cache
+      key of the compiled templates);
+    * the variables used to generate the code (generated function names,
+      pending text, namespaces, attributes, ...). They are always initialized
+      here and never come from the context.
+
+    The generated code is evaluated: a value coming from the context must
+    never be used as a compilation variable.
+    """
+    __slots__ = (
+        'attrs_created', 'def_name', 'direct_attributes', 'error_path',
+        'iter_directives', 'nsmap', 'options', 'ref', 'ref_name', 'ref_xml',
+        'root', 'template', 'template_functions', 'text_concat', '_name_gen',
+    )
+
+    def __init__(self, options, template, root, def_name, ref, ref_name, ref_xml):
+        # Read-only compilation options, part of the cache key.
+        self.options = frozendict(options)
+        # Identifier used to call `_compile`
+        self.template = template
+        # Root of the etree which will be processed during compilation.
+        self.root = root
+        # Name of the main generated function.
+        self.def_name = def_name
+        # reference to get xml and etree (usually the template ID)
+        self.ref = ref
+        # reference name or key to get xml and etree (usually the template XML ID)
+        self.ref_name = ref_name
+        # str xml of the reference template used for compilation. Useful for debugging, dev mode and profiling.
+        self.ref_xml = ref_xml
+        # Code lines of the generated functions {name: lines}.
+        self.template_functions = {}
+        # Textual chunks to output with a single yield (see `flush_text`).
+        self.text_concat = []
+        # Namespaces of the parent elements (or of the caller template).
+        self.nsmap = _check_nsmap(self.options.get('nsmap'))
+        # Iterator on the directives to compile on the current element (see `_compile_node`).
+        self.iter_directives = iter(())
+        # Whether the ``attrs`` variable may be defined in the current generated function.
+        self.attrs_created = False
+        # Attributes output without the ``attrs`` dictionary
+        # {element: {name: (static value, generated variable name)}}.
+        self.direct_attributes = {}
+        # Reference to the last node being compiled (ref, path, xml). It is
+        # mainly used for debugging and displaying error messages.
+        self.error_path = [None, None, None]
+        self._name_gen = count()
+
+    def make_name(self, prefix):
+        """ Return a new unique name for the generated code. """
+        return f"{self.def_name}_{prefix}_{next(self._name_gen)}"
+
+    @contextmanager
+    def scope(self, **values):
+        """ Change temporarily ``nsmap`` and/or ``attrs_created``, e.g. to
+        compile the content of an element or a generated sub-function.
+        """
+        assert set(values) <= {'nsmap', 'attrs_created'}
+        saved = {name: getattr(self, name) for name in values}
+        for name, value in values.items():
+            setattr(self, name, value)
+        try:
+            yield
+        finally:
+            for name, value in saved.items():
+                setattr(self, name, value)
+
+    def append_text(self, text):
+        """ Add an item (converts to a string) to the list.
+            This will be concatenated and added during a call to the
+            `flush_text` method. This makes it possible to return only one
+            yield containing all the parts."""
+        self.text_concat.append(_compile_to_str(text))
+
+    def rstrip_text(self):
+        """ The text to flush is right stripped, and the stripped content are
+        returned.
+        """
+        text_concat = self.text_concat
+        if not text_concat:
+            return ''
+
+        result = RSTRIP_REGEXP.search(text_concat[-1])
+        strip = result.group(0) if result else ''
+        text_concat[-1] = RSTRIP_REGEXP.sub('', text_concat[-1])
+
+        return strip
+
+    def flush_text(self, level, rstrip=False):
+        """Concatenate all the textual chunks added by the `append_text`
+            method into a single yield.
+            If no text to flush, return an empty list
+
+            If rstrip the text is right stripped.
+
+            @returns list(str)
+        """
+        text_concat = self.text_concat
+        if not text_concat:
+            return []
+        if rstrip:
+            self.rstrip_text()
+        text = ''.join(text_concat)
+        text_concat.clear()
+        if not text:
+            return []
+        return [f"{'    ' * level}yield {text!r}"]
+
+
 class IrQweb(models.AbstractModel):
     """ Base QWeb rendering engine
     * to customize ``t-field`` rendering, subclass ``ir.qweb.field`` and
@@ -741,10 +897,6 @@ class IrQweb(models.AbstractModel):
             values.pop(T_CALL_SLOT)
 
         irQweb = self.with_context(**options)._prepare_environment(values)
-        irQweb = irQweb.with_context(
-            # Reference to the last node being compiled. It is mainly used for debugging and displaying error messages.
-            _qweb_error_path_xml=[None, None, None],
-        )
 
         safe_eval.check_values(values)
 
@@ -755,6 +907,8 @@ class IrQweb(models.AbstractModel):
             'qweb_loaded_options': {},
             # List of codes generated during compilation. It is mainly used for debugging and displaying error messages.
             'qweb_loaded_codes': {},
+            # Reference to the last node being rendered or compiled (ref, path, xml). It is mainly used for debugging and displaying error messages.
+            'qweb_error_path_xml': [None, None, None],
         }
 
         iterator = irQweb._render_iterall(template, None, values, root_values, process)
@@ -851,9 +1005,9 @@ class IrQweb(models.AbstractModel):
                         # Create the iterator from the template
                         iterator = render_template(irQweb, values, root_values, process)
                     finally:
-                        if is_content and self.env.context['_qweb_error_path_xml'][1]:
+                        if is_content and process['qweb_error_path_xml'][1]:
                             # add a stack frame to log a complete error with the path when compile the template
-                            logParams = QwebCallParameters(*(params[0:-1] + (tuple(self.env.context['_qweb_error_path_xml']),)))
+                            logParams = QwebCallParameters(*(params[0:-1] + (tuple(process['qweb_error_path_xml']),)))
                             stack.append(QwebStackFrame(logParams, irQweb, [], values, options))
                         stack.append(QwebStackFrame(params, irQweb, iterator, values, options))
                     break
@@ -865,6 +1019,9 @@ class IrQweb(models.AbstractModel):
             raise
 
         except Exception as error:
+            if compile_error_path := getattr(error, 'qweb_compile_error_path', None):
+                # the error comes from the compilation of a template
+                process['qweb_error_path_xml'][:] = compile_error_path
             qweb_error_info = self._get_error_info(error, stack[1:], stack[-1], process)
             if qweb_error_info.template is None and qweb_error_info.ref is None:
                 qweb_error_info.ref = view_ref
@@ -925,9 +1082,9 @@ class IrQweb(models.AbstractModel):
             ref = options.get('ref') or frame.params.view_ref  # The template can have a null reference, for example for a provided etree.
             ref_name = options.get('ref_name') or None
             code = loaded_codes.get(frame.params.view_ref) or loaded_codes.get(no_id_ref)
-            if ref == self.env.context['_qweb_error_path_xml'][0]:
-                path = self.env.context['_qweb_error_path_xml'][1]
-                html = self.env.context['_qweb_error_path_xml'][2]
+            if ref == process['qweb_error_path_xml'][0]:
+                path = process['qweb_error_path_xml'][1]
+                html = process['qweb_error_path_xml'][2]
         else:
             # get the previous caller (like t-call) to display erroneous xml node.
             options = stack[-2].options or {}  # The compilation may have failed before the compilation options were loaded.
@@ -1000,8 +1157,11 @@ class IrQweb(models.AbstractModel):
 
     # assume cache will be invalidated by third party on write to ir.ui.view
     def _get_template_cache_keys(self):
-        """ Return the list of context keys to use for caching ``_compile``. """
-        return ['lang', 'inherit_branding', 'edit_translations', 'profile', 'preserve_comments']
+        """ Return the list of context keys to use for caching ``_compile``.
+        They are the only context keys that may change the generated code (see
+        ``_get_compile_options``).
+        """
+        return ['lang', 'inherit_branding', 'edit_translations', 'profile', 'preserve_comments', 'nsmap']
 
     def _get_template_info(self, template):
         return self.env['ir.ui.view']._get_cached_template_info(template)
@@ -1103,6 +1263,15 @@ class IrQweb(models.AbstractModel):
         template_functions = globals_dict['generate_functions'](code)
         return template_functions, def_name, frozendict(options), code
 
+    def _get_compile_options(self):
+        """ Return the compilation options: the items of the context whose
+        keys are part of the cache key of the compiled templates (see
+        ``_get_template_cache_keys``). They are the only values of the context
+        that may change the generated code.
+        """
+        context = self.env.context
+        return {key: context[key] for key in self._get_template_cache_keys() if key in context}
+
     def _generate_code(self, template: int | str | etree._Element):
         """ Compile the given template into a rendering function (generator)::
 
@@ -1118,83 +1287,75 @@ class IrQweb(models.AbstractModel):
         where ``qweb`` is a QWeb instance and ``values`` are the values to
         render.
 
+        The template is compiled by the ``_compile_*`` methods with a
+        :class:`QWebCompiler` that holds the compilation options and the
+        compilation variables, and with a context reduced to the compilation
+        options.
+
         :returns: tuple containing code, options and main method name
         """
         if not isinstance(template, (int, str, etree._Element)):
             template = str(template)
-        # The `compile_context`` dictionary includes the elements used for the
-        # cache key to which are added the template references as well as
-        # technical information useful for generating the function. This
-        # dictionary is only used when compiling the template.
-        compile_context = self.env.context.copy()
+
+        compile_options = self._get_compile_options()
 
         try:
             element, document, ref = self._get_template(template)
         except (ValueError, UserError) as e:
             # return the error information if the template is not found or fail
-            options = {k: compile_context.get(k, False) for k in self._get_template_cache_keys()}
             message = str(e)
             if hasattr(e, 'context') and e.context.get('view'):
                 message = f"{message} (view: {e.context['view'].key})"
             error = (e.__class__, message, traceback.format_exc())
+            options = {key: compile_options.get(key, False) for key in self._get_template_cache_keys()}
             return (None, options, 'not_found_template', error)
-
-        compile_context.pop('raise_if_not_found', None)
 
         ref_name = element.attrib.get('t-name')
         if isinstance(ref, int) or (isinstance(template, str) and '<' not in template):
             ref_name = self._get_template_info(ref)['key'] or ref_name
 
-        # reference to get xml and etree (usually the template ID)
-        compile_context['ref'] = ref
-        # reference name or key to get xml and etree (usually the template XML ID)
-        compile_context['ref_name'] = ref_name
-        # str xml of the reference template used for compilation. Useful for debugging, dev mode and profiling.
-        compile_context['ref_xml'] = str(document) if document else None
-        # Identifier used to call `_compile`
-        compile_context['template'] = template
-        # Root of the etree which will be processed during compilation.
-        compile_context['root'] = element.getroottree()
-        # Reference to the last node being compiled. It is mainly used for debugging and displaying error messages.
-        compile_context['_qweb_error_path_xml'] = compile_context.get('_qweb_error_path_xml', [None, None, None])
-
-        compile_context['nsmap'] = {
-            ns_prefix: str(ns_definition)
-            for ns_prefix, ns_definition in compile_context.get('nsmap', {}).items()
-        }
-
         # The options dictionary includes cache key elements and template
         # references. It will be attached to the generated function. This
         # dictionary is only there for logs, performance or test information.
-        # The values of these `options` cannot be changed and must always be
-        # identical in `context` and `self.env.context`.
-        options = {
-            key: compile_context.get(key, False)
-            for key in self._get_template_cache_keys() + ['ref', 'ref_name']
-        }
+        options = {key: compile_options.get(key, False) for key in self._get_template_cache_keys()}
+        options['ref'] = ref
+        options['ref_name'] = ref_name
 
         # generate code
-        ref_name = compile_context['ref_name'] or ''
         if isinstance(template, etree._Element):
             def_name = TO_VARNAME_REGEXP.sub(r'_', f'template_etree_{next(ETREE_TEMPLATE_REF)}')
         else:
-            def_name = TO_VARNAME_REGEXP.sub(r'_', f'template_{ref_name if "<" not in ref_name else ""}_{ref}')
+            name = ref_name or ''
+            def_name = TO_VARNAME_REGEXP.sub(r'_', f'template_{name if "<" not in name else ""}_{ref}')
 
-        name_gen = count()
-        compile_context['make_name'] = lambda prefix: f"{def_name}_{prefix}_{next(name_gen)}"
+        compiler = QWebCompiler(
+            compile_options,
+            template=template,
+            root=element.getroottree(),
+            def_name=def_name,
+            ref=ref,
+            ref_name=ref_name,
+            ref_xml=str(document) if document else None,
+        )
 
-        compile_context['template_functions'] = {}
+        # The compilation methods only see the compilation options in the context.
+        irQweb = self.with_context(compile_options)
 
-        compile_context['_text_concat'] = []
-        self._append_text("", compile_context)  # To ensure the template function is a generator and doesn't become a regular function
-        compile_context['template_functions'][f'{def_name}_content'] = (
-            [f"def {def_name}_content(self, values, root_values, process):"]
-            + [indent_code('attrs = None', 1)]
-            + [indent_code('if False: yield ""', 1)]
-            + self._compile_root(element, compile_context)
-            + self._flush_text(compile_context, 1, rstrip=True))
+        try:
+            compiler.append_text("")  # To ensure the template function is a generator and doesn't become a regular function
+            compiler.template_functions[f'{def_name}_content'] = (
+                [f"def {def_name}_content(self, values, root_values, process):"]
+                + [indent_code('attrs = None', 1)]
+                + [indent_code('if False: yield ""', 1)]
+                + irQweb._compile_root(element, compiler)
+                + compiler.flush_text(1, rstrip=True))
+        except Exception as e:
+            if compiler.error_path[0] is not None:
+                # used to display the erroneous node, see `_render_iterall`
+                e.qweb_compile_error_path = tuple(compiler.error_path)
+            raise
 
-        compile_context['template_functions'][def_name] = [indent_code(f"""
+        compiler.template_functions[def_name] = [indent_code(f"""
             def {def_name}(self, values, root_values, process):
                 attrs = None
                 if 'xmlid' not in values:
@@ -1211,20 +1372,16 @@ class IrQweb(models.AbstractModel):
         code_lines.append(f'template_options = {pprint.pformat(json_options, indent=4)}')
         code_lines.append('template_functions = {}')
 
-        for lines in compile_context['template_functions'].values():
+        for lines in compiler.template_functions.values():
             code_lines.extend(lines)
 
-        for name in compile_context['template_functions']:
+        for name in compiler.template_functions:
             code_lines.append(f'template_functions[{name!r}] = {name}')
 
         code = '\n'.join(code_lines)
 
         if options.get('profile'):
-            options['ref_xml'] = compile_context['ref_xml']
-
-        # The compilation did not fail.
-        compile_context['_qweb_error_path_xml'][1] = None
-        compile_context['_qweb_error_path_xml'][2] = None
+            options['ref_xml'] = compiler.ref_xml
 
         return (code, options, def_name, None)
 
@@ -1424,48 +1581,7 @@ class IrQweb(models.AbstractModel):
 
     # helpers for compilation
 
-    def _append_text(self, text, compile_context):
-        """ Add an item (converts to a string) to the list.
-            This will be concatenated and added during a call to the
-            `_flush_text` method. This makes it possible to return only one
-            yield containing all the parts."""
-        compile_context['_text_concat'].append(self._compile_to_str(text))
-
-    def _rstrip_text(self, compile_context):
-        """ The text to flush is right stripped, and the stripped content are
-        returned.
-        """
-        text_concat = compile_context['_text_concat']
-        if not text_concat:
-            return ''
-
-        result = RSTRIP_REGEXP.search(text_concat[-1])
-        strip = result.group(0) if result else ''
-        text_concat[-1] = RSTRIP_REGEXP.sub('', text_concat[-1])
-
-        return strip
-
-    def _flush_text(self, compile_context, level, rstrip=False):
-        """Concatenate all the textual chunks added by the `_append_text`
-            method into a single yield.
-            If no text to flush, return an empty list
-
-            If rstrip the text is right stripped.
-
-            @returns list(str)
-        """
-        text_concat = compile_context['_text_concat']
-        if not text_concat:
-            return []
-        if rstrip:
-            self._rstrip_text(compile_context)
-        text = ''.join(text_concat)
-        text_concat.clear()
-        if not text:
-            return []
-        return [f"{'    ' * level}yield {text!r}"]
-
-    def _is_static_node(self, el, compile_context):
+    def _is_static_node(self, el, compiler):
         """ Test whether the given element is purely static, i.e. (there
         are no t-* attributes), does not require dynamic rendering for its
         attributes.
@@ -1485,7 +1601,7 @@ class IrQweb(models.AbstractModel):
 
     # compile python expression and format string
 
-    def _compile_format(self, expr, compile_context):
+    def _compile_format(self, expr, compiler):
         """ Parses the provided format string and compiles it to a single
         expression python, uses string with format method.
         Use format is faster to concat string and values.
@@ -1494,7 +1610,7 @@ class IrQweb(models.AbstractModel):
         # =>
         # values['name'] = 'Hello %s %%s !' % (values['world'],)
         values = [
-            f'self._compile_to_str({self._compile_expr(m.group(1) or m.group(2), compile_context)})'
+            f'self._compile_to_str({self._compile_expr(m.group(1) or m.group(2), compiler)})'
             for m in FORMAT_REGEX.finditer(expr)
         ]
         if not values:
@@ -1661,7 +1777,7 @@ class IrQweb(models.AbstractModel):
 
         return ''.join(code)
 
-    def _compile_expr(self, expr, compile_context, raise_on_missing=False):
+    def _compile_expr(self, expr, compiler, raise_on_missing=False):
         """Transform string coming into a python instruction in textual form by
         adding the namepaces for the dynamic values.
         This method tokenize the string and call ``_compile_expr_tokens``
@@ -1712,15 +1828,7 @@ class IrQweb(models.AbstractModel):
         """ Generates a text value (an instance of text_type) from an arbitrary
             source.
         """
-        if expr is None or expr is False:
-            return ''
-
-        if isinstance(expr, str):
-            return expr
-        elif isinstance(expr, Buffer):
-            return bytes(expr).decode()
-        else:
-            return str(expr)
+        return _compile_to_str(expr)
 
     # order
 
@@ -1766,13 +1874,13 @@ class IrQweb(models.AbstractModel):
 
     # compile
 
-    def _compile_root(self, element, compile_context):
+    def _compile_root(self, element, compiler):
         element.attrib.pop('t-name', None)
         if element.text:
             element.text = FIRST_RSTRIP_REGEXP.sub(r'\2', element.text)
-        return self._compile_node(element, compile_context, 1)
+        return self._compile_node(element, compiler, 1)
 
-    def _compile_node(self, el, compile_context, level):
+    def _compile_node(self, el, compiler, level):
         """ Compile the given element into python code.
 
             The t-* attributes (directives) will be converted to a python instruction. If there
@@ -1780,7 +1888,7 @@ class IrQweb(models.AbstractModel):
 
             Directives are compiled using the order provided by the
             ``_directives_eval_order`` method (an create the
-            ``compile_context['iter_directives']`` iterator).
+            ``compiler.iter_directives`` iterator).
             For compilation, the directives supported are those with a
             compilation method ``_compile_directive_*``
 
@@ -1791,18 +1899,18 @@ class IrQweb(models.AbstractModel):
             return []
 
         # if tag don't have qweb attributes don't use directives
-        if self._is_static_node(el, compile_context):
-            return self._compile_static_node(el, compile_context, level)
+        if self._is_static_node(el, compiler):
+            return self._compile_static_node(el, compiler, level)
 
-        path = compile_context['root'].getpath(el)
+        path = compiler.root.getpath(el)
         xml = etree.tostring(etree.Element(el.tag, el.attrib), encoding='unicode')
-        compile_context['_qweb_error_path_xml'][0] = compile_context['ref']
-        compile_context['_qweb_error_path_xml'][1] = path
-        compile_context['_qweb_error_path_xml'][2] = xml
+        compiler.error_path[0] = compiler.ref
+        compiler.error_path[1] = path
+        compiler.error_path[2] = xml
         body = [indent_code(f'# element: {path!r} , {xml!r}', level)]
 
         # create an iterator on directives to compile in order
-        compile_context['iter_directives'] = iter(self._directives_eval_order())
+        compiler.iter_directives = iter(self._directives_eval_order())
 
         # add technical directive tag-open, tag-close, inner-content and take
         # care of the namspace
@@ -1826,9 +1934,9 @@ class IrQweb(models.AbstractModel):
         if not {'t-out', 't-field'}.intersection(el.attrib):
             el.set('t-inner-content', 'True')
 
-        return body + self._compile_directives(el, compile_context, level)
+        return body + self._compile_directives(el, compiler, level)
 
-    def _compile_static_node(self, el, compile_context, level):
+    def _compile_static_node(self, el, compiler, level):
         """ Compile a purely static element into a list of string. """
         self._pre_processing_att(el.attrib)
         if not el.nsmap:
@@ -1845,7 +1953,7 @@ class IrQweb(models.AbstractModel):
             attrib = {}
             # If `el` introduced new namespaces, write them as attribute by using the
             # `attrib` dict.
-            for ns_prefix, ns_definition in set(el.nsmap.items()) - set(compile_context['nsmap'].items()):
+            for ns_prefix, ns_definition in set(el.nsmap.items()) - set(compiler.nsmap.items()):
                 if ns_prefix is None:
                     attrib['xmlns'] = ns_definition
                 else:
@@ -1854,7 +1962,7 @@ class IrQweb(models.AbstractModel):
             # Etree will also remove the ns prefixes indirection in the attributes. As we only have
             # the namespace definition, we'll use an nsmap where the keys are the definitions and
             # the values the prefixes in order to get back the right prefix and restore it.
-            ns = chain(compile_context['nsmap'].items(), el.nsmap.items())
+            ns = chain(compiler.nsmap.items(), el.nsmap.items())
             nsprefixmap = {v: k for k, v in ns}
             for key, value in el.attrib.items():
                 attrib_qname = etree.QName(key)
@@ -1865,92 +1973,87 @@ class IrQweb(models.AbstractModel):
 
             attrib = self._post_processing_att(el.tag, {**attrib, '__is_static_node': True})
 
-            # Update the dict of inherited namespaces before continuing the recursion. Note:
-            # since `compile_context['nsmap']` is a dict (and therefore mutable) and we do **not**
-            # want changes done in deeper recursion to bevisible in earlier ones, we'll pass
-            # a copy before continuing the recursion and restore the original afterwards.
-            original_nsmap = dict(compile_context['nsmap'])
-
         if unqualified_el_tag != 't':
             attributes = ''.join(f' {name}="{escape(str(value))}"'
                                 for name, value in attrib.items() if value or isinstance(value, str))
-            self._append_text(f'<{el_tag}{"".join(attributes)}', compile_context)
+            compiler.append_text(f'<{el_tag}{"".join(attributes)}')
             if el_tag in VOID_ELEMENTS:
-                self._append_text('/>', compile_context)
+                compiler.append_text('/>')
             else:
-                self._append_text('>', compile_context)
+                compiler.append_text('>')
 
         el.attrib.clear()
 
         if el.nsmap:
-            compile_context['nsmap'].update(el.nsmap)
-            body = self._compile_directive(el, compile_context, 'inner-content', level)
-            compile_context['nsmap'] = original_nsmap
+            # Update the inherited namespaces before continuing the recursion,
+            # changes done in deeper recursion must not be visible in earlier ones.
+            with compiler.scope(nsmap={**compiler.nsmap, **el.nsmap}):
+                body = self._compile_directive(el, compiler, 'inner-content', level)
         else:
-            body = self._compile_directive(el, compile_context, 'inner-content', level)
+            body = self._compile_directive(el, compiler, 'inner-content', level)
 
         if unqualified_el_tag != 't':
             if el_tag not in VOID_ELEMENTS:
-                self._append_text(f'</{el_tag}>', compile_context)
+                compiler.append_text(f'</{el_tag}>')
 
         return body
 
-    def _compile_directives(self, el, compile_context, level):
+    def _compile_directives(self, el, compiler, level):
         """ Compile the given element, following the directives given in the
-        iterator ``compile_context['iter_directives']`` create by
+        iterator ``compiler.iter_directives`` create by
         `_compile_node`` method.
 
         :return: list of code lines
         """
-        if self._is_static_node(el, compile_context):
+        if self._is_static_node(el, compiler):
             el.attrib.pop('t-tag-open', None)
             el.attrib.pop('t-inner-content', None)
             el.attrib.pop('t-tag-close', None)
-            return self._compile_static_node(el, compile_context, level)
+            return self._compile_static_node(el, compiler, level)
 
-        ref, path, xml = compile_context['_qweb_error_path_xml']
+        ref, path, xml = compiler.error_path
 
         code = []
 
         # compile the directives still present on the element
-        for directive in compile_context['iter_directives']:
+        for directive in compiler.iter_directives:
             if ('t-' + directive) in el.attrib:
-                code.extend(self._compile_directive(el, compile_context, directive, level))
+                code.extend(self._compile_directive(el, compiler, directive, level))
             elif directive == 'groups':
                 if directive in el.attrib:
-                    code.extend(self._compile_directive(el, compile_context, directive, level))
+                    code.extend(self._compile_directive(el, compiler, directive, level))
             elif directive == 'att':
-                code.extend(self._compile_directive(el, compile_context, directive, level))
+                code.extend(self._compile_directive(el, compiler, directive, level))
             elif directive == 'options':
                 if any(name.startswith('t-options-') for name in el.attrib):
-                    code.extend(self._compile_directive(el, compile_context, directive, level))
+                    code.extend(self._compile_directive(el, compiler, directive, level))
 
         # compile unordered directives still present on the element
         for att in el.attrib:
             if att not in SPECIAL_DIRECTIVES and att.startswith('t-') and getattr(self, f"_compile_directive_{att[2:].replace('-', '_')}", None):
-                code.extend(self._compile_directive(el, compile_context, directive, level))
+                code.extend(self._compile_directive(el, compiler, directive, level))
 
         remaining = set(el.attrib) - SPECIAL_DIRECTIVES
         if remaining:
-            _logger.warning('Unknown directives or unused attributes: %s from %s\nPath: %s\nTemplate: %s', remaining, xml, path, compile_context['ref_name'] or ref)
+            _logger.warning('Unknown directives or unused attributes: %s from %s\nPath: %s\nTemplate: %s', remaining, xml, path, compiler.ref_name or ref)
 
         return code
 
-    def _compile_directive(self, el, compile_context, directive, level):
+    def _compile_directive(self, el, compiler, directive, level):
         compile_handler = getattr(self, f"_compile_directive_{directive.replace('-', '_')}", None)
-        if compile_context.get('profile') and directive not in ('inner-content', 'tag-open', 'tag-close'):
-            enter = f"{' ' * 4 * level}self.env.context['qweb_tracker'].enter_directive({directive!r}, {el.attrib!r}, {compile_context['_qweb_error_path_xml'][1]!r})"
-            leave = f"{' ' * 4 * level}self.env.context['qweb_tracker'].leave_directive({directive!r}, {el.attrib!r}, {compile_context['_qweb_error_path_xml'][1]!r})"
-            code_directive = compile_handler(el, compile_context, level)
+        if compiler.options.get('profile') and directive not in ('inner-content', 'tag-open', 'tag-close'):
+            enter = f"{' ' * 4 * level}self.env.context['qweb_tracker'].enter_directive({directive!r}, {el.attrib!r}, {compiler.error_path[1]!r})"
+            leave = f"{' ' * 4 * level}self.env.context['qweb_tracker'].leave_directive({directive!r}, {el.attrib!r}, {compiler.error_path[1]!r})"
+            code_directive = compile_handler(el, compiler, level)
             if code_directive:
                 code_directive = [enter, *code_directive, leave]
         else:
-            code_directive = compile_handler(el, compile_context, level)
+            code_directive = compile_handler(el, compiler, level)
         return code_directive
 
     # compile directives
 
-    def _compile_directive_debug(self, el, compile_context, level):
+    def _compile_directive_debug(self, el, compiler, level):
         """Compile `t-debug` expressions into a python code as a list of
         strings.
 
@@ -1959,13 +2062,13 @@ class IrQweb(models.AbstractModel):
         """
         debugger = el.attrib.pop('t-debug')
         code = []
-        if compile_context.get('dev_mode'):
+        if 'qweb' in tools.config['dev_mode']:
             code.append(indent_code(f"self._debug_trace({debugger!r}, values)", level))
         else:
             _logger.warning("@t-debug in template is only available in qweb dev mode")
         return code
 
-    def _compile_directive_options(self, el, compile_context, level):
+    def _compile_directive_options(self, el, compiler, level):
         """
         compile t-options and add to the dict the t-options-xxx. Will create
         the dictionary ``values['__qweb_options__']`` in compiled code.
@@ -1976,15 +2079,15 @@ class IrQweb(models.AbstractModel):
             if key.startswith('t-options-'):
                 value = el.attrib.pop(key)
                 option_name = key[10:]
-                dict_options.append(f'{option_name!r}:{self._compile_expr(value, compile_context)}')
+                dict_options.append(f'{option_name!r}:{self._compile_expr(value, compiler)}')
 
         t_options = el.attrib.pop('t-options', None)
         if t_options and dict_options:
-            code.append(indent_code(f"values['__qweb_options__'] = {{**{self._compile_expr(t_options, compile_context)}, {', '.join(dict_options)}}}", level))
+            code.append(indent_code(f"values['__qweb_options__'] = {{**{self._compile_expr(t_options, compiler)}, {', '.join(dict_options)}}}", level))
         elif dict_options:
             code.append(indent_code(f"values['__qweb_options__'] = {{{', '.join(dict_options)}}}", level))
         elif t_options:
-            code.append(indent_code(f"values['__qweb_options__'] = {self._compile_expr(t_options, compile_context)}", level))
+            code.append(indent_code(f"values['__qweb_options__'] = {self._compile_expr(t_options, compiler)}", level))
         else:
             code.append(indent_code("values['__qweb_options__'] = {}", level))
 
@@ -1992,10 +2095,10 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_consumed_options(self, el, compile_context, level):
+    def _compile_directive_consumed_options(self, el, compiler, level):
         raise SyntaxError('the t-options must be on the same tag as a directive that consumes it (for example: t-out, t-field, t-call)')
 
-    def _compile_directive_att(self, el, compile_context, level):
+    def _compile_directive_att(self, el, compiler, level):
         """ Compile the attributes of the given elements.
 
         The compiled function will create the ``attrs`` dictionary.
@@ -2036,7 +2139,7 @@ class IrQweb(models.AbstractModel):
         # Add the found new attributes into the `attrs` dictionary like
         # the static attributes.
         if el.nsmap:
-            for ns_prefix, ns_definition in set(el.nsmap.items()) - set(compile_context['nsmap'].items()):
+            for ns_prefix, ns_definition in set(el.nsmap.items()) - set(compiler.nsmap.items()):
                 key = 'xmlns'
                 if ns_prefix is not None:
                     key = f'xmlns:{ns_prefix}'
@@ -2051,7 +2154,7 @@ class IrQweb(models.AbstractModel):
         # an nsmap where the keys are the definitions and the values the
         # prefixes in order to get back the right prefix and restore it.
         if any(not key.startswith('t-') for key in el.attrib):
-            nsprefixmap = {v: k for k, v in chain(compile_context['nsmap'].items(), el.nsmap.items())}
+            nsprefixmap = {v: k for k, v in chain(compiler.nsmap.items(), el.nsmap.items())}
             for key in list(el.attrib):
                 if not key.startswith('t-'):
                     value = el.attrib.pop(key)
@@ -2067,13 +2170,13 @@ class IrQweb(models.AbstractModel):
         for key in list(el.attrib):
             if key.startswith('t-attf-'):
                 value = el.attrib.pop(key)
-                attributes.append((key[7:], self._compile_format(value, compile_context), value))
+                attributes.append((key[7:], self._compile_format(value, compiler), value))
             elif key.startswith('t-att-'):
                 value = el.attrib.pop(key)
-                attributes.append((key[6:], self._compile_expr(value, compile_context), value))
+                attributes.append((key[6:], self._compile_expr(value, compiler), value))
             elif key == 't-att':
                 value = el.attrib.pop(key)
-                attributes.append((None, self._compile_expr(value, compile_context), value))
+                attributes.append((None, self._compile_expr(value, compiler), value))
 
         if not attributes:
             return code
@@ -2087,12 +2190,12 @@ class IrQweb(models.AbstractModel):
                 if source is None:
                     direct_attributes[name] = (value, None)
                 else:
-                    varname = compile_context['make_name']('attr')
+                    varname = compiler.make_name('attr')
                     code.append(indent_code(f"{varname} = {value}", level))
                     direct_attributes[name] = (None, varname)
-            if compile_context.get('qweb_attrs_created'):
+            if compiler.attrs_created:
                 code.append(indent_code("attrs = None", level))
-            compile_context.setdefault('qweb_direct_attributes', {})[el] = direct_attributes
+            compiler.direct_attributes[el] = direct_attributes
             return code
 
         for name, value, source in attributes:
@@ -2112,7 +2215,7 @@ class IrQweb(models.AbstractModel):
                 code.append(indent_code(f"attrs[{name!r}] = {value}", level))
 
         code = [indent_code("attrs = {}", level)] + code
-        compile_context['qweb_attrs_created'] = True
+        compiler.attrs_created = True
 
         return code
 
@@ -2139,7 +2242,7 @@ class IrQweb(models.AbstractModel):
         """
         return 'href' in static_atts or 'href' in dynamic_atts
 
-    def _compile_directive_tag_open(self, el, compile_context, level):
+    def _compile_directive_tag_open(self, el, compiler, level):
         """ Compile the opening tag with attributes of the given element into
         a list of python code line.
 
@@ -2163,27 +2266,30 @@ class IrQweb(models.AbstractModel):
             return []
 
         # open the open tag
-        self._append_text(f"<{el_tag}", compile_context)
+        compiler.append_text(f"<{el_tag}")
 
         # Generates the part of the code that prost process and output the
         # attributes from ``attrs`` dictionary. Consumes `attrs` dictionary
         # and reset it.
 
-        direct_attributes = compile_context.get('qweb_direct_attributes', {}).pop(el, None)
+        direct_attributes = compiler.direct_attributes.pop(el, None)
         if direct_attributes is not None:
             code = []
             for name, (value, varname) in direct_attributes.items():
                 if varname is None:
-                    self._append_text(f' {escape(name)}="{escape(value)}"', compile_context)
+                    compiler.append_text(f' {escape(name)}="{escape(value)}"')
                 else:
-                    code.extend(self._flush_text(compile_context, level))
+                    if not varname.isidentifier():
+                        # the name is output as is in the generated code
+                        raise ValueError(f"Invalid generated variable name: {varname!r}")
+                    code.extend(compiler.flush_text(level))
                     attribute = f' {escape(name)}="'.replace('{', '{{').replace('}', '}}')
                     code.append(indent_code(f"""
                         if {varname} or isinstance({varname}, str):
                             yield f{attribute + '{escape(str(' + varname + '))}"'!r}
                     """, level))
-        elif compile_context.get('qweb_attrs_created'):
-            code = self._flush_text(compile_context, level)
+        elif compiler.attrs_created:
+            code = compiler.flush_text(level)
             code.append(indent_code(f"""
                 if attrs:
                     yield from self._render_attributes({el.tag!r}, attrs)
@@ -2194,22 +2300,22 @@ class IrQweb(models.AbstractModel):
 
         # close the open tag
         if 't-tag-close' in el.attrib:
-            self._append_text('>', compile_context)
+            compiler.append_text('>')
         else:
-            self._append_text('/>', compile_context)
+            compiler.append_text('/>')
 
         return code
 
-    def _compile_directive_tag_close(self, el, compile_context, level):
+    def _compile_directive_tag_close(self, el, compiler, level):
         """ Compile the closing tag of the given element into string.
         Returns an empty list because it's use only `_append_text`.
         """
         el_tag = el.attrib.pop("t-tag-close", None)
         if el_tag:
-            self._append_text(f'</{el_tag}>', compile_context)
+            compiler.append_text(f'</{el_tag}>')
         return []
 
-    def _compile_directive_set(self, el, compile_context, level):
+    def _compile_directive_set(self, el, compiler, level):
         """Compile `t-set` expressions into a python code as a list of
         strings.
 
@@ -2222,7 +2328,7 @@ class IrQweb(models.AbstractModel):
         The code will contain the assignment of the dynamically generated value.
         """
 
-        code = self._flush_text(compile_context, level, rstrip=el.tag.lower() == 't')
+        code = compiler.flush_text(level, rstrip=el.tag.lower() == 't')
 
         if 't-set' in el.attrib:
             varname = el.attrib.pop('t-set')
@@ -2240,42 +2346,43 @@ class IrQweb(models.AbstractModel):
 
             if 't-value' in el.attrib:
                 expr = el.attrib.pop('t-value') or 'None'
-                code.append(indent_code(f"values[{varname!r}] = {self._compile_expr(expr, compile_context)}", level))
+                code.append(indent_code(f"values[{varname!r}] = {self._compile_expr(expr, compiler)}", level))
             elif 't-valuef' in el.attrib:
                 exprf = el.attrib.pop('t-valuef')
-                code.append(indent_code(f"values[{varname!r}] = {self._compile_format(exprf, compile_context)}", level))
+                code.append(indent_code(f"values[{varname!r}] = {self._compile_format(exprf, compiler)}", level))
             elif 't-valuef.translate' in el.attrib:
                 exprf = el.attrib.pop('t-valuef.translate')
-                if self.env.context.get('edit_translations'):
-                    code.append(indent_code(f"values[{varname!r}] = Markup({self._compile_format(exprf, compile_context)})", level))
+                if compiler.options.get('edit_translations'):
+                    code.append(indent_code(f"values[{varname!r}] = Markup({self._compile_format(exprf, compiler)})", level))
                 else:
-                    code.append(indent_code(f"values[{varname!r}] = {self._compile_format(exprf, compile_context)}", level))
+                    code.append(indent_code(f"values[{varname!r}] = {self._compile_format(exprf, compiler)}", level))
             elif varname[0] == '{':
-                code.append(indent_code(f"values.update({self._compile_expr(varname, compile_context)})", level))
+                code.append(indent_code(f"values.update({self._compile_expr(varname, compiler)})", level))
             else:
                 # set the content as value
-                _ref, path, xml = compile_context['_qweb_error_path_xml']
-                content = (
-                    self._compile_directive(el, dict(compile_context, qweb_attrs_created=False), 'inner-content', 1) +
-                    self._flush_text(compile_context, 1))
+                _ref, path, xml = compiler.error_path
+                with compiler.scope(attrs_created=False):
+                    content = (
+                        self._compile_directive(el, compiler, 'inner-content', 1) +
+                        compiler.flush_text(1))
                 if content:
-                    def_name = compile_context['make_name']('t_set')
+                    def_name = compiler.make_name('t_set')
                     def_code = [f"def {def_name}(self, values, root_values, process):"]
                     def_code.append(indent_code('attrs = None', 1))
                     def_code.append(indent_code('if False: yield ""', 1))
                     def_code.append(indent_code(f'# element: {path!r} , {xml!r}', 1))
                     def_code.extend(content)
-                    compile_context['template_functions'][def_name] = def_code
+                    compiler.template_functions[def_name] = def_code
 
                     code.append(indent_code(f"""
-                        values[{varname!r}] = QwebContent(self, QwebCallParameters(self.env.context, {compile_context['ref']!r}, {def_name!r}, values.copy(), root_values, 'root', 't-set', (template_options['ref'], {path!r}, {xml!r})), process)
+                        values[{varname!r}] = QwebContent(self, QwebCallParameters(self.env.context, {compiler.ref!r}, {def_name!r}, values.copy(), root_values, 'root', 't-set', (template_options['ref'], {path!r}, {xml!r})), process)
                     """, level))
                 else:
                     code.append(indent_code(f"values[{varname!r}] = ''", level))
 
         return code
 
-    def _compile_directive_value(self, el, compile_context, level):
+    def _compile_directive_value(self, el, compiler, level):
         """Compile `t-value` expressions into a python code as a list of strings.
 
         This method only check if this attributes is on the same node of a
@@ -2283,7 +2390,7 @@ class IrQweb(models.AbstractModel):
         """
         raise SyntaxError("t-value must be on the same node of t-set")
 
-    def _compile_directive_valuef(self, el, compile_context, level):
+    def _compile_directive_valuef(self, el, compiler, level):
         """Compile `t-valuef` expressions into a python code as a list of strings.
 
         This method only check if this attributes is on the same node of a
@@ -2291,7 +2398,7 @@ class IrQweb(models.AbstractModel):
         """
         raise SyntaxError("t-valuef must be on the same node of t-set")
 
-    def _compile_directive_inner_content(self, el, compile_context, level):
+    def _compile_directive_inner_content(self, el, compiler, level):
         """Compiles the content of the element (is the technical `t-inner-content`
         directive created by QWeb) into a python code as a list of
         strings.
@@ -2301,31 +2408,27 @@ class IrQweb(models.AbstractModel):
         """
         el.attrib.pop('t-inner-content', None)
 
-        if el.nsmap:
-            # Update the dict of inherited namespaces before continuing the recursion. Note:
-            # since `compile_context['nsmap']` is a dict (and therefore mutable) and we do **not**
-            # want changes done in deeper recursion to bevisible in earlier ones, we'll pass
-            # a copy before continuing the recursion and restore the original afterwards.
-            compile_context = dict(compile_context, nsmap=el.nsmap)
-
-        if el.text is not None:
-            self._append_text(el.text, compile_context)
-        body = []
-        for item in list(el):
-            if isinstance(item, etree._Comment):
-                if compile_context.get('preserve_comments'):
-                    self._append_text(f"<!--{item.text}-->", compile_context)
-            elif isinstance(item, etree._ProcessingInstruction):
-                if compile_context.get('preserve_comments'):
-                    self._append_text(f"<?{item.target} {item.text}?>", compile_context)
-            else:
-                body.extend(self._compile_node(item, compile_context, level))
-            # comments can also contains tail text
-            if item.tail is not None:
-                self._append_text(item.tail, compile_context)
+        # The namespaces of the element are inherited by its content. Changes
+        # done in deeper recursion must not be visible in earlier ones.
+        with compiler.scope(nsmap=el.nsmap, attrs_created=compiler.attrs_created) if el.nsmap else nullcontext():
+            if el.text is not None:
+                compiler.append_text(el.text)
+            body = []
+            for item in list(el):
+                if isinstance(item, etree._Comment):
+                    if compiler.options.get('preserve_comments'):
+                        compiler.append_text(f"<!--{item.text}-->")
+                elif isinstance(item, etree._ProcessingInstruction):
+                    if compiler.options.get('preserve_comments'):
+                        compiler.append_text(f"<?{item.target} {item.text}?>")
+                else:
+                    body.extend(self._compile_node(item, compiler, level))
+                # comments can also contains tail text
+                if item.tail is not None:
+                    compiler.append_text(item.tail)
         return body
 
-    def _compile_directive_if(self, el, compile_context, level):
+    def _compile_directive_if(self, el, compiler, level):
         """Compile `t-if` expressions into a python code as a list of strings.
 
         The code will contain the condition `if`, `else` and `elif` part that
@@ -2335,20 +2438,20 @@ class IrQweb(models.AbstractModel):
 
         assert not expr.isspace(), 't-if or t-elif expression should not be empty.'
 
-        strip = self._rstrip_text(compile_context)  # the withspaces is visible only when display a content
+        strip = compiler.rstrip_text()  # the withspaces is visible only when display a content
         if el.tag.lower() == 't' and el.text and LSTRIP_REGEXP.search(el.text):
             strip = ''  # remove technical spaces
-        code = self._flush_text(compile_context, level)
+        code = compiler.flush_text(level)
 
-        _ref, path, xml = compile_context['_qweb_error_path_xml']
-        code.append(indent_code(f"if {self._compile_expr(expr, compile_context)}:", level))
+        _ref, path, xml = compiler.error_path
+        code.append(indent_code(f"if {self._compile_expr(expr, compiler)}:", level))
         code.append(indent_code(f'# element: {path!r} , {xml!r}', level + 1))
         body = []
         if strip:
-            self._append_text(strip, compile_context)
+            compiler.append_text(strip)
         body.extend(
-            self._compile_directives(el, compile_context, level + 1) +
-            self._flush_text(compile_context, level + 1, rstrip=True))
+            self._compile_directives(el, compiler, level + 1) +
+            compiler.flush_text(level + 1, rstrip=True))
         code.extend(body or [indent_code('pass', level + 1)])
 
         # Look for the else or elif conditions
@@ -2385,10 +2488,10 @@ class IrQweb(models.AbstractModel):
             code.append(indent_code("else:", level))
             body = []
             if strip:
-                self._append_text(strip, compile_context)
+                compiler.append_text(strip)
             body.extend(
-                self._compile_node(next_el, compile_context, level + 1)+
-                self._flush_text(compile_context, level + 1, rstrip=True))
+                self._compile_node(next_el, compiler, level + 1)+
+                compiler.flush_text(level + 1, rstrip=True))
             code.extend(body or [indent_code('pass', level + 1)])
 
             # Insert a flag to avoid the t-else or t-elif rendering when
@@ -2398,7 +2501,7 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_elif(self, el, compile_context, level):
+    def _compile_directive_elif(self, el, compiler, level):
         """Compile `t-elif` expressions into a python code as a list of
         strings. This method is linked with the `t-if` directive.
 
@@ -2408,9 +2511,9 @@ class IrQweb(models.AbstractModel):
         if not el.attrib.pop('t-else-valid', None):
             raise SyntaxError("t-elif directive must be preceded by t-if or t-elif directive")
 
-        return self._compile_directive_if(el, compile_context, level)
+        return self._compile_directive_if(el, compiler, level)
 
-    def _compile_directive_else(self, el, compile_context, level):
+    def _compile_directive_else(self, el, compiler, level):
         """Compile `t-else` expressions into a python code as a list of strings.
         This method is linked with the `t-if` directive.
 
@@ -2421,7 +2524,7 @@ class IrQweb(models.AbstractModel):
         el.attrib.pop('t-else')
         return []
 
-    def _compile_directive_groups(self, el, compile_context, level):
+    def _compile_directive_groups(self, el, compiler, level):
         """Compile `t-groups` expressions into a python code as a list of
         strings.
 
@@ -2430,18 +2533,18 @@ class IrQweb(models.AbstractModel):
         """
         groups = el.attrib.pop('t-groups', el.attrib.pop('groups', None))
 
-        strip = self._rstrip_text(compile_context)
-        code = self._flush_text(compile_context, level)
+        strip = compiler.rstrip_text()
+        code = compiler.flush_text(level)
         code.append(indent_code(f"if self.env.user.has_groups({groups!r}):", level))
         if strip and el.tag.lower() != 't':
-            self._append_text(strip, compile_context)
+            compiler.append_text(strip)
         code.extend([
-            *self._compile_directives(el, compile_context, level + 1),
-            *self._flush_text(compile_context, level + 1, rstrip=True),
+            *self._compile_directives(el, compiler, level + 1),
+            *compiler.flush_text(level + 1, rstrip=True),
         ] or [indent_code('pass', level + 1)])
         return code
 
-    def _compile_directive_foreach(self, el, compile_context, level):
+    def _compile_directive_foreach(self, el, compiler, level):
         """Compile ``t-foreach`` expressions into a python code as a list of
         strings.
 
@@ -2466,17 +2569,17 @@ class IrQweb(models.AbstractModel):
             raise ValueError(f'The varname {expr_as!r} can only contain alphanumeric characters and underscores.')
 
         if el.tag.lower() == 't':
-            self._rstrip_text(compile_context)
+            compiler.rstrip_text()
 
-        code = self._flush_text(compile_context, level)
+        code = compiler.flush_text(level)
 
         content_foreach = (
-            self._compile_directives(el, compile_context, level + 1) +
-            self._flush_text(compile_context, level + 1, rstrip=True))
+            self._compile_directives(el, compiler, level + 1) +
+            compiler.flush_text(level + 1, rstrip=True))
 
-        t_foreach = compile_context['make_name']('t_foreach')
-        size = compile_context['make_name']('size')
-        has_value = compile_context['make_name']('has_value')
+        t_foreach = compiler.make_name('t_foreach')
+        size = compiler.make_name('size')
+        has_value = compiler.make_name('has_value')
 
         if expr_foreach.isdigit():
             code.append(indent_code(f"""
@@ -2486,7 +2589,7 @@ class IrQweb(models.AbstractModel):
             """, level))
         else:
             code.append(indent_code(f"""
-                {t_foreach} = {self._compile_expr(expr_foreach, compile_context)} or []
+                {t_foreach} = {self._compile_expr(expr_foreach, compiler)} or []
                 if isinstance({t_foreach}, Sized):
                     values[{expr_as + '_size'!r}] = {size} = len({t_foreach})
                 elif ({t_foreach}).__class__ == int:
@@ -2522,7 +2625,7 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_as(self, el, compile_context, level):
+    def _compile_directive_as(self, el, compiler, level):
         """Compile `t-as` expressions into a python code as a list of strings.
 
         This method only check if this attributes is on the same node of a
@@ -2532,7 +2635,7 @@ class IrQweb(models.AbstractModel):
             raise SyntaxError("t-as must be on the same node of t-foreach")
         return []
 
-    def _compile_directive_out(self, el, compile_context, level):
+    def _compile_directive_out(self, el, compiler, level):
         """Compile `t-out` expressions into a python code as a list of
         strings.
 
@@ -2555,9 +2658,9 @@ class IrQweb(models.AbstractModel):
             ttype = 't-field'
             expr = el.attrib.pop('t-field', None)
 
-        flush = self._flush_text(compile_context, level)
+        flush = compiler.flush_text(level)
 
-        _ref, path, xml = compile_context['_qweb_error_path_xml']
+        _ref, path, xml = compiler.error_path
 
         code_options = el.attrib.pop('t-consumed-options', 'None')
 
@@ -2570,17 +2673,17 @@ class IrQweb(models.AbstractModel):
 
         if is_slot:
             code = [indent_code(f"""
-                self.env.context['_qweb_error_path_xml'][0] = template_options['ref']
-                self.env.context['_qweb_error_path_xml'][1] = {path!r}
-                self.env.context['_qweb_error_path_xml'][2] = {xml!r}
+                process['qweb_error_path_xml'][0] = template_options['ref']
+                process['qweb_error_path_xml'][1] = {path!r}
+                process['qweb_error_path_xml'][2] = {xml!r}
                 yield values.get({T_CALL_SLOT}, '')
             """, level)]
         elif ttype == 't-field':
             code = []
             record, field_name = expr.rsplit('.', 1)
-            attr_name = 'field_attrs' if compile_context.get('qweb_attrs_created') else 'attrs'
-            code.append(indent_code(f"""{attr_name}, content, force_display = self._get_field({self._compile_expr(record, compile_context, raise_on_missing=True)}, {field_name!r}, {expr!r}, {el.tag!r}, values.pop('__qweb_options__', {{}}), values)""", level))
-            if compile_context.get('qweb_attrs_created'):
+            attr_name = 'field_attrs' if compiler.attrs_created else 'attrs'
+            code.append(indent_code(f"""{attr_name}, content, force_display = self._get_field({self._compile_expr(record, compiler, raise_on_missing=True)}, {field_name!r}, {expr!r}, {el.tag!r}, values.pop('__qweb_options__', {{}}), values)""", level))
+            if compiler.attrs_created:
                 code.append(indent_code("""
                     if attrs is None:
                         attrs = field_attrs
@@ -2588,7 +2691,7 @@ class IrQweb(models.AbstractModel):
                         attrs.update(field_attrs)
                     """, level))
             else:
-                compile_context['qweb_attrs_created'] = True
+                compiler.attrs_created = True
             code.append(indent_code("""
                 if content is not None and content is not False:
                     content = self._compile_to_str(content)
@@ -2599,12 +2702,12 @@ class IrQweb(models.AbstractModel):
             if expr == T_CALL_SLOT:
                 code.append(indent_code(f"content = values.get({T_CALL_SLOT}, '')", level))
             else:
-                code.append(indent_code(f"content = {self._compile_expr(expr, compile_context)}", level))
+                code.append(indent_code(f"content = {self._compile_expr(expr, compiler)}", level))
 
             if code_options == 'True':
-                attr_name = 'widget_attrs' if compile_context.get('qweb_attrs_created') else 'attrs'
+                attr_name = 'widget_attrs' if compiler.attrs_created else 'attrs'
                 code.append(indent_code(f"""{attr_name}, content, force_display = self._get_widget(content, {expr!r}, {el.tag!r}, values.pop('__qweb_options__', {{}}), values)""", level))
-                if compile_context.get('qweb_attrs_created'):
+                if compiler.attrs_created:
                     code.append(indent_code("""
                         if attrs is None:
                             attrs = widget_attrs
@@ -2612,7 +2715,7 @@ class IrQweb(models.AbstractModel):
                             attrs.update(widget_attrs)
                         """, level))
                 else:
-                    compile_context['qweb_attrs_created'] = True
+                    compiler.attrs_created = True
                 code.append(indent_code("content = self._compile_to_str(content)", level))
                 force_display_dependent = True
             else:
@@ -2620,14 +2723,14 @@ class IrQweb(models.AbstractModel):
 
         level_tag = level + (0 if is_slot else 1)
         tag_open = (
-            self._compile_directive(el, compile_context, 'tag-open', level_tag) +
-            self._flush_text(compile_context, level_tag))
+            self._compile_directive(el, compiler, 'tag-open', level_tag) +
+            compiler.flush_text(level_tag))
         tag_close = (
-            self._compile_directive(el, compile_context, 'tag-close', level_tag) +
-            self._flush_text(compile_context, level_tag))
+            self._compile_directive(el, compiler, 'tag-close', level_tag) +
+            compiler.flush_text(level_tag))
         default_body = (
-            self._compile_directive(el, compile_context, 'inner-content', level_tag) +
-            self._flush_text(compile_context, level_tag))
+            self._compile_directive(el, compiler, 'inner-content', level_tag) +
+            compiler.flush_text(level_tag))
 
         if is_slot:
             return flush + tag_open + code + tag_close
@@ -2649,9 +2752,9 @@ class IrQweb(models.AbstractModel):
         # `_render`.
         code.append(indent_code(f"""
             if isinstance(content, QwebContent):
-                self.env.context['_qweb_error_path_xml'][0] = template_options['ref']
-                self.env.context['_qweb_error_path_xml'][1] = {path!r}
-                self.env.context['_qweb_error_path_xml'][2] = {xml!r}
+                process['qweb_error_path_xml'][0] = template_options['ref']
+                process['qweb_error_path_xml'][1] = {path!r}
+                process['qweb_error_path_xml'][2] = {xml!r}
                 yield content
             else:
                 yield str(escape(content))
@@ -2661,13 +2764,13 @@ class IrQweb(models.AbstractModel):
         # generate code to display the tag with default content if the value is
         # Falsy
 
-        if default_body or compile_context['_text_concat']:
-            _text_concat = list(compile_context['_text_concat'])
-            compile_context['_text_concat'].clear()
+        if default_body or compiler.text_concat:
+            _text_concat = list(compiler.text_concat)
+            compiler.text_concat.clear()
             code.append(indent_code("else:", level))
             code.extend(tag_open)
             code.extend(default_body)
-            compile_context['_text_concat'].extend(_text_concat)
+            compiler.text_concat.extend(_text_concat)
             code.extend(tag_close)
         elif force_display_dependent:
 
@@ -2681,7 +2784,7 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_field(self, el, compile_context, level):
+    def _compile_directive_field(self, el, compiler, level):
         """Compile ``t-field`` expressions into a python code as a list of
         strings.
 
@@ -2703,9 +2806,9 @@ class IrQweb(models.AbstractModel):
         assert "." in el.get('t-field'),\
             "t-field must have at least a dot like 'record.field_name'"
 
-        return self._compile_directive_out(el, compile_context, level)
+        return self._compile_directive_out(el, compiler, level)
 
-    def _compile_directive_call(self, el, compile_context, level):
+    def _compile_directive_call(self, el, compiler, level):
         """Compile `t-call` expressions into a python code as a list of
         strings.
 
@@ -2725,41 +2828,41 @@ class IrQweb(models.AbstractModel):
         if el_tag != 't':
             raise SyntaxError(f"t-call must be on a <t> element (actually on <{el_tag}>).")
 
-        nsmap = compile_context.get('nsmap')
+        nsmap = compiler.nsmap
 
-        code = self._flush_text(compile_context, level, rstrip=el.tag.lower() == 't')
-        _ref, path, xml = compile_context['_qweb_error_path_xml']
+        code = compiler.flush_text(level, rstrip=el.tag.lower() == 't')
+        _ref, path, xml = compiler.error_path
 
         # options
         el.attrib.pop('t-consumed-options', None)
         code.append(indent_code("t_call_options = values.pop('__qweb_options__', {})", level))
         if nsmap:
-            # update this dict with the current nsmap so that the callee know
-            # if he outputting the xmlns attributes is relevenat or not
-            nsmap = []
-            for key, value in compile_context['nsmap'].items():
-                if isinstance(key, str):
-                    nsmap.append(f'{key!r}:{value!r}')
-                else:
-                    nsmap.append(f'None:{value!r}')
-            code.append(indent_code(f"t_call_options.update(nsmap={{{', '.join(nsmap)}}})", level))
+            # give the current namespaces to the callee (as a compilation
+            # option) so that it knows if outputting the xmlns attributes is
+            # relevant or not
+            nsmap = tuple(sorted(
+                ((key if isinstance(key, str) else None, str(value)) for key, value in nsmap.items()),
+                key=lambda item: item[0] or '',
+            ))
+            code.append(indent_code(f"t_call_options.update(nsmap={nsmap!r})", level))
 
         # values from content (t-out="0")
         if bool(list(el) or el.text):
-            def_name = compile_context['make_name']('t_call')
+            def_name = compiler.make_name('t_call')
             code_content = [f"def {def_name}(self, values, root_values, process):"]
             code_content.append(indent_code('attrs = None', 1))
             code_content.append(indent_code('if False: yield ""', 1))
             code_content.append(indent_code(f'# element: {path!r} , {xml!r}', 1))
-            code_content.extend(self._compile_directive(el, dict(compile_context, qweb_attrs_created=False), 'inner-content', 1))
-            self._append_text('', compile_context)  # To ensure the template function is a generator and doesn't become a regular function
-            code_content.extend(self._flush_text(compile_context, 1, rstrip=True))
+            with compiler.scope(attrs_created=False):
+                code_content.extend(self._compile_directive(el, compiler, 'inner-content', 1))
+            compiler.append_text('')  # To ensure the template function is a generator and doesn't become a regular function
+            code_content.extend(compiler.flush_text(1, rstrip=True))
 
-            compile_context['template_functions'][def_name] = code_content
+            compiler.template_functions[def_name] = code_content
 
             code.append(indent_code(f"""
                 t_call_content_values = values.copy()
-                qwebContent = QwebContent(self, QwebCallParameters(self.env.context, {compile_context['ref']!r}, {def_name!r}, t_call_content_values, root_values, 'root', 't-call-content', (template_options['ref'], {path!r}, {xml!r})), process)
+                qwebContent = QwebContent(self, QwebCallParameters(self.env.context, {compiler.ref!r}, {def_name!r}, t_call_content_values, root_values, 'root', 't-call-content', (template_options['ref'], {path!r}, {xml!r})), process)
                 t_call_values = {{ {T_CALL_SLOT}: qwebContent}}
             """, level))
         else:
@@ -2770,21 +2873,21 @@ class IrQweb(models.AbstractModel):
             if key.endswith('.f'):
                 name = key.removesuffix(".f")
                 value = el.attrib.pop(key)
-                code.append(indent_code(f"t_call_values[{name!r}] = {self._compile_format(value, compile_context)}", level))
+                code.append(indent_code(f"t_call_values[{name!r}] = {self._compile_format(value, compiler)}", level))
             elif key.endswith('.translate'):
                 name = key.removesuffix(".f").removesuffix(".translate")
                 value = el.attrib.pop(key)
-                if self.env.context.get('edit_translations'):
-                    code.append(indent_code(f"t_call_values[{name!r}] = Markup({self._compile_format(value, compile_context)})", level))
+                if compiler.options.get('edit_translations'):
+                    code.append(indent_code(f"t_call_values[{name!r}] = Markup({self._compile_format(value, compiler)})", level))
                 else:
-                    code.append(indent_code(f"t_call_values[{name!r}] = {self._compile_format(value, compile_context)}", level))
+                    code.append(indent_code(f"t_call_values[{name!r}] = {self._compile_format(value, compiler)}", level))
             elif not key.startswith('t-'):
                 value = el.attrib.pop(key)
-                code.append(indent_code(f"t_call_values[{key!r}] = {self._compile_expr(value, compile_context)}", level))
+                code.append(indent_code(f"t_call_values[{key!r}] = {self._compile_expr(value, compiler)}", level))
             elif key == 't-args':
                 value = el.attrib.pop(key)
                 code.append(indent_code(f"""
-                    atts_value = {self._compile_expr(value, compile_context)}
+                    atts_value = {self._compile_expr(value, compiler)}
                     if isinstance(atts_value, dict):
                         t_call_values.update(atts_value)
                     elif isinstance(atts_value, (list, tuple)) and not isinstance(atts_value[0], (list, tuple)):
@@ -2793,7 +2896,7 @@ class IrQweb(models.AbstractModel):
                         t_call_values.update(dict(atts_value))
                     """, level))
 
-        template = expr if expr.isnumeric() else self._compile_format(expr, compile_context)
+        template = expr if expr.isnumeric() else self._compile_format(expr, compiler)
 
         # call
         code.append(indent_code(f"""
@@ -2809,18 +2912,18 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_lang(self, el, compile_context, level):
+    def _compile_directive_lang(self, el, compiler, level):
         if 't-call' not in el.attrib:
             raise SyntaxError("t-lang is an alias of t-options-lang but only available on the same node of t-call")
         el.attrib['t-options-lang'] = el.attrib.pop('t-lang')
-        return self._compile_node(el, compile_context, level)
+        return self._compile_node(el, compiler, level)
 
-    def _compile_directive_call_assets(self, el, compile_context, level):
+    def _compile_directive_call_assets(self, el, compiler, level):
         """ This special 't-call-assets' tag can be used in order to aggregate/minify javascript and css assets"""
         if len(el) > 0:
             raise SyntaxError("t-call-assets cannot contain children nodes")
 
-        code = self._flush_text(compile_context, level)
+        code = compiler.flush_text(level)
         xmlid = el.attrib.pop('t-call-assets')
         css = self._compile_bool(el.attrib.pop('t-css', True))
         js = self._compile_bool(el.attrib.pop('t-js', True))
@@ -2864,25 +2967,26 @@ class IrQweb(models.AbstractModel):
 
         return code
 
-    def _compile_directive_log(self, el, compile_context, level):
+    def _compile_directive_log(self, el, compiler, level):
         if 'qweb' not in tools.config['dev_mode']:
             return []
 
         el.attrib.pop('t-log')
 
-        code = self._flush_text(compile_context, level, rstrip=el.tag.lower() == 't')
+        code = compiler.flush_text(level, rstrip=el.tag.lower() == 't')
 
         # set the content as value
-        ref, path, xml = compile_context['_qweb_error_path_xml']
+        ref, path, xml = compiler.error_path
 
-        def_name = compile_context['make_name']('t_log')
+        def_name = compiler.make_name('t_log')
         def_code = [f"def {def_name}(self, values, root_values, process):"]
         def_code.append(indent_code('attrs = None', 1))
         def_code.append(indent_code('if False: yield ""', 1))
         def_code.append(indent_code(f'# element: {path!r} , {xml!r}', 1))
-        def_code.extend(self._compile_directives(el, dict(compile_context, qweb_attrs_created=False), 1))
-        def_code.extend(self._flush_text(compile_context, 1) or [indent_code('yield ""', 1)])
-        compile_context['template_functions'][def_name] = def_code
+        with compiler.scope(attrs_created=False):
+            def_code.extend(self._compile_directives(el, compiler, 1))
+        def_code.extend(compiler.flush_text(1) or [indent_code('yield ""', 1)])
+        compiler.template_functions[def_name] = def_code
 
         code.append(indent_code(f"""
             yield QwebContent(self, QwebCallParameters(self.env.context, {ref!r}, {def_name!r}, values, root_values, False, 't-log', ({ref!r}, {path!r}, {xml!r})), process)
