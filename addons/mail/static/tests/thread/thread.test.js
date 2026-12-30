@@ -1113,8 +1113,10 @@ test("can be marked as read while loading", async () => {
     await openDiscuss();
     await waitFor(".o-mail-NotificationItem .o-discuss-badge:text('1'):count(1)");
     await contains(".o-mail-NotificationItem:has(:text('Demo')):count(1)").click();
+    await waitFor(".o-mail-Thread-skeleton:count(1)");
     loadDeferred.resolve();
     await waitStoreFetch("/discuss/channel/messages");
+    await waitForNone(".o-mail-Thread-skeleton");
     await waitForNone(".o-discuss-badge");
 });
 

@@ -37,6 +37,44 @@
     }
 }
 
+/* Only shown when the load is slow, else it flashes. */
+.o-mail-Thread-skeleton {
+    visibility: hidden;
+    animation: o-mail-Thread-skeleton-show 0s .2s forwards;
+
+    > div {
+        opacity: .5;
+
+        @media (prefers-reduced-motion: no-preference) {
+            /* A slow breath that goes down the list. */
+            animation: o-mail-Thread-skeleton-breath 1s ease-in-out infinite alternate;
+        }
+    }
+}
+
+@keyframes o-mail-Thread-skeleton-show {
+    to {
+        visibility: visible;
+    }
+}
+
+@keyframes o-mail-Thread-skeleton-breath {
+    to {
+        opacity: 1;
+    }
+}
+
+.o-mail-Thread-skeletonAvatar {
+    width: var(--o-mail-Avatar-size);
+    height: var(--o-mail-Avatar-size);
+    background-color: var(--o-gray-200);
+}
+
+.o-mail-Thread-skeletonLine {
+    height: .75rem;
+    background-color: var(--o-gray-200);
+}
+
 .o-mail-Thread-avatar {
     --avatar-size: var(--o-bs-h1-font-size);
     --icon-font-size: 2.6em;
