@@ -1,4 +1,17 @@
 .o-mail-MessageSeenIndicator {
+    @media (prefers-reduced-motion: no-preference) {
+        transition: color .4s ease-out, opacity .4s ease-out;
+
+        .o-new {
+            /* Drawn as with a pen, the left check first. */
+            animation: o-mail-MessageSeenIndicator-draw .3s cubic-bezier(.65, 0, .35, 1) .15s backwards;
+
+            &.o-second {
+                animation-delay: 0s;
+            }
+        }
+    }
+
     &.o-hasEveryoneSeen {
         color: var(--mail-MessageSeenIndicator-hasEveryoneSeenColor, hsl(from var(--primary) h s calc(l + 20)));
     }
@@ -10,5 +23,14 @@
         &.o-second {
             top: -3px;
         }
+    }
+}
+
+@keyframes o-mail-MessageSeenIndicator-draw {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0);
     }
 }

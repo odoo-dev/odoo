@@ -1,6 +1,7 @@
+import { useAncestors } from "@mail/core/common/ancestor_plugin";
 import { useDialogCloseOnClickAway } from "@mail/utils/common/hooks";
 
-import { Component, signal, t, usePlugin, useProps } from "@odoo/owl";
+import { Component, signal, t, useOnChange, usePlugin, useProps } from "@odoo/owl";
 
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
@@ -30,12 +31,19 @@ export class MessageSeenIndicator extends Component {
 
     setup() {
         super.setup();
+        this.isNew = Boolean(useAncestors().inMessage?.isMounted);
+        this.isSecondCheckNew = signal(this.isNew);
         this.store = useService("mail.store");
         this.props = useProps({
             className: t.string().optional(),
             message: t.instanceOf(this.store["mail.message"]),
         });
         this.dialog = usePlugin(DialogPlugin);
+        useOnChange(
+            () => [this.props.message.hasEveryoneSeen],
+            () => this.isSecondCheckNew.set(true),
+            { initialRun: false }
+        );
     }
 
     get summary() {

@@ -78,6 +78,7 @@ test("rendering when just everyone has seen the message", async () => {
     await waitFor(".o-mail-MessageSeenIndicator[title='Seen by everyone']:count(1)");
     await waitFor(".o-mail-MessageSeenIndicator [data-icon='check']:count(2)");
     await waitFor(".o-mail-MessageSeenIndicator.o-hasEveryoneSeen:count(1)");
+    await waitForNone(".o-mail-MessageSeenIndicator .o-new");
 });
 
 test("mark channel as seen from the bus", async () => {
@@ -120,7 +121,9 @@ test("mark channel as seen from the bus", async () => {
             .as_dict()
     );
     await waitFor(".o-mail-Message .o-mail-MessageSeenIndicator[title='Seen by test']:count(1)");
-    await waitFor(".o-mail-Message .o-mail-MessageSeenIndicator [data-icon='check']:count(2)");
+    await waitFor(
+        ".o-mail-Message .o-mail-MessageSeenIndicator .o-new[data-icon='check']:count(2)"
+    );
 });
 
 test("should display message indicator when message is seen", async () => {
