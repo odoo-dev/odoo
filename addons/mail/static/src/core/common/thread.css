@@ -89,6 +89,26 @@
     }
 }
 
+.o-mail-Thread-unreadBanner {
+    .o-mail-Thread-banner {
+        @media (prefers-reduced-motion: no-preference) {
+            animation: o-mail-Thread-unreadBanner-drop .3s cubic-bezier(.16, 1, .3, 1);
+        }
+    }
+
+    /* In the flow: it would cover the next banner. */
+    &:has(+ .o-mail-Thread-banner) .o-mail-Thread-banner {
+        position: relative !important;
+    }
+}
+
+@keyframes o-mail-Thread-unreadBanner-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-.75rem);
+    }
+}
+
 .o-mail-Thread-bannerHover:hover {
     filter: brightness(95%);
 }

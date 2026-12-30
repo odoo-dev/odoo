@@ -12,7 +12,7 @@ import {
     startServer,
 } from "@mail/../tests/mail_test_helpers";
 import { describe, expect, test } from "@odoo/hoot";
-import { waitFor, waitForNone, waitUntil } from "@odoo/hoot-dom";
+import { queryRect, waitFor, waitForNone, waitUntil } from "@odoo/hoot-dom";
 import { mockUserAgent, tick } from "@odoo/hoot-mock";
 import {
     Command,
@@ -85,10 +85,12 @@ test("reset new message separator from unread messages banner", async () => {
     await openDiscuss(channelId);
     await waitFor(".o-mail-Message:count(30)");
     await waitFor(".o-mail-Message:has(:text('message 0')):count(1)");
+    const { top } = queryRect(".o-mail-Thread");
     await click("span:text('Mark as Read')", {
         parent: ["span:text('30 new messages Mark as Read')"],
     });
     await waitForNone("span:text('30 new messages Mark as Read')");
+    expect(".o-mail-Thread").toHaveRect({ top });
 });
 
 test("remove banner when scrolling to bottom", async () => {
