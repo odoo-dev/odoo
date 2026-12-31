@@ -3,12 +3,17 @@
 import logging
 import uuid
 import werkzeug
+import collections
+
+from lxml import etree
+from contextlib import suppress
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, MissingError
+from odoo.exceptions import ValidationError, AccessError, MissingError
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import SQL
+from odoo.tools.template_inheritance import apply_inheritance_specs
 
 _logger = logging.getLogger(__name__)
 
@@ -352,6 +357,65 @@ class IrUiView(models.Model):
         views = super(IrUiView, self.with_context(active_test=False))._get_inheriting_views()
         # prefer inactive website-specific views over active generic ones
         return views.filter_duplicate().filtered('active')
+
+    def _compute_invalid_locators(self):
+        # so website specific views are included in the combined architecture
+        def assess_locator(source, spec):
+            node = None
+            with suppress(ValidationError):
+                node = self.locate_node(source, spec)
+
+            if node is None:
+                return {
+                    "tag": spec.tag,
+                    "attrib": dict(spec.attrib),
+                    "sourceline": spec.sourceline,
+                }
+            return None
+
+        self.invalid_locators = []
+        for view in self:
+            if not view.inherit_id or not view.arch:
+                continue
+            try:
+                # adds the website_id to the context
+                source = view.with_context(website_id=view.website_id.id, ir_ui_view_tree_cut_off_view=view)._get_combined_arch()
+            except (ValidationError, ValueError):
+                view.invalid_locators = [{"broken_hierarchy": True}]
+                continue
+
+        invalid_locators = []
+        specs = collections.deque([etree.fromstring(view.arch)])
+        while specs:
+            spec = specs.popleft()
+            if isinstance(spec, etree._Comment):
+                continue
+            if spec.tag == 'data':
+                specs.extend(spec)
+                continue
+
+            if invalid_locator := assess_locator(source, spec):
+                invalid_locators.append(invalid_locator)
+            else:
+                position, mode = spec.get("position"), spec.get("mode")
+                for sub_spec in spec:
+                    sub_position = sub_spec.get("position")
+                    if sub_position == "move" and (position != "replace" or mode != "inner"):
+                        if invalid_move := assess_locator(source, sub_spec):
+                            invalid_locators.append(invalid_move)
+                    elif sub_position:
+                        invalid_locators.append({
+                            "tag": sub_spec.tag,
+                            "attrib": dict(sub_spec.attrib),
+                            "sourceline": sub_spec.sourceline,
+                        })
+
+                try:
+                    source = apply_inheritance_specs(source, spec)
+                except ValueError as e:
+                    pass
+
+        view.invalid_locators = invalid_locators
 
     @api.model
     def _get_filter_xmlid_query(self):
