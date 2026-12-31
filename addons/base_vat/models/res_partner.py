@@ -943,6 +943,15 @@ class ResPartner(models.Model):
             base_checksum = sum(int(d) for d in "".join(products[0:6] + products[7:]))
             return (base_checksum + 1) % 5 == 0 or base_checksum % 5 == 0
 
+    def check_vat_ke(self, vat):
+        """ python-stdnum version 1.17 (pinned for python 3.10) doesn't have the Kenya module.
+            The following is taken indirectly from stdnum's ke/pin.py module. """
+        if len(number := clean(vat, ' -').strip().upper()) != 11:
+            return False
+        if not re.compile(r'^[A|P]{1}[0-9]{9}[A-Z]{1}\Z').search(number):
+            return False
+        return number
+
     def _fix_vat_number(self, vat, country_id):
         code = self.env['res.country'].browse(country_id).code if country_id else False
         vat_country, vat_number = self._split_vat(vat)

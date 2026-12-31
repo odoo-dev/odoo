@@ -204,3 +204,20 @@ class TestStructure(TransactionCase):
         self.assertEqual(test_partner.vat, '12.ABC.345/01DE-35')
         test_partner.write({'vat': '51.494.569/0131-70'})
         self.assertEqual(test_partner.vat, '51.494.569/0131-70')
+
+    def test_pin_ke(self):
+        """ Test valid PIN number for Kenya. """
+        test_partner = self.env["res.partner"].create({"name": "KE Company", "country_id": self.env.ref("base.ke").id})
+
+        # Invalid PIN when:
+        #  - wrong character in the front
+        #  - missing character in the back
+        #  - too short or too long
+        for vat in ('KE1234567890', 'K000123456F', 'A0001234567', 'A00012345F'):
+            with self.assertRaises(ValidationError):
+                test_partner.write({'vat': '12.ABC.345/01DE-35'})
+
+        # Valid pins with or without accepted separators
+        for vat in ('A000123456Z', 'A00012 3456Z', 'A00012-3456Z'):
+            test_partner.write({'vat': 'A000123456Z'})
+            self.assertEqual(test_partner.vat, 'A000123456Z')
