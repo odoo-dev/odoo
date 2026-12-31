@@ -1625,6 +1625,16 @@ class HrEmployee(models.Model):
                 public.mapped(field_name)
         self._copy_cache_from(public, field_names)
 
+    def _post_model_setup__(self):  # noqa: PLW3201
+        super()._post_model_setup__()
+        # Some users can read employees but not (all) their versions, e.g. system administrators. The fields available
+        # on hr.employee.public can be read by any internal user anyway, so read them from the version as superuser.
+        # A field with groups is private, even if a public field has the same name.
+        public_fields = self.env['hr.employee.public']._fields
+        for field in self._fields.values():
+            if field.inherited and not field.groups and field.name in public_fields:
+                field.compute_sudo = True
+
     def _compute_field_value(self, field):
         """Read the non-stored fields inherited from ``hr.version`` from ``hr.employee.public``
         for users without read access.
@@ -3230,7 +3240,10 @@ class HrEmployee(models.Model):
         :return: ``{'(Field label)': (old_value, new_value)}`` with values
             formatted as in tracking messages, old values read on ``self``
         :rtype: dict
+        :raise AccessError: if the current user cannot read the version
         """
+        # the values in cache are not checked when reading the fields below
+        self.version_id.check_access('read')
         version_changes_to_display = {}
         for field_name in version_changes:
             new_value = version_changes[field_name]

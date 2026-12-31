@@ -1064,6 +1064,11 @@ class TestHrVersion(TestHrCommon):
             '(Job Title)': ('Old Title', 'New Title'),
         })
 
+        # tz is read as superuser and puts the other fields of the version in cache
+        employee.version_id.company_id = self.env['res.company'].create({'name': 'Other company'})
+        with self.assertRaises(AccessError):
+            employee.with_user(self.res_users_hr_officer).get_multi_version_changes({'tz': 'UTC', 'private_city': 'City'})
+
     def test_version_id_context_multi_employees(self):
         """The ``version_id`` context key applies to its employee in a multi-employee recordset."""
         employee_a, employee_b = self.env['hr.employee'].create([

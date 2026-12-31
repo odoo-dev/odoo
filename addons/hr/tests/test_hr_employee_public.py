@@ -2,7 +2,9 @@
 
 import base64
 
-from odoo import tools
+from dateutil.relativedelta import relativedelta
+
+from odoo import fields, tools
 from odoo.addons.mail.tests.common import mail_new_test_user
 from odoo.exceptions import AccessError
 from odoo.tests import tagged
@@ -38,6 +40,42 @@ class TestHrEmployee(TestHrCommon):
         res = self.env['resource.resource'].with_user(self.res_users_without_hr_right)
         res = res.search([('employee_id.department_id', '=', dep.id)])
         self.assertIn(emp.resource_id, res, "Resource should be found")
+
+    def test_read_employee_without_version_access(self):
+        """ Users who can read an employee but not its version can read its public fields, not the private ones. """
+        manager, coach = self.env['hr.employee'].create([{'name': 'Manager'}, {'name': 'Coach'}])
+        department = self.env['hr.department'].create({'name': 'test'})
+        employee, other_employee = self.env['hr.employee'].create([{
+            'name': name,
+            'department_id': department.id,
+            'parent_id': manager.id,
+            'coach_id': coach.id,
+        } for name in ('Joe', 'Jane')])
+        # this employee moved to a company the users cannot access, only its previous version is in their company
+        employee.create_version({'date_version': fields.Date.today() - relativedelta(months=1)})
+        employee.current_version_id.company_id = self.env['res.company'].create({'name': 'Other company'})
+        system_user = mail_new_test_user(self.env, login='system', groups='base.group_user,base.group_system')
+        hr_user = mail_new_test_user(self.env, login='hr', groups='base.group_user,hr.group_hr_user')
+
+        for user, readable_versions in [
+            (system_user, self.env['hr.version']),
+            (hr_user, other_employee.version_id),
+        ]:
+            with self.subTest(user=user.login):
+                self.env.invalidate_all()
+                employees = (employee + other_employee).with_user(user)
+                self.assertTrue(employees.has_access('read'))
+                self.assertEqual(employees.version_id._filtered_access('read'), readable_versions)
+                for record in employees:
+                    self.assertEqual(record.department_id, department)
+                    self.assertEqual(record.parent_id, manager)
+                    self.assertEqual(record.coach_id, coach)
+                self.env.invalidate_all()
+                self.assertEqual(employees.read(['department_id'], load=''), [
+                    {'id': record.id, 'department_id': department.id} for record in employees
+                ])
+                with self.assertRaises(AccessError):
+                    employees[0].read(['department_id', 'private_city'])
 
     def test_read_group_private_fields(self):
         dep = self.env['hr.department'].create({'name': 'test'})
