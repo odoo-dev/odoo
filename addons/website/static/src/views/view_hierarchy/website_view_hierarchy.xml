@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<templates xml:space="preserve">
+    <t t-name="website.WebsiteViewHierarchyView" t-inherit="web_hierarchy.HierarchyView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-set-slot='control-panel-buttons']" position="inside">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <Dropdown items="this.websiteItems">
+                    <button type="button" class="btn btn-secondary o_website_hierarchy_filter">
+                        <i class="oi me-1" data-icon="public" aria-hidden="true"/>
+                        <t t-out="this.selectedWebsiteLabel"/>
+                    </button>
+                </Dropdown>
+                <div class="o_website_view_hierarchy_search input-group input-group-sm w-auto flex-nowrap" role="search">
+                    <input type="search" name="search_jump" class="form-control"
+                           t-att-class="{'o_not_found is-invalid': this.state.searchNotFound}"
+                           placeholder="Jump to name, id or key" t-ref="this.searchInput"
+                           t-on-input="this.onSearchInput" t-on-keydown="this.onSearchKeydown"/>
+                    <span t-if="this.state.searchedView.total"
+                          class="o_search_jump_count input-group-text text-muted small"
+                          title="Press Enter or Tab for next, Shift+Tab for previous">
+                        <t t-out="this.state.searchedView.index + 1"/>/<t t-out="this.state.searchedView.total"/>
+                    </span>
+                    <button type="button" class="btn btn-secondary" aria-label="Jump to view"
+                            title="Jump to view (Enter / Tab for next, Shift+Tab for previous)"
+                            t-on-click="this.onSearchClick">
+                        <i class="oi" data-icon="search" aria-hidden="true"/>
+                    </button>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//t[@t-component='this.props.Renderer']" position="replace">
+            <div t-if="this.model.isReady() and !this.displayNoContent()" class="d-flex flex-column flex-grow-1">
+                <div t-if="this.siblingRoots.length" class="o_website_hierarchy_siblings alert alert-info m-0 rounded-0 border-0 border-bottom py-1 px-3 d-flex align-items-center flex-wrap gap-2">
+                    <span>Multiple trees exist for this view:</span>
+                    <a t-foreach="this.siblingRoots" t-as="root" t-key="root.resId"
+                       href="#" class="o_load_hierarchy text-decoration-none fw-medium"
+                       t-on-click.stop.prevent="() => this.focusRoot(root)">
+                        <i class="oi me-1" data-icon="east" role="img" aria-hidden="true"/>
+                        <t t-out="root.data.name"/>
+                        <t t-if="root.data.key"> &lt;<t t-out="root.data.key"/>&gt;</t>
+                        <t t-if="root.data.website_id"> [<t t-out="root.data.website_id.display_name"/>]</t>
+                    </a>
+                </div>
+                <t t-component="this.props.Renderer"
+                    list="this.model.root"
+                    openRecord.bind="this.openRecord"
+                    archInfo="this.props.archInfo"
+                    searchedView="this.state.searchedView"
+                />
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -260,7 +260,7 @@
     <field name="model">ir.ui.view</field>
     <field name="priority">99</field>
     <field name="arch" type="xml">
-        <hierarchy parent_field="inherit_id" label="Inherited Views" create="0" class="o_website_view_hierarchy">
+        <hierarchy parent_field="inherit_id" label="Inherited Views" create="0" js_class="website_view_hierarchy" class="o_website_view_hierarchy">
             <templates>
                 <field name="active"/>
                 <field name="arch_updated"/>

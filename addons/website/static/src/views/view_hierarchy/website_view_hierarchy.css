@@ -1,0 +1,11 @@
+.o_website_view_hierarchy .o_hierarchy_node.o_search_found {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+    background-color: var(--gray-200);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--info) 25%, transparent);
+}
+
+.o_website_view_hierarchy_search .o_not_found {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--danger) 25%, transparent);
+}

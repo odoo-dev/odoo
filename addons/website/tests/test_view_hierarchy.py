@@ -79,3 +79,68 @@ class TestViewHierarchy(TransactionCase):
         inactive_action = self.grandchild_inactive.action_open_view_hierarchy()
         self.assertEqual(inactive_action['context']['hierarchy_active_id'], self.grandchild_inactive.id)
         self.assertNotIn('search_default_active', inactive_action['context'])
+
+    def test_hierarchy_read_cow_website_filter(self):
+        generic_only = self.env['ir.ui.view'].create({
+            'name': 'Generic Only Child',
+            'key': 'website.test_hierarchy_generic_only',
+            'type': 'qweb',
+            'inherit_id': self.root_generic.id,
+            'arch': '<xpath expr="//div" position="inside"><em/></xpath>',
+        })
+        # Same name as generic_only, different key: must NOT hide generic_only.
+        same_name_other_key_w1 = self.env['ir.ui.view'].create({
+            'name': 'Generic Only Child',
+            'key': 'website.test_hierarchy_other_key_w1',
+            'website_id': self.website_1.id,
+            'type': 'qweb',
+            'inherit_id': self.root_sibling_w1.id,
+            'arch': '<xpath expr="//div" position="inside"><u/></xpath>',
+        })
+        child_w2 = self.env['ir.ui.view'].create({
+            'name': 'Child Website 2',
+            'key': 'website.test_hierarchy_child_w2',
+            'website_id': self.website_2.id,
+            'type': 'qweb',
+            'inherit_id': self.root_generic.id,
+            'arch': '<xpath expr="//div" position="inside"><i/></xpath>',
+        })
+        inactive_override_w1 = self.env['ir.ui.view'].create({
+            'name': 'Generic Only Child',
+            'key': 'website.test_hierarchy_generic_only',
+            'website_id': self.website_1.id,
+            'type': 'qweb',
+            'active': False,
+            'inherit_id': self.root_sibling_w1.id,
+            'arch': '<xpath expr="//div" position="inside"><em class="w1"/></xpath>',
+        })
+        action = self.root_generic.action_open_view_hierarchy()
+
+        # Active-only domain: active W1 overrides hide matching generic views by key,
+        # while inactive_override_w1 and same_name_other_key_w1 do NOT hide generic_only.
+        active_domain = ['&', ('active', '=', True), *action['domain']]
+        res_active = self.env['ir.ui.view'].with_context(
+            active_test=False,
+            hierarchy_website_id=self.website_1.id,
+        ).hierarchy_read(active_domain, {'name': {}, 'key': {}, 'website_id': {}}, 'inherit_id')
+        self.assertEqual(
+            {rec['id'] for rec in res_active['records']},
+            {self.root_sibling_w1.id, self.child_w1.id, generic_only.id, same_name_other_key_w1.id},
+        )
+        self.assertNotIn(child_w2.id, {rec['id'] for rec in res_active['records']})
+
+        # Including inactive views: inactive_override_w1 is returned and hides generic_only.
+        res_all = self.env['ir.ui.view'].with_context(
+            active_test=False,
+            hierarchy_website_id=self.website_1.id,
+        ).hierarchy_read(action['domain'], {'name': {}, 'key': {}, 'website_id': {}}, 'inherit_id')
+        self.assertEqual(
+            {rec['id'] for rec in res_all['records']},
+            {
+                self.root_sibling_w1.id,
+                self.child_w1.id,
+                self.grandchild_inactive.id,
+                inactive_override_w1.id,
+                same_name_other_key_w1.id,
+            },
+        )

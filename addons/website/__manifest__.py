@@ -418,6 +418,9 @@
             'website/static/src/mail/core/common/**/*',
             'website/static/src/components/location_selector/**/*',
         ],
+        'web.assets_backend_lazy': [
+            'website/static/src/views/view_hierarchy/**/*',
+        ],
         "web.assets_web_dark": [
             'website/static/src/components/dialog/*.dark.css',
             'website/static/src/client_actions/*/*.dark.css',

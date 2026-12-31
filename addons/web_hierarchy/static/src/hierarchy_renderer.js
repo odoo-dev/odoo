@@ -254,6 +254,7 @@ function useGraphLayout(list, parentFieldName, editor) {
         edges,
         nodeRefs,
         getNodePosition,
+        getNodeBoundaries,
         getNodesBoundaries,
         getEdgePath,
     };
@@ -319,6 +320,19 @@ function usePanAndZoom(editor, canvas, getNodesBoundaries) {
             origin().x = Math.min(centeredOnAnchor, leftAligned);
         }
         origin().y = Math.max(FIT_MARGIN, (el.offsetHeight - fitScale * height) / 2) - minY * fitScale;
+    }
+
+    function centerOn(box, minScale = INITIAL_MIN_SCALE) {
+        const el = editor();
+        if (!el || !box) {
+            return;
+        }
+        const targetScale = Math.min(MAX_SCALE, Math.max(minScale, scale()));
+        scale.set(targetScale);
+        origin.set({
+            x: el.offsetWidth / 2 - (box.x + box.width / 2) * targetScale,
+            y: el.offsetHeight / 2 - (box.y + box.height / 2) * targetScale,
+        });
     }
 
     useListener(editor, "pointerdown", (ev) => {
@@ -409,6 +423,7 @@ function usePanAndZoom(editor, canvas, getNodesBoundaries) {
 
     return {
         scale,
+        centerOn,
         fitGraphToView,
         zoom,
         zoomIn,

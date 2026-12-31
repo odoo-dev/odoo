@@ -303,6 +303,22 @@ class IrUiView(models.Model):
             'target': 'current',
         }
 
+    @api.readonly
+    @api.model
+    def hierarchy_read(self, domain, specification, parent_field_name, limit=None):
+        if website_id := self.env.context.get('hierarchy_website_id'):
+            overridden_keys = list({
+                v.key for v in self.search_fetch(
+                    Domain.AND([domain, [('website_id', '=', website_id), ('key', '!=', False)]]),
+                    ['key'],
+                )
+            })
+            generic = Domain('website_id', '=', False)
+            if overridden_keys:
+                generic &= Domain('key', '=', False) | Domain('key', 'not in', overridden_keys)
+            domain = Domain.AND([domain, Domain('website_id', '=', website_id) | generic])
+        return super().hierarchy_read(domain, specification, parent_field_name, limit=limit)
+
     @api.model
     def get_related_views(self, key, bundles=False):
         '''Make this only return most specific views for website.'''
