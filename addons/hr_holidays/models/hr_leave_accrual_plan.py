@@ -114,6 +114,12 @@ class HrLeaveAccrualPlan(models.Model):
             # 2020 is a leap year, so monthrange(2020, february) will return [2, 29]
             plan.carryover_day = str(min(monthrange(2020, int(plan.carryover_month))[1], int(plan.carryover_day)))
 
+    @api.constrains("carryover_day")
+    def _check_day_not_greater_than_max_days_in_month(self):
+        for plan in self:
+            if int(plan.carryover_day) > monthrange(2020, int(plan.carryover_month))[1]:
+                raise ValidationError(self.env._("This month does not have that many days."))
+
     def action_open_accrual_plan_employees(self):
         self.ensure_one()
         return {

@@ -201,6 +201,12 @@ class HrLeaveAccrualLevel(models.Model):
             if level.cap_accrued_time and level.maximum_leave <= 0:
                 raise UserError(self.env._("You cannot have a balance cap on accrued time set to 0."))
 
+    @api.constrains("yearly_day")
+    def _check_day_not_greater_than_max_days_in_month(self):
+        for level in self:
+            if int(level.yearly_day) > monthrange(2020, int(level.yearly_month))[1]:
+                raise ValidationError(self.env._("This month does not have that many days."))
+
     @api.depends('start_count', 'start_type')
     def _compute_sequence(self):
         # Not 100% accurate because of odd months/years, but good enough
