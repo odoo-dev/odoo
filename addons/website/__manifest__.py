@@ -10,6 +10,7 @@
     'depends': [
         'digest',
         'web',
+        'web_hierarchy',
         'html_editor',
         'http_routing',
         'portal',
@@ -395,10 +396,8 @@
             ('include', 'website.assets_editor'),
             ('include', 'html_editor.assets_link_popover'),
             'website/static/src/scss/color_palettes.scss',
-            'website/static/src/scss/view_hierarchy.css',
             'website/static/src/scss/website.backend.css',
             'website/static/src/scss/website_visitor_views.css',
-            'website/static/src/js/backend/**/*',
             'website/static/src/js/tours/tour_utils.js',
             'website/static/src/js/highlight_utils.js',
             'website/static/src/client_actions/*/*',
@@ -505,7 +504,6 @@
             'website/static/src/systray_items/*',
             'website/static/src/client_actions/*/*.xml',
             'website/static/src/components/website_loader/*.xml',
-            'website/static/src/js/backend/**/*',
 
             # Don't include dark mode files in light mode
             ('remove', 'website/static/src/components/dialog/*.dark.css'),

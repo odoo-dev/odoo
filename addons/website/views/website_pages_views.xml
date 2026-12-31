@@ -230,7 +230,7 @@
             <label for="key"/>
             <div class='o_row'>
                 <field name="key"/>
-                <button title="Show site map" invisible="type != 'qweb'" name="website.action_website_view_hierarchy" icon="account_tree" type="action" class="btn btn-link"/>
+                <button title="Show site map" invisible="type != 'qweb'" name="action_open_view_hierarchy" icon="account_tree" type="object" class="btn btn-link"/>
             </div>
             <field name="first_page_id" invisible="not page_ids" />
             <label for="visibility"/>
@@ -251,6 +251,62 @@
         </sheet>
         <field name="active" position="after">
             <field name="track" invisible="type != 'qweb'" widget="boolean_toggle"/>
+        </field>
+    </field>
+</record>
+
+<record id="view_view_hierarchy" model="ir.ui.view">
+    <field name="name">ir.ui.view.hierarchy.website</field>
+    <field name="model">ir.ui.view</field>
+    <field name="priority">99</field>
+    <field name="arch" type="xml">
+        <hierarchy parent_field="inherit_id" label="Inherited Views" create="0" class="o_website_view_hierarchy">
+            <templates>
+                <field name="active"/>
+                <field name="arch_updated"/>
+                <t t-name="card" class="p-2">
+                    <div class="d-flex flex-column gap-1 h-100" t-att-class="{'opacity-50': !record.active.raw_value, 'bg-warning-subtle rounded p-1': record.id.raw_value === context.hierarchy_active_id}">
+                        <div class="d-flex align-items-start gap-1">
+                            <i t-if="record.arch_updated.raw_value"
+                               class="oi oi-filled text-danger flex-shrink-0 mt-1"
+                               data-icon="edit_square"
+                               role="img"
+                               aria-label="This view arch has been modified"
+                               title="This view arch has been modified"/>
+                            <field name="name" class="fw-bold text-break flex-grow-1"/>
+                            <button name="%(base.reset_view_arch_wizard_action)d"
+                                    type="action"
+                                    class="btn btn-link btn-sm p-0 text-muted flex-shrink-0"
+                                    title="Show Arch Diff"
+                                    aria-label="Show Arch Diff"
+                                    icon="content_copy"/>
+                        </div>
+                        <div t-if="record.key.raw_value" class="small text-muted text-break">
+                            <field name="key"/>
+                        </div>
+                        <div class="d-flex align-items-center gap-1 mt-auto pt-1 flex-wrap">
+                            <span t-if="record.website_id.raw_value" class="badge text-bg-warning">
+                                <field name="website_id"/>
+                            </span>
+                            <span t-if="!record.active.raw_value" class="badge text-bg-secondary">
+                                Inactive
+                            </span>
+                            <span class="small text-muted ms-auto">#<t t-out="record.id.raw_value"/></span>
+                        </div>
+                    </div>
+                </t>
+            </templates>
+        </hierarchy>
+    </field>
+</record>
+
+<record id="view_view_search_inherit_website" model="ir.ui.view">
+    <field name="name">ir.ui.view.search.inherit.website</field>
+    <field name="model">ir.ui.view</field>
+    <field name="inherit_id" ref="base.view_view_search"/>
+    <field name="arch" type="xml">
+        <field name="key" position="after">
+            <field name="website_id" groups="website.group_multi_website"/>
         </field>
     </field>
 </record>

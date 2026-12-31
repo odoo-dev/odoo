@@ -270,30 +270,37 @@ class IrUiView(models.Model):
             })
             page.menu_ids.filtered(lambda m: m.website_id.id == website.id).page_id = new_page.id
 
-    def get_view_hierarchy(self):
+    def action_open_view_hierarchy(self):
         self.ensure_one()
         top_level_view = self
-        while top_level_view.inherit_id:
+        seen = {top_level_view.id}
+        while top_level_view.inherit_id and top_level_view.inherit_id.id not in seen:
             top_level_view = top_level_view.inherit_id
-        top_level_view = top_level_view.with_context(active_test=False)
-        sibling_views = top_level_view.search_read([('key', '=', top_level_view.key), ('id', '!=', top_level_view.id)])
-        return {
-            'sibling_views': sibling_views,
-            'hierarchy': top_level_view._build_hierarchy_datastructure()
+            seen.add(top_level_view.id)
+        root_views = top_level_view.with_context(active_test=False)
+        if top_level_view.key:
+            root_views |= root_views.search([('key', '=', top_level_view.key)])
+        root_ids = root_views.ids
+        context = {
+            'hierarchy_active_id': self.id,
+            'active_test': False,
         }
-
-    def _build_hierarchy_datastructure(self):
-        inherit_children = []
-        for child in self.inherit_children_ids:
-            inherit_children.append(child._build_hierarchy_datastructure())
+        if self.active:
+            context['search_default_active'] = 1
         return {
-            'id': self.id,
-            'name': self.name,
-            'inherit_children': inherit_children,
-            'arch_updated': self.arch_updated,
-            'website_name': self.website_id.name if self.website_id else False,
-            'active': self.active,
-            'key': self.key,
+            'type': 'ir.actions.act_window',
+            'name': _("View Hierarchy"),
+            'res_model': 'ir.ui.view',
+            'view_mode': 'hierarchy,list,form',
+            'views': [
+                (self.env.ref('website.view_view_hierarchy').id, 'hierarchy'),
+                (False, 'list'),
+                (False, 'form'),
+            ],
+            'search_view_id': [self.env.ref('base.view_view_search').id, 'search'],
+            'domain': ['|', ('id', 'in', root_ids), ('inherit_id', 'child_of', root_ids)],
+            'context': context,
+            'target': 'current',
         }
 
     @api.model

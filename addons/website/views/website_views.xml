@@ -11,11 +11,6 @@
             <field name="context" eval="{'search_default_category_id': ref('base.module_category_website_website'), 'searchpanel_default_category_id': ref('base.module_category_website')}"/>
         </record>
 
-        <record id="action_website_view_hierarchy" model="ir.actions.client">
-            <field name="name">View Hierarchy</field>
-            <field name="tag">website_view_hierarchy</field>
-        </record>
-
         <!-- ====== website views ==============================================
         ==================================================================== -->
         <record id="view_website_form" model="ir.ui.view">
