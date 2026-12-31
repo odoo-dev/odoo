@@ -57,7 +57,9 @@
                                         widget="radio_followed_by_element"
                                         options="{'links': {'date': 'yearly_date'}, 'observe': 'yearly_option'}"/>
                                     <span id="yearly_date" class="d-inline-flex align-items-center gap-1">
-                                        <field nolabel="1" name="yearly_day" class="ms-1 o_hr_narrow_field-3" required="frequency == 'yearly'" placeholder="select a day"/>
+                                        <field nolabel="1" name="yearly_day" class="ms-1 o_hr_narrow_field-3" 
+                                            required="frequency == 'yearly'" placeholder="select a day" 
+                                            widget="day_selection" options="{'month_field': 'yearly_month'}"/>
                                         of
                                         <field nolabel="1" name="yearly_month" class="o_hr_narrow_field-5" required="frequency == 'yearly'" placeholder="select a month"/>
                                     </span>
@@ -218,10 +220,11 @@
                                         <field class="ms-1" name="carryover_date"
                                                widget="radio_followed_by_element"
                                                options="{'links': {'other': 'carryover_custom_date'}, 'observe': 'carryover'}"/>
-                                        <span id="carryover_custom_date">
+                                        <span id="carryover_custom_date" class="d-inline-flex align-items-center gap-2 ms-2">
                                             : the
                                             <field name="carryover_day" placeholder="select a day"
-                                                   required="carryover_date == 'other'"/>
+                                                widget="day_selection" options="{'month_field': 'carryover_month'}"
+                                                required="carryover_date == 'other'" class="ms-1 o_hr_narrow_field-3"/>
                                             of
                                             <field name="carryover_month" placeholder="select a month"
                                                    required="carryover_date == 'other'"/>
