@@ -553,3 +553,17 @@ class TestHrWorkEntryType(TestHrHolidaysCommon):
         })
         with self.assertRaises(ValidationError):
             leave_type.count_as = 'absence'
+
+    def test_search_display_virtual_remaining_leaves(self):
+        """ Searching for `display_virtual_remaining_leaves` should never raise an error. """
+        work_entry_type = self.env['hr.work.entry.type'].create({
+            'name': 'Test Search',
+            'code': 'Test Search',
+            'request_unit': 'day',
+            'unit_of_measure': 'day',
+        })
+
+        result = self.env['hr.work.entry.type'].search([
+            ("display_virtual_remaining_leaves", ">", 0),
+        ])
+        self.assertNotIn(work_entry_type, result)
