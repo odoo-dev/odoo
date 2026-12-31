@@ -801,6 +801,12 @@ class Field[T, C]:
                     document_kind=description,
                     document_model=records._name,
                 ))
+        if self.inherited and not records._check_inherits_access:
+            # Being able to read the records does not imply being able to read
+            # their parent, and this is not checked below for the values that
+            # are already in cache.
+            parent_fname, _fname = self.related.split('.')
+            records.mapped(parent_fname).check_access('read')
         # assign final values to records
         for record, value in zip(records, values):
             record[self.name] = self._process_related(value[self.related_field.name], record.env)
