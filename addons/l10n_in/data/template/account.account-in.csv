@@ -102,7 +102,7 @@
 "p300016","LWF - Employee Payable","liability_current","","False",""
 "p300017","LWF - Employer Payable","liability_current","","False",""
 "p300018","Medical Insurance Payable","liability_current","","False",""
-"p300019","TDS - Employee Payable","liability_current","","False",""
+"p300019","TDS - Employee Payable","liability_current","","True",""
 "p300020","Phone Subscription Expense","expense","","False",""
 "p300021","Internet Subscription Expense","expense","","False",""
 "p300022","Meal Vouchers Expense","expense","","False",""
