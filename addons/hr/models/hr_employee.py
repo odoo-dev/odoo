@@ -1626,18 +1626,24 @@ class HrEmployee(models.Model):
         self._copy_cache_from(public, field_names)
 
     def _compute_field_value(self, field):
-        """Read the non-stored fields inherited from ``hr.version`` from ``hr.employee.public``
-        for users without read access.
+        """Read the public non-stored fields inherited from ``hr.version`` without requiring access to the version.
 
-        Those fields (e.g. ``job_title``, ``department_id``) are computed from
-        ``version_id``, that such users cannot read: like in :meth:`fetch`, their
-        public values are copied into the cache (an ``AccessError`` is raised for
-        the fields not available on ``hr.employee.public``).
+        Those fields (e.g. ``department_id``) are computed from ``version_id``:
+
+        - users without read access to employees get the values of ``hr.employee.public``, like in :meth:`fetch` (an
+          ``AccessError`` is raised for the fields not available there);
+        - some users can read employees but not (all) their versions, e.g. system administrators. The fields available
+          on ``hr.employee.public`` are read as superuser for them, the others still require access to the version.
         """
-        if field.inherited and all(self._ids) and not self.browse().has_access('read'):
-            # HACK: fill the cache of the employee with the values of hr.employee.public
-            self.fetch([field.name])
-            return
+        if field.inherited and all(self._ids) and not self.env.su:
+            if not self.browse().has_access('read'):
+                # HACK: fill the cache of the employee with the values of hr.employee.public
+                self.fetch([field.name])
+                return
+            if field.name in self.env['hr.employee.public']._fields:
+                for employee, employee_sudo in zip(self, self.sudo()):
+                    employee[field.name] = employee_sudo.version_id[field.name]
+                return
         super()._compute_field_value(field)
 
     def _access_domain(self, operation):
