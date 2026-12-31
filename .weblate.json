@@ -1470,6 +1470,12 @@
                 "language_regex": "^(mn)$"
             },
             {
+                "name": "l10n_mo",
+                "filemask": "addons/l10n_mo/i18n/*.po",
+                "new_base": "addons/l10n_mo/i18n/l10n_mo.pot",
+                "language_regex": "^(zh_TW|pt)$"
+            },
+            {
                 "name": "l10n_mq",
                 "filemask": "addons/l10n_mq/i18n/*.po",
                 "new_base": "addons/l10n_mq/i18n/l10n_mq.pot",

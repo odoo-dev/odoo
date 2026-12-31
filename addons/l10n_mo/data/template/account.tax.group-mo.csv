@@ -1,0 +1,3 @@
+"id","name","country_id","sequence","name@zh_HK","name@pt"
+"l10n_mo_tax_group_tourism_5","Tourism Tax 5%","base.mo","10","旅遊稅 5%","Imposto de Turismo 5%"
+"l10n_mo_tax_group_tourism_exempt","Not subject to Tourism Tax","base.mo","20","不屬旅遊稅課徵對象","Não sujeito a Imposto de Turismo"
