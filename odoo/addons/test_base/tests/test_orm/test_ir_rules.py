@@ -187,6 +187,29 @@ class TestRules(TransactionCase):
         self.assertEqual(search_result, allowed_child)
         self.assertEqual(filter_result, allowed_child)
 
+    def test_read_inherited_field_without_parent_access(self):
+        """ Without _check_inherits_access, reading the fields of an inaccessible parent must fail even in cache. """
+        ChildModel = self.env['test_access_right.inherits']
+        self.patch(self.registry[ChildModel._name], '_check_inherits_access', False)
+        self.env.transaction.invalidate_ormcache()
+        self.addCleanup(self.env.transaction.invalidate_ormcache)
+        allowed, forbidden = ChildModel.create([{'some_id': self.allowed.id}, {'some_id': self.forbidden.id}])
+        self.env.invalidate_all()
+
+        children = (allowed + forbidden).with_user(self.env.ref('base.public_user'))
+        self.assertTrue(children.has_access('read'))
+        children.sudo().some_id.mapped('val')  # put the parents in cache
+        self.assertEqual(children[0].read(['val'])[0]['val'], 1, "The inaccessible parent must not prevent reading the other one")
+        for read in (
+            lambda: children[1].read(['val']),
+            lambda: children.search_read([('id', 'in', children.ids)], ['val']),
+        ):
+            # assertRaises clears the cache, fill it again inside
+            with self.assertRaises(AccessError):
+                children.sudo().some_id.mapped('val')
+                children.mapped('val')
+                read()
+
     def test_flush_with_inherits(self):
         """
         For models with `_inherits`, verify that fields of the rules from inherited models

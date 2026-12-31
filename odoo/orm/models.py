@@ -460,7 +460,13 @@ class BaseModel(metaclass=MetaModel):
       :attr:`~odoo.models.Model._inherits`-ed models, the inherited field will
       correspond to the last one (in the inherits list order).
     """
-    _check_inherits_access: bool = True           #: check access for _inherits models
+    _check_inherits_access: bool = True
+    """Whether the access to the records requires the access to their parents
+    (see :attr:`~odoo.models.Model._inherits`).
+
+    If ``False``, the access to the records does not depend on their parents.
+    Reading the inherited fields still requires read access to the parents.
+    """
     _table: str = ''                 #: SQL table name used by model if :attr:`_auto`
     _table_objects: dict[str, TableObject] = frozendict()  #: SQL/Table objects
     _inherit_children: OrderedSet[str]
@@ -1495,6 +1501,7 @@ class BaseModel(metaclass=MetaModel):
             field = self._fields[field_name]
             if not field.store and any(field._cache_missing_ids(fetched)):
                 fetched.mapped(field_name)
+        fetched._check_inherited_fields_access(field_names)
 
         return fetched
 
@@ -3133,6 +3140,7 @@ class BaseModel(metaclass=MetaModel):
                 self = self.exists()
                 self.check_access('read')
             if not fields_to_fetch:
+                self._check_inherited_fields_access(field_names)
                 return
             # The query is split into domains of BIG_RECORDSET_SIZE so no one
             # query would have a domain large enough to spill to disk and slow
@@ -3154,6 +3162,7 @@ class BaseModel(metaclass=MetaModel):
             field = self._fields[field_name]
             if not field.store and any(field._cache_missing_ids(fetched)):
                 fetched.mapped(field_name)
+        fetched._check_inherited_fields_access(field_names)
 
         # possibly raise exception for the records that could not be read
         if not env.su and fetched != self:
@@ -3165,11 +3174,32 @@ class BaseModel(metaclass=MetaModel):
             # In such a case, read the fields in sudo.
             if forbidden.has_access('read'):
                 self.sudo().fetch(field_names)
+                forbidden._check_inherited_fields_access(field_names)
             else:
                 # avoid cache pollution
                 forbidden.invalidate_recordset([f.name for f in fields_to_fetch])
                 domain = self._access_domain('read')
                 raise forbidden._make_access_error_message('read', domain)  # noqa: EM101
+
+    def _check_inherited_fields_access(self, field_names: Collection[str] | None) -> None:
+        """ Check the read access to the parents from which the given fields are
+        inherited. This is only necessary without ``_check_inherits_access``,
+        otherwise it is implied by the read access to ``self``.
+
+        :raise AccessError: if user is not allowed to read some of the parents
+        """
+        if self._check_inherits_access or self.env.su or not self:
+            return
+        fields = (self._fields[field_name] for field_name in field_names or ())
+        # the inherited fields redefined with compute_sudo are read as superuser
+        parent_fnames = {
+            field.related.split('.')[0]
+            for field in fields
+            if field.inherited and not field.compute_sudo
+        }
+        for parent_fname in parent_fnames:
+            if parents := self[parent_fname]:
+                parents.check_access('read')
 
     def _determine_fields_to_fetch(
             self,
