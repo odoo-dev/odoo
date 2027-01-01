@@ -65,6 +65,8 @@ async function checkLightbox({ next, previous, close }) {
     await animationFrame();
     await advanceTime(1000);
     expect(document.querySelector(".o_image_lightbox")).toBe(null);
+    // The interactions of the lightbox are released with it
+    expect(core.interactions).toHaveLength(1);
 }
 
 test("gallery interaction opens lightbox on click, then use keyboard", async () => {

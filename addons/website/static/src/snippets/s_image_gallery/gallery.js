@@ -3,6 +3,7 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 
 import { uniqueId } from "@web/core/utils/functions";
+import { renderToElement } from "@web/core/utils/render";
 import { Interaction } from "@web/public/interaction";
 import { BootstrapInstance } from "@web/core/utils/bootstrap_plugin";
 
@@ -20,6 +21,7 @@ export class Gallery extends Interaction {
             img.getAttribute("src")
         );
         this.carouselEl = this.el.querySelector(".carousel");
+        this.registerCleanup(() => this.closeLightbox?.());
     }
 
     /**
@@ -67,7 +69,7 @@ export class Gallery extends Interaction {
         const milliseconds = this.el.dataset.interval || false;
 
         this.hasMultipleImages = imageEls.length > 1;
-        this.modalEl = this.renderAt("website.image_mirror.lightbox", {
+        const modalEl = renderToElement("website.image_mirror.lightbox", {
             images: imageEls,
             index: currentImageIndex,
             dim: dimensions,
@@ -77,27 +79,35 @@ export class Gallery extends Interaction {
             shouldShowControls: this.hasMultipleImages,
             getIndicatorLabel: (itemPosition, total) =>
                 _t("Slide %(itemPosition)s of %(total)s", { itemPosition, total }),
-        })[0];
-        this.insert(this.modalEl, document.body);
-        const modal = this.bootstrap.getOrCreateInstance(Modal, this.modalEl, {
+        });
+        this.insert(modalEl, document.body, "beforeend", false);
+        const modal = this.bootstrap.getOrCreateInstance(Modal, modalEl, {
             keyboard: true,
         });
-        const disposeModal = () => {
+        const closeLightbox = () => {
             this.bootstrap.disposeBootstrapInstance(modal);
-            this.modalEl.remove();
+            this.services["public.interactions"].stopInteractions(modalEl);
+            modalEl.remove();
+            if (this.closeLightbox === closeLightbox) {
+                this.closeLightbox = null;
+            }
         };
-        this.addListener(this.modalEl, "hidden.bs.modal", disposeModal, { once: true });
-        this.registerCleanup(disposeModal);
-        modal.show();
-
-        // Restore carousel autoplay when closing the lightbox modal
-        if (this.carouselEl) {
-            this.addListener(this.modalEl, "hidden.bs.modal", () => {
+        this.closeLightbox = closeLightbox;
+        // Not `this.addListener`: it would keep the lightbox until this
+        // interaction is destroyed.
+        modalEl.addEventListener(
+            "hidden.bs.modal",
+            () => {
+                closeLightbox();
                 // Restore the carousel's original auto-cycling state
-                carousel._config.ride = this.carouselRideValue;
-                carousel._maybeEnableCycle();
-            });
-        }
+                if (carousel?._config) {
+                    carousel._config.ride = this.carouselRideValue;
+                    carousel._maybeEnableCycle();
+                }
+            },
+            { once: true }
+        );
+        modal.show();
     }
 }
 

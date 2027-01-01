@@ -1,6 +1,7 @@
 import { usePlugin } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
+import { renderToElement } from "@web/core/utils/render";
 import { Interaction } from "@web/public/interaction";
 import { BootstrapInstance } from "@web/core/utils/bootstrap_plugin";
 
@@ -14,6 +15,7 @@ export class ImagePopUp extends Interaction {
 
     setup() {
         this.bootstrap = usePlugin(BootstrapInstance);
+        this.registerCleanup(() => this.closeLightbox?.());
     }
 
     /**
@@ -28,24 +30,30 @@ export class ImagePopUp extends Interaction {
 
         const clone = ev.currentTarget.cloneNode(true);
         this.hasMultipleImages = false;
-        this.modalEl = this.renderAt("website.image_mirror.lightbox", {
+        const modalEl = renderToElement("website.image_mirror.lightbox", {
             images: [clone],
             index: 0,
             shouldShowControls: this.hasMultipleImages,
             getIndicatorLabel: (itemPosition, total) =>
                 _t("Slide %(itemPosition)s of %(total)s", { itemPosition, total }),
-        })[0];
-        this.insert(this.modalEl, document.body);
-        const modal = this.bootstrap.getOrCreateInstance(Modal, this.modalEl, {
+        });
+        this.insert(modalEl, document.body, "beforeend", false);
+        const modal = this.bootstrap.getOrCreateInstance(Modal, modalEl, {
             keyboard: true,
             backdrop: true,
         });
-        const disposeModal = () => {
+        const closeLightbox = () => {
             this.bootstrap.disposeBootstrapInstance(modal);
-            this.modalEl.remove();
+            this.services["public.interactions"].stopInteractions(modalEl);
+            modalEl.remove();
+            if (this.closeLightbox === closeLightbox) {
+                this.closeLightbox = null;
+            }
         };
-        this.addListener(this.modalEl, "hidden.bs.modal", disposeModal, { once: true });
-        this.registerCleanup(disposeModal);
+        this.closeLightbox = closeLightbox;
+        // Not `this.addListener`: it would keep the lightbox until this
+        // interaction is destroyed.
+        modalEl.addEventListener("hidden.bs.modal", closeLightbox, { once: true });
         modal.show();
     }
 }
