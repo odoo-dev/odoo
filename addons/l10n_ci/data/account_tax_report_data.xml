@@ -379,36 +379,37 @@
                     </record>
                 </field>
             </record>
-            <record id="account_tax_report_line_ci_asked_reimbursement" model="account.report.line">
-                <field name="name">Credit asked to be reimbursed</field>
-                <field name="name@fr">Crédit demandé en remboursement</field>
-                <field name="code">CI_REIMBURSEMENT</field>
-                <field name="expression_ids">
-                    <record id="account_tax_report_line_ci_asked_reimbursement_tax" model="account.report.expression">
-                        <field name="label">tax</field>
-                        <field name="engine">external</field>
-                        <field name="formula">sum</field>
-                        <field name="subformula">editable</field>
-                    </record>
-                </field>
-            </record>
             <record id="account_tax_report_line_ci_to_report" model="account.report.line">
-                <field name="name">Credit to report</field>
-                <field name="name@fr">Crédit à reporter</field>
+                <field name="name">VAT credit</field>
+                <field name="name@fr">Crédit de TVA</field>
                 <field name="code">CI_REPORT</field>
                 <field name="expression_ids">
                     <record id="account_tax_report_line_ci_to_report_tax" model="account.report.expression">
                         <field name="label">tax</field>
                         <field name="engine">aggregation</field>
-                        <field name="formula">CI_VAT_DEDUCT.tax - CI_GROSS.tax - CI_REIMBURSEMENT.tax</field>
+                        <field name="formula">CI_VAT_DEDUCT.tax - CI_GROSS.tax</field>
                         <field name="subformula">if_above(XOF(0))</field>
                         <field name="carryover_target" eval="False"/>
                     </record>
                     <record id="account_tax_report_line_ci_to_report_carryover" model="account.report.expression">
                         <field name="label">_carryover_tax</field>
                         <field name="engine">aggregation</field>
-                        <field name="formula">CI_REPORT.tax</field>
+                        <field name="formula">(1 - CI_REFUND.tax) * CI_REPORT.tax</field>
                         <field name="carryover_target">CI_CREDIT_REPORTED._applied_carryover_tax</field>
+                    </record>
+                </field>
+            </record>
+            <record id="account_tax_report_line_ci_refund_requested" model="account.report.line">
+                <field name="name">Credit requested as a refund (No = carried forward)</field>
+                <field name="name@fr">Crédit demandé en remboursement (Non = crédit reporté)</field>
+                <field name="code">CI_REFUND</field>
+                <field name="expression_ids">
+                    <record id="account_tax_report_line_ci_refund_requested_tax" model="account.report.expression">
+                        <field name="label">tax</field>
+                        <field name="engine">external</field>
+                        <field name="formula">most_recent</field>
+                        <field name="subformula">editable</field>
+                        <field name="figure_type">boolean</field>
                     </record>
                 </field>
             </record>
