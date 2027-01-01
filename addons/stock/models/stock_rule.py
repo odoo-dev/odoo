@@ -556,22 +556,27 @@ class StockRule(models.Model):
             [int(loc_id) for loc_id in reversed(location_id.parent_path.split('/')[:-1])]
         )
         domain = self._get_rule_domain(locations, values)
-        routes_with_no_warehouse = self.env['stock.route']._get_routes_with_no_warehouse()
-        explicit_routes = values.get('route_ids') or self.env['stock.route']
-        routes = explicit_routes | routes_with_no_warehouse
+        warehouses = values.get('warehouse_id', locations.warehouse_id)
+        Route = self.env['stock.route']
+        routes_with_no_warehouse = Route
+        if warehouses:
+            routes_with_no_warehouse = Route._get_routes_with_no_warehouse().filtered(
+                partial(self._filter_warehouse_routes, product_id, warehouses)
+            )
+        explicit_routes = values.get('route_ids') or Route
         # Get a mapping (location_id, route_id) -> warehouse_id -> rule_id
         rule_dict = self._search_rule_for_warehouses(
-            routes,
+            explicit_routes | routes_with_no_warehouse,
             values.get("packaging_uom_id", False),
             product_id,
-            values.get("warehouse_id", locations.warehouse_id),
+            warehouses,
             values.get("company_id", False),
             domain,
         )
 
         def extract_rule(rule_dict, route_ids, warehouse_id, location_dest_id):
             rule = self.env['stock.rule']
-            for route_id in sorted(route_ids, key=lambda r: (r not in explicit_routes, r not in product_id.route_ids, r.sequence)):
+            for route_id in sorted(route_ids, key=lambda r: (r not in product_id.route_ids, r.sequence)):
                 sub_dict = rule_dict.get((location_dest_id.id, route_id.id))
                 if not sub_dict:
                     continue
@@ -593,7 +598,7 @@ class StockRule(models.Model):
             if not res:
                 res = extract_rule(rule_dict, product_id.route_ids | product_id.categ_id.total_route_ids, warehouse_id, location_dest_id)
             if not res and warehouse_id:
-                res = extract_rule(rule_dict, warehouse_id.route_ids, warehouse_id, location_dest_id)
+                res = extract_rule(rule_dict, warehouse_id.route_ids | routes_with_no_warehouse, warehouse_id, location_dest_id)
             return res
 
         inter_comp_location_checked = False
@@ -608,7 +613,7 @@ class StockRule(models.Model):
             for candidate_location in candidate_locations:
                 rule = get_rule_for_routes(
                     rule_dict,
-                    routes,
+                    explicit_routes,
                     values.get("packaging_uom_id", self.env['uom.uom']),
                     product_id,
                     values.get("warehouse_id", candidate_location.warehouse_id),
