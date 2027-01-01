@@ -1,5 +1,6 @@
 import { describe, expect, getFixture, test } from "@odoo/hoot";
 import { advanceTime } from "@odoo/hoot-mock";
+import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 
 describe("web/static/src/libs/bootstrap.js", () => {
     test("executeAfterTransition's fallback timer skips its callback once the element has been removed from the DOM", async () => {
@@ -83,5 +84,26 @@ describe("web/static/src/libs/bootstrap.js", () => {
         await advanceTime(1000);
         expect(document.body).not.toHaveClass("modal-open");
         modal.dispose();
+    });
+
+    test("a Carousel stops listening to its images when disposed on touch devices", () => {
+        patchWithCleanup(window.Swipe, { isSupported: () => true });
+        const el = Object.assign(document.createElement("div"), {
+            className: "carousel",
+            innerHTML: `<div class="carousel-inner"><div class="carousel-item active"><img/></div></div>`,
+        });
+        getFixture().append(el);
+        const img = el.querySelector("img");
+        const listeners = new Set();
+        patchWithCleanup(img, {
+            addEventListener: (type, listener) => listeners.add(listener),
+            removeEventListener: (type, listener) => listeners.delete(listener),
+        });
+
+        const carousel = new window.Carousel(el);
+        expect(listeners.size).toBe(1);
+
+        carousel.dispose();
+        expect(listeners.size).toBe(0);
     });
 });

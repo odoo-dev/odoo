@@ -41,6 +41,23 @@ window.BaseComponent.prototype._queueCallback = function (callback, element, isA
     bsExecuteAfterTransition(() => this._element && callback(), element, isAnimated);
 };
 
+if (window.Carousel) {
+    /**
+     * On touch devices, a carousel also listens to its images, but does not stop
+     * when it is disposed: the global registry of Bootstrap would keep them,
+     * along with the page around them.
+     */
+    const bsCarouselDispose =
+        window.Carousel.prototype.dispose.bsOriginal ?? window.Carousel.prototype.dispose;
+    window.Carousel.prototype.dispose = function () {
+        for (const imgEl of this._element.querySelectorAll(".carousel-item img")) {
+            window.EventHandler.off(imgEl, "dragstart.bs.carousel");
+        }
+        return bsCarouselDispose.call(this);
+    };
+    window.Carousel.prototype.dispose.bsOriginal = bsCarouselDispose;
+}
+
 if (window.Tooltip) {
     /**
      * Review Bootstrap Sanitization: leave it enabled by default but extend it to
