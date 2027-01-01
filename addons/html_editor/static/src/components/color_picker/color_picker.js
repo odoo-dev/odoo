@@ -140,9 +140,15 @@ export class ColorPicker extends Component {
     }
 
     setTab(tab) {
+        if (tab === this.state.activeTab) {
+            return;
+        }
         this.state.activeTab = tab;
         // Reset the preview revert callback, as it is tab-specific.
-        this.setOperationCallbacks({ onPreviewRevertCallback: () => {} });
+        this.setOperationCallbacks({
+            onPreviewRevertCallback: () => {},
+            getPreviewColor: () => {},
+        });
         this.applyColorResetPreview();
     }
 
@@ -256,9 +262,10 @@ export class ColorPicker extends Component {
     }
 
     getDefaultColorSet() {
-        const colorToMatch = this.state.currentColorPreview || this.state.isHoverPreviewActive
-            ? this.state.currentCustomColor
-            : this.props.state.selectedColor;
+        const colorToMatch =
+            this.state.currentColorPreview || this.state.isHoverPreviewActive
+                ? this.state.currentCustomColor
+                : this.props.state.selectedColor;
         if (!colorToMatch) {
             return;
         }
@@ -337,7 +344,6 @@ export class ColorPicker extends Component {
             // options in html builder. So here we reset the preview and apply
             // it again, in order to have the correct preview
             this.applyColorResetPreview();
-            this.props.applyColorPreview(this.state.currentColorPreview);
         }
     }
 
