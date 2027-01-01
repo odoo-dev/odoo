@@ -2,7 +2,7 @@
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_is_zero
+from odoo.tools import float_is_zero, float_round
 from odoo.tools.image import image_data_uri
 
 
@@ -211,7 +211,14 @@ class SaleOrderLine(models.Model):
 
     def _get_max_line_qty(self):
         max_quantity = self._get_max_available_qty()
-        return self.product_uom_qty + max_quantity if (max_quantity is not None) else None
+        if max_quantity is None:
+            return None
+        max_in_line_uom = self.product_id.uom_id._compute_quantity(
+            max_quantity, self.product_uom_id, round=False,
+        )
+        return float_round(
+            self.product_uom_qty + max_in_line_uom, precision_digits=0, rounding_method='HALF-UP',
+        )
 
     def _get_max_available_qty(self):
         """Return the max quantity of a combo product.
