@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo auto_sequence="1">
     <record id="account_tax_report_ci" model="account.report">
         <field name="name">VAT Report</field>
         <field name="name@fr">Déclaration TVA</field>
@@ -33,7 +33,7 @@
                             <record id="account_tax_report_line_ci_operations_total_base" model="account.report.expression">
                                 <field name="label">base</field>
                                 <field name="engine">aggregation</field>
-                                <field name="formula">CI_Export.base + CI_EXEMPT_LEGAL.base + CI_EXEMPT_CONV.base + CI_NON_TAXED.base + CI_TAXABLE.base</field>
+                                <field name="formula">CI_NON_TAXABLE_SALES.base + CI_TAXABLE.base</field>
                             </record>
                             <record id="account_tax_report_line_ci_operations_total_tax" model="account.report.expression">
                                 <field name="label">tax</field>
@@ -42,51 +42,65 @@
                             </record>
                         </field>
                         <field name="children_ids">
-                            <record id="account_tax_report_line_ci_exportation" model="account.report.line">
-                                <field name="name">Exportations</field>
-                                <field name="name@fr">Exportations</field>
-                                <field name="code">CI_Export</field>
+                            <record id="account_tax_report_line_ci_non_taxable_sales" model="account.report.line">
+                                <field name="name">Non-taxable operations</field>
+                                <field name="name@fr">Opérations non taxables</field>
+                                <field name="code">CI_NON_TAXABLE_SALES</field>
                                 <field name="expression_ids">
-                                    <record id="account_tax_report_line_ci_exportation_base" model="account.report.expression">
+                                    <record id="account_tax_report_line_ci_non_taxable_sales_base" model="account.report.expression">
                                         <field name="label">base</field>
-                                        <field name="engine">tax_tags</field>
-                                        <field name="formula">-export</field>
+                                        <field name="engine">aggregation</field>
+                                        <field name="formula">CI_Export.base + CI_EXEMPT_LEGAL.base + CI_EXEMPT_CONV.base + CI_NON_TAXED.base</field>
                                     </record>
                                 </field>
-                            </record>
-                            <record id="account_tax_report_line_ci_exempt_legal" model="account.report.line">
-                                <field name="name">Legal exempt operations</field>
-                                <field name="name@fr">Opérations exonérées légales</field>
-                                <field name="code">CI_EXEMPT_LEGAL</field>
-                                <field name="expression_ids">
-                                    <record id="account_tax_report_line_ci_exempt_legal_base" model="account.report.expression">
-                                        <field name="label">base</field>
-                                        <field name="engine">tax_tags</field>
-                                        <field name="formula">-sale_exempt_legal</field>
+                                <field name="children_ids">
+                                    <record id="account_tax_report_line_ci_exportation" model="account.report.line">
+                                        <field name="name">Exportations</field>
+                                        <field name="name@fr">Exportations</field>
+                                        <field name="code">CI_Export</field>
+                                        <field name="expression_ids">
+                                            <record id="account_tax_report_line_ci_exportation_base" model="account.report.expression">
+                                                <field name="label">base</field>
+                                                <field name="engine">tax_tags</field>
+                                                <field name="formula">-export</field>
+                                            </record>
+                                        </field>
                                     </record>
-                                </field>
-                            </record>
-                            <record id="account_tax_report_line_ci_exempt_conventional" model="account.report.line">
-                                <field name="name">Conventional exempt operations</field>
-                                <field name="name@fr">Opérations exonérées conventionnelles</field>
-                                <field name="code">CI_EXEMPT_CONV</field>
-                                <field name="expression_ids">
-                                    <record id="account_tax_report_line_ci_exempt_conventional_base" model="account.report.expression">
-                                        <field name="label">base</field>
-                                        <field name="engine">tax_tags</field>
-                                        <field name="formula">-sale_exempt_conv</field>
+                                    <record id="account_tax_report_line_ci_exempt_legal" model="account.report.line">
+                                        <field name="name">Legal exempt operations</field>
+                                        <field name="name@fr">Opérations exonérées légales</field>
+                                        <field name="code">CI_EXEMPT_LEGAL</field>
+                                        <field name="expression_ids">
+                                            <record id="account_tax_report_line_ci_exempt_legal_base" model="account.report.expression">
+                                                <field name="label">base</field>
+                                                <field name="engine">tax_tags</field>
+                                                <field name="formula">-sale_exempt_legal</field>
+                                            </record>
+                                        </field>
                                     </record>
-                                </field>
-                            </record>
-                            <record id="account_tax_report_line_ci_non_taxed" model="account.report.line">
-                                <field name="name">Other non taxed operations</field>
-                                <field name="name@fr">Autres opérations non taxables</field>
-                                <field name="code">CI_NON_TAXED</field>
-                                <field name="expression_ids">
-                                    <record id="account_tax_report_line_ci_non_taxed_base" model="account.report.expression">
-                                        <field name="label">base</field>
-                                        <field name="engine">tax_tags</field>
-                                        <field name="formula">-non_taxed</field>
+                                    <record id="account_tax_report_line_ci_exempt_conventional" model="account.report.line">
+                                        <field name="name">Conventional exempt operations</field>
+                                        <field name="name@fr">Opérations exonérées conventionnelles</field>
+                                        <field name="code">CI_EXEMPT_CONV</field>
+                                        <field name="expression_ids">
+                                            <record id="account_tax_report_line_ci_exempt_conventional_base" model="account.report.expression">
+                                                <field name="label">base</field>
+                                                <field name="engine">tax_tags</field>
+                                                <field name="formula">-sale_exempt_conv</field>
+                                            </record>
+                                        </field>
+                                    </record>
+                                    <record id="account_tax_report_line_ci_non_taxed" model="account.report.line">
+                                        <field name="name">Other non taxed operations</field>
+                                        <field name="name@fr">Autres opérations non taxables</field>
+                                        <field name="code">CI_NON_TAXED</field>
+                                        <field name="expression_ids">
+                                            <record id="account_tax_report_line_ci_non_taxed_base" model="account.report.expression">
+                                                <field name="label">base</field>
+                                                <field name="engine">tax_tags</field>
+                                                <field name="formula">-non_taxed</field>
+                                            </record>
+                                        </field>
                                     </record>
                                 </field>
                             </record>
@@ -98,12 +112,12 @@
                                     <record id="account_tax_report_line_ci_taxable_base" model="account.report.expression">
                                         <field name="label">base</field>
                                         <field name="engine">aggregation</field>
-                                        <field name="formula">CI_TAXABLE_18.base + CI_TAXABLE_9.base + CI_SELF.base</field>
+                                        <field name="formula">CI_TAXABLE_18.base + CI_TAXABLE_9.base</field>
                                     </record>
                                     <record id="account_tax_report_line_ci_taxable_tax" model="account.report.expression">
                                         <field name="label">tax</field>
                                         <field name="engine">aggregation</field>
-                                        <field name="formula">CI_TAXABLE_18.tax + CI_TAXABLE_9.tax + CI_SELF.tax</field>
+                                        <field name="formula">CI_TAXABLE_18.tax + CI_TAXABLE_9.tax</field>
                                     </record>
                                 </field>
                                 <field name="children_ids">
@@ -294,7 +308,7 @@
                     <record id="account_tax_report_line_ci_gross_tax" model="account.report.expression">
                         <field name="label">tax</field>
                         <field name="engine">aggregation</field>
-                        <field name="formula">CI_OPE_TOTAL.tax + CI_ADJUSTMENT.tax</field>
+                        <field name="formula">CI_TAXABLE_TURNOVER.tax + CI_ADJUSTMENT.tax</field>
                     </record>
                 </field>
             </record>
