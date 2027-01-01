@@ -533,6 +533,7 @@ export class LinkPlugin extends Plugin {
 
     destroy() {
         this.unregisterLinkCommandCallback?.();
+        super.destroy();
     }
 
     // -------------------------------------------------------------------------

@@ -111,6 +111,30 @@ test("plugin destruction is reverse of instantiation order", async () => {
     expect.verifySteps(["destroy: second", "destroy: first"]);
 });
 
+test("no listener is left on the document once the editor is destroyed", async () => {
+    const listeners = new Map();
+    patchWithCleanup(Plugin.prototype, {
+        addDomListener(target, eventName) {
+            const count = this._cleanups.length;
+            super.addDomListener(...arguments);
+            if (target === this.document) {
+                const key = `${this.constructor.id}: ${eventName}`;
+                const cleanup = this._cleanups[count];
+                listeners.set(key, (listeners.get(key) || 0) + 1);
+                this._cleanups[count] = () => {
+                    cleanup();
+                    listeners.set(key, listeners.get(key) - 1);
+                };
+            }
+        },
+    });
+    const { editor } = await setupEditor(`<p>[]</p>`, { config: { Plugins: MAIN_PLUGINS } });
+    expect(listeners.size).toBeGreaterThan(0);
+
+    editor.destroy();
+    expect([...listeners.keys()].filter((key) => listeners.get(key))).toEqual([]);
+});
+
 test("Remove odoo-editor-editable class after every plugin is destroyed", async () => {
     class TestPlugin extends Plugin {
         static id = "test";
