@@ -37,14 +37,16 @@ class SaleOrderLine(models.Model):
             so_line.is_service = so_line.product_id.type == 'service'
 
     @api.depends('is_service')
-    @api.depends_context('formatted_display_name')
+    @api.depends_context('formatted_display_name', 'hide_partner_ref', 'with_price_unit')
     def _compute_display_name(self):
         sol = self.browse()
         if self.env.context.get('formatted_display_name'):
             with_price_unit = self.env.context.get('with_price_unit')
             for line in self:
                 if line.is_service:
-                    name = f"{line.order_id.name} - {line.product_id.display_name} --({line.order_partner_id.name})--"
+                    name = f"{line.order_id.name} - {line.product_id.display_name}"
+                    if not self.env.context.get('hide_partner_ref'):
+                        name += f" --({line.order_partner_id.name})--"
                     if with_price_unit:
                         formatted_price = format_amount(self.env, line.price_unit, line.currency_id)
                         name += f" --({formatted_price})--"
