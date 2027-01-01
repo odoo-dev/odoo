@@ -767,11 +767,16 @@ class ProductProduct(models.Model):
             if cost_method == 'standard':
                 continue
             if cost_method == 'fifo':
+                product_value_by_product = products._get_last_product_value()
                 for product in products:
                     qty_available = product._with_valuation_context().qty_available
                     if product.uom_id.compare(qty_available, 0) > 0:
                         product.sudo().standard_price = product.total_value / qty_available
                     elif last_in := product._get_last_in():
+                        # Keep a manual cost set after the last receipt rather than the receipt price
+                        product_value = product_value_by_product.get(product)
+                        if product_value and product_value.date >= last_in.date:
+                            continue
                         if last_in_price_unit := last_in._get_price_unit():
                             product.sudo().standard_price = last_in_price_unit
                 continue

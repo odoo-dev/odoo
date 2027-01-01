@@ -3438,6 +3438,18 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(move.remaining_value, 72)
         self.assertEqual(move.remaining_value, product.total_value)
 
+    def test_fifo_cost_update_kept_after_delivering_all(self):
+        """Check a cost update after the last receipt is kept once all the stock is delivered."""
+        product = self.product_fifo
+        with freeze_time(Datetime.now() - timedelta(days=1)):
+            self._make_in_move(product, 10, unit_cost=10)
+        product.standard_price = 12
+
+        out_move = self._make_out_move(product, 10)
+        self.assertEqual(out_move.value, -120)
+        self.assertEqual(product.qty_available, 0)
+        self.assertEqual(product.standard_price, 12)
+
     def test_stock_move_value_with_different_uom(self):
         """ Ensure that the stock move value is correctly computed
         when the move's UoM differs from the product's UoM.
