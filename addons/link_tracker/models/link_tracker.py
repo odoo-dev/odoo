@@ -99,9 +99,14 @@ class LinkTracker(models.Model):
             tracker.short_url_host = tracker.get_base_url() + '/r/'
 
     def _compute_code(self):
+        codes = self.env['link.tracker.code'].search_fetch(
+            [('link_id', 'in', self.ids)],
+            ['link_id', 'code'],
+            order='id',
+        )
+        code_by_tracker = {code.link_id.id: code.code for code in codes}
         for tracker in self:
-            record = self.env['link.tracker.code'].search([('link_id', 'in', tracker.ids)], limit=1, order='id DESC')
-            tracker.code = record.code
+            tracker.code = code_by_tracker.get(tracker._origin.id, False)
 
     def _inverse_code(self):
         self.ensure_one()
