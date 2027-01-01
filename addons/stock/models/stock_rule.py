@@ -3,7 +3,7 @@
 import datetime
 import logging
 from ast import literal_eval
-from collections import defaultdict, OrderedDict
+from collections import defaultdict
 from dateutil.relativedelta import relativedelta
 from typing import NamedTuple
 from functools import partial
@@ -497,19 +497,19 @@ class StockRule(models.Model):
             valid_route_ids |= set(warehouse_ids.route_ids.filtered(filter_function).ids)
         if valid_route_ids:
             domain &= Domain('route_id', 'in', list(valid_route_ids))
-        res = self.env["stock.rule"].sudo()._read_group(  # sudo() needed for cross company warehouse usage
+        rules = self.env['stock.rule'].sudo().search_fetch(  # sudo() needed for cross company warehouse usage
             domain,
-            groupby=["location_dest_id", "warehouse_id", "route_id"],
-            aggregates=["id:recordset"],
-            order="route_sequence:min, sequence:min",
+            ['location_dest_id', 'warehouse_id', 'route_id', 'company_id', 'route_sequence', 'sequence'],
+            order='route_sequence, sequence, id',
         )
-        rule_dict = defaultdict(OrderedDict)
-        for group in res:
-            rules = group[3]
-            if filtered_rules := rules.filtered(lambda r: company_id and r.company_id == company_id):
-                rules = filtered_rules
-
-            rule_dict[group[0].id, group[2].id][group[1].id] = rules.sorted(lambda rule: (rule.route_sequence, rule.sequence))[0]
+        # Rules are sorted by priority: keep the first one per (location, route) and warehouse,
+        # unless a later one belongs to the requested company and the kept one does not.
+        rule_dict = defaultdict(dict)
+        for rule in rules:
+            rules_by_warehouse = rule_dict[rule.location_dest_id.id, rule.route_id.id]
+            best_rule = rules_by_warehouse.get(rule.warehouse_id.id)
+            if not best_rule or (company_id and best_rule.company_id != company_id and rule.company_id == company_id):
+                rules_by_warehouse[rule.warehouse_id.id] = rule
         return rule_dict
 
     def _filter_warehouse_routes(self, product, warehouses, route):
