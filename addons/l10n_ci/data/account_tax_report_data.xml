@@ -129,17 +129,12 @@
                                             <record id="account_tax_report_line_ci_taxable_18_base" model="account.report.expression">
                                                 <field name="label">base</field>
                                                 <field name="engine">aggregation</field>
-                                                <field name="formula">CI_TAXABLE_18.sale + CI_TAXABLE_18.purchase</field>
+                                                <field name="formula">CI_TAXABLE_18.sale</field>
                                             </record>
                                             <record id="account_tax_report_line_ci_taxable_18_base_sale" model="account.report.expression">
                                                 <field name="label">sale</field>
                                                 <field name="engine">tax_tags</field>
                                                 <field name="formula">-base_sale_18</field>
-                                            </record>
-                                            <record id="account_tax_report_line_ci_taxable_18_base_purchase" model="account.report.expression">
-                                                <field name="label">purchase</field>
-                                                <field name="engine">tax_tags</field>
-                                                <field name="formula">base_sale_18rc</field>
                                             </record>
                                             <record id="account_tax_report_line_ci_taxable_18_tax" model="account.report.expression">
                                                 <field name="label">tax</field>
@@ -156,17 +151,12 @@
                                             <record id="account_tax_report_line_ci_taxable_9_base" model="account.report.expression">
                                                 <field name="label">base</field>
                                                 <field name="engine">aggregation</field>
-                                                <field name="formula">CI_TAXABLE_9.sale + CI_TAXABLE_9.purchase</field>
+                                                <field name="formula">CI_TAXABLE_9.sale</field>
                                             </record>
                                             <record id="account_tax_report_line_ci_taxable_9_base_sale" model="account.report.expression">
                                                 <field name="label">sale</field>
                                                 <field name="engine">tax_tags</field>
                                                 <field name="formula">-base_sale_9</field>
-                                            </record>
-                                            <record id="account_tax_report_line_ci_taxable_9_base_purchase" model="account.report.expression">
-                                                <field name="label">purchase</field>
-                                                <field name="engine">tax_tags</field>
-                                                <field name="formula">base_sale_9rc</field>
                                             </record>
                                             <record id="account_tax_report_line_ci_taxable_9_tax" model="account.report.expression">
                                                 <field name="label">tax</field>
@@ -410,6 +400,24 @@
                         <field name="formula">most_recent</field>
                         <field name="subformula">editable</field>
                         <field name="figure_type">boolean</field>
+                    </record>
+                </field>
+            </record>
+            <record id="account_tax_report_line_ci_third_party" model="account.report.line">
+                <field name="name">VAT paid on behalf of third parties</field>
+                <field name="name@fr">TVA pour compte de tiers</field>
+                <field name="code">CI_THIRD_PARTY</field>
+                <field name="hierarchy_level">0</field>
+                <field name="expression_ids">
+                    <record id="account_tax_report_line_ci_third_party_base" model="account.report.expression">
+                        <field name="label">base</field>
+                        <field name="engine">tax_tags</field>
+                        <field name="formula">base_sale_18rc</field>
+                    </record>
+                    <record id="account_tax_report_line_ci_third_party_tax" model="account.report.expression">
+                        <field name="label">tax</field>
+                        <field name="engine">tax_tags</field>
+                        <field name="formula">-tax_sale_18rc</field>
                     </record>
                 </field>
             </record>
