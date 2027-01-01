@@ -576,6 +576,39 @@ class TestViewSaving(TestViewSavingCommon):
             '<div>All New World</div>',
         )
 
+        # the version history follows the default language of the website
+        website = self.env['website'].create({
+            'name': 'French website',
+            'language_ids': self.env['res.lang']._lang_get('fr_FR').ids,
+            'default_lang_id': self.env['res.lang']._lang_get('fr_FR').id,
+        })
+        view = self.env['ir.ui.view'].create({
+            'name': 'test_french_view',
+            'type': 'qweb',
+            'key': 'website.test_french_view',
+            'website_id': website.id,
+            'arch_db': '<div>Hello everyone</div>',
+        })
+        view._update_field_translations('arch_db', {'fr_FR': {'Hello everyone': 'Bonjour tout le monde'}})
+        view_fr = view.with_context(lang='fr_FR', delay_translations=True)
+        view_fr.arch = '<div>Bonjour tout le monde !</div>'
+        self.assertEqual(view.with_context(lang='en_US').arch, '<div>Hello everyone</div>')
+        view_fr.arch = '<section>Nouveau</section>'
+        self.assertEqual(view.with_context(lang='en_US').arch, '<div>Hello everyone</div>')
+        contents = {
+            view.get_history_revision(revision['revision_id'])['content']: revision['revision_id']
+            for revision in view.get_history_revisions()
+        }
+        self.assertEqual(list(contents)[:3], [
+            '<section>Nouveau</section>',
+            '<div>Bonjour tout le monde !</div>',
+            '<div>Bonjour tout le monde</div>',
+        ])
+        restored_arch = '<div>Bonjour tout le monde !</div>'
+        view.restore_history_revision(contents[restored_arch], restored_arch)
+        self.assertEqual(view.with_context(lang='fr_FR').arch, restored_arch)
+        self.assertEqual(view.with_context(lang='en_US').arch, '<div>Hello everyone</div>')
+
 
 @tagged('-at_install', 'post_install')
 class TestCowViewSaving(TestViewSavingCommon, HttpCase):

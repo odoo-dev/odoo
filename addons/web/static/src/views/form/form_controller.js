@@ -3,6 +3,7 @@ import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_d
 import { makeContext } from "@web/core/context";
 import { useDebugCategory } from "@web/core/debug/debug_context";
 import { _t } from "@web/core/l10n/translation";
+import { rpcBus } from "@web/core/network/rpc";
 import { evaluateBooleanExpr } from "@web/core/py_js/py";
 import { registry } from "@web/core/registry";
 import { SIZES } from "@web/core/ui/ui_utils";
@@ -18,6 +19,7 @@ import { STATIC_ACTIONS_GROUP_NUMBER } from "@web/search/action_menus/action_men
 import { Layout } from "@web/search/layout";
 import { usePager } from "@web/search/pager_hook";
 import { Field } from "@web/views/fields/field";
+import { HistoryDialog } from "@web/views/history_dialog/history_dialog";
 import { standardViewProps } from "@web/views/standard_view_props";
 import { isX2Many } from "@web/views/utils";
 import { ViewButton } from "@web/views/view_button/view_button";
@@ -641,6 +643,13 @@ export class FormController extends Component {
                     });
                 },
             },
+            openHistoryDialog: {
+                isAvailable: () => this.historyEnabled,
+                sequence: 15,
+                icon: "history",
+                description: _t("Version History"),
+                callback: () => this.openHistoryDialog(),
+            },
             duplicate: {
                 isAvailable: () => activeActions.create && activeActions.duplicate,
                 sequence: 30,
@@ -713,6 +722,51 @@ export class FormController extends Component {
             : "x_active" in root.activeFields
             ? !root.fields.x_active.readonly
             : false;
+    }
+
+    get historyEnabled() {
+        // props.fields also contains the fields of the other loaded views (e.g. search)
+        const { activeFields, isNew } = this.model.root;
+        return !isNew && "revision_history_metadata" in activeFields;
+    }
+
+    async openHistoryDialog() {
+        const record = this.model.root;
+        const { resId, resModel, context } = record;
+        const revisions = await this.orm.call(resModel, "get_history_revisions", [[resId]], {
+            context,
+        });
+        this.dialogService.add(HistoryDialog, {
+            title: _t("Version History"),
+            revisions,
+            enableSplit: true,
+            loadRevision: (revisionId) =>
+                this.orm.call(resModel, "get_history_revision", [[resId], revisionId], { context }),
+            restoreRequested:
+                this.canEdit && !this.props.readonly
+                    ? (revisionId, content, close) =>
+                          this.dialogService.add(ConfirmationDialog, {
+                              title: _t("Restore this version?"),
+                              body: _t(
+                                  "This will replace the current version with the selected one."
+                              ),
+                              confirmLabel: _t("Restore"),
+                              confirm: async () => {
+                                  const result = await this.orm.call(
+                                      resModel,
+                                      "restore_history_revision",
+                                      [[resId], revisionId, content],
+                                      { context }
+                                  );
+                                  if (result?.clear_cache) {
+                                      rpcBus.trigger("CLEAR-CACHES", result.clear_cache);
+                                  }
+                                  await record.load();
+                                  close();
+                              },
+                          })
+                    : undefined,
+        });
     }
 
     async shouldExecuteAction(item) {

@@ -36,21 +36,6 @@ export class ProjectTaskFormController extends FormControllerWithHTMLExpander {
         }
     }
 
-    /**
-     * @override
-     */
-    getStaticActionMenuItems() {
-        return {
-            ...super.getStaticActionMenuItems(),
-            openHistoryDialog: {
-                sequence: 15,
-                icon: "history",
-                description: _t("Version History"),
-                callback: () => this.openHistoryDialog(),
-            },
-        };
-    }
-
     get deleteConfirmationDialogProps() {
         const deleteConfirmationDialogProps = super.deleteConfirmationDialogProps;
         if (!this.model.root.data.subtask_count) {

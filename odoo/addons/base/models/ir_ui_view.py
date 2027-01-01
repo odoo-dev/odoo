@@ -112,7 +112,7 @@ def get_view_arch_from_file(filepath, xmlid):
                     etree.tostring(child, encoding='unicode')
                     for child in field_arch.iterchildren()
                 )
-                return field_arch.text + inner
+                return (field_arch.text or '') + inner
 
             field_view = node.find('field[@name="view_id"]')
             if field_view is not None:

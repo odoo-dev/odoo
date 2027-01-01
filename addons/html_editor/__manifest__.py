@@ -31,6 +31,7 @@ This addon provides an extensible, maintainable editor.
         'web.assets_backend': [
             ('include', 'html_editor.assets_editor'),
             'html_editor/static/src/backend/**/*',
+            'html_editor/static/src/components/history_dialog/**/*',
             'html_editor/static/src/fields/**/*',
             'html_editor/static/lib/vkbeautify/**/*',
             'html_editor/static/src/scss/base_style.scss',
@@ -43,7 +44,6 @@ This addon provides an extensible, maintainable editor.
             ('include', 'html_editor.assets_readonly'),
             'html_editor/static/src/*',
             'html_editor/static/src/components/color_picker/**/*',
-            'html_editor/static/src/components/history_dialog/**/*',
             'html_editor/static/src/components/iframe_input/**/*',
             'html_editor/static/src/components/suggestion/**/*',
             'html_editor/static/src/core/**/*',
@@ -56,10 +56,6 @@ This addon provides an extensible, maintainable editor.
             'html_editor/static/src/others/autofocus_plugin*',
             'html_editor/static/src/services/**/*',
             ('remove', 'html_editor/static/src/**/*.dark.css'),
-        ],
-        'html_editor.assets_history_diff': [
-            'html_editor/static/lib/diff2html/diff2html.min.css',
-            'html_editor/static/lib/diff2html/diff2html.min.js',
         ],
         'html_editor.assets_media_dialog': [
             # Bundle to use the media dialog in the backend and the frontend

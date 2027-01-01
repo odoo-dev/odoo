@@ -27,21 +27,6 @@ export class TodoFormController extends FormControllerWithHTMLExpander {
         });
     }
 
-    /**
-     * @override
-     */
-    getStaticActionMenuItems() {
-        return {
-            ...super.getStaticActionMenuItems(),
-            openHistoryDialog: {
-                sequence: 50,
-                icon: "history",
-                description: _t("Version History"),
-                callback: () => this.openHistoryDialog(),
-            },
-        };
-    }
-
     get actionMenuItems() {
         const actionToKeep = ["archive", "unarchive", "duplicate", "delete", "openHistoryDialog"];
         const menuItems = super.actionMenuItems;

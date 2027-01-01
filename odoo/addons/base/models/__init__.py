@@ -8,6 +8,7 @@ from . import ir_sequence
 from . import ir_ui_menu
 from . import ir_ui_view
 from . import revision_mixin
+from . import ir_ui_view_history
 from . import ir_asset
 from . import ir_actions
 from . import ir_embedded_actions

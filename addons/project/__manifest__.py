@@ -178,6 +178,8 @@
             'web/static/src/views/fields/**/*',
             'web/static/src/views/form/**/*',
             ('remove', 'web/static/src/views/form/**/*.dark.css'),
+            'web/static/src/views/history_dialog/**/*',
+            ('remove', 'web/static/src/views/history_dialog/**/*.dark.css'),
             'web/static/src/views/banner/**/*',
             'web/static/src/views/help/**/*',
             'web/static/src/views/card/**/*',
