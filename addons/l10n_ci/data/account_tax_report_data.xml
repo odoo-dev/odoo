@@ -25,20 +25,20 @@
                 <field name="name@fr">01. Opérations réalisées</field>
                 <field name="code">CI_OPE</field>
                 <field name="children_ids">
-                    <record id="account_tax_report_line_ci_operations_total" model="account.report.line">
+                    <record id="account_tax_report_line_ci_total_turnover" model="account.report.line">
                         <field name="name">Total turnover</field>
                         <field name="name@fr">Chiffre d'affaires total</field>
-                        <field name="code">CI_OPE_TOTAL</field>
+                        <field name="code">CI_TOTAL_TURNOVER</field>
                         <field name="expression_ids">
-                            <record id="account_tax_report_line_ci_operations_total_base" model="account.report.expression">
+                            <record id="account_tax_report_line_ci_total_turnover_base" model="account.report.expression">
                                 <field name="label">base</field>
                                 <field name="engine">aggregation</field>
-                                <field name="formula">CI_NON_TAXABLE_SALES.base + CI_TAXABLE.base</field>
+                                <field name="formula">CI_NON_TAXABLE_SALES.base + CI_TAXABLE_SALES.base</field>
                             </record>
-                            <record id="account_tax_report_line_ci_operations_total_tax" model="account.report.expression">
+                            <record id="account_tax_report_line_ci_total_turnover_tax" model="account.report.expression">
                                 <field name="label">tax</field>
                                 <field name="engine">aggregation</field>
-                                <field name="formula">CI_TAXABLE.tax</field>
+                                <field name="formula">CI_TAXABLE_SALES.tax</field>
                             </record>
                         </field>
                         <field name="children_ids">
@@ -50,16 +50,16 @@
                                     <record id="account_tax_report_line_ci_non_taxable_sales_base" model="account.report.expression">
                                         <field name="label">base</field>
                                         <field name="engine">aggregation</field>
-                                        <field name="formula">CI_Export.base + CI_EXEMPT_LEGAL.base + CI_EXEMPT_CONV.base + CI_NON_TAXED.base</field>
+                                        <field name="formula">CI_EXPORTS.base + CI_EXEMPT_LEGAL.base + CI_EXEMPT_CONV.base + CI_NON_TAXED.base</field>
                                     </record>
                                 </field>
                                 <field name="children_ids">
-                                    <record id="account_tax_report_line_ci_exportation" model="account.report.line">
+                                    <record id="account_tax_report_line_ci_exports" model="account.report.line">
                                         <field name="name">Exports</field>
                                         <field name="name@fr">Exportations</field>
-                                        <field name="code">CI_Export</field>
+                                        <field name="code">CI_EXPORTS</field>
                                         <field name="expression_ids">
-                                            <record id="account_tax_report_line_ci_exportation_base" model="account.report.expression">
+                                            <record id="account_tax_report_line_ci_exports_base" model="account.report.expression">
                                                 <field name="label">base</field>
                                                 <field name="engine">tax_tags</field>
                                                 <field name="formula">-export</field>
@@ -104,17 +104,17 @@
                                     </record>
                                 </field>
                             </record>
-                            <record id="account_tax_report_line_ci_taxable" model="account.report.line">
+                            <record id="account_tax_report_line_ci_taxable_sales" model="account.report.line">
                                 <field name="name">Taxable sales</field>
                                 <field name="name@fr">Ventes taxables</field>
-                                <field name="code">CI_TAXABLE</field>
+                                <field name="code">CI_TAXABLE_SALES</field>
                                 <field name="expression_ids">
-                                    <record id="account_tax_report_line_ci_taxable_base" model="account.report.expression">
+                                    <record id="account_tax_report_line_ci_taxable_sales_base" model="account.report.expression">
                                         <field name="label">base</field>
                                         <field name="engine">aggregation</field>
                                         <field name="formula">CI_TAXABLE_18.base + CI_TAXABLE_9.base</field>
                                     </record>
-                                    <record id="account_tax_report_line_ci_taxable_tax" model="account.report.expression">
+                                    <record id="account_tax_report_line_ci_taxable_sales_tax" model="account.report.expression">
                                         <field name="label">tax</field>
                                         <field name="engine">aggregation</field>
                                         <field name="formula">CI_TAXABLE_18.tax + CI_TAXABLE_9.tax</field>
@@ -325,7 +325,7 @@
                     <record id="account_tax_report_line_ci_deduction_tax" model="account.report.expression">
                         <field name="label">tax</field>
                         <field name="engine">aggregation</field>
-                        <field name="formula">CI_DEDUCTIBLE.tax + CI_CREDIT_REPORTED.tax</field>
+                        <field name="formula">CI_DEDUCTIBLE.tax + CI_CREDIT_BROUGHT_FORWARD.tax</field>
                     </record>
                 </field>
                 <field name="children_ids">
@@ -346,17 +346,17 @@
                             </record>
                         </field>
                     </record>
-                    <record id="account_tax_report_line_ci_tva_credit" model="account.report.line">
+                    <record id="account_tax_report_line_ci_credit_brought_forward" model="account.report.line">
                         <field name="name">6.2 Credit brought forward from the previous month</field>
                         <field name="name@fr">6.2 Crédit reporté du mois précédent</field>
-                        <field name="code">CI_CREDIT_REPORTED</field>
+                        <field name="code">CI_CREDIT_BROUGHT_FORWARD</field>
                         <field name="expression_ids">
-                            <record id="account_tax_report_line_ci_tva_credit_tax" model="account.report.expression">
+                            <record id="account_tax_report_line_ci_credit_brought_forward_tax" model="account.report.expression">
                                 <field name="label">tax</field>
                                 <field name="engine">aggregation</field>
-                                <field name="formula">CI_CREDIT_REPORTED._applied_carryover_tax</field>
+                                <field name="formula">CI_CREDIT_BROUGHT_FORWARD._applied_carryover_tax</field>
                             </record>
-                            <record id="account_tax_report_line_ci_tva_credit_tax_carryover" model="account.report.expression">
+                            <record id="account_tax_report_line_ci_credit_brought_forward_tax_carryover" model="account.report.expression">
                                 <field name="label">_applied_carryover_tax</field>
                                 <field name="engine">external</field>
                                 <field name="formula">most_recent</field>
@@ -379,23 +379,23 @@
                     </record>
                 </field>
             </record>
-            <record id="account_tax_report_line_ci_to_report" model="account.report.line">
+            <record id="account_tax_report_line_ci_vat_credit" model="account.report.line">
                 <field name="name">VAT credit</field>
                 <field name="name@fr">Crédit de TVA</field>
-                <field name="code">CI_REPORT</field>
+                <field name="code">CI_VAT_CREDIT</field>
                 <field name="expression_ids">
-                    <record id="account_tax_report_line_ci_to_report_tax" model="account.report.expression">
+                    <record id="account_tax_report_line_ci_vat_credit_tax" model="account.report.expression">
                         <field name="label">tax</field>
                         <field name="engine">aggregation</field>
                         <field name="formula">CI_VAT_DEDUCT.tax - CI_GROSS.tax</field>
                         <field name="subformula">if_above(XOF(0))</field>
                         <field name="carryover_target" eval="False"/>
                     </record>
-                    <record id="account_tax_report_line_ci_to_report_carryover" model="account.report.expression">
+                    <record id="account_tax_report_line_ci_vat_credit_carryover" model="account.report.expression">
                         <field name="label">_carryover_tax</field>
                         <field name="engine">aggregation</field>
-                        <field name="formula">(1 - CI_REFUND.tax) * CI_REPORT.tax</field>
-                        <field name="carryover_target">CI_CREDIT_REPORTED._applied_carryover_tax</field>
+                        <field name="formula">(1 - CI_REFUND.tax) * CI_VAT_CREDIT.tax</field>
+                        <field name="carryover_target">CI_CREDIT_BROUGHT_FORWARD._applied_carryover_tax</field>
                     </record>
                 </field>
             </record>
