@@ -507,7 +507,11 @@ export class KanbanRenderer extends Component {
     }
 
     toggleSelection(record, isRange = false) {
-        if (isRange && this.lastCheckedRecord) {
+        if (
+            isRange &&
+            this.lastCheckedRecord &&
+            this.props.list.records.some((record) => record.id === this.lastCheckedRecord.id)
+        ) {
             this.toggleRangeSelection(record);
         } else {
             record.toggleSelection();
