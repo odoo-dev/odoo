@@ -21,13 +21,13 @@
         </field>
         <field name="line_ids">
             <record id="account_tax_report_line_ci_operations" model="account.report.line">
-                <field name="name">02. Operations realised</field>
-                <field name="name@fr">02. Opérations réalisées</field>
+                <field name="name">01. Operations carried out</field>
+                <field name="name@fr">01. Opérations réalisées</field>
                 <field name="code">CI_OPE</field>
                 <field name="children_ids">
                     <record id="account_tax_report_line_ci_operations_total" model="account.report.line">
-                        <field name="name">Total amount of operations</field>
-                        <field name="name@fr">Montant total des opérations</field>
+                        <field name="name">Total turnover</field>
+                        <field name="name@fr">Chiffre d'affaires total</field>
                         <field name="code">CI_OPE_TOTAL</field>
                         <field name="expression_ids">
                             <record id="account_tax_report_line_ci_operations_total_base" model="account.report.expression">
@@ -43,8 +43,8 @@
                         </field>
                         <field name="children_ids">
                             <record id="account_tax_report_line_ci_non_taxable_sales" model="account.report.line">
-                                <field name="name">Non-taxable operations</field>
-                                <field name="name@fr">Opérations non taxables</field>
+                                <field name="name">Non-taxable sales</field>
+                                <field name="name@fr">Ventes non taxables</field>
                                 <field name="code">CI_NON_TAXABLE_SALES</field>
                                 <field name="expression_ids">
                                     <record id="account_tax_report_line_ci_non_taxable_sales_base" model="account.report.expression">
@@ -55,7 +55,7 @@
                                 </field>
                                 <field name="children_ids">
                                     <record id="account_tax_report_line_ci_exportation" model="account.report.line">
-                                        <field name="name">Exportations</field>
+                                        <field name="name">Exports</field>
                                         <field name="name@fr">Exportations</field>
                                         <field name="code">CI_Export</field>
                                         <field name="expression_ids">
@@ -67,7 +67,7 @@
                                         </field>
                                     </record>
                                     <record id="account_tax_report_line_ci_exempt_legal" model="account.report.line">
-                                        <field name="name">Legal exempt operations</field>
+                                        <field name="name">Legally exempt sales</field>
                                         <field name="name@fr">Opérations exonérées légales</field>
                                         <field name="code">CI_EXEMPT_LEGAL</field>
                                         <field name="expression_ids">
@@ -79,7 +79,7 @@
                                         </field>
                                     </record>
                                     <record id="account_tax_report_line_ci_exempt_conventional" model="account.report.line">
-                                        <field name="name">Conventional exempt operations</field>
+                                        <field name="name">Conventionally exempt sales</field>
                                         <field name="name@fr">Opérations exonérées conventionnelles</field>
                                         <field name="code">CI_EXEMPT_CONV</field>
                                         <field name="expression_ids">
@@ -91,7 +91,7 @@
                                         </field>
                                     </record>
                                     <record id="account_tax_report_line_ci_non_taxed" model="account.report.line">
-                                        <field name="name">Other non taxed operations</field>
+                                        <field name="name">Other non-taxable sales</field>
                                         <field name="name@fr">Autres opérations non taxables</field>
                                         <field name="code">CI_NON_TAXED</field>
                                         <field name="expression_ids">
@@ -105,8 +105,8 @@
                                 </field>
                             </record>
                             <record id="account_tax_report_line_ci_taxable" model="account.report.line">
-                                <field name="name">Taxable operations</field>
-                                <field name="name@fr">Opérations taxable</field>
+                                <field name="name">Taxable sales</field>
+                                <field name="name@fr">Ventes taxables</field>
                                 <field name="code">CI_TAXABLE</field>
                                 <field name="expression_ids">
                                     <record id="account_tax_report_line_ci_taxable_base" model="account.report.expression">
@@ -122,8 +122,8 @@
                                 </field>
                                 <field name="children_ids">
                                     <record id="account_tax_report_line_ci_taxable_18" model="account.report.line">
-                                        <field name="name">Taxable - normal rate</field>
-                                        <field name="name@fr">Taxable - taux normal</field>
+                                        <field name="name">Normal rate (18%)</field>
+                                        <field name="name@fr">Taux normal (18%)</field>
                                         <field name="code">CI_TAXABLE_18</field>
                                         <field name="expression_ids">
                                             <record id="account_tax_report_line_ci_taxable_18_base" model="account.report.expression">
@@ -149,8 +149,8 @@
                                         </field>
                                     </record>
                                     <record id="account_tax_report_line_ci_taxable_9" model="account.report.line">
-                                        <field name="name">Taxable - reduced rate</field>
-                                        <field name="name@fr">Taxable - taux réduit</field>
+                                        <field name="name">Reduced rate (9%)</field>
+                                        <field name="name@fr">Taux réduit (9%)</field>
                                         <field name="code">CI_TAXABLE_9</field>
                                         <field name="expression_ids">
                                             <record id="account_tax_report_line_ci_taxable_9_base" model="account.report.expression">
@@ -197,8 +197,8 @@
                         </field>
                         <field name="children_ids">
                             <record id="account_tax_report_line_ci_self_delivery_18" model="account.report.line">
-                                <field name="name">Normal rate</field>
-                                <field name="name@fr">Taux normal</field>
+                                <field name="name">Normal rate (18%)</field>
+                                <field name="name@fr">Taux normal (18%)</field>
                                 <field name="code">CI_SELF_18</field>
                                 <field name="expression_ids">
                                     <record id="account_tax_report_line_ci_self_delivery_18_base" model="account.report.expression">
@@ -214,8 +214,8 @@
                                 </field>
                             </record>
                             <record id="account_tax_report_line_ci_self_delivery_9" model="account.report.line">
-                                <field name="name">Reduced rate</field>
-                                <field name="name@fr">Taux réduit</field>
+                                <field name="name">Reduced rate (9%)</field>
+                                <field name="name@fr">Taux réduit (9%)</field>
                                 <field name="code">CI_SELF_9</field>
                                 <field name="expression_ids">
                                     <record id="account_tax_report_line_ci_self_delivery_9_base" model="account.report.expression">
@@ -235,8 +235,8 @@
                 </field>
             </record>
             <record id="account_tax_report_line_ci_taxable_turnover" model="account.report.line">
-                <field name="name">03. Taxable turnover</field>
-                <field name="name@fr">°3. Chiffre d'affaires taxable</field>
+                <field name="name">02. Taxable turnover</field>
+                <field name="name@fr">02. Chiffre d'affaires taxable</field>
                 <field name="code">CI_TAXABLE_TURNOVER</field>
                 <field name="expression_ids">
                     <record id="account_tax_report_line_ci_taxable_turnover_base" model="account.report.expression">
@@ -252,8 +252,8 @@
                 </field>
                 <field name="children_ids">
                     <record id="account_tax_report_line_ci_taxable_turnover_18" model="account.report.line">
-                        <field name="name">Normal rate</field>
-                        <field name="name@fr">Taux normal</field>
+                        <field name="name">2.1.1 Normal rate (18%)</field>
+                        <field name="name@fr">2.1.1 Taux normal (18%)</field>
                         <field name="code">CI_TAXABLE_TURNOVER_18</field>
                         <field name="expression_ids">
                             <record id="account_tax_report_line_ci_taxable_turnover_18_base" model="account.report.expression">
@@ -269,8 +269,8 @@
                         </field>
                     </record>
                     <record id="account_tax_report_line_ci_taxable_turnover_9" model="account.report.line">
-                        <field name="name">Reduced rate</field>
-                        <field name="name@fr">Taux réduit</field>
+                        <field name="name">2.1.2 Reduced rate (9%)</field>
+                        <field name="name@fr">2.1.2 Taux réduit (9%)</field>
                         <field name="code">CI_TAXABLE_TURNOVER_9</field>
                         <field name="expression_ids">
                             <record id="account_tax_report_line_ci_taxable_turnover_9_base" model="account.report.expression">
@@ -288,8 +288,8 @@
                 </field>
             </record>
             <record id="account_tax_report_line_ci_adjustment" model="account.report.line">
-                <field name="name">04. Adjustment of previously deducted vat to be repaid</field>
-                <field name="name@fr">04. Régularisation TVA antérieurement déduite à reverser</field>
+                <field name="name">03. Adjustment of previously deducted VAT to be paid back</field>
+                <field name="name@fr">03. Régularisation TVA antérieurement déduite à reverser</field>
                 <field name="code">CI_ADJUSTMENT</field>
                 <field name="expression_ids">
                     <record id="account_tax_report_line_ci_adjustment_tax" model="account.report.expression">
@@ -330,8 +330,8 @@
                 </field>
                 <field name="children_ids">
                     <record id="account_tax_report_line_ci_deductible" model="account.report.line">
-                        <field name="name">Deductible VAT</field>
-                        <field name="name@fr">TVA déductible</field>
+                        <field name="name">6.1 Deductible VAT</field>
+                        <field name="name@fr">6.1 TVA déductible</field>
                         <field name="code">CI_DEDUCTIBLE</field>
                         <field name="expression_ids">
                             <record id="account_tax_report_line_ci_deductible_base" model="account.report.expression">
@@ -347,8 +347,8 @@
                         </field>
                     </record>
                     <record id="account_tax_report_line_ci_tva_credit" model="account.report.line">
-                        <field name="name">Last month's credit reported</field>
-                        <field name="name@fr">Crédit reporté du mois précédent</field>
+                        <field name="name">6.2 Credit brought forward from the previous month</field>
+                        <field name="name@fr">6.2 Crédit reporté du mois précédent</field>
                         <field name="code">CI_CREDIT_REPORTED</field>
                         <field name="expression_ids">
                             <record id="account_tax_report_line_ci_tva_credit_tax" model="account.report.expression">
@@ -367,8 +367,8 @@
                 </field>
             </record>
             <record id="account_tax_report_line_ci_net_to_pay" model="account.report.line">
-                <field name="name">Net VAT to pay (05 - 06)</field>
-                <field name="name@fr">TVA nette à payer (05 - 06)</field>
+                <field name="name">Net VAT payable</field>
+                <field name="name@fr">TVA nette à payer</field>
                 <field name="code">CI_NET_TO_PAY</field>
                 <field name="expression_ids">
                     <record id="account_tax_report_line_ci_net_to_pay_tax" model="account.report.expression">
