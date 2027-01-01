@@ -346,7 +346,7 @@ class TestProjectFlow(TestProjectCommon, MailCase):
             'description': 'Hello',
         })
         task.description = False
-        self.assertEqual(task.html_field_history_get_content_at_revision('description', 1), '<p>Hello</p>', "should recover previous text for description")
+        self.assertEqual(task.revision_history_get_content_at_revision('description', 1), '<p>Hello</p>', "should recover previous text for description")
 
     def test_copy_project_with_embedded_actions(self):
         project_pigs_milestone_action = self.env['ir.actions.act_window'].create({

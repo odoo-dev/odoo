@@ -96,7 +96,7 @@ class ProjectTask(models.Model):
         'mail.activity.mixin',
         'rating.mixin',
         'mail.tracking.duration.mixin',
-        'html.field.history.mixin',
+        'revision.mixin',
     ]
     _mail_post_access = 'read'
     _mail_thread_customer = True
@@ -1402,8 +1402,8 @@ class ProjectTask(models.Model):
         if vals.get('parent_id') is False:
             additional_vals['display_in_project'] = True
         if 'description' in vals:
-            # the portal user cannot access to html_field_history and so it would be
-            # better to write in sudo for description field to avoid giving access to html_field_history
+            # the portal user cannot access to revision_history and so it would be
+            # better to write in sudo for description field to avoid giving access to revision_history
             additional_vals['description'] = vals.pop('description')
 
             # write changes

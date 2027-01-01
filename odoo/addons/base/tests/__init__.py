@@ -5,6 +5,7 @@ from . import test_avatar_mixin
 from . import test_cached_model
 from . import test_calendar_view
 from . import test_cross_border_vat
+from . import test_diff_utils
 from . import test_ir_actions
 from . import test_ir_actions_report
 from . import test_ir_asset

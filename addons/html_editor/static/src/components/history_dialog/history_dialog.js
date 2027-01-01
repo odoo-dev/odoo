@@ -165,7 +165,7 @@ export class HistoryDialog extends Component {
             }
             const comparison = await this.orm.call(
                 this.props.recordModel,
-                "html_field_history_get_comparison_at_revision",
+                "revision_history_get_comparison_at_revision",
                 [this.props.recordId, this.props.versionedFieldName, revisionId]
             );
             return this._removeExternalBlockHtml(markup(comparison));
@@ -179,7 +179,7 @@ export class HistoryDialog extends Component {
             }
             let unifiedDiffString = await this.orm.call(
                 this.props.recordModel,
-                "html_field_history_get_unified_diff_at_revision",
+                "revision_history_get_unified_diff_at_revision",
                 [this.props.recordId, this.props.versionedFieldName, revisionId]
             );
             // Remove unnecessary linebreaks
@@ -213,7 +213,7 @@ export class HistoryDialog extends Component {
             }
             const content = await this.orm.call(
                 this.props.recordModel,
-                "html_field_history_get_content_at_revision",
+                "revision_history_get_content_at_revision",
                 [this.props.recordId, this.props.versionedFieldName, revisionId]
             );
             return this._removeExternalBlockHtml(markup(content));

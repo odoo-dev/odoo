@@ -347,3 +347,43 @@ def generate_unified_diff(new_content, old_content):
             tofile='new'
         ))
     )
+
+
+def generate_text_patch(new_content, old_content):
+    """Generate a lossless line-based reverse patch between two text contents."""
+    new_lines = new_content.splitlines(keepends=True)
+    old_lines = old_content.splitlines(keepends=True)
+    # Most edits are local: only match the lines between the common start and end.
+    limit = min(len(new_lines), len(old_lines))
+    start = next((i for i in range(limit) if new_lines[i] != old_lines[i]), limit)
+    end = next((i for i in range(limit - start) if new_lines[-1 - i] != old_lines[-1 - i]), limit - start)
+    new_lines = new_lines[start:len(new_lines) - end]
+    old_lines = old_lines[start:len(old_lines) - end]
+    return [
+        [start + i1, start + i2, ''.join(old_lines[j1:j2])]
+        for tag, i1, i2, j1, j2 in SequenceMatcher(None, new_lines, old_lines, False).get_opcodes()
+        if tag != 'equal'
+    ]
+
+
+def apply_text_patch(initial_content, patch):
+    """Apply a line-based reverse patch produced by ``generate_text_patch``."""
+    if not patch:
+        return initial_content
+    lines = initial_content.splitlines(keepends=True)
+    for i1, i2, old_chunk in reversed(patch):
+        lines[i1:i2] = old_chunk.splitlines(keepends=True)
+    return ''.join(lines)
+
+
+def generate_text_unified_diff(new_content, old_content, fromfile='old', tofile='new'):
+    """Generate a unified diff between two text contents preserving newlines."""
+    return OPERATION_SEPARATOR.join(
+        unified_diff(
+            old_content.split(OPERATION_SEPARATOR),
+            new_content.split(OPERATION_SEPARATOR),
+            fromfile=fromfile,
+            tofile=tofile,
+            lineterm='',
+        )
+    )

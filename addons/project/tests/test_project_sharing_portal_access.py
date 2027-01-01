@@ -32,8 +32,8 @@ class TestProjectSharingPortalAccess(TestProjectSharingCommon):
         Task = cls.env['project.task']
         readable_fields, writeable_fields = Task._portal_accessible_fields()
 
-        # html_field_history is always silently ignored.
-        field_exception = {"html_field_history"}
+        # revision_history is always silently ignored.
+        field_exception = {"revision_history"}
 
         cls.read_protected_fields_task = OrderedDict([
             (k, v)

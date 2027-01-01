@@ -3,10 +3,12 @@
 import odoo.tests
 
 from odoo.tests.common import BaseCase
-from odoo.addons.html_editor.models.diff_utils import (
-    generate_patch,
-    generate_comparison,
+from odoo.addons.base.models.diff_utils import (
     apply_patch,
+    apply_text_patch,
+    generate_comparison,
+    generate_patch,
+    generate_text_patch,
 )
 
 
@@ -373,3 +375,16 @@ class TestPatchUtils(BaseCase):
             "<p><added>repeated</added></p>"
             "<h1><br></h1>"
         )
+
+    def test_text_patch_preserves_newlines(self):
+        contents = [
+            "<form>\n    <field name=\"name\"/>\n</form>",
+            "<form>\n    <field name=\"email\"/>\n</form>\n",
+            "",
+            "<form>\r\n    <field name=\"name\"/>\r\n</form>",
+        ]
+        patches = [generate_text_patch(contents[i + 1], contents[i]) for i in range(len(contents) - 1)]
+        reconstructed = contents[-1]
+        for patch in reversed(patches):
+            reconstructed = apply_text_patch(reconstructed, patch)
+        self.assertEqual(reconstructed, contents[0])

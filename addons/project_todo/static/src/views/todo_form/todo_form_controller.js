@@ -71,7 +71,7 @@ export class TodoFormController extends FormControllerWithHTMLExpander {
     async openHistoryDialog() {
         const record = this.model.root;
         const versionedFieldName = 'description';
-        const historyMetadata = record.data["html_field_history_metadata"]?.[versionedFieldName];
+        const historyMetadata = record.data["revision_history_metadata"]?.[versionedFieldName];
         if (!historyMetadata) {
             this.notifications.add(
                 _t(

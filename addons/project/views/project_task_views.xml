@@ -373,7 +373,7 @@
                     <field name="is_closed" invisible="1"/> <!-- read by the project_task_form js class and the task calendar/gantt renderers -->
                     <field name="depend_on_count" invisible="1"/> <!-- read by the depend_on_ids list renderer of the dependencies page -->
                     <field name="closed_depend_on_count" invisible="1"/> <!-- used in the context of depend_on_ids -->
-                    <field name="html_field_history_metadata" invisible="1"/> <!-- read by the project_task_form js class to offer the description version history -->
+                    <field name="revision_history_metadata" invisible="1"/> <!-- read by the project_task_form js class to offer the description version history -->
                     <field name="is_template" invisible="1"/> <!-- drives invisible of personal_stage_type_id, the web_ribbon widget and 6 more and required of project_id -->
                     <field name="is_rotting" invisible="1"/> <!-- read by the rotting_statusbar_duration widget of stage_id -->
                     <field name="rotting_days" invisible="1"/> <!-- read by the rotting_statusbar_duration widget of stage_id -->
