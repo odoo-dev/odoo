@@ -549,13 +549,12 @@ class StockRule(models.Model):
         """ Find a pull rule for the location_id, fallback on the parent
         locations if it could not be found.
         """
-        result = self.env['stock.rule']
         if not location_id:
-            return result
-        locations = location_id
-        # Get the location hierarchy, starting from location_id up to its root location.
-        while locations[-1].location_id:
-            locations |= locations[-1].location_id
+            return self.env['stock.rule']
+        # location_id and its ancestors, closest first (parent_path is "root/.../location_id/")
+        locations = self.env['stock.location'].browse(
+            [int(loc_id) for loc_id in reversed(location_id.parent_path.split('/')[:-1])]
+        )
         domain = self._get_rule_domain(locations, values)
         routes_with_no_warehouse = self.env['stock.route']._get_routes_with_no_warehouse()
         explicit_routes = values.get('route_ids') or self.env['stock.route']
@@ -597,11 +596,8 @@ class StockRule(models.Model):
                 res = extract_rule(rule_dict, warehouse_id.route_ids, warehouse_id, location_dest_id)
             return res
 
-        location = location_id
-        # Go through the location hierarchy again, this time breaking at the first valid stock.rule found
-        # in rules_by_location.
         inter_comp_location_checked = False
-        while (not result) and location:
+        for location in locations:
             candidate_locations = location
             if not inter_comp_location_checked and self._check_intercomp_location(location):
                 # Add the intercomp location to candidate_locations as the intercomp domain was added
@@ -610,7 +606,7 @@ class StockRule(models.Model):
                 candidate_locations |= inter_comp_location
                 inter_comp_location_checked = True
             for candidate_location in candidate_locations:
-                result = get_rule_for_routes(
+                rule = get_rule_for_routes(
                     rule_dict,
                     routes,
                     values.get("packaging_uom_id", self.env['uom.uom']),
@@ -618,11 +614,9 @@ class StockRule(models.Model):
                     values.get("warehouse_id", candidate_location.warehouse_id),
                     candidate_location,
                 )
-                if result:
-                    break
-            else:
-                location = location.location_id
-        return result
+                if rule:
+                    return rule
+        return self.env['stock.rule']
 
     @api.model
     def _check_intercomp_location(self, locations):
