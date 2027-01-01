@@ -219,15 +219,8 @@ export class SearchPanel extends Component {
     getFilterSelection() {
         const filters = this.env.searchModel.getSections(isFilter);
         const selection = [];
-        for (const { groups, values, icon, color } of filters) {
-            let filterValues;
-            if (groups) {
-                filterValues = Object.keys(groups)
-                    .map((groupId) => nameOfCheckedValues(groups[groupId].values))
-                    .flat();
-            } else if (values) {
-                filterValues = nameOfCheckedValues(values);
-            }
+        for (const { values, icon, color } of filters) {
+            const filterValues = nameOfCheckedValues(values);
             if (filterValues.length) {
                 selection.push({ values: filterValues, icon, color });
             }

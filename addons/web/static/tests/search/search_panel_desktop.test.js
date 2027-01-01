@@ -2983,6 +2983,32 @@ test("search panel collapse with multiple filter categories selected", async () 
     expect(`.o_search_panel_sidebar`).toHaveText("asusteksilverABC");
 });
 
+test("search panel collapse with grouped filter values selected", async () => {
+    Partner._views = {
+        search: /* xml */ `
+            <search>
+                <searchpanel>
+                    <field name="company_id" select="multi" groupby="category_id"/>
+                </searchpanel>
+            </search>
+        `,
+    };
+
+    await mountWithSearch(TestComponent, {
+        resModel: "partner",
+        searchViewId: false,
+    });
+    expect(`.o_search_panel`).toHaveCount(1);
+    expect(`.o_search_panel_filter_group`).toHaveCount(2);
+
+    await contains(queryAll`.o_search_panel_filter_value input`[0]).click();
+    await contains(queryAll`.o_search_panel_filter_value input`[1]).click();
+    await contains(`.o_search_panel button`).click();
+    expect(`.o_search_panel`).toHaveCount(0);
+    expect(`.o_search_panel_sidebar`).toHaveCount(1);
+    expect(`.o_search_panel_sidebar`).toHaveText("asustek, agrolait");
+});
+
 test("expand/collapse state is kept when switching between controllers", async () => {
     onRpc("has_group", () => true);
     await mountWithCleanup(WebClient);
