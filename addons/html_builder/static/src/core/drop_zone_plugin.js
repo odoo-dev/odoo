@@ -13,12 +13,24 @@ import { _t } from "@web/core/l10n/translation";
  *     dropIn: CSSSelector;
  *     dropNear: CSSSelector;
  *     excludeNearParent: CSSSelector;
+ *     areaSelector?: CSSSelector;
  * }} DropzoneSelector
+ *
+ * `areaSelector` makes `dropIn` and `dropNear` search inside the matching elements
+ * instead of the savable areas. Whoever declares it is responsible for saving what is
+ * dropped there.
  */
 
 /**
  * @typedef {DropzoneSelector[]} dropzone_selectors
  * @typedef {((el: HTMLElement) => boolean | undefined)[]} is_valid_for_sibling_dropzone_predicates
+ * @typedef {((
+ *     previousEl: HTMLElement | undefined,
+ *     nextEl: HTMLElement | undefined
+ * ) => boolean | undefined)[]} is_valid_dropzone_position_predicates
+ * Return false to prevent a dropzone from being inserted between the two given
+ * visible siblings. One of them is not set at the start or end of the parent.
+ *
  * @typedef {CSSSelector[]} ignored_sibling_selectors
  * Selectors of elements that should not be considered as siblings when moving
  * elements (with the drag and drop and the overlay arrows)
@@ -128,11 +140,15 @@ export class DropZonePlugin extends Plugin {
                 dropLockWithin,
                 excludeAncestor,
                 excludeNearParent,
+                areaSelector,
             } = dropzoneSelector;
             if (snippetEl.matches(selector) && !snippetEl.matches(exclude)) {
+                const areaEls = areaSelector
+                    ? this.editable.querySelectorAll(areaSelector)
+                    : editableAreaEls;
                 if (dropNear) {
                     selectorSiblings.push(
-                        ...this.getSelectorSiblings(editableAreaEls, rootEl, {
+                        ...this.getSelectorSiblings(areaEls, rootEl, {
                             selector: dropNear,
                             excludeParent: excludeNearParent,
                         })
@@ -140,7 +156,7 @@ export class DropZonePlugin extends Plugin {
                 }
                 if (dropIn) {
                     selectorChildren.push(
-                        ...this.getSelectorChildren(editableAreaEls, rootEl, { selector: dropIn })
+                        ...this.getSelectorChildren(areaEls, rootEl, { selector: dropIn })
                     );
                 }
                 if (dropLockWithin) {
@@ -481,6 +497,9 @@ export class DropZonePlugin extends Plugin {
         { toInsertInline, isContentInIframe = true } = {}
     ) {
         const isIgnored = (el) => el.matches(this.ignoredSiblingSelectors) || !isVisible(el);
+        const isValidPosition = (previousEl, nextEl) =>
+            this.checkPredicates("is_valid_dropzone_position_predicates", previousEl, nextEl) ??
+            true;
         let hookEls = [];
         for (const parentEl of selectorChildren) {
             const validChildrenEls = [...parentEl.children].filter((el) => !isIgnored(el));
@@ -502,7 +521,10 @@ export class DropZonePlugin extends Plugin {
             while (previousEl && isIgnored(previousEl)) {
                 previousEl = previousEl.previousElementSibling;
             }
-            if (!previousEl || !previousEl.classList.contains("oe_drop_zone")) {
+            if (
+                !previousEl?.classList.contains("oe_drop_zone") &&
+                isValidPosition(previousEl, hookEl)
+            ) {
                 hookEl.before(this.createDropzone(parentEl, vertical, style));
             }
 
@@ -514,7 +536,7 @@ export class DropZonePlugin extends Plugin {
             while (nextEl && isIgnored(nextEl)) {
                 nextEl = nextEl.nextElementSibling;
             }
-            if (!nextEl || !nextEl.classList.contains("oe_drop_zone")) {
+            if (!nextEl?.classList.contains("oe_drop_zone") && isValidPosition(hookEl, nextEl)) {
                 hookEl.after(this.createDropzone(parentEl, vertical, style));
             }
         }

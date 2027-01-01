@@ -19,7 +19,8 @@
                                 </td>
                                 <t t-foreach="Object.entries(this.props.itemShape).filter(([key,_]) => !this.props.hiddenProperties.includes(key))" t-as="entry" t-key="entry[0]">
                                     <td t-att-class="this.props.columnWidth[entry[0]] || ''">
-                                        <t t-if="entry[1].endsWith('boolean')">
+                                        <t t-if="item._hiddenProperties?.includes(entry[0])"/>
+                                        <t t-elif="entry[1].endsWith('boolean')">
                                             <div class="o_hb_checkbox o-checkbox form-check o_field_boolean o_boolean_toggle form-switch d-flex">
                                                 <input type="checkbox" class="form-check-input my-auto"
                                                     t-att-name="entry[0]"

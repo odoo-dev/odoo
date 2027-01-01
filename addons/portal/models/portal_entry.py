@@ -1,4 +1,5 @@
 from odoo import fields, models
+from odoo.tools.translate import html_translate
 
 
 class PortalEntry(models.Model):
@@ -9,6 +10,11 @@ class PortalEntry(models.Model):
     name = fields.Char("Title of Card", required=True, translate=True)
     url = fields.Char("Target URL")
     description = fields.Text("Description of Card", translate=True)
+    content = fields.Html(
+        "Text Content",
+        translate=html_translate,
+        help="Text displayed between the cards or in the sidebar, for the entries of the text categories",
+    )
     image = fields.Binary("Image")
     sequence = fields.Integer("sequence", default="999")
     placeholder_count = fields.Char("Placeholder Count")

@@ -238,7 +238,9 @@
                         class="o_portal_cards d-grid mt-3" id="portal_cards">
                         <t t-set="visible_portal_cards" t-value="portal_cards._filter_visible_portal_cards()"/>
                         <t t-foreach="portal_cards" t-as="entry">
+                            <t t-if="entry.category == 'text'" t-call="portal.portal_text_entry"/>
                             <t
+                                t-else=""
                                 t-call="portal.portal_docs_entry"
                                 placeholder_count="entry.placeholder_count"
                                 is_card_visible="entry in visible_portal_cards"
@@ -260,6 +262,12 @@
             </div>
             <div class="oe_structure" id="oe_structure_portal_my_home_2"/>
         </t>
+    </template>
+
+    <template id="portal_text_entry" name="My Portal Text Entry">
+        <div t-att-data-id="entry.id" class="o_portal_text py-3 text-break" data-name="Text">
+            <div class="o_portal_text_content" t-field="entry.content"/>
+        </div>
     </template>
 
     <template id="portal_docs_entry" name="My Portal Docs Entry">
@@ -788,9 +796,22 @@
                 <div t-field="user_id.partner_id" t-options='{"widget": "contact", "fields": ["email", "phone", "address"]}'/>
             </div>
             <a role="button" href="/my/account" class="btn btn-light w-100 mt-3 text-reset"><i class="oi oi-filled" data-icon="edit"/> Edit information</a>
+            <t t-call="portal.portal_side_texts" category="'side_details_text'"/>
             <div name="portal_contact" class="o_my_contact mt-5" t-if="sales_user">
                 <t t-call="portal.portal_contact"/>
             </div>
+            <t t-call="portal.portal_side_texts" category="'side_contact_text'"/>
+        </div>
+    </template>
+
+    <template id="portal_side_texts" name="My Portal Side Texts">
+        <t t-set="texts" t-value="portal_entries[category].sorted() if category in portal_entries else []"/>
+        <!-- Only the desktop sidebar is editable: the offcanvas is a copy of it. -->
+        <t t-if="isOffcanvas">
+            <div t-foreach="texts" t-as="entry" class="py-3 text-break" t-out="entry.content"/>
+        </t>
+        <div t-elif="texts or editable" class="o_portal_side_texts" t-att-data-category="category">
+            <t t-foreach="texts" t-as="entry" t-call="portal.portal_text_entry"/>
         </div>
     </template>
 </odoo>

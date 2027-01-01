@@ -142,12 +142,16 @@ export class DisableSnippetsPlugin extends Plugin {
                 dropNear,
                 excludeAncestor,
                 excludeNearParent,
+                areaSelector,
             } = dropzoneSelector;
 
+            const areaEls = areaSelector
+                ? this.editable.querySelectorAll(areaSelector)
+                : editableAreaEls;
             let dropAreaEls = [];
             if (dropNear) {
                 dropAreaEls.push(
-                    ...this.dependencies.dropzone.getSelectorSiblings(editableAreaEls, rootEl, {
+                    ...this.dependencies.dropzone.getSelectorSiblings(areaEls, rootEl, {
                         selector: dropNear,
                         excludeParent: excludeNearParent,
                     })
@@ -155,7 +159,7 @@ export class DisableSnippetsPlugin extends Plugin {
             }
             if (dropIn) {
                 dropAreaEls.push(
-                    ...this.dependencies.dropzone.getSelectorChildren(editableAreaEls, rootEl, {
+                    ...this.dependencies.dropzone.getSelectorChildren(areaEls, rootEl, {
                         selector: dropIn,
                     })
                 );

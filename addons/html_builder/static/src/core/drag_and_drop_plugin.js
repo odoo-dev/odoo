@@ -88,9 +88,10 @@ export class DragAndDropPlugin extends Plugin {
     ];
     /** @type {import("plugins").BuilderResources} */
     resources = {
-        has_overlay_options: { hasOption: (el) => this.isDraggable(el) },
+        has_overlay_options: { hasOption: (el) => this.isDraggable(el), editableOnly: false },
         get_overlay_buttons: withSequence(1, {
             getButtons: this.getActiveOverlayButtons.bind(this),
+            editableOnly: false,
         }),
         system_classes: ["o_draggable"],
         clean_for_save_processors: this.cleanForSave.bind(this),
@@ -117,10 +118,15 @@ export class DragAndDropPlugin extends Plugin {
 
     isDraggable(el) {
         const isDraggable =
-            isEditable(el.parentNode) &&
             !el.matches(".oe_unmovable") &&
-            !!this.dropzoneSelectors.find(
-                ({ selector, exclude = false }) => el.matches(selector) && !el.matches(exclude)
+            this.dropzoneSelectors.some(
+                ({ selector, exclude = false, areaSelector }) =>
+                    el.matches(selector) &&
+                    !el.matches(exclude) &&
+                    (areaSelector
+                        ? el.parentElement?.closest(areaSelector)
+                        : this.dependencies.builderOptions.checkElement(el, {}) &&
+                          isEditable(el.parentNode))
             );
         if (!isDraggable) {
             return false;

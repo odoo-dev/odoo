@@ -32,6 +32,7 @@ import { baseContainerGlobalSelector } from "@html_editor/utils/base_container";
  * (type for internal use).
  * @typedef {Object} PowerboxCommand
  * @property {string} categoryId
+ * @property {string} commandId
  * @property {string} categoryName
  * @property {string} title
  * @property {string} description
@@ -40,6 +41,11 @@ import { baseContainerGlobalSelector } from "@html_editor/utils/base_container";
  * @property {TranslatedString[]} [keywords]
  * @property { (selection: EditorSelection) => boolean } isAvailable
  * @property {string} shorthandLiteral Optional
+ */
+
+/**
+ * @typedef {((command: PowerboxCommand, selection: EditorSelection) => boolean | undefined)[]} is_powerbox_command_available_predicates
+ * Return false to remove a command from the powerbox for the given selection.
  */
 
 /** @typedef {PowerboxCategory[]} powerbox_categories */
@@ -127,7 +133,12 @@ export class PowerboxPlugin extends Plugin {
      */
     getAvailablePowerboxCommands() {
         const selection = this.dependencies.selection.getEditableSelection();
-        return this.powerboxCommands.filter((cmd) => cmd.isAvailable(selection));
+        return this.powerboxCommands.filter(
+            (cmd) =>
+                cmd.isAvailable(selection) &&
+                (this.checkPredicates("is_powerbox_command_available_predicates", cmd, selection) ??
+                    true)
+        );
     }
 
     /**
@@ -150,7 +161,7 @@ export class PowerboxPlugin extends Plugin {
             )?.literals[0];
             return {
                 ...pick(command, "title", "description", "icon", "iconClass"),
-                ...omit(item, "commandId", "commandParams"),
+                ...omit(item, "commandParams"),
                 categoryName: categoryDict[item.categoryId].name,
                 ...(shorthandLiteral && { shorthandLiteral }),
                 run: (context) => command.run(item.commandParams, context),

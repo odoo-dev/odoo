@@ -133,6 +133,8 @@ def get_records_pager(ids, current):
 class CustomerPortal(Controller):
 
     _items_per_page = 80
+    # Categories of the portal entries that are not displayed among the cards
+    _non_card_categories = ('alert', 'side_details_text', 'side_contact_text')
 
     def _prepare_portal_layout_values(self):
         """Values for /my/* templates rendering.
@@ -158,10 +160,11 @@ class CustomerPortal(Controller):
             )
         )
         portal_cards = PortalEntry.concat(
-            entries for category, entries in portal_entries.items() if category != 'alert'
+            entries for category, entries in portal_entries.items()
+            if category not in self._non_card_categories
         ).sorted()
         portal_hidden_cards = PortalEntry.search([
-            ('category', '!=', 'alert'),
+            ('category', 'not in', ('text', *self._non_card_categories)),
             ('show_in_portal', '=', False),
         ])
         return {

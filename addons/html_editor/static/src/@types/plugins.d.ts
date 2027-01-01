@@ -48,7 +48,7 @@ declare module "plugins" {
     import { move_node_whitelist_selectors, move_widget_position_processors, on_movable_element_set_handlers, on_will_unset_movable_element_handlers } from "@html_editor/main/movenode_plugin";
     import { on_layout_geometry_change_handlers } from "@html_editor/main/position_plugin";
     import { power_buttons } from "@html_editor/main/power_buttons_plugin";
-    import { powerbox_categories, powerbox_items, PowerboxPlugin } from "@html_editor/main/powerbox/powerbox_plugin";
+    import { is_powerbox_command_available_predicates, powerbox_categories, powerbox_items, PowerboxPlugin } from "@html_editor/main/powerbox/powerbox_plugin";
     import { ResizePlugin } from "@html_editor/main/resize_plugin";
     import { deselect_custom_selected_nodes_processors, TablePlugin } from "@html_editor/main/table/table_plugin";
     import { shift_tab_overrides, tab_overrides, TabulationPlugin } from "@html_editor/main/tabulation_plugin";
@@ -236,6 +236,7 @@ declare module "plugins" {
         is_mutation_savable_predicates: is_mutation_savable_predicates;
         is_no_inline_root_predicates: is_no_inline_root_predicates;
         is_node_fully_selected_predicates: is_node_fully_selected_predicates;
+        is_powerbox_command_available_predicates: is_powerbox_command_available_predicates;
         is_valid_contenteditable_predicates: is_valid_contenteditable_predicates;
         is_valid_for_base_container_predicates: is_valid_for_base_container_predicates;
         should_bypass_paste_image_files_predicates: should_bypass_paste_image_files_predicates;

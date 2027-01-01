@@ -34,6 +34,13 @@
             withScrollbar="false"/>
     </t>
 
+    <!-- Same structure as "portal.portal_text_entry", before the text has a record. -->
+    <t t-name="website.PortalText">
+        <div class="o_portal_text py-3 text-break" t-att-data-id="id" t-att-data-name="name">
+            <div class="o_portal_text_content o_savable" data-oe-type="html" data-oe-sanitize="no_block"/>
+        </div>
+    </t>
+
     <t t-inherit="website.BuilderOptions" t-inherit-mode="extension">
         <xpath expr="//t[@id='snippet_specific_options']" position="after">
             <portal_option

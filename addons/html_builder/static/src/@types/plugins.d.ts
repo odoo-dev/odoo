@@ -6,7 +6,7 @@ declare module "plugins" {
     import { CachedModelPlugin } from "@html_builder/core/cached_model_plugin";
     import { ClonePlugin, on_cloned_handlers, on_will_clone_handlers } from "@html_builder/core/clone_plugin";
     import { DisableSnippetsPlugin } from "@html_builder/core/disable_snippets_plugin";
-    import { dropzone_selectors, DropZonePlugin, ignored_sibling_selectors, is_valid_for_sibling_dropzone_predicates } from "@html_builder/core/drop_zone_plugin";
+    import { dropzone_selectors, DropZonePlugin, ignored_sibling_selectors, is_valid_dropzone_position_predicates, is_valid_for_sibling_dropzone_predicates } from "@html_builder/core/drop_zone_plugin";
     import { on_replicated_handlers } from "@html_builder/core/field_change_replication_plugin";
     import { MediaWebsitePlugin } from "@html_builder/core/media_website_plugin";
     import { OperationPlugin } from "@html_builder/core/operation_plugin";
@@ -128,6 +128,7 @@ declare module "plugins" {
         is_element_in_invisible_panel_predicates: is_element_in_invisible_panel_predicates;
         should_ignore_background_color_for_shapes_predicates: should_ignore_background_color_for_shapes_predicates;
         is_node_empty_predicates: is_node_empty_predicates;
+        is_valid_dropzone_position_predicates: is_valid_dropzone_position_predicates;
         is_valid_for_sibling_dropzone_predicates: is_valid_for_sibling_dropzone_predicates;
         ignore_ctrl_a_predicates: ignore_ctrl_a_predicates;
         should_optimize_image_predicates: should_optimize_image_predicates;
