@@ -3421,6 +3421,23 @@ class TestStockValuation(TestStockValuationCommon):
         self.assertEqual(move2.remaining_value, 0)
         self.assertEqual(product.standard_price, 6)
 
+    def test_stock_valuation_revaluation_fifo_cost_update(self):
+        """Check a cost update after a FIFO receipt is applied to its remaining value."""
+        product = self.product_fifo
+        with freeze_time(Datetime.now() - timedelta(days=1)):
+            move = self._make_in_move(product, 10, unit_cost=10)
+        product.standard_price = 12
+
+        move.invalidate_recordset(['remaining_value'])
+        self.assertEqual(move.value, 100)
+        self.assertEqual(move.remaining_value, 120)
+        self.assertEqual(move.remaining_value, product.total_value)
+
+        self._make_out_move(product, 4)
+        move.invalidate_recordset(['remaining_value'])
+        self.assertEqual(move.remaining_value, 72)
+        self.assertEqual(move.remaining_value, product.total_value)
+
     def test_stock_move_value_with_different_uom(self):
         """ Ensure that the stock move value is correctly computed
         when the move's UoM differs from the product's UoM.
